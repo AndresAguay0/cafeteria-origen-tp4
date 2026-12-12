@@ -1,0 +1,221 @@
+# Las decisiones de diseño que justifican cada parte están en decisiones.md.
+
+# ---------- Enums ----------
+
+enum TipoProducto {
+  EXPRESO
+  FILTRADO
+  PASTELERIA
+}
+
+enum EstadoPedido {
+  PENDIENTE
+  EN_PREPARACION
+  LISTO
+  ENTREGADO
+  CANCELADO
+}
+
+enum Rol {
+  ADMIN
+  BARISTA
+  MOZO
+  CLIENTE
+}
+
+# ---------- Catálogo ----------
+
+type Variedad {
+  nombre: String!
+  descripcion: String!
+}
+
+type Producto {
+  id: ID!
+  tipo: TipoProducto!
+  nombre: String!
+  tamanio: String
+  gramosCafe: Int
+  variedad: Variedad
+  precioBase: Int!
+  precioPorGramo: Int!
+  descripcion: String
+  precio: Int!                    # resultado de calcularPrecio(), en pesos
+}
+
+# ---------- Pedidos y mesas ----------
+
+type ItemPedido {
+  producto: Producto!
+  cantidad: Int!
+  subtotal: Int!
+}
+
+type Mesa {
+  numero: Int!
+  pedidos(estado: EstadoPedido, limit: Int = 50): [Pedido!]!
+}
+
+type Pedido {
+  id: ID!
+  mesa: Mesa                      # null = para retirar en la barra
+  cliente: String                 # solo BARISTA, MOZO, ADMIN
+  estado: EstadoPedido!
+  items: [ItemPedido!]!
+  total: Int!
+  creadoEn: String!
+}
+
+# ---------- Reseñas y usuarios ----------
+
+type Resena {
+  id: ID!
+  autor: String!
+  texto: String!
+  puntaje: Int!
+  creadaEn: String!
+}
+
+type Usuario {
+  id: ID!
+  usuario: String!
+  nombre: String
+  rol: Rol!
+}
+
+# ---------- Reportes (ADMIN) ----------
+
+type Facturacion {
+  facturado: Int!
+  pedidos: Int!
+}
+
+type CantidadPorTipo {
+  tipo: TipoProducto!
+  unidades: Int!
+}
+
+type ProductoMasVendido {
+  id: ID!
+  nombre: String!
+  tipo: TipoProducto!
+  unidades: Int!
+}
+
+type ReporteOrigen {
+  variedad: String!
+  producto: String!
+  unidades: Int!
+  facturado: Int!
+}
+
+# ---------- Diagnóstico (ADMIN) ----------
+
+type ResultadoPing {
+  comando: String!
+  salida: String
+  error: String
+}
+
+# ---------- Inputs ----------
+
+input FiltroProductos {
+  tipo: TipoProducto
+  origen: String
+  texto: String
+  precioMax: Int
+}
+
+input ItemPedidoInput {
+  productoId: ID!
+  cantidad: Int!                  # entero entre 1 y 20
+}
+
+input NuevoPedidoInput {
+  mesaId: Int                     # entero entre 1 y 20. Opcional: sin mesa, es para retirar.
+  cliente: String                 # 1 a 100 caracteres
+  items: [ItemPedidoInput!]!      # entre 1 y 20 ítems
+}
+
+input NuevoProductoInput {
+  tipo: TipoProducto!
+  nombre: String!
+  tamanio: String
+  gramosCafe: Int
+  variedad: String
+  precioBase: Int!
+  precioPorGramo: Int!
+  descripcion: String
+  activo: Boolean
+}
+
+input ActualizarProductoInput {
+  tipo: TipoProducto
+  nombre: String
+  tamanio: String
+  gramosCafe: Int
+  variedad: String
+  precioBase: Int
+  precioPorGramo: Int
+  descripcion: String
+  activo: Boolean
+}
+
+input ActualizarUsuarioInput {
+  usuario: String
+  nombre: String
+  contrasena: String
+  # El rol NO va acá. Se cambia en cambiarRol.
+}
+
+# ---------- Queries ----------
+
+type Query {
+  # Públicas
+  productos(filtro: FiltroProductos, limit: Int = 50): [Producto!]!
+  producto(id: ID!): Producto                       # null si no existe
+  variedades: [Variedad!]!
+  pedido(id: ID!): Pedido                           # consultable sin login
+  resenas(limit: Int = 50): [Resena!]!
+  yo: Usuario                                       # null si no hay sesión
+
+  # BARISTA, MOZO, ADMIN
+  pedidos(mesaId: Int, estado: EstadoPedido, limit: Int = 50): [Pedido!]!
+
+  # ADMIN
+  usuarios: [Usuario!]!
+  reportePorOrigen(origen: String, desde: String, hasta: String): [ReporteOrigen!]!
+  facturacion(desde: String, hasta: String): Facturacion!
+  cantidadVendidaPorTipo(desde: String, hasta: String): [CantidadPorTipo!]!
+  masVendido(desde: String, hasta: String): ProductoMasVendido   # null si no hay ventas
+  ticketPromedio(desde: String, hasta: String): Int!
+}
+
+# ---------- Mutations ----------
+
+type Mutation {
+  # Sesión
+  login(usuario: String!, contrasena: String!): Usuario!
+  logout: Boolean!
+  cambiarMiContrasena(nueva: String!): Usuario!       # sesión obligatoria
+
+  # Pedidos
+  crearPedido(input: NuevoPedidoInput!): Pedido!
+  cambiarEstadoPedido(id: ID!, estado: EstadoPedido!): Pedido!   # BARISTA, ADMIN
+
+  # Reseñas
+  crearResena(texto: String!, puntaje: Int!): Resena!              # sesión obligatoria
+  eliminarResena(id: ID!): Boolean!                                # ADMIN
+
+  # Productos (ADMIN)
+  crearProducto(input: NuevoProductoInput!): Producto!
+  actualizarProducto(id: ID!, input: ActualizarProductoInput!): Producto!
+  eliminarProducto(id: ID!): Boolean!
+
+  # Usuarios (ADMIN)
+  cambiarRol(usuarioId: ID!, rol: Rol!): Usuario!     # nadie puede cambiarse su propio rol
+  actualizarUsuario(id: ID!, input: ActualizarUsuarioInput!): Usuario!
+
+  # Diagnóstico (ADMIN)
+  probarConexion(host: String!): ResultadoPing!       # host validado con lista blanca
+}
