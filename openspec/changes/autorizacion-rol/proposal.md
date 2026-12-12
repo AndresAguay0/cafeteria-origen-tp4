@@ -36,7 +36,7 @@ Ninguna, porque no hay specs previas.
 - Código nuevo: `src/graphql/contexto.ts` y `src/graphql/seguridad.ts`, que hoy están vacíos.
 - Reutiliza `obtenerSesion` (`src/middleware/sesion.ts`) y los tipos `Rol` y `UsuarioSesion` (`src/tipos.ts`).
 - Dependencia: `graphql` 16, para `GraphQLError`. Ya declarada en `package.json` (commit `chore: agrega graphql 16 como dependencia`).
-- Tests: los de autorización van en un archivo nuevo en `tests/`, y se agregan al script `npm test` en este change, para que cada CA-N se verifique con el comando que ya usa el grupo.
+- Tests: los de este change son unitarios de `requerirSesion`, `requerirRol`, `tieneRol` y `formatError`, en un archivo nuevo en `tests/` que se agrega al script `npm test`. Los CA-N se verifican en el change de cada resolver.
 - Los resolvers futuros dependen de este change.
 - **Dependencia de D:** el panel tiene que tolerar `FORBIDDEN` por sección. `admin.js:cargarTodo()` pide reportes y usuarios para cualquier rol, así que un BARISTA va a recibir `FORBIDDEN` en esas secciones. Este change no especifica la UI.
 - Se tiene que revisar en conjunto, porque toca permisos y errores.
