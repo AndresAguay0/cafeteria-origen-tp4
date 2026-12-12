@@ -28,7 +28,7 @@
 | 24 | Texto de reseña | Entre 1 y 500 caracteres. | Lo pide la consigna. El service actual acepta hasta 1000. |
 | 25 | `Producto.descripcion` | Se agrega como `String`. | La columna existe y el panel la usa. |
 | 26 | Cambio del propio rol | Nadie puede cambiarse su propio rol. El control va en el resolver de `cambiarRol`. | Lo pide la consigna. El REST solo verifica que quien llama sea admin. |
-| 27 | Filtros de fecha en todos los reportes | desde y hasta en facturacion, cantidadVendidaPorTipo, masVendido y ticketPromedio. | Extensión para que todos los reportes sean consistentes. No la pide la consigna. |
+| 27 | Filtros de fecha en todos los reportes | `desde` y hasta en `facturacion`, `cantidadVendidaPorTipo`, `masVendido` y `ticketPromedio`. | Extensión para que todos los reportes sean consistentes. No la pide la consigna. |
 
 ## Notas para el README (Lo voy a agregar al readme cuando lo dejemos mas preparado)
 
