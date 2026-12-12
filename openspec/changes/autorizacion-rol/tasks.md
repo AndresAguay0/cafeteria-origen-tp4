@@ -3,7 +3,7 @@
 ## 1. Preparación
 
 - [x] 1.1 Registrar la línea de base: correr `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security`, y anotar en el PR qué pasa y qué falla antes de este change.
-- [ ] 1.2 Verificar que `graphql` 16 esté instalado en el contenedor: `docker compose exec app node -e "console.log(require('graphql/package.json').version)"` imprime 16.x.
+- [x] 1.2 Verificar que `graphql` 16 esté instalado en el contenedor: `docker compose exec app node -e "console.log(require('graphql/package.json').version)"` imprime 16.x.
 - [x] 1.3 Crear `tests/autorizacion.test.ts` vacío, sin importar `tests/helpers.ts` (design, decisión 6), y agregarlo al script `npm test` en `package.json`. Los tests de este archivo se nombran con el formato `Requisito <nombre exacto del requisito en spec.md>: <comportamiento>`. Verificar que `docker compose exec app npm test` lo ejecute.
 
 ## 2. Contexto de la sesión
