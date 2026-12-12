@@ -6,7 +6,7 @@ import { GraphQLError } from 'graphql';
 import { sesiones } from '../src/middleware/sesion';
 import { crearContexto } from '../src/graphql/contexto';
 import type { Contexto } from '../src/graphql/contexto';
-import { requerirSesion, requerirRol } from '../src/graphql/seguridad';
+import { requerirSesion, requerirRol, tieneRol } from '../src/graphql/seguridad';
 import type { Rol, UsuarioSesion } from '../src/tipos';
 
 /**
@@ -174,4 +174,35 @@ test('Requisito Operaciones exclusivas de ADMIN: requerirRol acepta el rol en ma
   const resultado = requerirRol(contexto(usuario), 'ADMIN');
 
   assert.deepEqual(resultado, usuario);
+});
+
+// ---------- tieneRol (tarea 3.5) ----------
+
+/** Roles que ven `Pedido.cliente` (decisión 2). */
+const ROLES_PEDIDO_CLIENTE: Rol[] = ['barista', 'mozo', 'admin'];
+
+test('Requisito Campo Pedido.cliente visible solo para BARISTA, MOZO y ADMIN: tieneRol devuelve false sin sesión', () => {
+  const resultado = tieneRol(contexto(null), ...ROLES_PEDIDO_CLIENTE);
+
+  assert.equal(resultado, false);
+});
+
+test('Requisito Campo Pedido.cliente visible solo para BARISTA, MOZO y ADMIN: tieneRol devuelve false con CLIENTE', () => {
+  const resultado = tieneRol(contexto(usuarioCon('cliente')), ...ROLES_PEDIDO_CLIENTE);
+
+  assert.equal(resultado, false);
+});
+
+test('Requisito Campo Pedido.cliente visible solo para BARISTA, MOZO y ADMIN: tieneRol devuelve true con BARISTA, MOZO y ADMIN', () => {
+  for (const rol of ROLES_PEDIDO_CLIENTE) {
+    const resultado = tieneRol(contexto(usuarioCon(rol)), ...ROLES_PEDIDO_CLIENTE);
+
+    assert.equal(resultado, true, `con rol ${rol} tiene que devolver true`);
+  }
+});
+
+test('Requisito Campo Pedido.cliente visible solo para BARISTA, MOZO y ADMIN: tieneRol no lanza errores', () => {
+  // Los casos sin permiso son los que con requerirRol lanzarían un error.
+  assert.doesNotThrow(() => tieneRol(contexto(null), ...ROLES_PEDIDO_CLIENTE));
+  assert.doesNotThrow(() => tieneRol(contexto(usuarioCon('cliente')), ...ROLES_PEDIDO_CLIENTE));
 });
