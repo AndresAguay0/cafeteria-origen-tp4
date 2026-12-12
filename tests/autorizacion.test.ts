@@ -6,8 +6,8 @@ import { GraphQLError } from 'graphql';
 import { sesiones } from '../src/middleware/sesion';
 import { crearContexto } from '../src/graphql/contexto';
 import type { Contexto } from '../src/graphql/contexto';
-import { requerirSesion } from '../src/graphql/seguridad';
-import type { UsuarioSesion } from '../src/tipos';
+import { requerirSesion, requerirRol } from '../src/graphql/seguridad';
+import type { Rol, UsuarioSesion } from '../src/tipos';
 
 /**
  * Tests unitarios de autorización (change autorizacion-rol).
@@ -85,6 +85,93 @@ test('Requisito Operaciones con sesión y cualquier rol: requerirSesion devuelve
   };
 
   const resultado = requerirSesion(contexto(usuario));
+
+  assert.deepEqual(resultado, usuario);
+});
+
+// ---------- requerirRol (tarea 3.3) ----------
+
+const MENSAJE_FORBIDDEN = 'No tenés permisos para esta operación.';
+
+/** Usuario de prueba con el rol indicado (rol en minúsculas, como en la sesión). */
+function usuarioCon(rol: Rol): UsuarioSesion {
+  return { id: 9100, username: `${rol}_prueba`, rol, nombre: `Prueba ${rol}` };
+}
+
+/**
+ * Verifica que `fn` lance un GraphQLError con el código y el mensaje dados.
+ * Si lanza otro error (por ejemplo, un TypeError porque la función todavía no
+ * existe), lo propaga tal cual para que el test muestre la causa real.
+ */
+function assertGraphQLError(fn: () => unknown, codigo: string, mensaje: string): void {
+  assert.throws(fn, (err: unknown) => {
+    if (!(err instanceof GraphQLError)) throw err;
+    assert.equal(err.extensions.code, codigo);
+    assert.equal(err.message, mensaje);
+    return true;
+  });
+}
+
+test('Requisito Listado de pedidos restringido a BARISTA, MOZO y ADMIN: requerirRol lanza UNAUTHENTICATED sin sesión', () => {
+  assertGraphQLError(
+    () => requerirRol(contexto(null), 'barista', 'mozo', 'admin'),
+    'UNAUTHENTICATED',
+    'Necesitás iniciar sesión.'
+  );
+});
+
+test('Requisito Listado de pedidos restringido a BARISTA, MOZO y ADMIN: requerirRol lanza FORBIDDEN con CLIENTE', () => {
+  assertGraphQLError(
+    () => requerirRol(contexto(usuarioCon('cliente')), 'barista', 'mozo', 'admin'),
+    'FORBIDDEN',
+    MENSAJE_FORBIDDEN
+  );
+});
+
+test('Requisito Listado de pedidos restringido a BARISTA, MOZO y ADMIN: requerirRol devuelve el usuario con MOZO', () => {
+  const usuario = usuarioCon('mozo');
+
+  const resultado = requerirRol(contexto(usuario), 'barista', 'mozo', 'admin');
+
+  assert.deepEqual(resultado, usuario);
+});
+
+test('Requisito Cambio de estado de pedidos restringido a BARISTA y ADMIN: requerirRol lanza FORBIDDEN con MOZO', () => {
+  assertGraphQLError(
+    () => requerirRol(contexto(usuarioCon('mozo')), 'barista', 'admin'),
+    'FORBIDDEN',
+    MENSAJE_FORBIDDEN
+  );
+});
+
+test('Requisito Campo Mesa.pedidos restringido a BARISTA, MOZO y ADMIN: requerirRol lanza FORBIDDEN con CLIENTE', () => {
+  assertGraphQLError(
+    () => requerirRol(contexto(usuarioCon('cliente')), 'barista', 'mozo', 'admin'),
+    'FORBIDDEN',
+    MENSAJE_FORBIDDEN
+  );
+});
+
+test('Requisito Operaciones exclusivas de ADMIN: requerirRol lanza FORBIDDEN con BARISTA', () => {
+  assertGraphQLError(
+    () => requerirRol(contexto(usuarioCon('barista')), 'admin'),
+    'FORBIDDEN',
+    MENSAJE_FORBIDDEN
+  );
+});
+
+test('Requisito Operaciones exclusivas de ADMIN: requerirRol devuelve el usuario con ADMIN', () => {
+  const usuario = usuarioCon('admin');
+
+  const resultado = requerirRol(contexto(usuario), 'admin');
+
+  assert.deepEqual(resultado, usuario);
+});
+
+test('Requisito Operaciones exclusivas de ADMIN: requerirRol acepta el rol en mayúsculas del enum GraphQL', () => {
+  const usuario = usuarioCon('admin');
+
+  const resultado = requerirRol(contexto(usuario), 'ADMIN');
 
   assert.deepEqual(resultado, usuario);
 });
