@@ -1,4 +1,4 @@
-import { GraphQLError } from 'graphql';
+import { GraphQLError, type GraphQLFormattedError } from 'graphql';
 
 import type { Contexto } from './contexto';
 import type { Rol, UsuarioSesion } from '../tipos';
@@ -14,7 +14,22 @@ import type { Rol, UsuarioSesion } from '../tipos';
 const MENSAJES = {
   UNAUTHENTICATED: 'Necesitás iniciar sesión.',
   FORBIDDEN: 'No tenés permisos para esta operación.',
+  BAD_USER_INPUT: 'Los datos enviados no son válidos.',
+  NOT_FOUND: 'El recurso no existe.',
+  TOO_MANY_REQUESTS: 'Demasiados intentos. Probá más tarde.',
+  INTERNAL_SERVER_ERROR: 'Error interno.',
 } as const;
+
+/** Códigos que se le pueden mostrar al cliente (todos menos INTERNAL_SERVER_ERROR). */
+type CodigoEsperado = 'UNAUTHENTICATED' | 'FORBIDDEN' | 'BAD_USER_INPUT' | 'NOT_FOUND' | 'TOO_MANY_REQUESTS';
+
+const CODIGOS_ESPERADOS: readonly CodigoEsperado[] = [
+  'UNAUTHENTICATED',
+  'FORBIDDEN',
+  'BAD_USER_INPUT',
+  'NOT_FOUND',
+  'TOO_MANY_REQUESTS',
+];
 
 /** Valores del enum `Rol` del esquema GraphQL (mayúsculas). */
 export type RolGraphQL = 'ADMIN' | 'BARISTA' | 'MOZO' | 'CLIENTE';
@@ -77,4 +92,39 @@ export function tieneRol(ctx: Contexto, ...roles: Array<Rol | RolGraphQL>): bool
     return false;
   }
   return roles.map(normalizarRol).includes(ctx.usuario.rol);
+}
+
+function esCodigoEsperado(codigo: unknown): codigo is CodigoEsperado {
+  return CODIGOS_ESPERADOS.some((esperado) => esperado === codigo);
+}
+
+/**
+ * Error con solo el código y su mensaje fijo. No copia `locations`, `path`
+ * ni otras extensiones, así que nunca lleva stacktrace, SQL ni datos de la
+ * entrada (design.md, secciones 4 y 5).
+ */
+function errorConMensajeFijo(codigo: keyof typeof MENSAJES): GraphQLFormattedError {
+  return { message: MENSAJES[codigo], extensions: { code: codigo } };
+}
+
+/**
+ * `formatError` de Apollo Server (decisiones 30 y 31):
+ * - GRAPHQL_VALIDATION_FAILED se convierte en BAD_USER_INPUT.
+ * - Un código esperado se mantiene, con su mensaje fijo.
+ * - Cualquier otro error se convierte en INTERNAL_SERVER_ERROR; el detalle
+ *   se registra solo en el log del servidor.
+ */
+export function formatError(formattedError: GraphQLFormattedError, error: unknown): GraphQLFormattedError {
+  const codigo = formattedError.extensions?.code;
+
+  if (codigo === 'GRAPHQL_VALIDATION_FAILED') {
+    return errorConMensajeFijo('BAD_USER_INPUT');
+  }
+  if (esCodigoEsperado(codigo)) {
+    return errorConMensajeFijo(codigo);
+  }
+
+  const detalle = error instanceof Error ? error.message : formattedError.message;
+  console.error('[graphql]', detalle);
+  return errorConMensajeFijo('INTERNAL_SERVER_ERROR');
 }
