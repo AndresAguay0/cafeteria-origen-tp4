@@ -49,9 +49,9 @@
 
 ## 5. Verificación final
 
-- [ ] 5.1 Correr `docker compose exec app npm run typecheck` y verificar que termine sin errores y sin `any`.
-- [ ] 5.2 Correr `docker compose exec app npm test` y verificar que todo quede en verde, incluido `tests/autorizacion.test.ts`.
-- [ ] 5.3 Correr `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security`, y verificar que los resultados no empeoren respecto de la línea de base de 1.1.
+- [x] 5.1 Correr `docker compose exec app npm run typecheck` y verificar que termine sin errores y sin `any`.
+- [x] 5.2 Correr `docker compose exec app npm test` y verificar que todo quede en verde, incluido `tests/autorizacion.test.ts`.
+- [x] 5.3 Correr `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security`, y verificar que los resultados no empeoren respecto de la línea de base de 1.1.
 
 ## Workflow follow-up
 
