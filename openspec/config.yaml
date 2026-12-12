@@ -15,7 +15,7 @@ context: |
 
 rules:
   specs:
-    - Cada requisito tiene al menos un escenario con el encabezado "#### Scenario: CA-N ...".
+    - 'Cada requisito tiene al menos un escenario con el encabezado "#### Scenario: CA-N ...".'
     - Los escenarios usan GIVEN, WHEN y THEN.
     - Los errores esperados indican su extensions.code.
   tasks:
