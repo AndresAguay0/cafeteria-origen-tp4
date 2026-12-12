@@ -1,7 +1,7 @@
 import { GraphQLError } from 'graphql';
 
 import type { Contexto } from './contexto';
-import type { UsuarioSesion } from '../tipos';
+import type { Rol, UsuarioSesion } from '../tipos';
 
 /**
  * Autorización de la API GraphQL (design.md, decisiones 2 y 4).
@@ -13,7 +13,30 @@ import type { UsuarioSesion } from '../tipos';
 /** Mensajes fijos por código (decisión 30). No incluyen datos de la entrada. */
 const MENSAJES = {
   UNAUTHENTICATED: 'Necesitás iniciar sesión.',
+  FORBIDDEN: 'No tenés permisos para esta operación.',
 } as const;
+
+/** Valores del enum `Rol` del esquema GraphQL (mayúsculas). */
+export type RolGraphQL = 'ADMIN' | 'BARISTA' | 'MOZO' | 'CLIENTE';
+
+/**
+ * Traduce un rol del enum GraphQL al rol guardado en la sesión (minúsculas).
+ * Es el único lugar donde se hace esa traducción (design.md, decisión 2).
+ */
+function normalizarRol(rol: Rol | RolGraphQL): Rol {
+  switch (rol) {
+    case 'ADMIN':
+      return 'admin';
+    case 'BARISTA':
+      return 'barista';
+    case 'MOZO':
+      return 'mozo';
+    case 'CLIENTE':
+      return 'cliente';
+    default:
+      return rol;
+  }
+}
 
 /**
  * Devuelve el usuario de la sesión. Si no hay sesión, lanza un GraphQLError
@@ -26,4 +49,20 @@ export function requerirSesion(ctx: Contexto): UsuarioSesion {
     });
   }
   return ctx.usuario;
+}
+
+/**
+ * Devuelve el usuario de la sesión si su rol está entre `roles`. Sin sesión,
+ * lanza UNAUTHENTICATED; con un rol no permitido, lanza FORBIDDEN. Acepta los
+ * roles en minúsculas (`Rol`) o en mayúsculas del enum GraphQL.
+ */
+export function requerirRol(ctx: Contexto, ...roles: Array<Rol | RolGraphQL>): UsuarioSesion {
+  const usuario = requerirSesion(ctx);
+  const permitidos = roles.map(normalizarRol);
+  if (!permitidos.includes(usuario.rol)) {
+    throw new GraphQLError(MENSAJES.FORBIDDEN, {
+      extensions: { code: 'FORBIDDEN' },
+    });
+  }
+  return usuario;
 }
