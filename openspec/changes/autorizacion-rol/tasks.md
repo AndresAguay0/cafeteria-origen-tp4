@@ -15,7 +15,7 @@
 
 - [x] 3.1 Test (rojo): `Requisito Operaciones con sesión y cualquier rol: requerirSesion lanza UNAUTHENTICATED sin sesión` (mensaje "Necesitás iniciar sesión.") y `Requisito Operaciones con sesión y cualquier rol: requerirSesion devuelve el usuario con sesión`. Verificar que fallen.
 - [x] 3.2 Implementar `requerirSesion` en `src/graphql/seguridad.ts` (design, decisiones 2 y 4). Verificar que los tests de 3.1 pasen.
-- [ ] 3.3 Test (rojo), con mensaje "No tenés permisos para esta operación." en los casos `FORBIDDEN`:
+- [x] 3.3 Test (rojo), con mensaje "No tenés permisos para esta operación." en los casos `FORBIDDEN`:
   - `Requisito Listado de pedidos restringido a BARISTA, MOZO y ADMIN: requerirRol lanza UNAUTHENTICATED sin sesión`
   - `Requisito Listado de pedidos restringido a BARISTA, MOZO y ADMIN: requerirRol lanza FORBIDDEN con CLIENTE`
   - `Requisito Listado de pedidos restringido a BARISTA, MOZO y ADMIN: requerirRol devuelve el usuario con MOZO`
@@ -26,7 +26,7 @@
   - `Requisito Operaciones exclusivas de ADMIN: requerirRol acepta el rol en mayúsculas del enum GraphQL`
 
   Verificar que fallen.
-- [ ] 3.4 Implementar `requerirRol` en `src/graphql/seguridad.ts` (design, decisiones 2 y 4). Verificar que los tests de 3.3 pasen.
+- [x] 3.4 Implementar `requerirRol` en `src/graphql/seguridad.ts` (design, decisiones 2 y 4). Verificar que los tests de 3.3 pasen.
 - [ ] 3.5 Test (rojo):
   - `Requisito Campo Pedido.cliente visible solo para BARISTA, MOZO y ADMIN: tieneRol devuelve false sin sesión`
   - `Requisito Campo Pedido.cliente visible solo para BARISTA, MOZO y ADMIN: tieneRol devuelve false con CLIENTE`
