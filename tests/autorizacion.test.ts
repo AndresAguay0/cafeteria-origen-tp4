@@ -1,9 +1,12 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Request, Response } from 'express';
+import { GraphQLError } from 'graphql';
 
 import { sesiones } from '../src/middleware/sesion';
 import { crearContexto } from '../src/graphql/contexto';
+import type { Contexto } from '../src/graphql/contexto';
+import { requerirSesion } from '../src/graphql/seguridad';
 import type { UsuarioSesion } from '../src/tipos';
 
 /**
@@ -52,4 +55,36 @@ test('Requisito Operaciones con sesión y cualquier rol: el contexto tiene el us
   const ctx = await crearContexto({ req: peticion(`sid=${SID_PRUEBA}`), res: respuesta });
 
   assert.deepEqual(ctx.usuario, usuario);
+});
+
+// ---------- requerirSesion (tarea 3.1) ----------
+
+/** Contexto armado a mano, sin pasar por crearContexto. */
+function contexto(usuario: UsuarioSesion | null): Contexto {
+  return { usuario, req: peticion(), res: respuesta };
+}
+
+test('Requisito Operaciones con sesión y cualquier rol: requerirSesion lanza UNAUTHENTICATED sin sesión', () => {
+  assert.throws(
+    () => requerirSesion(contexto(null)),
+    (err: unknown) => {
+      assert.ok(err instanceof GraphQLError, 'el error tiene que ser un GraphQLError');
+      assert.equal(err.extensions.code, 'UNAUTHENTICATED');
+      assert.equal(err.message, 'Necesitás iniciar sesión.');
+      return true;
+    }
+  );
+});
+
+test('Requisito Operaciones con sesión y cualquier rol: requerirSesion devuelve el usuario con sesión', () => {
+  const usuario: UsuarioSesion = {
+    id: 9002,
+    username: 'cliente_prueba_2',
+    rol: 'cliente',
+    nombre: 'Cliente de prueba 2',
+  };
+
+  const resultado = requerirSesion(contexto(usuario));
+
+  assert.deepEqual(resultado, usuario);
 });
