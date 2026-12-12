@@ -8,8 +8,8 @@
 
 ## 2. Contexto de la sesión
 
-- [ ] 2.1 Test (rojo): `Requisito Operaciones públicas: el contexto tiene usuario null sin sesión` y `Requisito Operaciones con sesión y cualquier rol: el contexto tiene el usuario de la sesión`. La sesión se arma en el `Map` `sesiones` de `src/middleware/sesion.ts`, sin base de datos. Verificar que fallen con `npm test`.
-- [ ] 2.2 Implementar `src/graphql/contexto.ts` con `obtenerSesion(req)` (design, decisión 1). Verificar que los tests de 2.1 pasen.
+- [x] 2.1 Test (rojo): `Requisito Operaciones públicas: el contexto tiene usuario null sin sesión` y `Requisito Operaciones con sesión y cualquier rol: el contexto tiene el usuario de la sesión`. La sesión se arma en el `Map` `sesiones` de `src/middleware/sesion.ts`, sin base de datos. Verificar que fallen con `npm test`.
+- [x] 2.2 Implementar `src/graphql/contexto.ts` con `obtenerSesion(req)` (design, decisión 1). Verificar que los tests de 2.1 pasen.
 
 ## 3. Funciones de autorización
 
