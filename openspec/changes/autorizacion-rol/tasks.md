@@ -27,14 +27,14 @@
 
   Verificar que fallen.
 - [x] 3.4 Implementar `requerirRol` en `src/graphql/seguridad.ts` (design, decisiones 2 y 4). Verificar que los tests de 3.3 pasen.
-- [ ] 3.5 Test (rojo):
+- [x] 3.5 Test (rojo):
   - `Requisito Campo Pedido.cliente visible solo para BARISTA, MOZO y ADMIN: tieneRol devuelve false sin sesión`
   - `Requisito Campo Pedido.cliente visible solo para BARISTA, MOZO y ADMIN: tieneRol devuelve false con CLIENTE`
   - `Requisito Campo Pedido.cliente visible solo para BARISTA, MOZO y ADMIN: tieneRol devuelve true con BARISTA, MOZO y ADMIN`
   - `Requisito Campo Pedido.cliente visible solo para BARISTA, MOZO y ADMIN: tieneRol no lanza errores`
 
   Verificar que fallen.
-- [ ] 3.6 Implementar `tieneRol` en `src/graphql/seguridad.ts` (design, decisión 2). Verificar que los tests de 3.5 pasen.
+- [x] 3.6 Implementar `tieneRol` en `src/graphql/seguridad.ts` (design, decisión 2). Verificar que los tests de 3.5 pasen.
 
 ## 4. formatError
 
