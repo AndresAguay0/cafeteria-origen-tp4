@@ -38,14 +38,14 @@
 
 ## 4. formatError
 
-- [ ] 4.1 Test (rojo), según las decisiones 30 y 31 (design, secciones 4 y 5):
+- [x] 4.1 Test (rojo), según las decisiones 30 y 31 (design, secciones 4 y 5):
   - `Decisión 31: formatError convierte GRAPHQL_VALIDATION_FAILED en BAD_USER_INPUT` (mensaje "Los datos enviados no son válidos.")
   - `Decisión 30: formatError usa el mensaje fijo de cada código esperado` (`UNAUTHENTICATED`, `FORBIDDEN`, `BAD_USER_INPUT`, `NOT_FOUND`, `TOO_MANY_REQUESTS`, con los textos de la sección 4)
   - `Decisión 31: formatError convierte un error sin código esperado en INTERNAL_SERVER_ERROR` (mensaje "Error interno.")
   - `Decisión 31: formatError no incluye stacktrace, texto de SQL ni el valor de la entrada`
 
   Verificar que fallen.
-- [ ] 4.2 Implementar `formatError` en `src/graphql/seguridad.ts` (design, sección 5), registrando el detalle de los errores internos solo en el log del servidor. Verificar que los tests de 4.1 pasen.
+- [x] 4.2 Implementar `formatError` en `src/graphql/seguridad.ts` (design, sección 5), registrando el detalle de los errores internos solo en el log del servidor. Verificar que los tests de 4.1 pasen.
 
 ## 5. Verificación final
 
