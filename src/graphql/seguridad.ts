@@ -66,3 +66,15 @@ export function requerirRol(ctx: Contexto, ...roles: Array<Rol | RolGraphQL>): U
   }
   return usuario;
 }
+
+/**
+ * Indica si hay sesión y su rol está entre `roles`, sin lanzar errores. Sirve
+ * para campos que se ocultan sin error, como `Pedido.cliente` (decisión 2).
+ * Acepta los roles en minúsculas (`Rol`) o en mayúsculas del enum GraphQL.
+ */
+export function tieneRol(ctx: Contexto, ...roles: Array<Rol | RolGraphQL>): boolean {
+  if (ctx.usuario === null) {
+    return false;
+  }
+  return roles.map(normalizarRol).includes(ctx.usuario.rol);
+}
