@@ -6,7 +6,7 @@ import { GraphQLError } from 'graphql';
 import { sesiones } from '../src/middleware/sesion';
 import { crearContexto } from '../src/graphql/contexto';
 import type { Contexto } from '../src/graphql/contexto';
-import { requerirSesion, requerirRol, tieneRol } from '../src/graphql/seguridad';
+import { requerirSesion, requerirRol, tieneRol, formatError } from '../src/graphql/seguridad';
 import type { Rol, UsuarioSesion } from '../src/tipos';
 
 /**
@@ -205,4 +205,93 @@ test('Requisito Campo Pedido.cliente visible solo para BARISTA, MOZO y ADMIN: ti
   // Los casos sin permiso son los que con requerirRol lanzarían un error.
   assert.doesNotThrow(() => tieneRol(contexto(null), ...ROLES_PEDIDO_CLIENTE));
   assert.doesNotThrow(() => tieneRol(contexto(usuarioCon('cliente')), ...ROLES_PEDIDO_CLIENTE));
+});
+
+// ---------- formatError (tarea 4.1) ----------
+
+/**
+ * formatError tiene la firma de Apollo Server 4:
+ * (formattedError: GraphQLFormattedError, error: unknown) => GraphQLFormattedError.
+ * El primer argumento se arma con GraphQLError#toJSON(), que devuelve un
+ * GraphQLFormattedError igual al que Apollo le pasa a formatError.
+ */
+function errorFormateado(mensaje: string, extensions: Record<string, unknown>) {
+  const original = new GraphQLError(mensaje, { extensions });
+  return { formateado: original.toJSON(), original };
+}
+
+/** Mensajes fijos por código (design.md, sección 4). */
+const MENSAJES_ESPERADOS = {
+  UNAUTHENTICATED: 'Necesitás iniciar sesión.',
+  FORBIDDEN: 'No tenés permisos para esta operación.',
+  BAD_USER_INPUT: 'Los datos enviados no son válidos.',
+  NOT_FOUND: 'El recurso no existe.',
+  TOO_MANY_REQUESTS: 'Demasiados intentos. Probá más tarde.',
+} as const;
+
+test('Decisión 31: formatError convierte GRAPHQL_VALIDATION_FAILED en BAD_USER_INPUT', () => {
+  const { formateado, original } = errorFormateado(
+    'Field "rol" is not defined by type "ActualizarUsuarioInput".',
+    { code: 'GRAPHQL_VALIDATION_FAILED' }
+  );
+
+  const resultado = formatError(formateado, original);
+
+  assert.equal(resultado.extensions?.code, 'BAD_USER_INPUT');
+  assert.equal(resultado.message, 'Los datos enviados no son válidos.');
+});
+
+test('Decisión 30: formatError usa el mensaje fijo de cada código esperado', () => {
+  for (const [codigo, mensaje] of Object.entries(MENSAJES_ESPERADOS)) {
+    const { formateado, original } = errorFormateado(`Detalle propio del error ${codigo}`, {
+      code: codigo,
+    });
+
+    const resultado = formatError(formateado, original);
+
+    assert.equal(resultado.extensions?.code, codigo, `el código ${codigo} se mantiene`);
+    assert.equal(resultado.message, mensaje, `el mensaje de ${codigo} es el fijo`);
+  }
+});
+
+test('Decisión 31: formatError convierte un error sin código esperado en INTERNAL_SERVER_ERROR', () => {
+  const casos: Array<Record<string, unknown>> = [
+    {}, // sin código
+    { code: 'ECONNREFUSED' }, // código que no está en la lista de AGENTS.md
+  ];
+
+  for (const extensions of casos) {
+    const { formateado, original } = errorFormateado('connect ECONNREFUSED 127.0.0.1:5432', extensions);
+
+    const resultado = formatError(formateado, original);
+
+    assert.equal(resultado.extensions?.code, 'INTERNAL_SERVER_ERROR');
+    assert.equal(resultado.message, 'Error interno.');
+  }
+});
+
+test('Decisión 31: formatError no incluye stacktrace, texto de SQL ni el valor de la entrada', () => {
+  const valorEntrada = "x' OR 1=1 --<script>alert(1)</script>";
+  const casos = [
+    // Error interno con SQL, el valor de la entrada y stacktrace.
+    errorFormateado(`syntax error at or near "OR" in SELECT * FROM usuarios WHERE username = '${valorEntrada}'`, {
+      stacktrace: ['Error: syntax error', '    at Query.run (src/db.ts:10:5)'],
+    }),
+    // Error esperado cuyo mensaje original refleja el valor de la entrada.
+    errorFormateado(`Valor inválido: ${valorEntrada}`, {
+      code: 'BAD_USER_INPUT',
+      stacktrace: ['GraphQLError: Valor inválido', '    at validar (src/graphql/resolvers.ts:20:3)'],
+    }),
+  ];
+
+  for (const { formateado, original } of casos) {
+    const resultado = formatError(formateado, original);
+    const json = JSON.stringify(resultado);
+
+    assert.equal(resultado.extensions?.stacktrace, undefined, 'no incluye stacktrace');
+    assert.ok(!json.includes('SELECT'), 'no incluye texto de SQL');
+    assert.ok(!json.includes('usuarios'), 'no incluye nombres de tablas');
+    assert.ok(!json.includes(valorEntrada), 'no incluye el valor de la entrada');
+    assert.ok(!json.includes('<script>'), 'no incluye partes del valor de la entrada');
+  }
 });
