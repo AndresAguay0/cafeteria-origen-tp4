@@ -1,0 +1,28 @@
+schema: spec-driven
+
+context: |
+  API GraphQL de Cafetería Origen (TP final, Programación IV).
+  Node 22, TypeScript estricto sin any.
+  Apollo Server 4 sobre Express con expressMiddleware; graphql 16.
+  Zod para validar la entrada en las mutaciones.
+  Resolvers delgados: validan, controlan el rol y llaman a services/ existentes.
+  Errores con extensions.code: BAD_USER_INPUT, NOT_FOUND, UNAUTHENTICATED,
+  FORBIDDEN, TOO_MANY_REQUESTS, INTERNAL_SERVER_ERROR.
+  SQL siempre parametrizado.
+  Las decisiones de diseño están en decisiones.md y son obligatorias.
+  Criterios en GIVEN / WHEN / THEN, numerados CA-1, CA-2...
+  Escribir todos los artefactos en castellano, salvo SHALL, MUST, GIVEN, WHEN y THEN.
+
+rules:
+  specs:
+    - Cada requisito tiene al menos un escenario con el encabezado "#### Scenario: CA-N ...".
+    - Los escenarios usan GIVEN, WHEN y THEN.
+    - Los errores esperados indican su extensions.code.
+  tasks:
+    - Cada tarea de implementación va precedida por una tarea de test que cita sus criterios CA-N.
+
+operations:
+  apply:
+    guidance:
+      - Correr npm test antes de tildar una tarea.
+      - No modificar tests para que pasen. Si un test está mal, corregir primero la spec.
