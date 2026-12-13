@@ -14,8 +14,10 @@
   - `docker compose exec app npm ls @apollo/server --depth=0` muestra `@apollo/server@4.13.0`.
   - En `package.json` la versión figura como `"4.13.0"`, sin `^`.
   - `docker compose exec app node -v` muestra `v22.x`.
-- [ ] 1.4 Verificar la resolución de tipos de los subpaths (design, Risks: `moduleResolution`). Crear un archivo temporal `tests/tipos-apollo.tmp.ts` que importe `expressMiddleware` de `@apollo/server/express4` y `ApolloServerPluginLandingPageDisabled` de `@apollo/server/plugin/disabled`, y correr `docker compose exec app npm run typecheck`.
-  - Tiene que terminar sin errores. Después se borra el archivo, que no se commitea.
+- [ ] 1.4 Verificar la resolución de tipos de los subpaths (design, Risks: `moduleResolution`), sin crear archivos:
+  - Correr `docker compose exec app npm run typecheck`. Tiene que terminar sin errores. Todavía ningún archivo importa `@apollo/server`, así que este paso no cubre los subpaths.
+  - Con el compilador de TypeScript del contenedor (`ts.resolveModuleName`) y las opciones que lee de `tsconfig.json` (`moduleResolution` `Node10`, `module` `CommonJS`), resolver `@apollo/server/express4` y `@apollo/server/plugin/disabled` como imports de `src/app.ts`. Los dos tienen que resolver a un `.d.ts` que exporte `expressMiddleware` y `ApolloServerPluginLandingPageDisabled`, respectivamente, sin diagnósticos en esos `.d.ts`.
+  - El typecheck completo se vuelve a correr en la tarea 3.2, cuando `src/app.ts` importe Apollo.
   - Si falla, no se sigue: se discute el cambio de `moduleResolution` con el grupo.
 - [ ] 1.5 Crear `tests/servidor-graphql.test.ts` y `tests/seguridad-graphql.test.ts` vacíos. Agregar el primero al script `test` y el segundo a `test:seguridad` en `package.json`, y reconstruir la imagen con `docker compose up -d --build`.
   - Los tests se nombran `CA-N: <comportamiento>`, o `Decisión N: <comportamiento>` si no hay CA.
@@ -85,6 +87,7 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
   - `/graphql` con `express.json({ limit: '100kb' })` y `expressMiddleware(servidor, { context: crearContexto })`, montado después de `helmet` y **antes** del `express.json({ limit: '1mb' })` global.
   - Por defecto, el esquema se lee de `src/graphql/schema.graphql`.
   - `src/server.ts`, `tests/helpers.ts` y `tests/sesion-expiracion.test.ts` no cambian.
+  - Verificar con `docker compose exec app npm run typecheck`, con `src/app.ts` importando `@apollo/server`.
 - [ ] 3.3 Verificar en verde con `docker compose exec app npm test`: 2.1 a 2.5 pasan, CA-2 sigue pasando y los tests existentes (incluido `tests/autorizacion.test.ts`) siguen en verde.
   - Si 2.1 (primera petición) falla, se para y se revisa el design (sección 1) antes de seguir.
 
