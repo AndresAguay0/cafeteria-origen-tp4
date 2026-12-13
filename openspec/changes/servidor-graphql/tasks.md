@@ -101,7 +101,7 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
   - `docker compose exec app npm run test:seguridad`: pasan 2.6, CA-5, CA-6, CA-7 y CA-16.
   - `docker compose exec app npm test`: los tests de `formatError` de `tests/autorizacion.test.ts` siguen en verde.
   - Justo después, `docker compose up -d --build && bash scripts/verificar-csrf.sh` (design, sección 7). Tiene que terminar con "✔ dec. 34 verificada en el contenedor", con Node `v22.x` y `@apollo/server@4.13.0`. Anotar la salida en el PR. Si algún caso da `✘`, no se sigue con 4.3: se revisa la dec. 34 con el grupo.
-- [ ] 4.3 Confirmar en rojo CA-14, CA-15 y 2.10 y luego crear `src/graphql/maximoAlias.ts` (dec. 36, design, sección 5):
+- [x] 4.3 Confirmar en rojo CA-14, CA-15 y 2.10 y luego crear `src/graphql/maximoAlias.ts` (dec. 36, design, sección 5):
   - Exporta `MAXIMO_ALIAS = 5` y `maximoAlias(maximo): ValidationRule`.
   - Cuenta los alias por spread, con el conjunto de fragmentos en recorrido para evitar ciclos.
   - Corta el recorrido y reporta un solo error al superar el máximo.
