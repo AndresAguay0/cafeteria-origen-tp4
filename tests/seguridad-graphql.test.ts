@@ -1,0 +1,274 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import { GraphQLError, buildSchema, parse, validate } from 'graphql';
+
+import app, { crearApp } from '../src/app';
+import { formatError } from '../src/graphql/seguridad';
+
+/**
+ * Batería de seguridad del endpoint /graphql (change servidor-graphql).
+ *
+ * "La app real" es el `export default` de src/app.ts. "La app de prueba" es
+ * `crearApp({ typeDefs, resolvers })` con el esquema chico de la sección 2 del
+ * design. `crearApp` se llama dentro de cada test, nunca en el nivel superior.
+ *
+ * No importa tests/helpers.ts: ningún test usa la base de datos.
+ */
+
+/** Esquema de prueba (design, sección 2). Es el mismo en tests/servidor-graphql.test.ts. */
+const TYPE_DEFS_PRUEBA = `
+  type Query { usuarioDelContexto: String, falla: String, prohibido: String }
+  type Mutation { marcar: Boolean }
+`;
+
+/** Veces que se ejecutó la mutación `marcar`. */
+let contadorMarcar = 0;
+
+const resolversPrueba = {
+  Query: {
+    falla: (): string => {
+      throw new Error('detalle interno: tabla usuarios');
+    },
+    prohibido: (): string => {
+      throw new GraphQLError('mensaje propio', { extensions: { code: 'FORBIDDEN' } });
+    },
+  },
+  Mutation: {
+    marcar: (): boolean => {
+      contadorMarcar += 1;
+      return true;
+    },
+  },
+};
+
+function appDePrueba() {
+  return crearApp({ typeDefs: TYPE_DEFS_PRUEBA, resolvers: resolversPrueba });
+}
+
+const MUTACION = 'mutation { marcar }';
+const MENSAJE_BAD_USER_INPUT = 'Los datos enviados no son válidos.';
+
+/** Mensajes fijos por código (dec. 30). */
+const MENSAJES_FIJOS: readonly string[] = [
+  'Necesitás iniciar sesión.',
+  'No tenés permisos para esta operación.',
+  'Los datos enviados no son válidos.',
+  'El recurso no existe.',
+  'Demasiados intentos. Probá más tarde.',
+  'Error interno.',
+];
+
+/** Error de GraphQL tal como llega en el cuerpo de la respuesta. */
+interface ErrorRespuesta {
+  message: string;
+  extensions?: { code?: string; stacktrace?: unknown };
+}
+
+/** Errores del cuerpo de una respuesta (vacío si no los hay). */
+function errores(cuerpo: unknown): ErrorRespuesta[] {
+  if (typeof cuerpo === 'object' && cuerpo !== null && 'errors' in cuerpo && Array.isArray(cuerpo.errors)) {
+    return cuerpo.errors;
+  }
+  return [];
+}
+
+/** Código del primer error de la respuesta. */
+function codigoDelPrimerError(cuerpo: unknown): string | undefined {
+  return errores(cuerpo)[0]?.extensions?.code;
+}
+
+/** Operación con `cantidad` alias de `__typename`. */
+function consultaConAlias(cantidad: number): string {
+  const campos = Array.from({ length: cantidad }, (_, i) => `a${i + 1}: __typename`);
+  return `{ ${campos.join(' ')} }`;
+}
+
+describe('Seguridad · GraphQL', () => {
+  // ---------- formatError (2.6) ----------
+
+  test('Decisión 34: formatError convierte BAD_REQUEST en BAD_USER_INPUT', () => {
+    const original = new GraphQLError('This operation has been blocked as a potential Cross-Site Request Forgery (CSRF).', {
+      extensions: { code: 'BAD_REQUEST' },
+    });
+
+    const resultado = formatError(original.toJSON(), original);
+
+    assert.equal(resultado.extensions?.code, 'BAD_USER_INPUT');
+    assert.equal(resultado.message, MENSAJE_BAD_USER_INPUT);
+  });
+
+  // ---------- CSRF (2.7) ----------
+
+  test('CA-5: rechaza una mutación por POST text/plain con BAD_USER_INPUT y HTTP 400', async () => {
+    const antes = contadorMarcar;
+
+    const res = await request(appDePrueba())
+      .post('/graphql')
+      .set('Content-Type', 'text/plain')
+      .send(JSON.stringify({ query: MUTACION }));
+
+    assert.equal(res.status, 400);
+    assert.equal(codigoDelPrimerError(res.body), 'BAD_USER_INPUT');
+    assert.equal(contadorMarcar, antes, 'la mutación no se ejecuta');
+  });
+
+  test('CA-6: rechaza una mutación por POST form-urlencoded o multipart con BAD_USER_INPUT y HTTP 400', async () => {
+    const antes = contadorMarcar;
+
+    const formulario = await request(appDePrueba())
+      .post('/graphql')
+      .type('form')
+      .send({ query: MUTACION });
+    assert.equal(formulario.status, 400, 'form-urlencoded');
+    assert.equal(codigoDelPrimerError(formulario.body), 'BAD_USER_INPUT', 'form-urlencoded');
+
+    const multipart = await request(appDePrueba()).post('/graphql').field('query', MUTACION);
+    assert.equal(multipart.status, 400, 'multipart');
+    assert.equal(codigoDelPrimerError(multipart.body), 'BAD_USER_INPUT', 'multipart');
+
+    assert.equal(contadorMarcar, antes, 'la mutación no se ejecuta');
+  });
+
+  test('CA-7: rechaza una mutación por GET con BAD_USER_INPUT', async () => {
+    const antes = contadorMarcar;
+
+    const res = await request(appDePrueba()).get('/graphql').query({ query: MUTACION });
+
+    assert.equal(codigoDelPrimerError(res.body), 'BAD_USER_INPUT');
+    assert.equal(contadorMarcar, antes, 'la mutación no se ejecuta');
+  });
+
+  // ---------- Errores (2.8) ----------
+
+  test('CA-9: una consulta a un campo inexistente responde BAD_USER_INPUT sin nombrar el campo', async () => {
+    const res = await request(app).post('/graphql').send({ query: '{ campoQueNoExiste }' });
+
+    const [error] = errores(res.body);
+    assert.equal(error?.extensions?.code, 'BAD_USER_INPUT');
+    assert.equal(error?.message, MENSAJE_BAD_USER_INPUT);
+    assert.ok(!JSON.stringify(res.body).includes('campoQueNoExiste'), 'no nombra el campo');
+  });
+
+  test('CA-10: un error sin código responde INTERNAL_SERVER_ERROR sin el mensaje original', async () => {
+    const res = await request(appDePrueba()).post('/graphql').send({ query: '{ falla }' });
+
+    const [error] = errores(res.body);
+    assert.equal(error?.extensions?.code, 'INTERNAL_SERVER_ERROR');
+    assert.equal(error?.message, 'Error interno.');
+    assert.ok(!JSON.stringify(res.body).includes('detalle interno'), 'no incluye el mensaje original');
+  });
+
+  test('CA-11: un error FORBIDDEN mantiene el código con el mensaje fijo', async () => {
+    const res = await request(appDePrueba()).post('/graphql').send({ query: '{ prohibido }' });
+
+    const [error] = errores(res.body);
+    assert.equal(error?.extensions?.code, 'FORBIDDEN');
+    assert.equal(error?.message, 'No tenés permisos para esta operación.');
+    assert.ok(!JSON.stringify(res.body).includes('mensaje propio'), 'no incluye el mensaje propio');
+  });
+
+  test('CA-12: ninguna respuesta de error incluye stacktrace y todas usan los mensajes fijos', async () => {
+    // En development Apollo incluiría el stacktrace si no se desactivara.
+    assert.equal(process.env.NODE_ENV, 'development', 'el test tiene que correr con NODE_ENV development');
+
+    const casos = [
+      {
+        nombre: 'rechazo por CSRF',
+        res: await request(appDePrueba())
+          .post('/graphql')
+          .set('Content-Type', 'text/plain')
+          .send(JSON.stringify({ query: MUTACION })),
+      },
+      {
+        nombre: 'error de validación',
+        res: await request(appDePrueba()).post('/graphql').send({ query: '{ campoQueNoExiste }' }),
+      },
+      {
+        nombre: 'error interno',
+        res: await request(appDePrueba()).post('/graphql').send({ query: '{ falla }' }),
+      },
+    ];
+
+    for (const { nombre, res } of casos) {
+      const lista = errores(res.body);
+      assert.ok(lista.length > 0, `${nombre}: la respuesta tiene errores`);
+      for (const error of lista) {
+        assert.equal(error.extensions?.stacktrace, undefined, `${nombre}: sin stacktrace`);
+        assert.ok(MENSAJES_FIJOS.includes(error.message), `${nombre}: mensaje fijo`);
+      }
+    }
+  });
+
+  // ---------- Máximo de alias (2.9) ----------
+
+  test('CA-13: una operación con 5 alias se ejecuta', async () => {
+    const res = await request(appDePrueba()).post('/graphql').send({ query: consultaConAlias(5) });
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(errores(res.body), []);
+    assert.equal(res.body.data?.a5, 'Query');
+  });
+
+  test('CA-14: rechaza una operación con 6 alias con BAD_USER_INPUT', async () => {
+    const consulta = await request(appDePrueba()).post('/graphql').send({ query: consultaConAlias(6) });
+    assert.equal(codigoDelPrimerError(consulta.body), 'BAD_USER_INPUT', 'consulta');
+    assert.equal(consulta.body.data, undefined, 'consulta: no se ejecuta ningún campo');
+
+    const antes = contadorMarcar;
+    const campos = Array.from({ length: 6 }, (_, i) => `m${i + 1}: marcar`).join(' ');
+    const mutacion = await request(appDePrueba()).post('/graphql').send({ query: `mutation { ${campos} }` });
+    assert.equal(codigoDelPrimerError(mutacion.body), 'BAD_USER_INPUT', 'mutación');
+    assert.equal(mutacion.body.data, undefined, 'mutación: no se ejecuta ningún campo');
+    assert.equal(contadorMarcar, antes, 'mutación: marcar no se ejecuta');
+  });
+
+  test('CA-15: los alias dentro de fragmentos cuentan', async () => {
+    const documento = `
+      query { a1: __typename a2: __typename a3: __typename ...TresAlias }
+      fragment TresAlias on Query { b1: __typename b2: __typename b3: __typename }
+    `;
+
+    const res = await request(appDePrueba()).post('/graphql').send({ query: documento });
+
+    assert.equal(codigoDelPrimerError(res.body), 'BAD_USER_INPUT');
+    assert.equal(res.body.data, undefined, 'no se ejecuta ningún campo');
+  });
+
+  test('Decisión 36: la regla de alias corta el recorrido al superar el máximo', async () => {
+    // Import dinámico: si el módulo no existe, falla solo este test y no el archivo entero.
+    const { maximoAlias } = await import('../src/graphql/maximoAlias');
+
+    // La operación y los niveles 1 a 24 usan dos veces el nivel siguiente; el
+    // nivel 25 tiene un alias. Sin el corte, la regla contaría 2^25 alias
+    // (unos 33 millones).
+    const NIVELES = 25;
+    const fragmentos: string[] = [];
+    for (let nivel = 1; nivel < NIVELES; nivel++) {
+      fragmentos.push(`fragment N${nivel} on Query { ...N${nivel + 1} ...N${nivel + 1} }`);
+    }
+    fragmentos.push(`fragment N${NIVELES} on Query { a: __typename }`);
+    const documento = `query { ...N1 ...N1 }\n${fragmentos.join('\n')}`;
+
+    const esquema = buildSchema(TYPE_DEFS_PRUEBA);
+    const inicio = performance.now();
+    const resultado = validate(esquema, parse(documento), [maximoAlias(5)]);
+    const duracion = performance.now() - inicio;
+
+    assert.ok(duracion < 1000, `tardó ${Math.round(duracion)} ms`);
+    assert.equal(resultado.length, 1, 'un único error');
+  });
+
+  // ---------- Batching (2.11) ----------
+
+  test('CA-16: rechaza un POST con un array de operaciones con BAD_USER_INPUT', async () => {
+    const antes = contadorMarcar;
+
+    const res = await request(appDePrueba())
+      .post('/graphql')
+      .send([{ query: MUTACION }, { query: MUTACION }]);
+
+    assert.equal(codigoDelPrimerError(res.body), 'BAD_USER_INPUT');
+    assert.equal(contadorMarcar, antes, 'no se ejecuta ninguna operación');
+  });
+});
