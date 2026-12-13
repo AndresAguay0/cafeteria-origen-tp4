@@ -95,7 +95,7 @@ type Mutation { marcar: Boolean }
 ```
 
 Qué prueba cada CA:
-- **CA-3:** se inicia sesión por `POST /api/auth/login` sobre la app de prueba, con la cookie `sid` se consulta `usuarioDelContexto` y el resolver devuelve `ctx.usuario?.usuario`. Comprueba que `crearContexto` está conectado al middleware y lee la cookie de la petición.
+- **CA-3:** se inicia sesión por `POST /api/auth/login` sobre la app de prueba, con la cookie `sid` se consulta `usuarioDelContexto` y el resolver devuelve `ctx.usuario?.username`. Comprueba que `crearContexto` está conectado al middleware y lee la cookie de la petición.
 - **CA-4:** la misma consulta sin cookie, con una cookie de una sesión vencida y con una cookie inventada. La sesión vencida se arma como en `tests/sesion-expiracion.test.ts`, con `sesiones.set(..., { expiraEn: Date.now() - 1000 })`. En los tres casos el resolver devuelve `null`, porque `ctx.usuario` es `null`.
 - **CA-10:** `falla` lanza `new Error('detalle interno: tabla usuarios')`. La respuesta tiene `INTERNAL_SERVER_ERROR` con "Error interno.", y el texto "detalle interno" no aparece en ninguna parte del cuerpo.
 - **CA-11:** `prohibido` lanza `GraphQLError('mensaje propio', { extensions: { code: 'FORBIDDEN' } })`. La respuesta tiene `FORBIDDEN` con "No tenés permisos para esta operación.", y "mensaje propio" no aparece en el cuerpo.

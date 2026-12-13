@@ -37,7 +37,7 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
 - [ ] 2.2 Test (rojo): `CA-1: responde { __typename } por POST application/json`, con la app real (`export default`). Verificar que falle.
 - [ ] 2.3 Test: `CA-2: /api/salud responde 200 y una ruta inexistente bajo /api responde 404`, con la app real. Es un test de no regresión: **pasa desde el principio**, y lo que importa es que siga pasando después del montaje (3.3). Anotarlo así en el PR.
 - [ ] 2.4 Test (rojo), con la app de prueba (design, sección 2):
-  - `CA-3: con cookie sid válida el resolver recibe el usuario de la sesión`. Se inicia sesión con `POST /api/auth/login` usando los helpers de `tests/helpers.ts`, y `usuarioDelContexto` devuelve `ctx.usuario?.usuario`.
+  - `CA-3: con cookie sid válida el resolver recibe el usuario de la sesión`. Se inicia sesión con `POST /api/auth/login` usando los helpers de `tests/helpers.ts`, y `usuarioDelContexto` devuelve `ctx.usuario?.username`.
   - `CA-4: sin cookie, con cookie vencida o desconocida el contexto tiene usuario null`, en tres casos. La sesión vencida se arma con `sesiones.set(..., { expiraEn: Date.now() - 1000 })`, como en `tests/sesion-expiracion.test.ts`.
 
   Verificar que fallen.
