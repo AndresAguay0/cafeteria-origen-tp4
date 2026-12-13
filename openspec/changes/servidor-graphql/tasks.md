@@ -14,7 +14,7 @@
   - `docker compose exec app npm ls @apollo/server --depth=0` muestra `@apollo/server@4.13.0`.
   - En `package.json` la versión figura como `"4.13.0"`, sin `^`.
   - `docker compose exec app node -v` muestra `v22.x`.
-- [ ] 1.4 Verificar la resolución de tipos de los subpaths (design, Risks: `moduleResolution`), sin crear archivos:
+- [x] 1.4 Verificar la resolución de tipos de los subpaths (design, Risks: `moduleResolution`), sin crear archivos:
   - Correr `docker compose exec app npm run typecheck`. Tiene que terminar sin errores. Todavía ningún archivo importa `@apollo/server`, así que este paso no cubre los subpaths.
   - Con el compilador de TypeScript del contenedor (`ts.resolveModuleName`) y las opciones que lee de `tsconfig.json` (`moduleResolution` `Node10`, `module` `CommonJS`), resolver `@apollo/server/express4` y `@apollo/server/plugin/disabled` como imports de `src/app.ts`. Los dos tienen que resolver a un `.d.ts` que exporte `expressMiddleware` y `ApolloServerPluginLandingPageDisabled`, respectivamente, sin diagnósticos en esos `.d.ts`.
   - El typecheck completo se vuelve a correr en la tarea 3.2, cuando `src/app.ts` importe Apollo.
