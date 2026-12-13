@@ -33,44 +33,44 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
 
 ### `tests/servidor-graphql.test.ts` (`npm test`)
 
-- [ ] 2.1 Test (rojo): `CA-1: responde la primera petición hecha justo después de crearApp` (design, sección 1: arranque en segundo plano). Llama a `crearApp` dentro del test y, sin esperar, envía `{ __typename }` por POST. Espera 200 y `data.__typename` `"Query"`. Va antes que cualquier test del montaje. Verificar que falle.
-- [ ] 2.2 Test (rojo): `CA-1: responde { __typename } por POST application/json`, con la app real (`export default`). Verificar que falle.
-- [ ] 2.3 Test: `CA-2: /api/salud responde 200 y una ruta inexistente bajo /api responde 404`, con la app real. Es un test de no regresión: **pasa desde el principio**, y lo que importa es que siga pasando después del montaje (3.3). Anotarlo así en el PR.
-- [ ] 2.4 Test (rojo), con la app de prueba (design, sección 2):
+- [x] 2.1 Test (rojo): `CA-1: responde la primera petición hecha justo después de crearApp` (design, sección 1: arranque en segundo plano). Llama a `crearApp` dentro del test y, sin esperar, envía `{ __typename }` por POST. Espera 200 y `data.__typename` `"Query"`. Va antes que cualquier test del montaje. Verificar que falle.
+- [x] 2.2 Test (rojo): `CA-1: responde { __typename } por POST application/json`, con la app real (`export default`). Verificar que falle.
+- [x] 2.3 Test: `CA-2: /api/salud responde 200 y una ruta inexistente bajo /api responde 404`, con la app real. Es un test de no regresión: **pasa desde el principio**, y lo que importa es que siga pasando después del montaje (3.3). Anotarlo así en el PR.
+- [x] 2.4 Test (rojo), con la app de prueba (design, sección 2):
   - `CA-3: con cookie sid válida el resolver recibe el usuario de la sesión`. Se inicia sesión con `POST /api/auth/login` usando los helpers de `tests/helpers.ts`, y `usuarioDelContexto` devuelve `ctx.usuario?.username`.
   - `CA-4: sin cookie, con cookie vencida o desconocida el contexto tiene usuario null`, en tres casos. La sesión vencida se arma con `sesiones.set(..., { expiraEn: Date.now() - 1000 })`, como en `tests/sesion-expiracion.test.ts`.
 
   Verificar que fallen.
-- [ ] 2.5 Test (rojo): `CA-8: ejecuta una mutación por POST application/json`, con la app de prueba. El contador de `marcar` sube en 1. Verificar que falle.
+- [x] 2.5 Test (rojo): `CA-8: ejecuta una mutación por POST application/json`, con la app de prueba. El contador de `marcar` sube en 1. Verificar que falle.
 
 ### `tests/seguridad-graphql.test.ts` (`test:seguridad`)
 
-- [ ] 2.6 Test (rojo), unitario: `Decisión 34: formatError convierte BAD_REQUEST en BAD_USER_INPUT`, con el mensaje "Los datos enviados no son válidos.". Llama a `formatError` directamente, sin app. Verificar que falle con el `formatError` actual, que hoy lo convierte en `INTERNAL_SERVER_ERROR`.
-- [ ] 2.7 Test (rojo), CSRF con la app de prueba y `marcar` (el contador no cambia):
+- [x] 2.6 Test (rojo), unitario: `Decisión 34: formatError convierte BAD_REQUEST en BAD_USER_INPUT`, con el mensaje "Los datos enviados no son válidos.". Llama a `formatError` directamente, sin app. Verificar que falle con el `formatError` actual, que hoy lo convierte en `INTERNAL_SERVER_ERROR`.
+- [x] 2.7 Test (rojo), CSRF con la app de prueba y `marcar` (el contador no cambia):
   - `CA-5: rechaza una mutación por POST text/plain con BAD_USER_INPUT y HTTP 400`
   - `CA-6: rechaza una mutación por POST form-urlencoded o multipart con BAD_USER_INPUT y HTTP 400`
   - `CA-7: rechaza una mutación por GET con BAD_USER_INPUT`
 
   Verificar que fallen.
-- [ ] 2.8 Test (rojo), errores:
+- [x] 2.8 Test (rojo), errores:
   - `CA-9: una consulta a un campo inexistente responde BAD_USER_INPUT sin nombrar el campo`, con la app real.
   - `CA-10: un error sin código responde INTERNAL_SERVER_ERROR sin el mensaje original`, con la app de prueba y `falla`.
   - `CA-11: un error FORBIDDEN mantiene el código con el mensaje fijo`, con la app de prueba y `prohibido`.
   - `CA-12: ninguna respuesta de error incluye stacktrace y todas usan los mensajes fijos`, con un rechazo por CSRF, un error de validación y uno interno. El contenedor ya corre con `NODE_ENV: development`, y el test lo comprueba antes de ejecutarse.
 
   Verificar que fallen.
-- [ ] 2.9 Test (rojo), máximo de alias (dec. 36), con `__typename` y alias en la app de prueba:
+- [x] 2.9 Test (rojo), máximo de alias (dec. 36), con `__typename` y alias en la app de prueba:
   - `CA-13: una operación con 5 alias se ejecuta`
   - `CA-14: rechaza una operación con 6 alias con BAD_USER_INPUT`. El contador de `marcar` no cambia si la operación es una mutación con 6 alias.
   - `CA-15: los alias dentro de fragmentos cuentan`, con 3 alias en la operación y 3 en un fragmento.
 
   Verificar que fallen.
-- [ ] 2.10 Test (rojo), unitario: `Decisión 36: la regla de alias corta el recorrido al superar el máximo` (design, sección 5).
+- [x] 2.10 Test (rojo), unitario: `Decisión 36: la regla de alias corta el recorrido al superar el máximo` (design, sección 5).
   - Documento de 25 niveles de fragmentos, con dos spreads del nivel siguiente en cada uno y un alias en el último. Sin el corte, la regla recorrería unos 33 millones de alias.
   - `validate(esquema, parse(documento), [maximoAlias(5)])` termina en menos de 1 segundo y devuelve **un único** error.
 
   Verificar que falle, porque `maximoAlias` todavía no existe.
-- [ ] 2.11 Test (rojo): `CA-16: rechaza un POST con un array de operaciones con BAD_USER_INPUT`, con la app de prueba. El contador de `marcar` no cambia. Verificar que falle.
+- [x] 2.11 Test (rojo): `CA-16: rechaza un POST con un array de operaciones con BAD_USER_INPUT`, con la app de prueba. El contador de `marcar` no cambia. Verificar que falle.
 
 ## 3. Implementación (verde)
 
@@ -81,13 +81,13 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
   - `ResolversGraphQL` derivado de las opciones de `ApolloServer<Contexto>`, sin `any`.
   - `hideSchemaDetailsFromClientErrors`, `introspection` y `validationRules` todavía no: se agregan en el grupo 4.
 
-  Verificar con `docker compose exec app npm run typecheck`.
+  Verificar con `docker compose exec app npm run typecheck`: sin errores fuera de los esperados. Hasta la 3.2 se esperan TS2614 (`crearApp`) en `tests/servidor-graphql.test.ts` y `tests/seguridad-graphql.test.ts`; el TS2307 de `maximoAlias` se espera hasta el grupo 4.
 - [ ] 3.2 Cambiar `src/app.ts` (design, secciones 1 y 2):
   - `crearApp(opciones?: OpcionesGraphQL)` con `export default crearApp()`.
   - `/graphql` con `express.json({ limit: '100kb' })` y `expressMiddleware(servidor, { context: crearContexto })`, montado después de `helmet` y **antes** del `express.json({ limit: '1mb' })` global.
   - Por defecto, el esquema se lee de `src/graphql/schema.graphql`.
   - `src/server.ts`, `tests/helpers.ts` y `tests/sesion-expiracion.test.ts` no cambian.
-  - Verificar con `docker compose exec app npm run typecheck`, con `src/app.ts` importando `@apollo/server`.
+  - Verificar con `docker compose exec app npm run typecheck`, con `src/app.ts` importando `@apollo/server`: sin errores fuera de los esperados. Con esta tarea desaparecen los TS2614 (`crearApp`) de `tests/servidor-graphql.test.ts` y `tests/seguridad-graphql.test.ts`; el TS2307 de `maximoAlias` se espera hasta el grupo 4.
 - [ ] 3.3 Verificar en verde con `docker compose exec app npm test`: 2.1 a 2.5 pasan, CA-2 sigue pasando y los tests existentes (incluido `tests/autorizacion.test.ts`) siguen en verde.
   - Si 2.1 (primera petición) falla, se para y se revisa el design (sección 1) antes de seguir.
 
