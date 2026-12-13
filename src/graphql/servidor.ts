@@ -3,6 +3,7 @@ import type { ApolloServerOptionsWithTypeDefs } from '@apollo/server';
 import { ApolloServerPluginLandingPageDisabled } from '@apollo/server/plugin/disabled';
 
 import type { Contexto } from './contexto';
+import { MAXIMO_ALIAS, maximoAlias } from './maximoAlias';
 import { formatError } from './seguridad';
 
 /**
@@ -41,6 +42,7 @@ export function crearServidor({ typeDefs, resolvers }: OpcionesServidor): Apollo
     csrfPrevention: true, // default en Apollo 4; explícito (falla 8)
     allowBatchedHttpRequests: false, // default en Apollo 4; explícito (CA-16)
     includeStacktraceInErrorResponses: false, // explícito (CA-12)
+    validationRules: [maximoAlias(MAXIMO_ALIAS)], // dec. 36 (CA-14 y CA-15)
     plugins: [ApolloServerPluginLandingPageDisabled()], // sin Sandbox (falla 25)
   });
 
