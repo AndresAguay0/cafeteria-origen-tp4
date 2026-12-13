@@ -93,11 +93,11 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
 
 ## 4. Seguridad (`test:seguridad`)
 
-- [ ] 4.1 Registrar el estado antes de este grupo con `docker compose exec app npm run test:seguridad`.
+- [x] 4.1 Registrar el estado antes de este grupo con `docker compose exec app npm run test:seguridad`.
   - Tienen que seguir en rojo: 2.6 (dec. 34), CA-5, CA-6, CA-7, CA-16, CA-14, CA-15 y 2.10 (corte).
   - Con el montaje del grupo 3 ya pueden pasar CA-9, CA-10, CA-11, CA-12 y CA-13.
   - Anotar el resultado en el PR.
-- [ ] 4.2 Confirmar en rojo 2.6 y luego cambiar `formatError` en `src/graphql/seguridad.ts`: `BAD_REQUEST` → `BAD_USER_INPUT` con el mensaje fijo (dec. 34, design, sección 1). Verificar:
+- [x] 4.2 Confirmar en rojo 2.6 y luego cambiar `formatError` en `src/graphql/seguridad.ts`: `BAD_REQUEST` → `BAD_USER_INPUT` con el mensaje fijo (dec. 34, design, sección 1). Verificar:
   - `docker compose exec app npm run test:seguridad`: pasan 2.6, CA-5, CA-6, CA-7 y CA-16.
   - `docker compose exec app npm test`: los tests de `formatError` de `tests/autorizacion.test.ts` siguen en verde.
   - Justo después, `docker compose up -d --build && bash scripts/verificar-csrf.sh` (design, sección 7). Tiene que terminar con "✔ dec. 34 verificada en el contenedor", con Node `v22.x` y `@apollo/server@4.13.0`. Anotar la salida en el PR. Si algún caso da `✘`, no se sigue con 4.3: se revisa la dec. 34 con el grupo.
