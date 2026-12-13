@@ -19,7 +19,7 @@
   - Con el compilador de TypeScript del contenedor (`ts.resolveModuleName`) y las opciones que lee de `tsconfig.json` (`moduleResolution` `Node10`, `module` `CommonJS`), resolver `@apollo/server/express4` y `@apollo/server/plugin/disabled` como imports de `src/app.ts`. Los dos tienen que resolver a un `.d.ts` que exporte `expressMiddleware` y `ApolloServerPluginLandingPageDisabled`, respectivamente, sin diagnósticos en esos `.d.ts`.
   - El typecheck completo se vuelve a correr en la tarea 3.2, cuando `src/app.ts` importe Apollo.
   - Si falla, no se sigue: se discute el cambio de `moduleResolution` con el grupo.
-- [ ] 1.5 Crear `tests/servidor-graphql.test.ts` y `tests/seguridad-graphql.test.ts` vacíos. Agregar el primero al script `test` y el segundo a `test:seguridad` en `package.json`, y reconstruir la imagen con `docker compose up -d --build`.
+- [x] 1.5 Crear `tests/servidor-graphql.test.ts` y `tests/seguridad-graphql.test.ts` vacíos. Agregar el primero al script `test` y el segundo a `test:seguridad` en `package.json`, y reconstruir la imagen con `docker compose up -d --build`.
   - Los tests se nombran `CA-N: <comportamiento>`, o `Decisión N: <comportamiento>` si no hay CA.
   - Verificar que `docker compose exec app npm test` y `docker compose exec app npm run test:seguridad` ejecuten los archivos nuevos.
 
