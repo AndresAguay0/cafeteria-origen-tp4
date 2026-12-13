@@ -6,6 +6,7 @@
 - [ ] 1.2 Chore: copiar `package-lock.json` en la imagen.
   - Primero, confirmar que el lock está versionado: `git ls-files package-lock.json` tiene que devolver `package-lock.json`. Si no devuelve nada, no se sigue: se avisa al grupo.
   - En el `Dockerfile`, cambiar `COPY package.json tsconfig.json ./` por `COPY package.json package-lock.json tsconfig.json ./`, para que la imagen instale las versiones exactas del lock, también las de las dependencias transitivas de `@apollo/server`. Va antes de reconstruir la imagen en 1.3.
+  - En el `Dockerfile`, cambiar también `RUN npm install --no-audit --no-fund` por `RUN npm ci --no-audit --no-fund`. `npm ci` exige que `package-lock.json` coincida con `package.json`, y si no coinciden la construcción falla. Por eso el `npm install --save-exact` de 1.3, que actualiza los dos archivos, va antes de reconstruir la imagen.
   - Verificar, después de la reconstrucción de 1.3:
     - `docker compose exec app ls package-lock.json` muestra el archivo.
     - `docker compose exec app npm run check:security` no empeora respecto de 1.1, porque el checklist revisa el `Dockerfile`.
