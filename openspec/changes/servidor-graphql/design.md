@@ -145,9 +145,9 @@ La app de prueba también sirve para los criterios que necesitan una mutación c
 
 El script del experimento con Node 26 no quedó en el repositorio. Esta verificación se reconstruye a partir de lo que registra la dec. 34: `@apollo/server` 4.13.0, el rechazo por CSRF responde `BAD_REQUEST` y pasa por `formatError`.
 
-**Los CA de `test:seguridad` ya cubren lo mismo.** CA-5, CA-6, CA-7, CA-12 y CA-16 corren en `npm run test:seguridad` dentro del contenedor, o sea en Node 22, en cada corrida. El script `scripts/verificar-csrf.sh` sirve para una sola cosa: confirmar la dec. 34 en Node 22 **antes** de escribir esos tests, contra la app real y con peticiones HTTP reales. No reemplaza a los tests ni forma parte de `test:seguridad` ni de `check:security`.
+**Los CA de `test:seguridad` ya cubren lo mismo.** CA-5, CA-6, CA-7, CA-12 y CA-16 corren en `npm run test:seguridad` dentro del contenedor, o sea en Node 22, en cada corrida. El script `scripts/verificar-csrf.sh` sirve para una sola cosa: confirmar la dec. 34 en Node 22 contra la app real y con peticiones HTTP reales. Se corre **después de la tarea 4.2** de `tasks.md` (el cambio de `formatError` que convierte `BAD_REQUEST` en `BAD_USER_INPUT`), que es el primer momento en que puede dar ✔, y otra vez en la verificación final. No reemplaza a los tests ni forma parte de `test:seguridad` ni de `check:security`.
 
-Se corre con una sola orden, después de agregar la dependencia, montar `/graphql` y sumar `BAD_REQUEST` → `BAD_USER_INPUT` en `formatError`:
+Se corre con una sola orden:
 
 ```sh
 docker compose up -d --build && bash scripts/verificar-csrf.sh
