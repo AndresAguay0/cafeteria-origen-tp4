@@ -52,5 +52,5 @@ Ninguna.
 
 ## Preguntas abiertas para el grupo
 
-- **Máximo de alias por operación (falla 26):** se define en `servidor-graphql`. CA-11 depende de ese número.
+- **Máximo de alias por operación (falla 26):** 5 por operación, fijado por la decisión 36 de `decisiones.md`. La regla general va en `servidor-graphql`. CA-11 depende de ese número.
 - **`tests/sesion-expiracion.test.ts` no lo corre ningún script de uso diario.** Solo lo corre `test:todo`, no `npm test` ni `test:seguridad`. Cubre la expiración en `obtenerSesion` y en `/api/_diagnostico`. Este change no lo agrega.
