@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Verifica la dec. 34 (CSRF y batching de Apollo) en Node 22, dentro del
 # contenedor. Los CA-5, CA-6, CA-7, CA-12 y CA-16 de test:seguridad cubren lo
-# mismo; este script solo confirma el comportamiento antes de escribirlos.
+# mismo. Se corre después de la tarea 4.2 de tasks.md y en la verificación
+# final (tarea 5.5).
 #
 # Uso: bash scripts/verificar-csrf.sh   (con `docker compose up -d --build`)
 set -u
