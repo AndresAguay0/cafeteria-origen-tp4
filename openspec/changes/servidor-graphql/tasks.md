@@ -74,7 +74,7 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
 
 ## 3. Implementación (verde)
 
-- [ ] 3.1 Crear `src/graphql/servidor.ts` (design, sección 1):
+- [x] 3.1 Crear `src/graphql/servidor.ts` (design, sección 1):
   - `ApolloServer<Contexto>` con `typeDefs` y `resolvers` recibidos.
   - Opciones: `formatError` de `seguridad.ts`, `csrfPrevention: true`, `allowBatchedHttpRequests: false`, `includeStacktraceInErrorResponses: false` y el plugin `ApolloServerPluginLandingPageDisabled()`.
   - Arranque con `startInBackgroundHandlingStartupErrorsByLoggingAndFailingAllRequests()`.
@@ -82,13 +82,13 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
   - `hideSchemaDetailsFromClientErrors`, `introspection` y `validationRules` todavía no: se agregan en el grupo 4.
 
   Verificar con `docker compose exec app npm run typecheck`: sin errores fuera de los esperados. Hasta la 3.2 se esperan TS2614 (`crearApp`) en `tests/servidor-graphql.test.ts` y `tests/seguridad-graphql.test.ts`; el TS2307 de `maximoAlias` se espera hasta el grupo 4.
-- [ ] 3.2 Cambiar `src/app.ts` (design, secciones 1 y 2):
+- [x] 3.2 Cambiar `src/app.ts` (design, secciones 1 y 2):
   - `crearApp(opciones?: OpcionesGraphQL)` con `export default crearApp()`.
   - `/graphql` con `express.json({ limit: '100kb' })` y `expressMiddleware(servidor, { context: crearContexto })`, montado después de `helmet` y **antes** del `express.json({ limit: '1mb' })` global.
   - Por defecto, el esquema se lee de `src/graphql/schema.graphql`.
   - `src/server.ts`, `tests/helpers.ts` y `tests/sesion-expiracion.test.ts` no cambian.
   - Verificar con `docker compose exec app npm run typecheck`, con `src/app.ts` importando `@apollo/server`: sin errores fuera de los esperados. Con esta tarea desaparecen los TS2614 (`crearApp`) de `tests/servidor-graphql.test.ts` y `tests/seguridad-graphql.test.ts`; el TS2307 de `maximoAlias` se espera hasta el grupo 4.
-- [ ] 3.3 Verificar en verde con `docker compose exec app npm test`: 2.1 a 2.5 pasan, CA-2 sigue pasando y los tests existentes (incluido `tests/autorizacion.test.ts`) siguen en verde.
+- [x] 3.3 Verificar en verde con `docker compose exec app npm test`: 2.1 a 2.5 pasan, CA-2 sigue pasando y los tests existentes (incluido `tests/autorizacion.test.ts`) siguen en verde.
   - Si 2.1 (primera petición) falla, se para y se revisa el design (sección 1) antes de seguir.
 
 ## 4. Seguridad (`test:seguridad`)
