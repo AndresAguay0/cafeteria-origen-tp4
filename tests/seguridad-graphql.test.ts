@@ -168,6 +168,34 @@ describe('Seguridad · GraphQL', () => {
     assert.ok(!JSON.stringify(res.body).includes('mensaje propio'), 'no incluye el mensaje propio');
   });
 
+  test('CA-17: un error de validación no sugiere nombres del esquema', async () => {
+    // En development las sugerencias de graphql-js llegarían al cliente si
+    // formatError no reemplazara el mensaje (dec. 31, falla 31).
+    assert.equal(process.env.NODE_ENV, 'development', 'el test tiene que correr con NODE_ENV development');
+
+    // Cada consulta tiene un nombre mal escrito y el nombre que graphql-js sugeriría.
+    const casos = [
+      { nombre: 'campo', query: '{ productoss { id } }', sugerido: 'productos' },
+      { nombre: 'argumento', query: '{ productos(limite: 1) { id } }', sugerido: 'limit' },
+      { nombre: 'tipo', query: 'query { ...F } fragment F on Querry { __typename }', sugerido: 'Query' },
+      { nombre: 'valor de enum', query: '{ productos(filtro: { tipo: EXPRES }) { id } }', sugerido: 'EXPRESO' },
+    ];
+
+    for (const { nombre, query, sugerido } of casos) {
+      const res = await request(app).post('/graphql').send({ query });
+
+      const lista = errores(res.body);
+      assert.ok(lista.length > 0, `${nombre}: la respuesta tiene errores`);
+      for (const error of lista) {
+        assert.equal(error.extensions?.code, 'BAD_USER_INPUT', `${nombre}: código`);
+        assert.equal(error.message, MENSAJE_BAD_USER_INPUT, `${nombre}: mensaje fijo`);
+      }
+      const cuerpo = JSON.stringify(res.body);
+      assert.ok(!cuerpo.includes('Did you mean'), `${nombre}: sin sugerencias`);
+      assert.ok(!cuerpo.includes(sugerido), `${nombre}: no nombra "${sugerido}"`);
+    }
+  });
+
   test('CA-12: ninguna respuesta de error incluye stacktrace y todas usan los mensajes fijos', async () => {
     // En development Apollo incluiría el stacktrace si no se desactivara.
     assert.equal(process.env.NODE_ENV, 'development', 'el test tiene que correr con NODE_ENV development');
