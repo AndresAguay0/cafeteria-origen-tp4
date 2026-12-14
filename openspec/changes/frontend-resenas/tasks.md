@@ -1,0 +1,37 @@
+# Tareas de reseñas
+
+Cada criterio exige al menos una prueba cuyo nombre cite su CA-N. Mantener regresiones correctas del TP4, incluida XSS, sin provocar fallos artificiales. Registrar el rojo funcional real antes del verde en commits separados. Los fallos de infraestructura no cuentan como rojo. Resolver el entorno y repetir. No modificar pruebas para que pasen. Si una prueba es incorrecta, corregir primero la especificación en su propio commit. Ejecutar npm test antes de marcar tareas.
+
+## 1. Preparación
+
+- [ ] 1.1 Verificar aprobación por PR, responsables de backend y acuerdos sobre orden, autor, texto, espacios, Unicode y datos históricos. Contrastar los motivos de sesión y el relevo de CA-17 con la versión aprobada de frontend-sesion. Confirmar alcance de frontend-admin.
+- [ ] 1.2 Coordinar con E Vitest, DOM aislado y ejecución sin Docker. Simular consultar, notificaciones de sesión y promesas controlables sin duplicar pruebas de transporte, autenticación ni autorización del backend.
+
+## 2. Consulta y presentación pública
+
+- [ ] 2.1 Rojo — CA-1, CA-2, CA-3, CA-4, CA-5. Verificar operación, selección, 50 y 51 elementos, historial largo, orden, estrellas, vacío, elementos inválidos y consulta manual sin mutar tras fallos iniciales y posteriores.
+- [ ] 2.2 Verde — CA-1, CA-2, CA-3, CA-4, CA-5. Sustituir GET, integrar actualización manual y validar toda la colección antes de reemplazar tarjetas.
+
+## 3. Formulario y acceso
+
+- [ ] 3.1 Rojo — CA-6, CA-7, CA-8, CA-9, CA-10. Cubrir ausencia de autor, estados de sesión, los cuatro roles, textos simples de 0, 1, 2, 280, 281, 500 y 501 caracteres, preservación exacta y puntajes manipulados.
+- [ ] 3.2 Verde — CA-6, CA-7, CA-8, CA-9, CA-10. Retirar autor editable, consumir la suscripción y validar texto y selector. Mantener bloqueada la publicación hasta el relevo seguro.
+
+## 4. Publicación y actualización
+
+- [ ] 4.1 Rojo — CA-11, CA-12, CA-13, CA-14, CA-15. Verificar variables, ausencia de REST y envío por URL, dependencias faltantes, doble clic, Enter, manejador directo y edición pendiente. Simular confirmación y recarga fallida con recuperación manual.
+- [ ] 4.2 Verde — CA-11, CA-12, CA-13, CA-14, CA-15. Retirar el POST heredado y habilitar exclusivamente la mutación autenticada con bloqueo lógico y visual. Separar confirmación, limpieza del envío y actualización pública.
+
+## 5. Errores y borradores
+
+- [ ] 5.1 Rojo — CA-16, CA-17, CA-18, CA-19, CA-20. Simular códigos públicos, red, respuesta parcial e ID inválido. Consultar manualmente con coincidencias sin perder el aviso. Cubrir primer login, expiración, misma y distinta cuenta, salida confirmada y salida incierta seguida de yo nulo.
+- [ ] 5.2 Verde — CA-16, CA-17, CA-18, CA-19, CA-20. Distinguir rechazo de incertidumbre, comunicar errores vigentes y gestionar en memoria texto, puntaje y advertencia según identidad.
+
+## 6. Seguridad y concurrencia
+
+- [ ] 6.1 Rojo — CA-21, CA-22, CA-23, CA-24. Verificar marcado literal y continuidad pública. Resolver consultas y mutaciones en distinto orden, cambiar generación durante el envío, intentar otro envío y comprobar bloqueo, aviso protegido, descarte de UNAUTHENTICATED obsoleto y liberación exclusiva del bloqueo propio. Comprobar sin interacción adicional que, al liberarse el bloqueo, se habilita el envío para otra cuenta autenticada y para la misma cuenta nuevamente autenticada con permiso vigente y sin otra publicación activa. Verificar que permanece bloqueado con sesión anónima, en verificación, no verificada, permisos restringidos u otra mutación activa. Comprobar que una finalización antigua no libera un bloqueo ajeno ni restaura mensajes, borradores o datos anteriores.
+- [ ] 6.2 Verde — CA-21, CA-22, CA-23, CA-24. Renderizar texto seguro, separar identificadores públicos y privados, verificar generación, identidad y permiso y mantener la exclusión de transporte entre cuentas sin efectos tardíos. Comprobar la titularidad antes de liberar el bloqueo. Al liberarlo, reevaluar de inmediato el formulario desde la sesión actual, sus permisos y la ausencia de otra publicación activa, sin intervención del usuario ni reutilización de datos anteriores.
+
+## 7. Integración
+
+- [ ] 7.1 Verificar con endpoint, resolvers, consultar y sesion.js reales la convivencia con catálogo, carrito y pedidos. Coordinar con E el recorrido Playwright sin duplicarlo. Registrar npm test sin Docker y los tres comandos de AGENTS.md en Docker. Documentar validación, permisos, errores y evidencia de IA en la revisión.
