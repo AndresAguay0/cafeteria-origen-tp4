@@ -1,0 +1,37 @@
+# Tareas de sesión
+
+Cada prueba cita su CA-N. Mantener las regresiones correctas del TP4 aunque pasen desde el principio. Registrar el rojo real de las funcionalidades nuevas antes del verde, en commits separados. No alterar pruebas para que pasen. Ante una prueba incorrecta, corregir primero la especificación en un commit propio. Ejecutar npm test antes de marcar tareas. Cada criterio requiere al menos una prueba identificada en su ciclo. Un fallo de infraestructura no cuenta como rojo. Registrar el bloqueo y repetir con el entorno operativo. No duplicar pruebas de backend ni del cliente GraphQL.
+
+## 1. Preparación
+
+- [ ] 1.1 Verificar aprobación por PR y acuerdo de accesos con el equipo. Coordinar el bloqueo y relevo de reseñas, la futura sección de cuenta, CSRF, ruta de subida, centralización REST e invalidación de tokens con los responsables.
+- [ ] 1.2 Coordinar Vitest y DOM con E, aislamiento de globales y almacenamiento, simulación de consultar y línea de base sin Docker. Evitar duplicar pruebas de transporte y backend.
+
+## 2. Recuperación e identidad
+
+- [ ] 2.1 Rojo — CA-1, CA-2, CA-3, CA-4, CA-5. Probar suscripciones y cancelación, consulta única, null, nombre opcional, campos ausentes, tipos inválidos, roles desconocidos y datos privados visibles al fallar.
+- [ ] 2.2 Verde — CA-1, CA-2, CA-3, CA-4, CA-5. Integrar sesion.js, validar la identidad y notificar estados y generación con retirada de datos privados y verificación manual.
+
+## 3. Inicio y credenciales
+
+- [ ] 3.1 Rojo — CA-6, CA-7, CA-8, CA-9, CA-10, CA-11, CA-12. Probar acceso desde navegación, reseñas y panel, credenciales vacías, contraseña exacta, errores públicos, ausencia de credenciales de prueba, envío sin JavaScript, limpieza y no persistencia.
+- [ ] 3.2 Verde — CA-6, CA-7, CA-8, CA-9, CA-10, CA-11, CA-12. Integrar la sección pública y el panel con IniciarSesion. Evitar envío por URL, proteger credenciales y retirar las de demostración.
+
+## 4. Roles e integración
+
+- [ ] 4.1 Rojo — CA-13, CA-14, CA-15, CA-16, CA-17, CA-18. Simular los cuatro roles y FORBIDDEN. Verificar accesos, ausencia de cargas indebidas y bloqueo REST por clic y Enter incluso con sesión.
+- [ ] 4.2 Verde — CA-13, CA-14, CA-15, CA-16, CA-17, CA-18. Condicionar el panel, comunicar permisos, invalidar accesos revocados y bloquear publicación heredada hasta el relevo seguro.
+
+## 5. Cierre y expiración
+
+- [ ] 5.1 Rojo — CA-19, CA-20, CA-21, CA-22. Simular logout confirmado, expiración, resultados inválidos y fallos de red o internos en ambas mutaciones. Verificar retirada de datos privados y recuperación mediante yo.
+- [ ] 5.2 Verde — CA-19, CA-20, CA-21, CA-22. Integrar CerrarSesion y distinguir expiración de salida explícita. Permitir verificar incertidumbre sin reenvío y limpiar el borrador solo cuando corresponda.
+
+## 6. Seguridad y concurrencia
+
+- [ ] 6.1 Rojo — CA-23, CA-24, CA-25, CA-26. Probar marcado, continuidad pública, borrador anónimo, expiración, fallo, salida y cambio de cuenta. Forzar clics, Enter y llamadas cruzadas. Resolver éxitos y errores antiguos tras cierre, cambio de cuenta, pérdida de permisos y nuevo login del mismo ID.
+- [ ] 6.2 Verde — CA-23, CA-24, CA-25, CA-26. Usar texto seguro, aplicar la política del borrador y preservar el carrito. Excluir login y logout lógica y visualmente y verificar generación y permisos antes de cada actualización privada.
+
+## 7. Integración
+
+- [ ] 7.1 Verificar con B y E la implementación de consultar, endpoint, resolvers y sesión real entre páginas. Coordinar Playwright sin duplicarlo. Registrar npm test sin Docker y los tres comandos de AGENTS.md en Docker. Documentar validaciones, permisos y errores en el PR y conservar evidencia según la consigna.
