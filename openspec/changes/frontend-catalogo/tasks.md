@@ -1,0 +1,33 @@
+# Tareas del catálogo público
+
+Cada CA-N debe tener al menos una prueba que cite su identificador en el nombre. Las regresiones de comportamientos correctos del TP4 pueden pasar desde la primera ejecución. Conservarlas en verde sin provocar fallos artificiales. En cada ciclo registrar qué pruebas ya pasan y qué funcionalidades nuevas fallan por el comportamiento pendiente. Un problema de infraestructura no cuenta como rojo. Registrar el rojo real antes de implementar y el verde después, en commits separados con autorización y el trailer del agente cuando corresponda.
+
+Si un test está mal, corregir primero la especificación en un commit propio. Nunca adaptar una prueba para que pase. Ejecutar `npm test` antes de cerrar tareas de implementación.
+
+## 1. Preparación
+
+- [ ] 1.1 Confirmar la aprobación del PR de `spec: frontend-catalogo` antes de implementar y verificar con E que Vitest descubre las pruebas del DOM sin Docker. Registrar la línea de base de `npm test` y de los tres comandos Docker de `AGENTS.md`.
+
+## 2. Consulta y filtros
+
+- [ ] 2.1 Rojo — CA-1, CA-2, CA-3, CA-4, CA-5 y CA-6. Simular el cliente, aislar las solicitudes ajenas al menú y registrar en Vitest los fallos de carga inicial, selección de campos, variables y limpieza de filtros.
+- [ ] 2.2 Verde — CA-1, CA-2, CA-3, CA-4, CA-5 y CA-6. Unificar las cargas con `ObtenerCatalogo` y traducir filtros. Verificar en Vitest una llamada inicial, campos mínimos y ausencia de REST del catálogo.
+
+## 3. Presentación
+
+- [ ] 3.1 Rojo — CA-7, CA-8, CA-9 y CA-10. Probar tamaño, origen y descripción presentes y cada uno nulo por separado, además de pastelería, una lista de 50 resultados y otra vacía. Registrar diferencias en tarjetas, precios y resumen.
+- [ ] 3.2 Verde — CA-7, CA-8, CA-9 y CA-10. Mostrar cada campo disponible y omitir solo los nulos, presentar el precio en pesos y contar resultados visibles. Comprobar los cuatro criterios en Vitest.
+
+## 4. Seguridad y recuperación
+
+- [ ] 4.1 Rojo — CA-11, CA-12 y CA-13. Probar texto con marcado, rechazos iniciales y posteriores, errores locales, datos parciales rechazados y recuperación. Registrar qué aserciones fallan sin alterar los criterios.
+- [ ] 4.2 Verde — CA-11, CA-12 y CA-13. Mostrar texto seguro y separar el aviso de la grilla. Verificar que los rechazos conservan el estado y que el éxito siguiente retira el aviso. Mantener en verde las protecciones existentes del TP4.
+
+## 5. Interacciones y carrito
+
+- [ ] 5.1 Rojo — CA-14, CA-15 y CA-16. Simular el reloj a 249 y 250 ms y cambiar tipo u origen durante la espera en casos separados. Contar llamadas inmediatas y posteriores al vencimiento y revisar los filtros. Controlar respuestas tardías. Con almacenamiento aislado, agregar y recargar con IDs numéricos y de texto, inspeccionar el POST REST simulado y comprobar que un ID inválido impide enviarlo. Registrar regresiones verdes y fallos reales.
+- [ ] 5.2 Verde — CA-14, CA-15 y CA-16. Verificar en Vitest la cancelación del temporizador, una única consulta inmediata con todos los filtros y el descarte de respuestas obsoletas. Comprobar persistencia sin duplicados ni consultas extra, cantidades y demás ítems intactos y `productoId` numérico seguro y positivo en el POST existente. Verificar que un ID inválido conserva el carrito y muestra un aviso seguro. No migrar la creación de pedidos.
+
+## 6. Integración y revisión
+
+- [ ] 6.1 Con el cliente y el listado real disponibles, verificar en navegador la carga pública, los filtros y Agregar. Registrar en el PR los resultados de `npm test` sin Docker y de `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security`. Confirmar el ✔ del checklist y señalar la revisión de entradas, errores y estado.
