@@ -36,6 +36,6 @@ Ninguna.
 - Reutiliza `crearContexto` (`src/graphql/contexto.ts`) y `formatError` (`src/graphql/seguridad.ts`).
 - Tests nuevos:
   - `tests/servidor-graphql.test.ts`, en `npm test`: CA-1 a CA-4 y CA-8.
-  - `tests/seguridad-graphql.test.ts`, en `test:seguridad`: CA-5 a CA-7 y CA-9 a CA-16.
+  - `tests/seguridad-graphql.test.ts`, en `test:seguridad`: CA-5 a CA-7 y CA-9 a CA-17.
 - Verificar el comportamiento de CSRF de la dec. 34 en Node 22, dentro del contenedor.
 - Toca validación, errores y el manejo de CSRF: se tiene que revisar en conjunto.

@@ -52,7 +52,6 @@ Estado actual:
     csrfPrevention: true,                     // default en Apollo 4; explícito (falla 8)
     allowBatchedHttpRequests: false,          // default en Apollo 4; explícito (CA-16)
     includeStacktraceInErrorResponses: false, // explícito (CA-12)
-    hideSchemaDetailsFromClientErrors: true,  // segunda barrera contra sugerencias (sección 4)
     introspection: config.nodeEnv !== 'production',
     validationRules: [maximoAlias(MAXIMO_ALIAS)],
     plugins: [ApolloServerPluginLandingPageDisabled()],
@@ -114,9 +113,12 @@ La app de prueba también sirve para los criterios que necesitan una mutación c
 
 ### 4. Sugerencias y tamaño del cuerpo (fallas 31 y 32)
 
-> **Pendiente de confirmación del grupo:** el reparto de las fallas 31 y 32 a este change todavía no está confirmado. La spec no tiene criterios para ellas.
+> **Falla 31:** la toma este change. La cubren el requisito "Errores de validación sin sugerencias del esquema" y CA-17 de la spec.
+>
+> **Pendiente de confirmación del grupo:** el reparto de la falla 32 a este change todavía no está confirmado. La spec no tiene criterios para ella.
 
-- **Sugerencias (falla 31).** `graphql-js` agrega sugerencias como "Did you mean ...?" a los mensajes de validación, y así deja ver nombres del esquema aunque la introspección esté apagada. `formatError` reemplaza el mensaje de todo error de validación por el mensaje fijo de la dec. 30 en **todos** los entornos, no solo en producción, así que las sugerencias nunca llegan al cliente. CA-9 lo prueba. Como segunda barrera se activa `hideSchemaDetailsFromClientErrors: true`, que existe en 4.13.0 (comprobado en `dist/esm/externalTypes/constructor.d.ts`).
+- **Sugerencias (falla 31).** `graphql-js` agrega sugerencias como "Did you mean ...?" a los mensajes de validación, y así deja ver nombres del esquema aunque la introspección esté apagada. `formatError` reemplaza el mensaje de todo error de validación por el mensaje fijo de la dec. 30 en **todos** los entornos, no solo en producción, así que las sugerencias nunca llegan al cliente. Lo exige el requisito "Errores de validación sin sugerencias del esquema" y lo prueba CA-17, con un campo, un argumento, un tipo y un valor de enum mal escritos que sí generan sugerencias. CA-9 no alcanza: `campoQueNoExiste` no se parece a ningún nombre del esquema.
+- **`hideSchemaDetailsFromClientErrors` no se implementa.** La opción existe en 4.13.0 (comprobado en `dist/esm/externalTypes/constructor.d.ts`), pero `formatError` ya cubre la falla 31, y ningún criterio podría distinguir si la opción está activa o no.
 - **Tamaño del cuerpo (falla 32).** `express.json({ limit: '100kb' })` solo en `/graphql` (sección 1). El resto de la app mantiene `1mb`.
 - Un cuerpo de más de 100 KB lo rechaza `body-parser` **antes** de llegar a Apollo. Hoy ese error lo responde `manejadorErrores`: estado 413 y `{ "error": "request entity too large" }`. Ese formato no es GraphQL, no tiene `extensions.code` y el mensaje está en inglés. Lo mismo pasa con un JSON mal formado, que además puede repetir parte del texto enviado. Ver Open Questions.
 
@@ -188,7 +190,7 @@ En los seis casos el código tiene que ser `BAD_USER_INPUT`, con el mensaje fijo
 
 ## Open Questions
 
-- **Fallas 31 y 32:** confirmar que van en este change. Si van, agregar sus CA a la spec antes de implementar.
+- **Falla 32:** confirmar que va en este change. Si va, agregar su CA a la spec antes de implementar. La falla 31 ya está resuelta: la toma este change, con CA-17 (sección 4).
 - **Propuesta de CA para el 413 de `/graphql`:** un cuerpo de más de 100 KB responde en castellano, con `extensions.code` `BAD_USER_INPUT` y sin datos internos. Hoy lo responde `manejadorErrores` fuera del formato GraphQL ("request entity too large"). Implementarlo requiere un manejador de errores propio de `/graphql`, que podría cubrir también el JSON mal formado.
 - **Propuesta de CA para la introspección en producción (falla 25):** con `NODE_ENV` `production`, una consulta a `__schema` responde `BAD_USER_INPUT` y no devuelve el esquema.
 - **Alias por spread:** confirmar que un fragmento usado dos veces cuenta sus alias dos veces.

@@ -79,7 +79,7 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
   - Opciones: `formatError` de `seguridad.ts`, `csrfPrevention: true`, `allowBatchedHttpRequests: false`, `includeStacktraceInErrorResponses: false` y el plugin `ApolloServerPluginLandingPageDisabled()`.
   - Arranque con `startInBackgroundHandlingStartupErrorsByLoggingAndFailingAllRequests()`.
   - `ResolversGraphQL` derivado de las opciones de `ApolloServer<Contexto>`, sin `any`.
-  - `hideSchemaDetailsFromClientErrors`, `introspection` y `validationRules` todavía no: se agregan en el grupo 4.
+  - `introspection` y `validationRules` todavía no: se agregan en el grupo 4. `hideSchemaDetailsFromClientErrors` no se agrega (design, sección 4).
 
   Verificar con `docker compose exec app npm run typecheck`: sin errores fuera de los esperados. Hasta la 3.2 se esperan TS2614 (`crearApp`) en `tests/servidor-graphql.test.ts` y `tests/seguridad-graphql.test.ts`; el TS2307 de `maximoAlias` se espera hasta el grupo 4.
 - [x] 3.2 Cambiar `src/app.ts` (design, secciones 1 y 2):
@@ -107,7 +107,7 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
   - Corta el recorrido y reporta un solo error al superar el máximo.
 
   Registrarla en `validationRules` en `src/graphql/servidor.ts`. Verificar con `docker compose exec app npm run test:seguridad` que pasen CA-13, CA-14, CA-15 y 2.10.
-- [ ] 4.4 Agregar `hideSchemaDetailsFromClientErrors: true` en `src/graphql/servidor.ts` (falla 31, design, sección 4; el reparto de la falla lo confirma el grupo). Verificar con `docker compose exec app npm run test:seguridad` que CA-9 siga en verde, y con `docker compose exec app npm run typecheck`.
+- [ ] 4.4 Falla 31 (design, sección 4): verificar con `docker compose exec app npm run test:seguridad` que CA-17 y CA-9 estén en verde, y con `docker compose exec app npm run typecheck`. CA-17 pasa en verde desde el principio porque `formatError` ya reemplaza el mensaje de los errores de validación: anotarlo en el PR. La opción `hideSchemaDetailsFromClientErrors` de Apollo no se implementa.
 - [ ] 4.5 Agregar `introspection: config.nodeEnv !== 'production'` en `src/graphql/servidor.ts` (falla 25, design, sección 3).
 
   > **Verificación manual provisoria: sin CA, pendiente de decisión del grupo.** Si el grupo aprueba el CA de introspección en producción (design, Open Questions), esta verificación se reemplaza por un test.
@@ -141,7 +141,7 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
 - No entran en estas tareas hasta que el grupo decida (design, Open Questions):
   - El CA del 413 de `/graphql`.
   - El CA de introspección en producción. Si se aprueba, reemplaza la verificación manual de 4.5.
-  - La confirmación de las fallas 31 y 32.
+  - La confirmación de la falla 32.
   - El conteo de alias por spread.
 - El change `sesion` depende de este: su CA-11 usa `MAXIMO_ALIAS`.
 - Archivar el change cuando la revisión esté completa.
