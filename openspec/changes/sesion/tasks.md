@@ -6,7 +6,8 @@
   - Totales: npm test 54/54, test:seguridad 43/43, check:security 37/37 críticos y 3 recomendados (AUTH-13, AUTH-15, CFG-05).
   - Esperado, con `servidor-graphql` ya mergeado: `npm test` 54 de 54, `test:seguridad` 43 de 43, y `check:security` en ✔ con 37/37 críticos.
   - Si los totales no coinciden, anotar los que salgan y seguir: lo que importa es que en 4.3 no se pierda ninguno.
-- [ ] 1.2 Confirmar que `servidor-graphql` está mergeado en la rama del change:
+- [x] 1.2 Confirmar que `servidor-graphql` está mergeado en la rama del change:
+  - Verificado: MAXIMO_ALIAS = 5 en maximoAlias.ts (línea 8), csrfPrevention en servidor.ts (línea 43) y crearApp en app.ts (línea 37).
   - `grep -n "export const MAXIMO_ALIAS" src/graphql/maximoAlias.ts` muestra `MAXIMO_ALIAS = 5`.
   - `grep -n "csrfPrevention: true" src/graphql/servidor.ts` muestra la línea.
   - `grep -n "export function crearApp" src/app.ts` muestra la función.
