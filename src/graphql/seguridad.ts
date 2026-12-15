@@ -108,8 +108,10 @@ function errorConMensajeFijo(codigo: keyof typeof MENSAJES): GraphQLFormattedErr
 }
 
 /**
- * `formatError` de Apollo Server (decisiones 30 y 31):
- * - GRAPHQL_VALIDATION_FAILED se convierte en BAD_USER_INPUT.
+ * `formatError` de Apollo Server (decisiones 30, 31 y 34):
+ * - GRAPHQL_VALIDATION_FAILED y BAD_REQUEST se convierten en BAD_USER_INPUT.
+ *   BAD_REQUEST es el rechazo de Apollo a una petición mal armada: CSRF,
+ *   mutación por GET o un array de operaciones (dec. 34).
  * - Un código esperado se mantiene, con su mensaje fijo.
  * - Cualquier otro error se convierte en INTERNAL_SERVER_ERROR; el detalle
  *   se registra solo en el log del servidor.
@@ -117,7 +119,7 @@ function errorConMensajeFijo(codigo: keyof typeof MENSAJES): GraphQLFormattedErr
 export function formatError(formattedError: GraphQLFormattedError, error: unknown): GraphQLFormattedError {
   const codigo = formattedError.extensions?.code;
 
-  if (codigo === 'GRAPHQL_VALIDATION_FAILED') {
+  if (codigo === 'GRAPHQL_VALIDATION_FAILED' || codigo === 'BAD_REQUEST') {
     return errorConMensajeFijo('BAD_USER_INPUT');
   }
   if (esCodigoEsperado(codigo)) {

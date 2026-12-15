@@ -84,6 +84,15 @@ Todo error que llega al cliente SHALL pasar por el `formatError` de `src/graphql
 - **THEN** la respuesta tiene un error con `extensions.code` `FORBIDDEN` y el mensaje "No tenés permisos para esta operación."
 - **AND** el error no incluye el mensaje propio del resolver
 
+### Requirement: Errores de validación sin sugerencias del esquema
+Los errores de validación MUST NOT mostrar sugerencias ("Did you mean ...?") ni nombres de campos, argumentos, tipos o valores de enum del esquema, en ningún entorno (dec. 31). Origen: falla 31.
+
+#### Scenario: CA-17 un error de validación no sugiere nombres del esquema
+- **GIVEN** el servidor con `/graphql` montado, con `NODE_ENV` `development`
+- **WHEN** se envía una consulta con un nombre mal escrito que se parece a uno del esquema: un campo (`productoss`), un argumento (`limite`), un tipo en un fragmento (`Querry`) o un valor de enum (`EXPRES`)
+- **THEN** cada respuesta tiene un error con `extensions.code` `BAD_USER_INPUT` y el mensaje "Los datos enviados no son válidos."
+- **AND** ninguna respuesta incluye "Did you mean" ni el nombre del esquema que se sugeriría (`productos`, `limit`, `Query`, `EXPRESO`)
+
 ### Requirement: Respuestas de error sin datos internos
 Ninguna respuesta de error SHALL incluir `extensions.stacktrace`, y su `message` MUST ser uno de los mensajes fijos de la dec. 30 (dec. 34).
 

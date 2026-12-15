@@ -1,6 +1,9 @@
+import fs from 'fs';
 import path from 'path';
 import express from 'express';
+import type { Express } from 'express';
 import helmet from 'helmet';
+import { expressMiddleware } from '@apollo/server/express4';
 
 import config from './config';
 import { rutaNoEncontrada, manejadorErrores } from './middleware/errores';
@@ -11,62 +14,99 @@ import reportesRoutes from './routes/reportes.routes';
 import comentariosRoutes from './routes/comentarios.routes';
 import adminRoutes from './routes/admin.routes';
 import debugRoutes from './routes/debug.routes';
-
-const app = express();
+import { crearContexto } from './graphql/contexto';
+import { crearServidor } from './graphql/servidor';
+import type { ResolversGraphQL } from './graphql/servidor';
 
 /**
- * FALLA — Ajustes de configuración (OWASP A05:2021)
- *
- * Faltan:
- *  - helmet (cabeceras de seguridad: CSP, X-Content-Type-Options, HSTS...)
- *  - límite de tamaño del cuerpo más estricto por ruta
- *  - rate limiting global
- *  - política de CORS restringida al propio origen
- *  - helmet CSP además sirve como capa extra frente al XSS
+ * Esquema y resolvers de /graphql (design, sección 2). Sin opciones se usa el
+ * esquema real; los tests pasan un esquema chico propio.
  */
-app.use(
-  helmet({
-    contentSecurityPolicy: {
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", 'data:'],
-        fontSrc: ["'self'", 'data:'],
-        connectSrc: ["'self'"],
-        objectSrc: ["'none'"],
-        baseUri: ["'self'"],
-        frameAncestors: ["'none'"],
-        formAction: ["'self'"],
+export interface OpcionesGraphQL {
+  typeDefs?: string;
+  resolvers?: ResolversGraphQL;
+}
+
+/** Esquema real. La ruta es relativa a este archivo, no al directorio de trabajo. */
+const RUTA_ESQUEMA = path.join(__dirname, 'graphql', 'schema.graphql');
+
+/**
+ * Crea la app de Express con /graphql y las rutas REST (design, sección 1).
+ * Es síncrona: Apollo arranca en segundo plano dentro de crearServidor.
+ */
+export function crearApp(opciones: OpcionesGraphQL = {}): Express {
+  const typeDefs = opciones.typeDefs ?? fs.readFileSync(RUTA_ESQUEMA, 'utf8');
+  // Todavía no hay resolvers reales: los archivos de src/graphql/resolvers/ están vacíos.
+  const resolvers = opciones.resolvers ?? {};
+  const servidor = crearServidor({ typeDefs, resolvers });
+
+  const app = express();
+
+  /**
+   * FALLA — Ajustes de configuración (OWASP A05:2021)
+   *
+   * Faltan:
+   *  - helmet (cabeceras de seguridad: CSP, X-Content-Type-Options, HSTS...)
+   *  - límite de tamaño del cuerpo más estricto por ruta
+   *  - rate limiting global
+   *  - política de CORS restringida al propio origen
+   *  - helmet CSP además sirve como capa extra frente al XSS
+   */
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:'],
+          fontSrc: ["'self'", 'data:'],
+          connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          baseUri: ["'self'"],
+          frameAncestors: ["'none'"],
+          formAction: ["'self'"],
+        },
       },
-    },
-  })
-);
+    })
+  );
 
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: true }));
+  // /graphql va antes del parser global: body-parser no vuelve a leer un cuerpo
+  // ya leído, así que el límite que vale es el del primer parser.
+  app.use(
+    '/graphql',
+    express.json({ limit: '100kb' }),
+    expressMiddleware(servidor, { context: crearContexto })
+  );
 
-// Archivos subidos por el panel de administración.
-app.use('/uploads', express.static(config.uploadsDir));
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true }));
 
-// Sitio web estático
-app.use(express.static(path.join(__dirname, 'public')));
+  // Archivos subidos por el panel de administración.
+  app.use('/uploads', express.static(config.uploadsDir));
 
-// --- API --------------------------------------------------------------------
-app.get('/api/salud', (req, res) => {
-  res.json({ ok: true, servicio: 'cafeteria-origen', hora: new Date().toISOString() });
-});
+  // Sitio web estático
+  app.use(express.static(path.join(__dirname, 'public')));
 
-app.use('/api/auth', authRoutes);
-app.use('/api/productos', productosRoutes);
-app.use('/api/pedidos', pedidosRoutes);
-app.use('/api/reportes', reportesRoutes);
-app.use('/api/comentarios', comentariosRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api/_diagnostico', debugRoutes);
+  // --- API --------------------------------------------------------------------
+  app.get('/api/salud', (req, res) => {
+    res.json({ ok: true, servicio: 'cafeteria-origen', hora: new Date().toISOString() });
+  });
 
-app.use('/api', rutaNoEncontrada);
+  app.use('/api/auth', authRoutes);
+  app.use('/api/productos', productosRoutes);
+  app.use('/api/pedidos', pedidosRoutes);
+  app.use('/api/reportes', reportesRoutes);
+  app.use('/api/comentarios', comentariosRoutes);
+  app.use('/api/admin', adminRoutes);
+  app.use('/api/_diagnostico', debugRoutes);
 
-app.use(manejadorErrores);
+  app.use('/api', rutaNoEncontrada);
 
-export default app;
+  app.use(manejadorErrores);
+
+  return app;
+}
+
+/** La app real: la usan src/server.ts y los tests. */
+export default crearApp();

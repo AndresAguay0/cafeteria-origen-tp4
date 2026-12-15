@@ -52,7 +52,6 @@ Estado actual:
     csrfPrevention: true,                     // default en Apollo 4; explícito (falla 8)
     allowBatchedHttpRequests: false,          // default en Apollo 4; explícito (CA-16)
     includeStacktraceInErrorResponses: false, // explícito (CA-12)
-    hideSchemaDetailsFromClientErrors: true,  // segunda barrera contra sugerencias (sección 4)
     introspection: config.nodeEnv !== 'production',
     validationRules: [maximoAlias(MAXIMO_ALIAS)],
     plugins: [ApolloServerPluginLandingPageDisabled()],
@@ -95,7 +94,7 @@ type Mutation { marcar: Boolean }
 ```
 
 Qué prueba cada CA:
-- **CA-3:** se inicia sesión por `POST /api/auth/login` sobre la app de prueba, con la cookie `sid` se consulta `usuarioDelContexto` y el resolver devuelve `ctx.usuario?.usuario`. Comprueba que `crearContexto` está conectado al middleware y lee la cookie de la petición.
+- **CA-3:** se inicia sesión por `POST /api/auth/login` sobre la app de prueba, con la cookie `sid` se consulta `usuarioDelContexto` y el resolver devuelve `ctx.usuario?.username`. Comprueba que `crearContexto` está conectado al middleware y lee la cookie de la petición.
 - **CA-4:** la misma consulta sin cookie, con una cookie de una sesión vencida y con una cookie inventada. La sesión vencida se arma como en `tests/sesion-expiracion.test.ts`, con `sesiones.set(..., { expiraEn: Date.now() - 1000 })`. En los tres casos el resolver devuelve `null`, porque `ctx.usuario` es `null`.
 - **CA-10:** `falla` lanza `new Error('detalle interno: tabla usuarios')`. La respuesta tiene `INTERNAL_SERVER_ERROR` con "Error interno.", y el texto "detalle interno" no aparece en ninguna parte del cuerpo.
 - **CA-11:** `prohibido` lanza `GraphQLError('mensaje propio', { extensions: { code: 'FORBIDDEN' } })`. La respuesta tiene `FORBIDDEN` con "No tenés permisos para esta operación.", y "mensaje propio" no aparece en el cuerpo.
@@ -110,13 +109,16 @@ La app de prueba también sirve para los criterios que necesitan una mutación c
 - `introspection: config.nodeEnv !== 'production'`. En producción, una consulta a `__schema` o `__type` la rechaza Apollo como error de validación (`GRAPHQL_VALIDATION_FAILED`), y `formatError` la convierte en `BAD_USER_INPUT`. `__typename` no es introspección y sigue respondiendo, así que CA-1 vale en cualquier entorno.
 - Sin Sandbox ni Playground en ningún entorno: `ApolloServerPluginLandingPageDisabled()` (`@apollo/server/plugin/disabled`). Playground no existe en Apollo 4. Sin el plugin, Apollo 4 sirve Sandbox en desarrollo por defecto.
 - En desarrollo (`NODE_ENV=development`, el valor de `docker-compose.yml`) la introspección queda activa, para usar herramientas como el explorador del editor o un cliente GraphQL. No hay página en `GET /graphql`: un GET sin `query` responde un error `BAD_REQUEST`, que `formatError` convierte en `BAD_USER_INPUT`.
-- La spec no tiene un CA de introspección. Ver Open Questions.
+- La spec no tiene un CA de introspección: la verifica `scripts/verificar-introspeccion.sh` (dec. 38).
 
 ### 4. Sugerencias y tamaño del cuerpo (fallas 31 y 32)
 
-> **Pendiente de confirmación del grupo:** el reparto de las fallas 31 y 32 a este change todavía no está confirmado. La spec no tiene criterios para ellas.
+> **Falla 31:** la toma este change. La cubren el requisito "Errores de validación sin sugerencias del esquema" y CA-17 de la spec.
+>
+> **Pendiente de confirmación del grupo:** el reparto de la falla 32 a este change todavía no está confirmado. La spec no tiene criterios para ella.
 
-- **Sugerencias (falla 31).** `graphql-js` agrega sugerencias como "Did you mean ...?" a los mensajes de validación, y así deja ver nombres del esquema aunque la introspección esté apagada. `formatError` reemplaza el mensaje de todo error de validación por el mensaje fijo de la dec. 30 en **todos** los entornos, no solo en producción, así que las sugerencias nunca llegan al cliente. CA-9 lo prueba. Como segunda barrera se activa `hideSchemaDetailsFromClientErrors: true`, que existe en 4.13.0 (comprobado en `dist/esm/externalTypes/constructor.d.ts`).
+- **Sugerencias (falla 31).** `graphql-js` agrega sugerencias como "Did you mean ...?" a los mensajes de validación, y así deja ver nombres del esquema aunque la introspección esté apagada. `formatError` reemplaza el mensaje de todo error de validación por el mensaje fijo de la dec. 30 en **todos** los entornos, no solo en producción, así que las sugerencias nunca llegan al cliente. Lo exige el requisito "Errores de validación sin sugerencias del esquema" y lo prueba CA-17, con un campo, un argumento, un tipo y un valor de enum mal escritos que sí generan sugerencias. CA-9 no alcanza: `campoQueNoExiste` no se parece a ningún nombre del esquema.
+- **`hideSchemaDetailsFromClientErrors` no se implementa.** La opción existe en 4.13.0 (comprobado en `dist/esm/externalTypes/constructor.d.ts`), pero `formatError` ya cubre la falla 31, y ningún criterio podría distinguir si la opción está activa o no.
 - **Tamaño del cuerpo (falla 32).** `express.json({ limit: '100kb' })` solo en `/graphql` (sección 1). El resto de la app mantiene `1mb`.
 - Un cuerpo de más de 100 KB lo rechaza `body-parser` **antes** de llegar a Apollo. Hoy ese error lo responde `manejadorErrores`: estado 413 y `{ "error": "request entity too large" }`. Ese formato no es GraphQL, no tiene `extensions.code` y el mensaje está en inglés. Lo mismo pasa con un JSON mal formado, que además puede repetir parte del texto enviado. Ver Open Questions.
 
@@ -127,13 +129,14 @@ La app de prueba también sirve para los criterios que necesitan una mutación c
 - Conteo, por cada `OperationDefinition`, recorriendo su selección:
   - `Field` con `alias`: suma 1. Después se recorre su selección (los alias anidados también cuentan).
   - `InlineFragment`: se recorre su selección.
-  - `FragmentSpread`: se busca el fragmento con `context.getFragment(nombre)` y se recorre su selección. **Cada spread cuenta los alias del fragmento otra vez**: un fragmento con 3 alias usado 2 veces suma 6. Es el criterio más estricto.
+  - `FragmentSpread`: se busca el fragmento con `context.getFragment(nombre)` y se suman sus alias. **Cada spread cuenta los alias del fragmento otra vez**: un fragmento con 3 alias usado 2 veces suma 6. Es el criterio más estricto.
+  - **Cada fragmento guarda su conteo.** La primera vez que se usa un fragmento se recorre su selección y se guarda su conteo de alias, acotado en `MAXIMO_ALIAS + 1`. Los spreads siguientes suman el valor guardado sin volver a recorrerlo. El total es el mismo que si se recorriera en cada spread.
   - Para no entrar en un bucle si hay fragmentos que se referencian entre sí, se lleva el conjunto de fragmentos que se están recorriendo. Si un fragmento ya está en el conjunto, no se vuelve a recorrer. El ciclo en sí lo rechaza la regla estándar `NoFragmentCycles`.
 - **El recorrido se corta apenas el conteo supera `MAXIMO_ALIAS`.** Cuando el contador llega a `MAXIMO_ALIAS + 1`, se reporta el error una sola vez para esa operación y no se recorre ningún campo ni fragmento más.
   - Para decidir el rechazo alcanza con saber que se pasó el máximo. El número total no cambia la respuesta.
-  - Como cada spread vuelve a contar su fragmento, un documento con fragmentos que se usan unos a otros varias veces puede generar un recorrido que crece de forma exponencial, aunque el texto sea chico. Cortar en `MAXIMO_ALIAS + 1` acota el trabajo de la regla a unos pocos pasos después del límite, sin importar cómo esté armado el documento.
+  - Un documento con fragmentos que se usan unos a otros varias veces puede tener una cantidad de spreads que crece de forma exponencial, aunque el texto sea chico. El corte solo no alcanza para acotar el recorrido: si el documento no tiene alias, el conteo nunca llega a `MAXIMO_ALIAS + 1`, y sin el conteo guardado por fragmento la regla recorrería todos los spreads (con 25 niveles de dos spreads cada uno, unos 33 millones). Con el conteo guardado, cada fragmento se recorre una sola vez, haya alias o no, y el trabajo de la regla crece con el tamaño del documento, no con la cantidad de spreads.
   - Si en el documento hay varias operaciones, cada una tiene su propio contador y su propio corte.
-- Si se supera el máximo: `context.reportError(new GraphQLError('Demasiados alias en la operación.'))`. Apollo marca los errores de validación con `GRAPHQL_VALIDATION_FAILED`, y `formatError` los convierte en `BAD_USER_INPUT` con el mensaje fijo, así que el texto de la regla no llega al cliente.
+- Si se supera el máximo: `context.reportError(new GraphQLError('Demasiados alias en la operación.', { nodes: operacion }))`. `nodes` indica la operación rechazada; el cliente no recibe esa ubicación, porque `formatError` no copia `locations`. Apollo marca los errores de validación con `GRAPHQL_VALIDATION_FAILED`, y `formatError` los convierte en `BAD_USER_INPUT` con el mensaje fijo, así que el texto de la regla no llega al cliente.
 - Cuentan todos los alias, de cualquier campo, incluido `__typename`. Por eso los tests de CA-13 y CA-14 pueden usar `__typename` con alias sin necesitar resolvers.
 
 ### 6. Batching desactivado
@@ -187,7 +190,6 @@ En los seis casos el código tiene que ser `BAD_USER_INPUT`, con el mensaje fijo
 
 ## Open Questions
 
-- **Fallas 31 y 32:** confirmar que van en este change. Si van, agregar sus CA a la spec antes de implementar.
+- **Falla 32:** confirmar que va en este change. Si va, agregar su CA a la spec antes de implementar. La falla 31 ya está resuelta: la toma este change, con CA-17 (sección 4).
 - **Propuesta de CA para el 413 de `/graphql`:** un cuerpo de más de 100 KB responde en castellano, con `extensions.code` `BAD_USER_INPUT` y sin datos internos. Hoy lo responde `manejadorErrores` fuera del formato GraphQL ("request entity too large"). Implementarlo requiere un manejador de errores propio de `/graphql`, que podría cubrir también el JSON mal formado.
-- **Propuesta de CA para la introspección en producción (falla 25):** con `NODE_ENV` `production`, una consulta a `__schema` responde `BAD_USER_INPUT` y no devuelve el esquema.
 - **Alias por spread:** confirmar que un fragmento usado dos veces cuenta sus alias dos veces.
