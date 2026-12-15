@@ -1,0 +1,40 @@
+# Proposal
+
+## Why
+
+Los cambios activos de frontend necesitan una forma compartida de probar lógica en Node y, selectivamente, con DOM, mientras las suites existentes de `node:test` deben conservar sus aserciones y ejecución. Esta infraestructura permite que el equipo agregue pruebas unitarias y de resolvers con mocks aislados sin conectar las nuevas suites a bases de desarrollo.
+
+## What Changes
+
+- Incorporar Vitest 5.0.0 como runner para suites nuevas, Vite 6.4.1 como peer obligatorio compatible, entorno Node por defecto y jsdom 26.1.0 solo para suites que requieran DOM.
+- Definir convenciones de ubicación, nombres, descubrimiento y exclusión mutua entre Vitest y `node:test`.
+- Preservar las suites y aserciones existentes; integrar Vitest progresivamente en `npm test` sin omitir suites existentes.
+- Añadir `npm run test:vitest` en modo de ejecución única, sin watch.
+- Establecer convenciones reutilizables para mocks tipados de servicios, contexto GraphQL, `fetch`, temporizadores y estado global.
+- Proporcionar patrones de prueba reutilizables para `server.executeOperation` y Supertest, apoyados en las funciones existentes del servidor.
+- Incorporar pruebas mínimas de infraestructura para verificar selección de entornos y aislamiento/restauración.
+- Mantener `test:todo`, `test:seguridad` y `check:security` compatibles con sus alcances actuales.
+- Comprobar y registrar la línea de base de `npm test`, `npm run test:seguridad`, `npm run check:security` y `npm run typecheck` antes del TDD.
+
+La consigna exige que `npm test` pueda ejecutar los niveles unitario, resolvers e integración sin Docker. Esta especificación prepara la ejecución y el descubrimiento de suites; la satisfacción completa del requisito queda condicionada a una especificación posterior de base de datos de testing. No se considera cumplido aquí.
+
+No hay cambios de SDL ni nuevas operaciones GraphQL en esta especificación.
+
+## Capabilities
+
+### New Capabilities
+
+- `testing-infrastructure`: convenciones observables para descubrir y ejecutar suites Vitest y `node:test`, aislar doubles y preservar los comandos existentes.
+
+### Modified Capabilities
+
+Ninguna. `openspec list --specs` no encuentra capacidades archivadas; los artefactos activos del frontend se consultaron como contexto, sin modificar sus specs.
+
+## Impact
+
+- Configuración futura de Vitest y scripts de `package.json`; implementación fuera de esta etapa de propuesta.
+- Dependencias de desarrollo propuestas y fijadas: `vitest@5.0.0`, su peer obligatorio `vite@6.4.1` y `jsdom@26.1.0`. La justificación y compatibilidad constan en `design.md`.
+- Pruebas existentes en `tests/` con Node Test Runner, Supertest y PostgreSQL, que deben permanecer intactas.
+- Pruebas nuevas en una ubicación dedicada, separadas de las suites existentes.
+- Servidor Apollo y Express existente para pruebas mediante `executeOperation` y Supertest, sin cambio de protecciones.
+- La especificación posterior de base de datos de testing resolverá la ejecución integral sin Docker.
