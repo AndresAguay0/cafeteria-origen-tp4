@@ -79,12 +79,14 @@ La API SHALL limitar los intentos fallidos de login a 5 cada 15 minutos por IP, 
 - **AND** setea la cookie `sid`
 
 ### Requirement: Intentos de login con alias
-Cada `login` con alias dentro de una operación SHALL contar como un intento para el límite de intentos. Una operación con más alias que el máximo general MUST rechazarse antes de ejecutarse, con `extensions.code` `BAD_USER_INPUT`. El máximo lo define el change `servidor-graphql` (pregunta abierta). Origen: falla 26.
+Cada `login` con alias que se ejecuta dentro de una operación SHALL contar como un intento para el límite de intentos. Como `login` es `Usuario!`, el primer `login` que falla corta los siguientes de la misma operación (dec. 39). Una operación con más alias que el máximo general MUST rechazarse antes de ejecutarse, con `extensions.code` `BAD_USER_INPUT`. El máximo lo define el change `servidor-graphql` (dec. 36: 5). Origen: falla 26.
 
-#### Scenario: CA-10 cada login con alias cuenta como un intento
+#### Scenario: CA-10 una operación con varios login inválidos suma un solo intento
 - **GIVEN** una IP sin intentos fallidos en los últimos 15 minutos
 - **WHEN** ejecuta una operación con varios `login` con alias y credenciales inválidas, sin superar el máximo de alias
-- **THEN** cada `login` de la operación suma un intento fallido al contador de esa IP
+- **THEN** se ejecuta solo el primer `login`, porque `login` es `Usuario!` y su error corta los siguientes
+- **AND** la respuesta tiene un error con `extensions.code` `UNAUTHENTICATED` y `data` `null`
+- **AND** el contador de esa IP suma un solo intento fallido
 - **AND** al llegar a 5 intentos fallidos, los `login` siguientes responden `extensions.code` `TOO_MANY_REQUESTS`
 
 #### Scenario: CA-11 rechaza una operación con más alias que el máximo
