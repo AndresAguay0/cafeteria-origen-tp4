@@ -13,7 +13,8 @@
   - `grep -n "export function crearApp" src/app.ts` muestra la función.
 
   Si falta alguna, no se sigue: este change depende de `servidor-graphql`.
-- [ ] 1.3 Agregar Zod (aprobado por el grupo, design, Open Questions): `npm install --save-exact zod` en el host, y reconstruir con `docker compose up -d --build`. Verificar:
+- [x] 1.3 Agregar Zod (aprobado por el grupo, design, Open Questions): `npm install --save-exact zod` en el host, y reconstruir con `docker compose up -d --build`. Verificar:
+  - Instalado zod@4.6.7 (versión exacta, sin ^). npm audit: solo los tres avisos aceptados de la dec. 37, sin avisos nuevos. Las advertencias install-scripts vienen de esbuild y @apollo/protobufjs, no de zod.
   - `docker compose exec app npm ls zod --depth=0` muestra la versión instalada, y en `package.json` figura sin `^`.
   - `docker compose exec app npm audit` no muestra avisos nuevos respecto de los tres aceptados en la dec. 37. Si aparece uno, no se sigue: se revisa con el grupo.
 - [ ] 1.4 Crear vacíos `tests/sesion.test.ts`, `tests/seguridad-sesion-graphql.test.ts` y `tests/seguridad-sesion-limite.test.ts`. Agregar el primero al script `test` y los otros dos a `test:seguridad` en `package.json`, y reconstruir con `docker compose up -d --build`. Verificar que `npm test` y `npm run test:seguridad` los ejecuten: aparecen en la salida y los totales no cambian, porque todavía no tienen tests.
