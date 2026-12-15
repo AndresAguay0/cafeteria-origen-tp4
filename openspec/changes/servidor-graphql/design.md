@@ -109,7 +109,7 @@ La app de prueba también sirve para los criterios que necesitan una mutación c
 - `introspection: config.nodeEnv !== 'production'`. En producción, una consulta a `__schema` o `__type` la rechaza Apollo como error de validación (`GRAPHQL_VALIDATION_FAILED`), y `formatError` la convierte en `BAD_USER_INPUT`. `__typename` no es introspección y sigue respondiendo, así que CA-1 vale en cualquier entorno.
 - Sin Sandbox ni Playground en ningún entorno: `ApolloServerPluginLandingPageDisabled()` (`@apollo/server/plugin/disabled`). Playground no existe en Apollo 4. Sin el plugin, Apollo 4 sirve Sandbox en desarrollo por defecto.
 - En desarrollo (`NODE_ENV=development`, el valor de `docker-compose.yml`) la introspección queda activa, para usar herramientas como el explorador del editor o un cliente GraphQL. No hay página en `GET /graphql`: un GET sin `query` responde un error `BAD_REQUEST`, que `formatError` convierte en `BAD_USER_INPUT`.
-- La spec no tiene un CA de introspección. Ver Open Questions.
+- La spec no tiene un CA de introspección: la verifica `scripts/verificar-introspeccion.sh` (dec. 38).
 
 ### 4. Sugerencias y tamaño del cuerpo (fallas 31 y 32)
 
@@ -192,5 +192,4 @@ En los seis casos el código tiene que ser `BAD_USER_INPUT`, con el mensaje fijo
 
 - **Falla 32:** confirmar que va en este change. Si va, agregar su CA a la spec antes de implementar. La falla 31 ya está resuelta: la toma este change, con CA-17 (sección 4).
 - **Propuesta de CA para el 413 de `/graphql`:** un cuerpo de más de 100 KB responde en castellano, con `extensions.code` `BAD_USER_INPUT` y sin datos internos. Hoy lo responde `manejadorErrores` fuera del formato GraphQL ("request entity too large"). Implementarlo requiere un manejador de errores propio de `/graphql`, que podría cubrir también el JSON mal formado.
-- **Propuesta de CA para la introspección en producción (falla 25):** con `NODE_ENV` `production`, una consulta a `__schema` responde `BAD_USER_INPUT` y no devuelve el esquema.
 - **Alias por spread:** confirmar que un fragmento usado dos veces cuenta sus alias dos veces.

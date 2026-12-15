@@ -107,18 +107,11 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
   - Corta el recorrido y reporta un solo error al superar el máximo.
 
   Registrarla en `validationRules` en `src/graphql/servidor.ts`. Verificar con `docker compose exec app npm run test:seguridad` que pasen CA-13, CA-14, CA-15 y 2.10.
-- [ ] 4.4 Falla 31 (design, sección 4): verificar con `docker compose exec app npm run test:seguridad` que CA-17 y CA-9 estén en verde, y con `docker compose exec app npm run typecheck`. CA-17 pasa en verde desde el principio porque `formatError` ya reemplaza el mensaje de los errores de validación: anotarlo en el PR. La opción `hideSchemaDetailsFromClientErrors` de Apollo no se implementa.
-- [ ] 4.5 Agregar `introspection: config.nodeEnv !== 'production'` en `src/graphql/servidor.ts` (falla 25, design, sección 3).
-
-  > **Verificación manual provisoria: sin CA, pendiente de decisión del grupo.** Si el grupo aprueba el CA de introspección en producción (design, Open Questions), esta verificación se reemplaza por un test.
-
-  ```sh
-  docker compose exec -T -e NODE_ENV=production app node --import tsx -e "require('supertest')(require('./src/app').default).post('/graphql').send({ query: '{ __schema { queryType { name } } }' }).then((r) => { console.log(r.status, JSON.stringify(r.body)); process.exit(0); })"
-  ```
-
-  - Con `NODE_ENV=production`: un error con `extensions.code` `BAD_USER_INPUT` y sin `data.__schema`.
-  - Sin `-e NODE_ENV=production` (development): devuelve `queryType`.
-  - Anotar las dos salidas en el PR.
+- [x] 4.4 Falla 31 (design, sección 4): verificar con `docker compose exec app npm run test:seguridad` que CA-17 y CA-9 estén en verde, y con `docker compose exec app npm run typecheck`. CA-17 pasa en verde desde el principio porque `formatError` ya reemplaza el mensaje de los errores de validación: anotarlo en el PR. La opción `hideSchemaDetailsFromClientErrors` de Apollo no se implementa.
+- [x] 4.5 Agregar `introspection: config.nodeEnv !== 'production'` en `src/graphql/servidor.ts` (falla 25, dec. 38, design, sección 3). Verificar con `bash scripts/verificar-introspeccion.sh`, con `docker compose up -d`. El script arranca dentro del contenedor un proceso nuevo del servidor por cada entorno, en otro puerto, y le consulta `__schema`. Tiene que terminar con "✔ dec. 38 verificada en el contenedor":
+  - Con `NODE_ENV=production`: estado 400, un error con `extensions.code` `BAD_USER_INPUT` y el mensaje "Los datos enviados no son válidos.", sin `data.__schema`.
+  - Con `NODE_ENV=development`: estado 200 y devuelve `queryType`.
+  - Anotar la salida en el PR.
 
 ## 5. Verificación final
 
@@ -140,7 +133,6 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
 - En el resumen del PR, indicar que el change toca validación, errores y el manejo de CSRF, para revisión.
 - No entran en estas tareas hasta que el grupo decida (design, Open Questions):
   - El CA del 413 de `/graphql`.
-  - El CA de introspección en producción. Si se aprueba, reemplaza la verificación manual de 4.5.
   - La confirmación de la falla 32.
   - El conteo de alias por spread.
 - El change `sesion` depende de este: su CA-11 usa `MAXIMO_ALIAS`.
