@@ -75,7 +75,7 @@ Hoy la app real no tiene resolvers: `login` y `logout` devuelven `null` en un ca
   - Con `MAXIMO_ALIAS + 1` alias de `login` con credenciales **válidas**: la respuesta tiene `BAD_USER_INPUT` y `data` sin definir, no hay `Set-Cookie` con `sid` y el tamaño de `sesiones` no cambia. Si algún `login` se ejecutara, crearía una sesión.
   - Con `MAXIMO_ALIAS + 1` alias de `login` con credenciales **inválidas**: la respuesta tiene `BAD_USER_INPUT`. Después, 5 `login` inválidos sueltos responden `UNAUTHENTICATED`, y el sexto, con credenciales válidas, responde `TOO_MANY_REQUESTS`. Si la operación rechazada hubiera sumado un intento, el quinto suelto ya respondería `TOO_MANY_REQUESTS`.
 
-  El contador se comprueba por el comportamiento, como en 2.13, sin leer el almacén. **Pasa desde el principio en lo que depende de `servidor-graphql`**: la regla de alias ya rechaza la operación. Pero el archivo no compila hasta 3.1, porque importa `almacenIntentos`. Anotarlo en el PR.
+  El contador se comprueba por el comportamiento, como en 2.13, sin leer el almacén. **No pasa desde el principio**: el archivo no carga hasta 3.1, porque importa `almacenIntentos`, y el test queda en rojo hasta 3.4, porque sus `login` sueltos necesitan el resolver. La regla de alias de `servidor-graphql` ya rechaza la operación. Anotarlo en el PR.
 - [x] 2.8 Test (rojo), CSRF del `logout`, con una sesión iniciada por `POST /api/auth/login`:
   - Pasan desde el principio: CA-15 y CA-16, por `csrfPrevention`. CA-15 no distingue entre `csrfPrevention` y el body parser: los dos responden 400 `BAD_USER_INPUT`.
   - `CA-15: rechaza un logout enviado como petición simple`, por POST `text/plain` con la cookie y sin cabecera de preflight.
@@ -140,8 +140,10 @@ Cada test empieza con `almacenIntentos.resetAll()`. El archivo no compila hasta 
   - Hecho: 59/59 en verde: los 43 de 1.1 más 16 de este change (11 de `tests/seguridad-sesion-graphql.test.ts` y 5 de `tests/seguridad-sesion-limite.test.ts`). Comparado por nombre con 1.1: no falta ni cambió de estado ninguno.
 - [x] 4.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔ con 37/37 críticos, igual que en 1.1.
   - Hecho: ✔ con 37/37 críticos y los mismos 3 recomendados pendientes que en 1.1 (AUTH-13, AUTH-15 y CFG-05).
-- [ ] 4.5 Correr `docker compose up -d --build && bash scripts/verificar-csrf.sh` y verificar que termine con "✔ dec. 34 verificada en el contenedor". El script usa `mutation { logout }`, que ahora tiene resolver: los seis casos tienen que seguir rechazándose.
-- [ ] 4.6 Correr `docker compose exec app npm audit` y verificar que solo aparezcan los tres avisos aceptados en la dec. 37, con sus severidades propias. Si Zod (1.3) trae un aviso nuevo, no se cierra el change: se revisa con el grupo.
+- [x] 4.5 Correr `docker compose up -d --build --wait && bash scripts/verificar-csrf.sh` y verificar que termine con "✔ dec. 34 verificada en el contenedor". El script usa `mutation { logout }`, que ahora tiene resolver: los seis casos tienen que seguir rechazándose.
+  - Hecho: la primera corrida, con el comando original (sin `--wait`), falló porque la app todavía no escuchaba. La verificación final se hizo con `--wait` y `--force-recreate app`, para probar con el contenedor recién creado: los seis casos en ✔ y el mensaje "✔ dec. 34 verificada en el contenedor".
+- [x] 4.6 Correr `docker compose exec app npm audit` y verificar que solo aparezcan los tres avisos aceptados en la dec. 37, con sus severidades propias. Si Zod (1.3) trae un aviso nuevo, no se cierra el change: se revisa con el grupo.
+  - Hecho: `npm audit` muestra solo los tres avisos aceptados en la dec. 37: GHSA-9q82-xgwf-vj6h (moderate), GHSA-7mx3-vvmw-hjmv (high) y GHSA-w5hq-g745-h8pq (moderate). No hay avisos de Zod. Total: 5 (1 moderate, 4 high), igual que en el `design.md` de `servidor-graphql`.
 
 ## Workflow follow-up
 
@@ -152,7 +154,7 @@ Cada test empieza con `almacenIntentos.resetAll()`. El archivo no compila hasta 
   4. `feat: sesion (verde)`: grupo 3.
   5. `refactor:` si hace falta.
 - En el resumen del PR, indicar que el change toca autenticación, validación, errores y el login del REST (dec. 32), para revisión.
-- Anotar en el PR los tests que pasan desde el principio: CA-11, CA-15, CA-16, CA-20, CA-22 y CA-23.
+- Anotar en el PR los tests que pasan desde el principio: CA-15, CA-16, CA-20, CA-22 y CA-23. CA-11 no es uno de ellos: su archivo no carga hasta 3.1 y el test queda en rojo hasta 3.4, porque sus `login` sueltos necesitan el resolver.
 
 ## Criterios → tareas
 
@@ -170,7 +172,7 @@ Cada test empieza con `almacenIntentos.resetAll()`. El archivo no compila hasta 
 | CA-8 | `seguridad-sesion-limite.test.ts` | 2.11 | 3.1 y 3.4 |
 | CA-9 | `seguridad-sesion-limite.test.ts` | 2.12 | 3.4 |
 | CA-10 | `seguridad-sesion-limite.test.ts` | 2.13 | 3.1 y 3.4 |
-| CA-11 | `seguridad-sesion-graphql.test.ts` | 2.7 (pasa desde el principio) | `servidor-graphql` |
+| CA-11 | `seguridad-sesion-graphql.test.ts` | 2.7 (no carga hasta 3.1) | 3.1 y 3.4 |
 | CA-12 | `sesion.test.ts` | 2.3 | 3.4 |
 | CA-13 | `sesion.test.ts` | 2.3 | 3.4 |
 | CA-14 | `sesion.test.ts` | 2.3 | 3.4 |

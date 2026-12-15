@@ -86,6 +86,7 @@ En los tests, `almacenIntentos.resetAll()` deja el contador en cero entre casos.
 ### 4. Regeneración de la sesión en el login (dec. 32) y logout
 
 - `crearSesion` llama a `destruirSesion(req)` antes de generar el id nuevo. Si la petición trae una cookie `sid` de una sesión anterior, esa sesión se borra del almacén, y la cookie vieja deja de servir (CA-3). La cookie nueva reemplaza a la anterior en el navegador porque tiene el mismo nombre y el mismo `path`.
+- Esa llamada va dentro de un `try/catch` que ignora solo `URIError`, el error de `leerCookies` ante una cookie mal codificada, para que no impida el login (dec. 40). Quedan dos huecos documentados en esa decisión: con una cookie así, la sesión anterior no se borra, y toda ruta que lea la sesión responde 500.
 - **Este cambio afecta también al login del REST**, que usa el mismo `crearSesion` (proposal, Impact). CA-3 se prueba por los dos lados.
 - `cerrarSesion(req, res)` hace `destruirSesion(req)` y `res.clearCookie('sid', { path: '/' })`. El `logout` de GraphQL la llama y devuelve `true`, con sesión o sin ella (CA-12 a CA-14). El `logout` del REST no cambia: sigue con su `proteccionCsrf` y su propio `clearCookie`.
 - La protección CSRF del `logout` de GraphQL es la `csrfPrevention` de `servidor-graphql`. Este change no agrega código para eso: CA-15 y CA-16 lo prueban sobre `logout`.
