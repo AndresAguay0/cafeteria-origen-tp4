@@ -1,20 +1,10 @@
 import express from 'express';
-import rateLimit from 'express-rate-limit';
 import * as usuarios from '../services/usuarios.service';
+import { limitadorLogin } from '../middleware/limiteLogin';
 import { crearSesion, destruirSesion, obtenerSesion } from '../middleware/sesion';
 import { proteccionCsrf } from '../middleware/csrf';
 
 const router = express.Router();
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 5,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  message: {
-    error: 'Demasiados intentos de inicio de sesión. Intentá nuevamente en 15 minutos.',
-  },
-});
 
 /**
  * Inicio de sesión.
@@ -27,7 +17,7 @@ const loginLimiter = rateLimit({
  *  - Sin rate limiting ni bloqueo: fuerza bruta ilimitada.
  *  - El identificador de sesión no se regenera (fijación de sesión).
  */
-router.post('/login', loginLimiter, async (req, res, next) => {
+router.post('/login', limitadorLogin, async (req, res, next) => {
   try {
     const { username, password } = req.body || {};
 

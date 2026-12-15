@@ -15,6 +15,7 @@ import comentariosRoutes from './routes/comentarios.routes';
 import adminRoutes from './routes/admin.routes';
 import debugRoutes from './routes/debug.routes';
 import { crearContexto } from './graphql/contexto';
+import { resolvers } from './graphql/resolvers';
 import { crearServidor } from './graphql/servidor';
 import type { ResolversGraphQL } from './graphql/servidor';
 
@@ -36,9 +37,7 @@ const RUTA_ESQUEMA = path.join(__dirname, 'graphql', 'schema.graphql');
  */
 export function crearApp(opciones: OpcionesGraphQL = {}): Express {
   const typeDefs = opciones.typeDefs ?? fs.readFileSync(RUTA_ESQUEMA, 'utf8');
-  // Todavía no hay resolvers reales: los archivos de src/graphql/resolvers/ están vacíos.
-  const resolvers = opciones.resolvers ?? {};
-  const servidor = crearServidor({ typeDefs, resolvers });
+  const servidor = crearServidor({ typeDefs, resolvers: opciones.resolvers ?? resolvers });
 
   const app = express();
 
