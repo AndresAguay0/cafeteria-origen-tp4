@@ -2,7 +2,8 @@
 
 ## 1. Preparación
 
-- [ ] 1.1 Registrar la línea de base: correr `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security`, y anotar en el PR los totales y los nombres de los tests que pasan, por suite.
+- [x] 1.1 Registrar la línea de base: correr `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security`, y anotar en el PR los totales y los nombres de los tests que pasan, por suite.
+  - Totales: npm test 54/54, test:seguridad 43/43, check:security 37/37 críticos y 3 recomendados (AUTH-13, AUTH-15, CFG-05).
   - Esperado, con `servidor-graphql` ya mergeado: `npm test` 54 de 54, `test:seguridad` 43 de 43, y `check:security` en ✔ con 37/37 críticos.
   - Si los totales no coinciden, anotar los que salgan y seguir: lo que importa es que en 4.3 no se pierda ninguno.
 - [ ] 1.2 Confirmar que `servidor-graphql` está mergeado en la rama del change:
