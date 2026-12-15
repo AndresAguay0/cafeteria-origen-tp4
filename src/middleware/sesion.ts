@@ -53,6 +53,15 @@ export function crearSesion(
   res: Response,
   usuario: UsuarioSesion
 ): string {
+  // Si la petición trae una sesión anterior, se borra: su cookie deja de servir (dec. 32).
+  try {
+    destruirSesion(req);
+  } catch (err) {
+    // leerCookies lanza URIError si alguna cookie está mal codificada (por ejemplo `x=%`).
+    // Se ignora solo ese caso, porque la cookie puede ser ajena a la app y no tiene que
+    // impedir el login. Cualquier otro error sigue su curso.
+    if (!(err instanceof URIError)) throw err;
+  }
 
   // Genera un identificador aleatorio criptográficamente seguro.
   const id = crypto.randomBytes(32).toString('hex');

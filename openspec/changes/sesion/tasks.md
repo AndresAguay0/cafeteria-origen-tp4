@@ -112,25 +112,34 @@ Cada test empieza con `almacenIntentos.resetAll()`. El archivo no compila hasta 
 
 ## 3. Implementación (verde)
 
-- [ ] 3.1 Crear `src/middleware/limiteLogin.ts` (design, sección 3) y usar `limitadorLogin` en `src/routes/auth.routes.ts`, en lugar de `loginLimiter`. Verificar:
-  - `docker compose exec app npm test` sigue igual que en 1.1: `tests/auth.test.ts` en verde.
+- [x] 3.1 Crear `src/middleware/limiteLogin.ts` (design, sección 3) y usar `limitadorLogin` en `src/routes/auth.routes.ts`, en lugar de `loginLimiter`. Verificar:
+  - Hecho: `limiteLogin.ts` con el almacén compartido, y `limitadorLogin` en `POST /api/auth/login`. Verificado: el REST responde igual que antes (estados, mensajes y cabeceras) y solo cuentan los intentos fallidos. Toca seguridad (límite de intentos): revisar en el PR.
+  - `docker compose exec app npm test`: los 54 tests de la base de 1.1 siguen en verde, incluido `tests/auth.test.ts`. El comando termina con error hasta 3.4, por los 7 tests en rojo de `tests/sesion.test.ts` (64 tests: 57 en verde y 7 en rojo).
   - `docker compose exec app node --import tsx --test tests/seguridad-fuerza-bruta.test.ts` en verde: el REST limita igual que antes.
   - `docker compose exec app node --import tsx --test tests/seguridad-sesion-limite.test.ts` compila y sus tests fallan (rojo de 2.10 a 2.13).
-- [ ] 3.2 Dec. 32: `crearSesion` llama a `destruirSesion(req)` antes de crear la sesión nueva (design, sección 4). Verificar con `docker compose exec app node --import tsx --test tests/seguridad-sesion-graphql.test.ts` que pase `CA-3 (REST)`. El de GraphQL sigue en rojo hasta 3.4.
-- [ ] 3.3 Crear `src/graphql/validacion.ts` (`validar`) y `src/services/sesion.service.ts` (`registrarIntento`, `iniciarSesion` y `cerrarSesion`) (design, secciones 2 a 4). Verificar con `docker compose exec app npm run typecheck`: sin errores.
-- [ ] 3.4 Resolvers (design, sección 1): `Usuario` en `usuario.ts`, `yo` en `query.ts`, `login` y `logout` en `mutation.ts`, y `src/graphql/resolvers/index.ts`. En `src/app.ts`, `opciones.resolvers ?? resolvers`. Verificar:
+- [x] 3.2 Dec. 32: `crearSesion` llama a `destruirSesion(req)` antes de crear la sesión nueva (design, sección 4). Verificar con `docker compose exec app node --import tsx --test tests/seguridad-sesion-graphql.test.ts` que pase `CA-3 (REST)`. El de GraphQL sigue en rojo hasta 3.4.
+  - Hecho: `crearSesion` llama a `destruirSesion(req)` dentro de un `try/catch` que ignora solo `URIError` (cookie mal codificada). Verificado: `CA-3 (REST)` pasa a verde en `test:seguridad`. Los dos huecos que deja quedan registrados en la dec. 40. El test de la cookie mal codificada espera su CA en la spec.
+- [x] 3.3 Crear `src/graphql/validacion.ts` (`validar`) y `src/services/sesion.service.ts` (`registrarIntento`, `iniciarSesion` y `cerrarSesion`) (design, secciones 2 a 4). Verificar con `docker compose exec app npm run typecheck`: sin errores.
+  - Hecho: `validar` en `validacion.ts`, y `registrarIntento`, `iniciarSesion` y `cerrarSesion` en `sesion.service.ts`. `typecheck` sin errores. El comportamiento se verificó con resolvers provisorios, fuera del repo.
+- [x] 3.4 Resolvers (design, sección 1): `Usuario` en `usuario.ts`, `yo` en `query.ts`, `login` y `logout` en `mutation.ts`, y `src/graphql/resolvers/index.ts`. En `src/app.ts`, `opciones.resolvers ?? resolvers`. Verificar:
   - `docker compose exec app node --import tsx --test tests/sesion.test.ts`: todo en verde.
   - `docker compose exec app node --import tsx --test tests/seguridad-sesion-graphql.test.ts`: todo en verde.
   - `docker compose exec app node --import tsx --test tests/seguridad-sesion-limite.test.ts`: CA-7, CA-8, CA-9 y CA-10 en verde.
   - `docker compose exec app npm run typecheck`: sin errores.
-- [ ] 3.5 Correr `docker compose exec app node --import tsx --test tests/servidor-graphql.test.ts tests/seguridad-graphql.test.ts` y verificar que sigan en verde: la app real ahora tiene resolvers, y CA-1, CA-2 y CA-9 de `servidor-graphql` usan la app real.
+  - Hecho: resolvers `Usuario`, `yo`, `login` y `logout`, `index.ts`, y `opciones.resolvers ?? resolvers` en `src/app.ts`. Pasan `tests/sesion.test.ts` (10/10) y `tests/seguridad-sesion-graphql.test.ts` (11/11). `npm test` queda en 64/64, `test:seguridad` en 59/59 (incluye los 5 de `tests/seguridad-sesion-limite.test.ts`) y `check:security` sigue en 37/37 críticos.
+- [x] 3.5 Correr `docker compose exec app node --import tsx --test tests/servidor-graphql.test.ts tests/seguridad-graphql.test.ts` y verificar que sigan en verde: la app real ahora tiene resolvers, y CA-1, CA-2 y CA-9 de `servidor-graphql` usan la app real.
+  - Hecho: con los resolvers reales siguen en verde `tests/servidor-graphql.test.ts` (6/6) y `tests/seguridad-graphql.test.ts` (14/14), incluidos CA-1, CA-2 y CA-9 de `servidor-graphql`.
 
 ## 4. Verificación final
 
-- [ ] 4.1 Correr `docker compose exec app npm run typecheck` y verificar que termine sin errores. Verificar con `grep -nw "any" src/middleware/limiteLogin.ts src/services/sesion.service.ts src/graphql/validacion.ts src/graphql/resolvers/*.ts tests/sesion.test.ts tests/seguridad-sesion-graphql.test.ts tests/seguridad-sesion-limite.test.ts` que no haya `any` como tipo.
-- [ ] 4.2 Correr `docker compose exec app npm test` y verificar que todo quede en verde, incluido `tests/sesion.test.ts`. Esperado: los 54 de 1.1 más los de este change.
-- [ ] 4.3 Correr `docker compose exec app npm run test:seguridad` y verificar que todo quede en verde, incluidos los dos archivos nuevos. Comparar por nombre con la línea de base de 1.1: no se pierde ni cambia de estado ninguno.
-- [ ] 4.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔ con 37/37 críticos, igual que en 1.1.
+- [x] 4.1 Correr `docker compose exec app npm run typecheck` y verificar que termine sin errores. Verificar con `grep -nw "any" src/middleware/limiteLogin.ts src/services/sesion.service.ts src/graphql/validacion.ts src/graphql/resolvers/*.ts tests/sesion.test.ts tests/seguridad-sesion-graphql.test.ts tests/seguridad-sesion-limite.test.ts` que no haya `any` como tipo.
+  - Hecho: `typecheck` sin errores y `grep` sin coincidencias.
+- [x] 4.2 Correr `docker compose exec app npm test` y verificar que todo quede en verde, incluido `tests/sesion.test.ts`. Esperado: los 54 de 1.1 más los de este change.
+  - Hecho: 64/64 en verde: los 54 de 1.1 más los 10 de `tests/sesion.test.ts`.
+- [x] 4.3 Correr `docker compose exec app npm run test:seguridad` y verificar que todo quede en verde, incluidos los dos archivos nuevos. Comparar por nombre con la línea de base de 1.1: no se pierde ni cambia de estado ninguno.
+  - Hecho: 59/59 en verde: los 43 de 1.1 más 16 de este change (11 de `tests/seguridad-sesion-graphql.test.ts` y 5 de `tests/seguridad-sesion-limite.test.ts`). Comparado por nombre con 1.1: no falta ni cambió de estado ninguno.
+- [x] 4.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔ con 37/37 críticos, igual que en 1.1.
+  - Hecho: ✔ con 37/37 críticos y los mismos 3 recomendados pendientes que en 1.1 (AUTH-13, AUTH-15 y CFG-05).
 - [ ] 4.5 Correr `docker compose up -d --build && bash scripts/verificar-csrf.sh` y verificar que termine con "✔ dec. 34 verificada en el contenedor". El script usa `mutation { logout }`, que ahora tiene resolver: los seis casos tienen que seguir rechazándose.
 - [ ] 4.6 Correr `docker compose exec app npm audit` y verificar que solo aparezcan los tres avisos aceptados en la dec. 37, con sus severidades propias. Si Zod (1.3) trae un aviso nuevo, no se cierra el change: se revisa con el grupo.
 
