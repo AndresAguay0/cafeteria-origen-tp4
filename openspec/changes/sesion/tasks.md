@@ -31,19 +31,23 @@ Hoy la app real no tiene resolvers: `login` y `logout` devuelven `null` en un ca
 
 ### `tests/sesion.test.ts` (`npm test`)
 
-- [ ] 2.1 Test (rojo), login válido, con un usuario de prueba creado con `crearUsuarioDePrueba`:
+- [x] 2.1 Test (rojo), login válido, con un usuario de prueba creado con `crearUsuarioDePrueba`:
+  - En rojo: CA-1 y CA-2. `login` no tiene resolver y responde `INTERNAL_SERVER_ERROR`; CA-2 falla en ese login previo.
   - `CA-1: login válido devuelve el usuario y setea la cookie de sesión`. Comprueba `id`, `usuario`, `nombre` y `rol` en mayúsculas, y que `Set-Cookie` tenga `sid` con `HttpOnly` y `SameSite=Lax`.
   - `CA-2: yo devuelve el usuario después del login`, con la cookie que devolvió `login`.
 
   Verificar que fallen.
-- [ ] 2.2 Test (rojo): `CA-7: rechaza usuario o contraseña vacíos con BAD_USER_INPUT`, en dos casos: `usuario` vacío y `contrasena` vacía. Comprueba el código, el mensaje "Los datos enviados no son válidos.", que el cuerpo no repita lo enviado y que no haya `Set-Cookie` con `sid`. Verificar que falle.
-- [ ] 2.3 Test (rojo), logout:
+- [x] 2.2 Test (rojo): `CA-7: rechaza usuario o contraseña vacíos con BAD_USER_INPUT`, en dos casos: `usuario` vacío y `contrasena` vacía. Comprueba el código, el mensaje "Los datos enviados no son válidos.", que el cuerpo no repita lo enviado y que no haya `Set-Cookie` con `sid`. Verificar que falle.
+  - En rojo: CA-7, en el primer caso (usuario vacío), con `INTERNAL_SERVER_ERROR` en lugar de `BAD_USER_INPUT`.
+- [x] 2.3 Test (rojo), logout:
+  - En rojo: CA-12, CA-13 y CA-14. CA-12 y CA-13 fallan en el login previo; CA-14, porque `logout` no tiene resolver.
   - `CA-12: logout con sesión la cierra en el servidor`: `logout` devuelve `true`, y después `yo` con la misma cookie es `null`.
   - `CA-13: logout borra la cookie de sesión`: hay un `Set-Cookie` de `sid` vencido (`Expires` en el pasado o `Max-Age=0`).
   - `CA-14: logout sin sesión devuelve true`, sin errores.
 
   Verificar que fallen.
-- [ ] 2.4 Test, `yo`:
+- [x] 2.4 Test, `yo`:
+  - En rojo: CA-21, porque `yo` devuelve `null`. Pasan desde el principio: CA-20, CA-22 y CA-23.
   - `CA-20: yo sin sesión devuelve null`
   - `CA-21: yo con sesión de rol CLIENTE devuelve el usuario`, con `rol` `CLIENTE`. La sesión se inicia con `POST /api/auth/login`, para no depender de `login` de GraphQL.
   - `CA-22: yo con sesión vencida devuelve null`, con `sesiones.set(id, { …, expiraEn: Date.now() - 1000 })`.
@@ -53,28 +57,33 @@ Hoy la app real no tiene resolvers: `login` y `logout` devuelven `null` en un ca
 
 ### `tests/seguridad-sesion-graphql.test.ts` (`test:seguridad`)
 
-- [ ] 2.5 Test (rojo), regeneración de la sesión (dec. 32):
+- [x] 2.5 Test (rojo), regeneración de la sesión (dec. 32):
+  - En rojo: los dos CA-3. El de GraphQL falla en el primer login; el de REST, porque la cookie anterior sigue dando 200 en lugar de 401.
   - `CA-3: login regenera la sesión e invalida la cookie anterior`, por GraphQL. Se inicia sesión, se hace otro `login` enviando la cookie `sid` y se comprueba que la cookie nueva sea distinta y que `yo` con la anterior sea `null`.
   - `CA-3: login regenera la sesión e invalida la cookie anterior (REST)`: el mismo escenario con `POST /api/auth/login`, y `GET /api/auth/yo` con la cookie anterior responde 401.
 
   Verificar que fallen. El de REST falla porque hoy `crearSesion` no borra la sesión anterior.
-- [ ] 2.6 Test (rojo), login inválido:
+- [x] 2.6 Test (rojo), login inválido:
+  - En rojo: CA-4, CA-5 y CA-6, con `INTERNAL_SERVER_ERROR` en lugar de `UNAUTHENTICATED`.
   - `CA-4: rechaza un usuario inexistente con UNAUTHENTICATED`
   - `CA-5: rechaza una contraseña incorrecta igual que un usuario inexistente`. Compara código y mensaje con los de CA-4.
   - `CA-6: rechaza un payload de inyección SQL`, con `' OR 1=1 --`. Comprueba que el tamaño de `sesiones` no cambie.
 
   Los tres comprueban el mensaje "Necesitás iniciar sesión." y que no haya `Set-Cookie` con `sid`. Son 3 intentos fallidos en este archivo, menos que el límite. Verificar que fallen.
-- [ ] 2.7 Test: `CA-11: rechaza una operación con más alias que el máximo` (design, sección 5). Importa `MAXIMO_ALIAS` de `src/graphql/maximoAlias.ts`. Empieza y termina con `almacenIntentos.resetAll()`, porque CA-4 a CA-6 ya sumaron intentos en este archivo y los tests que siguen necesitan el contador en cero.
+- [x] 2.7 Test: `CA-11: rechaza una operación con más alias que el máximo` (design, sección 5). Importa `MAXIMO_ALIAS` de `src/graphql/maximoAlias.ts`. Empieza y termina con `almacenIntentos.resetAll()`, porque CA-4 a CA-6 ya sumaron intentos en este archivo y los tests que siguen necesitan el contador en cero.
+  - En rojo: CA-11, porque el archivo no carga hasta la 3.1 (`MODULE_NOT_FOUND` de `limiteLogin`). Se hizo después de 2.8 y 2.9, para poder verificar antes su resultado.
   - Con `MAXIMO_ALIAS + 1` alias de `login` con credenciales **válidas**: la respuesta tiene `BAD_USER_INPUT` y `data` sin definir, no hay `Set-Cookie` con `sid` y el tamaño de `sesiones` no cambia. Si algún `login` se ejecutara, crearía una sesión.
   - Con `MAXIMO_ALIAS + 1` alias de `login` con credenciales **inválidas**: la respuesta tiene `BAD_USER_INPUT`. Después, 5 `login` inválidos sueltos responden `UNAUTHENTICATED`, y el sexto, con credenciales válidas, responde `TOO_MANY_REQUESTS`. Si la operación rechazada hubiera sumado un intento, el quinto suelto ya respondería `TOO_MANY_REQUESTS`.
 
   El contador se comprueba por el comportamiento, como en 2.13, sin leer el almacén. **Pasa desde el principio en lo que depende de `servidor-graphql`**: la regla de alias ya rechaza la operación. Pero el archivo no compila hasta 3.1, porque importa `almacenIntentos`. Anotarlo en el PR.
-- [ ] 2.8 Test (rojo), CSRF del `logout`, con una sesión iniciada por `POST /api/auth/login`:
+- [x] 2.8 Test (rojo), CSRF del `logout`, con una sesión iniciada por `POST /api/auth/login`:
+  - Pasan desde el principio: CA-15 y CA-16, por `csrfPrevention`. CA-15 no distingue entre `csrfPrevention` y el body parser: los dos responden 400 `BAD_USER_INPUT`.
   - `CA-15: rechaza un logout enviado como petición simple`, por POST `text/plain` con la cookie y sin cabecera de preflight.
   - `CA-16: rechaza un logout enviado por GET`
 
   Los dos comprueban `BAD_USER_INPUT` y que `GET /api/auth/yo` con la misma cookie siga respondiendo 200. **Pasan desde el principio**: el rechazo lo hace `csrfPrevention`, que ya existe. Lo que importa es que sigan pasando cuando `logout` tenga resolver. Anotarlo en el PR.
-- [ ] 2.9 Test (rojo), cookie compartida con el REST:
+- [x] 2.9 Test (rojo), cookie compartida con el REST:
+  - En rojo: CA-17, CA-18 y CA-19. CA-17 falla en el login previo; CA-18, porque `yo` devuelve `null`; CA-19, porque `logout` no tiene resolver.
   - `CA-17: el REST reconoce un login hecho por GraphQL`: `GET /api/auth/yo` responde 200 con el mismo `id` y `username`.
   - `CA-18: GraphQL reconoce un login hecho por el REST`: `yo` devuelve el mismo usuario.
   - `CA-19: un logout por GraphQL cierra la sesión para el REST`: después, `GET /api/auth/yo` responde 401.
@@ -85,12 +94,16 @@ Hoy la app real no tiene resolvers: `login` y `logout` devuelven `null` en un ca
 
 Cada test empieza con `almacenIntentos.resetAll()`. El archivo no compila hasta 3.1, porque importa `almacenIntentos` de `src/middleware/limiteLogin.ts`. Su rojo se verifica después de 3.1 y antes de 3.4.
 
-- [ ] 2.10 Test (rojo): `CA-7: la entrada vacía suma un intento fallido al límite compartido (dec. 35)`. Hace 5 `login` con `usuario` vacío, y después un `login` válido responde `TOO_MANY_REQUESTS` sin `Set-Cookie` con `sid`.
-- [ ] 2.11 Test (rojo): `CA-8: el sexto intento fallido responde TOO_MANY_REQUESTS`, en dos casos:
+- [x] 2.10 Test (rojo): `CA-7: la entrada vacía suma un intento fallido al límite compartido (dec. 35)`. Hace 5 `login` con `usuario` vacío, y después un `login` válido responde `TOO_MANY_REQUESTS` sin `Set-Cookie` con `sid`.
+  - En rojo: CA-7, porque el archivo no carga hasta la 3.1 (`MODULE_NOT_FOUND` de `limiteLogin`). Su rojo propio se verifica en 3.1.
+- [x] 2.11 Test (rojo): `CA-8: el sexto intento fallido responde TOO_MANY_REQUESTS`, en dos casos:
+  - En rojo: CA-8, en dos tests (uno por caso), porque el archivo no carga hasta la 3.1 (`MODULE_NOT_FOUND` de `limiteLogin`). Su rojo propio se verifica en 3.1.
   - 5 `login` inválidos por GraphQL, y después un `login` válido por GraphQL responde `TOO_MANY_REQUESTS`.
   - Contador compartido: 3 `POST /api/auth/login` inválidos y 2 `login` inválidos por GraphQL. Después, un `login` válido por GraphQL responde `TOO_MANY_REQUESTS` y un `POST /api/auth/login` válido responde 429.
-- [ ] 2.12 Test (rojo): `CA-9: los logins exitosos no cuentan para el límite`. Hace 4 inválidos y 3 válidos alternados, y después un `login` válido responde sin errores y con `Set-Cookie`.
-- [ ] 2.13 Test (rojo): `CA-10: una operación con varios login inválidos suma un solo intento` (opción A, dec. 39, design, sección 5).
+- [x] 2.12 Test (rojo): `CA-9: los logins exitosos no cuentan para el límite`. Hace 4 inválidos y 3 válidos alternados, y después un `login` válido responde sin errores y con `Set-Cookie`.
+  - En rojo: CA-9, porque el archivo no carga hasta la 3.1 (`MODULE_NOT_FOUND` de `limiteLogin`). Su rojo propio se verifica en 3.1.
+- [x] 2.13 Test (rojo): `CA-10: una operación con varios login inválidos suma un solo intento` (opción A, dec. 39, design, sección 5).
+  - En rojo: CA-10, porque el archivo no carga hasta la 3.1 (`MODULE_NOT_FOUND` de `limiteLogin`). Su rojo propio se verifica en 3.1.
   - Una operación con 3 `login` inválidos con alias responde un solo error, `UNAUTHENTICATED`, y `data` `null`.
   - Después, 4 `login` inválidos sueltos responden `UNAUTHENTICATED`. Si la operación hubiera sumado 3, el tercero ya respondería `TOO_MANY_REQUESTS`.
   - Con eso son 5 intentos fallidos, y el siguiente `login`, con credenciales válidas, responde `TOO_MANY_REQUESTS` sin `Set-Cookie` con `sid`.
@@ -102,7 +115,7 @@ Cada test empieza con `almacenIntentos.resetAll()`. El archivo no compila hasta 
 - [ ] 3.1 Crear `src/middleware/limiteLogin.ts` (design, sección 3) y usar `limitadorLogin` en `src/routes/auth.routes.ts`, en lugar de `loginLimiter`. Verificar:
   - `docker compose exec app npm test` sigue igual que en 1.1: `tests/auth.test.ts` en verde.
   - `docker compose exec app node --import tsx --test tests/seguridad-fuerza-bruta.test.ts` en verde: el REST limita igual que antes.
-  - `docker compose exec app node --import tsx --test tests/seguridad-sesion-limite.test.ts` compila y sus tests fallan (rojo de 2.10 a 2.12).
+  - `docker compose exec app node --import tsx --test tests/seguridad-sesion-limite.test.ts` compila y sus tests fallan (rojo de 2.10 a 2.13).
 - [ ] 3.2 Dec. 32: `crearSesion` llama a `destruirSesion(req)` antes de crear la sesión nueva (design, sección 4). Verificar con `docker compose exec app node --import tsx --test tests/seguridad-sesion-graphql.test.ts` que pase `CA-3 (REST)`. El de GraphQL sigue en rojo hasta 3.4.
 - [ ] 3.3 Crear `src/graphql/validacion.ts` (`validar`) y `src/services/sesion.service.ts` (`registrarIntento`, `iniciarSesion` y `cerrarSesion`) (design, secciones 2 a 4). Verificar con `docker compose exec app npm run typecheck`: sin errores.
 - [ ] 3.4 Resolvers (design, sección 1): `Usuario` en `usuario.ts`, `yo` en `query.ts`, `login` y `logout` en `mutation.ts`, y `src/graphql/resolvers/index.ts`. En `src/app.ts`, `opciones.resolvers ?? resolvers`. Verificar:
