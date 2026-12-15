@@ -115,12 +115,12 @@ Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstr
 
 ## 5. Verificación final
 
-- [ ] 5.1 Correr `docker compose exec app npm run typecheck` y verificar que termine sin errores. Verificar con `grep -nw "any" src/graphql/servidor.ts src/graphql/maximoAlias.ts src/app.ts tests/servidor-graphql.test.ts tests/seguridad-graphql.test.ts` que no haya `any` como tipo.
-- [ ] 5.2 Correr `docker compose exec app npm test` y verificar que todo quede en verde, incluido `tests/servidor-graphql.test.ts`.
-- [ ] 5.3 Correr `docker compose exec app npm run test:seguridad` y verificar que todo quede en verde, incluido `tests/seguridad-graphql.test.ts`. Comparar con la línea de base de 1.1.
-- [ ] 5.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
-- [ ] 5.5 Correr `docker compose up -d --build && bash scripts/verificar-csrf.sh` (dec. 34, design, sección 7) y verificar que termine con "✔ dec. 34 verificada en el contenedor", con Node `v22.x` y `@apollo/server@4.13.0`. Si algún caso da `✘`, no se cierra el change: se revisa la dec. 34 con el grupo.
-- [ ] 5.6 Correr `docker compose exec app npm audit` (dec. 37, design, Risks) y verificar que los avisos sean solo los tres aceptados: GHSA-9q82-xgwf-vj6h, GHSA-7mx3-vvmw-hjmv y GHSA-w5hq-g745-h8pq, con las mismas severidades. `npm audit` termina con código distinto de 0 mientras haya avisos, y eso es lo esperado. Pegar la salida en el PR. Si aparece un aviso nuevo o cambia la severidad de alguno, no se cierra el change: se revisa con el grupo.
+- [x] 5.1 Correr `docker compose exec app npm run typecheck` y verificar que termine sin errores. Verificar con `grep -nw "any" src/graphql/servidor.ts src/graphql/maximoAlias.ts src/app.ts tests/servidor-graphql.test.ts tests/seguridad-graphql.test.ts` que no haya `any` como tipo.
+- [x] 5.2 Correr `docker compose exec app npm test` y verificar que todo quede en verde, incluido `tests/servidor-graphql.test.ts`.
+- [x] 5.3 Correr `docker compose exec app npm run test:seguridad` y verificar que todo quede en verde, incluido `tests/seguridad-graphql.test.ts`. Comparar con la línea de base de 1.1. Línea de base de la 1.1 (29 tests de `test:seguridad`): coinciden por nombre, sin faltantes ni cambios de estado.
+- [x] 5.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
+- [x] 5.5 Correr `docker compose up -d --build && bash scripts/verificar-csrf.sh` (dec. 34, design, sección 7) y verificar que termine con "✔ dec. 34 verificada en el contenedor", con Node `v22.x` y `@apollo/server@4.13.0`. Si algún caso da `✘`, no se cierra el change: se revisa la dec. 34 con el grupo.
+- [x] 5.6 Correr `docker compose exec app npm audit` (dec. 37, design, Risks) y verificar que los avisos sean solo los tres aceptados: GHSA-9q82-xgwf-vj6h, GHSA-7mx3-vvmw-hjmv y GHSA-w5hq-g745-h8pq, con las mismas severidades. `npm audit` termina con código distinto de 0 mientras haya avisos, y eso es lo esperado. Pegar la salida en el PR. Si aparece un aviso nuevo o cambia la severidad de alguno, no se cierra el change: se revisa con el grupo. Los tres avisos aceptados, con sus severidades propias. El high que muestra la salida de texto en `@apollo/server` viene de la dependencia `@graphql-tools/schema` (GHSA-7mx3).
 
 ## Workflow follow-up
 
