@@ -9,15 +9,15 @@ Proporcionar convenciones compartidas para ejecutar y aislar tests Vitest junto 
 ### Requirement: Descubrimiento aislado de suites
 Las suites Vitest y Node Test Runner SHALL descubrir únicamente los archivos asignados a su runner. Ningún runner MUST ejecutar accidentalmente una suite escrita para el otro.
 
-#### Scenario: CA-1 Vitest descubre sus suites nuevas
-- **GIVEN** suites Vitest ubicadas bajo la ruta dedicada acordada y tests existentes de Node Test Runner en `tests/`
-- **WHEN** se ejecuta `npm run test:vitest`
-- **THEN** se ejecutan las suites Vitest de la ruta dedicada y no se ejecuta ningún archivo de Node Test Runner
+#### Scenario: CA-1 Vitest descubre sus suites nuevas y excluye Node
+- **GIVEN** fixtures Vitest y Node Test Runner aislados, identificables por marcadores observables, fuera de las rutas de suites reales; las suites reales Node, incluidas las que dependen de PostgreSQL, no forman parte del fixture
+- **WHEN** una comprobación funcional usa una configuración y directorio temporal de fixtures para invocar una sola vez el descubridor Vitest
+- **THEN** se verifica que se ejecuta el fixture Vitest seleccionado y se excluye el fixture Node; la comprobación no vuelve a invocar el comando bajo prueba, no descubre ni importa suites reales Node y no conecta con PostgreSQL
 
 #### Scenario: CA-2 Node Test Runner conserva las suites existentes
-- **GIVEN** los archivos de Node Test Runner que actualmente forman parte de `npm test`, `test:seguridad` y `test:todo`, junto con suites Vitest nuevas
-- **WHEN** se ejecuta cada comando Node Test Runner
-- **THEN** se ejecutan sus suites Node Test Runner previstas y no se descubren ni ejecutan suites Vitest
+- **GIVEN** las selecciones Node Test Runner actualmente configuradas para `npm test`, `test:seguridad` y `test:todo`, distintas del futuro agregador `npm test`, y fixtures aislados de cada runner
+- **WHEN** primero se comprueban aisladamente las listas/patrones seleccionados contra los fixtures, y luego se ejecutan las selecciones reales Node Test Runner en la validación de la suite existente
+- **THEN** las comprobaciones aisladas confirman que cada selección incluye sus fixtures Node y excluye los de Vitest; la ejecución real posterior conserva y corre todas las suites Node correspondientes sin que Node Test Runner descubra suites Vitest
 
 ### Requirement: Entornos de ejecución explícitos
 Las suites Vitest SHALL usar Node por defecto y MUST poder seleccionar un entorno DOM únicamente en las suites que lo requieren.
@@ -35,10 +35,10 @@ Las suites Vitest SHALL usar Node por defecto y MUST poder seleccionar un entorn
 ### Requirement: Comandos de test previsibles
 El comando `test:vitest` SHALL ejecutar Vitest una vez y finalizar con código de salida distinto de cero ante fallos. `npm test` SHALL integrar progresivamente las suites Vitest y Node existentes sin omitir suites previamente seleccionadas.
 
-#### Scenario: CA-5 Ejecución Vitest sin watch
-- **GIVEN** una o más suites Vitest seleccionadas
-- **WHEN** se ejecuta `npm run test:vitest` en una terminal sin interacción
-- **THEN** Vitest ejecuta una sola corrida, no queda en modo watch y propaga el resultado de éxito o fallo
+#### Scenario: CA-5 Ejecución Vitest no interactiva y propagación de salida
+- **GIVEN** fixtures aislados de Vitest que permiten observar la ejecución y controlar resultados de éxito y fallo
+- **WHEN** se invoca `npm run test:vitest` desde un proceso sin interacción, sin entrada de terminal
+- **THEN** comprobaciones funcionales verifican que el proceso finaliza sin quedar en watch, ejecuta una sola corrida y propaga los códigos de salida de éxito y de fallo de Vitest al proceso invocador
 
 #### Scenario: CA-6 npm test conserva y combina suites
 - **GIVEN** la selección actual de suites de `npm test` y las suites Vitest incorporadas
