@@ -1,0 +1,121 @@
+# Design
+
+## Context
+
+Ver `proposal.md` para la motivación y `specs/testing-infrastructure/spec.md` para los contratos CA-1 a CA-13.
+
+Estado relevante:
+
+- El proyecto usa Node Test Runner para archivos `tests/*.test.ts`; `npm test` y `test:seguridad` enumeran actualmente conjuntos concretos, mientras `test:todo` cubre los tests de raíz.
+- Los tests de integración existentes importan `tests/helpers.ts`, que usa PostgreSQL. Los nuevos unitarios no deben importarlo ni cargar el `export default app` si no lo necesitan.
+- `src/app.ts` expone `crearApp({ typeDefs, resolvers })`; `src/graphql/servidor.ts` expone `crearServidor({ typeDefs, resolvers })`. Estas fábricas permiten probar la configuración existente con SDL y resolvers de prueba, aunque no tienen el mismo ciclo de vida (ver decisión 6).
+- Las specs activas de frontend requieren Node para el cliente aislado y suites DOM selectivas con temporizadores simulados, promesas controlables, almacenamiento y globales restaurados.
+- `tsconfig.json` actualmente fija `strict: true`, `lib: ["ES2022"]` y `types: ["node"]`; no declara `DOM`. `include` abarca `tests/**/*.ts` y scripts TypeScript.
+- Node observado en el entorno: v22.23.3. `AGENTS.md` establece Node 22; `package.json` actualmente declara `engines.node >=20`.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Establecer una frontera de descubrimiento explícita entre Vitest y Node Test Runner.
+- Hacer que nuevas suites puedan correr unitarias y de resolvers sin conectarse a PostgreSQL.
+- Conservar temporalmente las suites y aserciones de Node existentes y dar a `npm test` un resultado agregado que no omita una familia por un fallo en la otra.
+- Dar patrones para ejecutar Apollo directamente y probar la app Express sin cambiar el servidor.
+
+**Non-Goals:**
+
+- Resolver todavía la ejecución integral de `npm test` sin Docker: las suites de persistencia requieren una base y se definirán en una especificación posterior.
+- Migrar tests de Node Test Runner, escribir los tests funcionales del cliente GraphQL, cambiar resolvers, servidor, SDL, seguridad o agregar Playwright.
+- Configurar Code Generator o generar tipos.
+
+## Decisions
+
+### 1. Versiones de dependencias
+
+- Los metadatos publicados de `vitest@5.0.0` declaran Node `^22.12.0 || ^24.0.0 || >=26.0.0` y peer dependency Vite `^6.4.0 || ^7.0.0 || ^8.0.0`; `vite` es peer **no opcional**. Proponer `vite@6.4.1` como devDependency directa: satisface el rango publicado y su metadato admite Node `^18.0.0 || ^20.0.0 || >=22.0.0`. `vitest@5.0.0` y `vite@6.4.1` son compatibles con Node v22.23.3. La imagen Docker `node:22-alpine` flota el parche: la implementación debe comprobar `node --version` dentro del contenedor y exigir `>=22.12.0`; si no lo cumple, queda bloqueada hasta acordar actualizar/pinear la imagen o cambiar versiones.
+- `jsdom@26.1.0` declara Node `>=18`, por lo que es compatible con Node v22.23.3 y la línea de Docker Node 22. Se usará solo en archivos de suite frontend seleccionados. Su peer `canvas@^3` es opcional y no se requiere para `window`, `document` ni `localStorage`.
+- Vitest ejecuta/transpila TypeScript, pero eso no sustituye el typecheck. Mantener `strict` y `noEmit`; añadir un `tsconfig.vitest.json` que extienda el actual y mantenga `strict: true`, con `lib: ["ES2022", "DOM"]`, `types: ["node"]` e inclusión explícita de `vitest.config.ts` y `tests/vitest/**/*.ts`. Excluir `tests/vitest/**/*.ts` del `tsconfig.json` base para que no se chequeen con `lib` sin DOM; ampliar `npm run typecheck` para ejecutar ambos `tsc --noEmit -p ...`. Las suites de frontend, mocks y la configuración quedan así sometidos a comprobación estática; no agregar `any` ni desactivar checks. Los scripts frontend clásicos `.js` siguen fuera del typecheck estático existente.
+- Dependencias propuestas, exactas y justificadas: `vitest@5.0.0` (runner/mocks), `vite@6.4.1` (peer requerido no opcional por Vitest 5) y `jsdom@26.1.0` (DOM selectivo). No agregar `@vitest/coverage-v8` porque hoy no existe cobertura configurada, `@testing-library/*` porque los criterios describen DOM directo, `@types/jsdom` porque el DOM se tipa mediante `lib` del tsconfig exclusivo, ni un agregador npm porque se propone usar APIs de Node.
+
+Metadatos contrastados con el manifiesto versionado de [`vitest@5.0.0`](https://github.com/vitest-dev/vitest/blob/v5.0.0/packages/vitest/package.json), [`vite@6.4.1`](https://github.com/vitejs/vite/blob/v6.4.1/packages/vite/package.json) y el registro publicado de [`jsdom@26.1.0`](https://registry.npmjs.org/jsdom/26.1.0). El `@types/node` actual (`^22.10.0`) satisface el peer opcional `^22.0.0` publicado por Vitest 5; la versión existente de TypeScript se validará mediante los dos proyectos `tsc`, no por la mera transpilación del runner.
+
+**Decisión requerida del equipo:** el stack y `AGENTS.md` dicen Node 22, pero `package.json` anuncia soporte desde Node 20 y Vitest 5 eleva el mínimo de sus comandos a Node 22.12. El runtime actual cumple; la declaración `engines.node >=20` permitiría versiones que no ejecutan Vitest 5. El equipo debe aprobar elevar el mínimo efectivo (idealmente reflejarlo después en `engines`) o rechazar esta combinación de versiones. Esta especificación no cambia `package.json` ni resuelve la decisión unilateralmente.
+
+Alternativa descartada: usar Vitest 5 sin declarar Vite o asumir que npm siempre instala el peer transitivo. El manifiesto de Vitest 5 marca Vite como peer no opcional. También se descarta la última versión flotante de jsdom, cuyo mínimo puede subir dentro de Node 22.
+
+### 2. Convención de archivos y selección de runner
+
+- Conservar los tests existentes en `tests/` y sus nombres `*.test.ts`.
+- Ubicar las suites nuevas bajo `tests/vitest/` y nombrarlas `*.vitest.test.ts` (o `*.vitest.test.js` para scripts clásicos sin TypeScript). Las suites que necesitan DOM se nombran `*.dom.vitest.test.ts` y declaran el entorno jsdom en el propio archivo. El resto hereda Node.
+- Configurar Vitest para incluir solo `tests/vitest/**/*.vitest.test.{ts,js}`. Mantener Node Test Runner con los patrones/listas actuales, que no recorren el subdirectorio dedicado. No cambiar imports de `node:test` ni adaptar su aserción.
+
+Alternativa descartada: escanear todo `tests/**/*.test.*` desde ambos runners; se podrían ejecutar archivos escritos para un runner bajo la semántica del otro, duplicar casos o romper hooks.
+
+### 3. Comandos y agregación
+
+- `test:vitest` ejecutará `vitest run`, nunca el modo interactivo watch.
+- Extraer la selección actual Node de `npm test` a un comando explícito equivalente. `npm test` invocará un pequeño agregador Node que lanza Vitest y Node Test Runner como procesos separados, espera ambos y devuelve fallo si cualquiera falla. Así un rojo de Vitest no evita ejecutar la suite Node y viceversa, y no se agrega una dependencia de orquestación.
+- `test:todo` conservará el descubrimiento actual de tests Node de raíz y agregará la corrida Vitest. `test:seguridad` conservará su conjunto de seguridad explícito. `check:security` no debe tener cambios de comportamiento; se comprobará que los nuevos archivos de infraestructura no activen falsos positivos.
+- El agregador recopilará los resultados de procesos y será portable entre Windows y Linux; no construirá comandos mediante concatenación de shell. La verificación cubrirá un fallo simulado de cada runner para confirmar que el otro igualmente se ejecuta.
+- Vitest se ejecutará en un proceso hijo propio con `NODE_ENV=test` explícito (Vitest también lo establece si no está definido). El proceso del agregador no cambia su entorno. El hijo de Node Test Runner recibirá una copia intacta del entorno padre (en Compose, `NODE_ENV=development`; fuera de Compose, conserva la ausencia de la variable y el default vigente). Son procesos separados: ninguna suite comparte `process.env` mutable con la otra.
+- El proceso Vitest no heredará variables `DB_*` y un setup temprano reemplazará `pg.Pool` por un doble tipado cuya consulta falle explícitamente. Esto impide que una suite Vitest nueva pueda abrir una conexión a la base de desarrollo incluso si importa accidentalmente código de servicios. Las suites de integración que necesitan base quedan fuera hasta la spec de base aislada.
+
+Alternativa descartada: encadenar comandos con `&&`; al fallar el primero se omitirían los tests restantes de la corrida.
+
+### 4. Mocks tipados y limpieza
+
+- Usar `vi.mocked`, `vi.spyOn` y tipos derivados de las funciones reales; para funciones parciales, construir `Partial<Pick<...>>` con fábricas que exijan explícitamente los miembros usados. Los dobles no inventarán interfaces paralelas ni usarán `any`.
+- Los tests de resolver construirán un `Contexto` tipado por caso y reemplazarán funciones de servicio de forma local. Importarán módulos de servicios concretos y no `tests/helpers.ts`; los mocks de servicio resolverán/rechazarán promesas con tipos de retorno reales.
+- Los tests de frontend simularán `fetch` usando `typeof fetch`, guardarán la referencia global previa y la restaurarán en teardown. Cada suite aislará `globalThis.consultar`, timers, `localStorage` y demás estado mutable, incluyendo ausencia previa de una propiedad.
+- Configurar `restoreMocks`, `clearMocks` y `mockReset` de Vitest de forma coherente; cualquier estado que no pueda restituir Vitest por sí solo tendrá fixture de setup/teardown con restauración en `afterEach`/`afterAll`. Los timers falsos se devolverán a reales con teardown garantizado.
+
+Alternativa descartada: limpiar solo llamadas de mocks globalmente. Eso no restaura implementaciones, timers o propiedades globales y deja contaminación entre suites.
+
+### 5. Tipos de suites y configuración
+
+El `tsconfig.json` base no se ampliará con DOM. Durante la implementación se excluirá la ruta nueva `tests/vitest/**/*.ts` de su `include` efectivo y un `tsconfig.vitest.json` estricto la verificará junto con `vitest.config.ts`, con las librerías ES2022 y DOM. `npm run typecheck` conservará el chequeo existente y añadirá el segundo proyecto TypeScript; ambos deben pasar. El archivo de configuración usará tipos de `vitest/config` y no `any`. No se habilitará `allowJs` para simular que los scripts clásicos frontend tienen cobertura de tipos.
+
+Alternativa descartada: agregar `DOM` al `tsconfig.json` compartido, porque cambiaría el entorno de tipos de todas las suites Node y podría ocultar usos accidentales de APIs de navegador.
+
+### 6. Helpers Apollo y Supertest
+
+- Un helper para `executeOperation` recibirá/creará un Apollo `server` mediante `crearServidor`, usará SDL/resolvers pequeños de test y pasará un `Contexto` tipado por invocación. Ejecutará `server.stop()` en teardown.
+- Importar `src/app.ts` tiene un efecto lateral: evalúa `export default crearApp()`. Esto crea una app real, importa rutas y servicios y crea un pool `pg` (la conexión efectiva ocurre al consultar); al crear la app, `crearServidor` inicia Apollo en segundo plano. La importación no llama `app.listen` ni `inicializarBase`; eso ocurre desde `src/server.ts`, que los tests no deben importar.
+- `crearServidor` devuelve el `ApolloServer` que inicia en segundo plano, por lo que un test directo puede llamar `stop()` en teardown. En cambio, cada llamada a `crearApp` crea y captura su ApolloServer dentro del middleware, devuelve solo `Express` y no expone un cierre. Supertest puede usar la app sin abrir un socket HTTP, pero no puede cerrar el ApolloServer oculto por medio de la API actual.
+- **Bloqueo CA-12:** no se puede prometer cierre garantizado de los servidores creados por `crearApp` sin una adaptación productiva que exponga un handle de ciclo de vida o una fábrica `{ app, stop }`. No introducir esa adaptación en esta especificación de testing. Antes de implementar CA-12, el equipo debe aprobar una spec/cambio separado o aceptar explícitamente otro seam que permita detener Apollo; hasta entonces no crear repetidamente apps de Supertest ni declarar resuelto su teardown.
+- Las pruebas unitarias de módulos no importarán el export default de `src/app.ts` ni `src/server.ts`. Las pruebas Apollo directas usarán el resultado manejable de `crearServidor`. El helper Supertest no importará el helper funcional con PostgreSQL; su factibilidad y teardown quedan sujetos al bloqueo anterior.
+- Los helpers no reemplazarán validación, middleware, contexto, `formatError`, CSRF ni protecciones de Apollo; para comprobarlos se usa el montaje existente.
+- La suite de infraestructura verificará el recorrido directo y HTTP con operaciones de prueba sin servicios de datos.
+
+Alternativa descartada: inventar una fábrica paralela del servidor para tests; duplicaría la configuración de Apollo ya centralizada en `src/graphql/servidor.ts`. Tampoco se alterará `crearApp` sin aprobación para resolver el handle oculto.
+
+### 7. Requisito sin Docker y compatibilidad
+
+Esta etapa solo garantiza ejecución sin Docker para suites que no usan PostgreSQL. `npm test` mantendrá la selección funcional existente, que hoy utiliza PostgreSQL. La ejecución integral sin Docker depende de una futura base de testing aislada y no se marca como completada aquí. Los tests unitarios nuevos nunca apuntarán a `DB_HOST` ni importarán el pool mediante helpers funcionales.
+
+Se conservarán los scripts de seguridad y checklist. El checklist se ejecutará durante la validación, ya que examina código y configuraciones del repositorio.
+
+## Risks / Trade-offs
+
+- [Vitest 5 requiere Node 22.12 o superior y el proyecto declara `engines.node >=20`] → el runtime normativo del repositorio es Node 22 y el runtime observado cumple; verificar Node en Docker y documentar el mínimo efectivo de tests. Si el grupo necesita ejecutar tests con Node 20 o Node 22 anterior a 22.12, requerirá revisar las versiones en una decisión explícita.
+- [`node:22-alpine` no fija su parche de Node] → comprobar el runtime efectivo en Docker antes de instalar y bloquear si es menor que 22.12.
+- [Vitest define `NODE_ENV=test`, distinto al `development` de Compose] → aislarlo en proceso hijo; Node Test Runner conserva el entorno original y las variables de base se eliminan del proceso Vitest junto con un guard de `pg`.
+- [`crearApp` no expone `ApolloServer.stop()`] → bloquear los helpers Supertest hasta que el equipo apruebe un cambio productivo de ciclo de vida; no ocultar el recurso abierto ni omitir cleanup.
+- [Vite puede afectar la resolución de módulos CommonJS del proyecto] → limitar Vitest a tests nuevos, usar imports explícitos y validar los helpers; no mover código productivo al pipeline de Vite.
+- [jsdom no reproduce un navegador completo] → se limita a pruebas DOM, temporizadores y storage; Playwright y la integración real de navegador siguen fuera de alcance.
+- [La integración de Vitest en `npm test` puede alterar el orden o detener suite] → agregador de procesos con ejecución de ambos runners y test de fallo controlado.
+- [El objetivo de ejecución integral sin Docker seguiría pendiente] → declararlo en el README/PR de implementación y resolver la base aislada mediante su propio OpenSpec, sin conectar tests a la base de desarrollo.
+
+## Migration Plan
+
+1. Aprobar esta especificación mediante PR antes de implementar.
+2. Ejecutar y registrar los cuatro comandos de línea de base en el entorno de base autorizado. Si cualquiera falla, reportarlo y no empezar el TDD hasta que el grupo acuerde la línea de base.
+3. Resolver con aprobación humana la decisión de Node mínimo y el bloqueo de ciclo de vida CA-12.
+4. Agregar las dependencias necesarias y pruebas de infraestructura en el commit `test: infra-testing (rojo)`. Asegurar que Vitest, jsdom y el peer Vite están instalados y que las suites ejecutan; cada rojo debe ser una aserción que detecta el comportamiento ausente, nunca `ERR_MODULE_NOT_FOUND`, config inválida, acceso a DB ni error de entorno.
+5. Configurar Vitest, aislamiento, helpers aprobados, typechecks y comandos para volver verdes los criterios del commit anterior con `feat: infra-testing (verde)`.
+6. Correr `npm test`, `npm run test:vitest`, `npm run test:todo`, `npm run test:seguridad`, `npm run check:security` y ambos typechecks, además de verificar el Node efectivo en Docker.
+7. Revertir solo los archivos de configuración y utilidades nuevas si se revierte el cambio; no requerir migración de datos ni tocar SDL.
+
+## Open Questions
+
+La base aislada y cómo satisfacer por completo la ejecución sin Docker se resolverán en una especificación posterior. El mínimo `engines.node` y el lifecycle seam Supertest no son preguntas diferibles: son decisiones requeridas antes de implementar los criterios afectados. No cambia el diseño de esta etapa.
