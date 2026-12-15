@@ -1,0 +1,1983 @@
+CAFETERÍA ORIGEN  ·  Programación IV  ·  UTN FRBB
+14 de diciembre de 2026  |  Frontend  |  Planificación SDD
+
+EXPORTACIÓN COMPACTA DEL REGISTRO ORIGINAL DE CODEX
+Fuente: rollout-2026-12-14T12-50-18-01a2753f-63c0-7d81-8890-5dc8d02f5f3d.jsonl
+Alcance: desde la preparación del proyecto hasta la publicación del PR #38.
+Se excluye el intercambio posterior sobre cómo exportar la sesión.
+
+❯ Instrucción de la usuaria. Los cuatro textos adjuntos proceden de su lectura en el registro.
+● Texto de Codex o salida de herramienta identificada como tal.
+Read, Update y Ran shell command son rótulos editoriales de acciones registradas.
+Los separadores y los corchetes de omisión se agregaron para facilitar la lectura.
+[…] indica fragmentos de informes omitidos. Se omiten además avances rutinarios y lecturas repetidas.
+Se ocultaron correos y rutas de perfil local. Los rótulos de herramientas indican invocaciones, no necesariamente éxito.
+Se compactaron líneas en blanco. Se omitieron razonamiento privado, contexto automático del IDE,
+metadatos, estadísticas, esperas y avisos repetidos. Se muestran extractos de las salidas,
+sin volcar comandos de autenticación, contenido de archivos completos ni datos locales privados.
+
+════════  Preparación y consigna  ════════
+
+❯ Estamos trabajando en el TP Final de Programación IV de la UTN FRBB: Cafetería Origen, migración de REST a GraphQL.
+Soy Valentina, integrante D del equipo, responsable del frontend.
+Mis responsabilidades son:
+- Crear el cliente GraphQL centralizado en `public/js/graphql.js`.
+- Migrar las operaciones REST del frontend a GraphQL.
+- Utilizar operaciones nombradas y variables GraphQL.
+- Migrar el panel de administración.
+- Gestionar los errores GraphQL de forma segura mediante `textContent`, incluso cuando la respuesta HTTP sea 200.
+- Preservar el estado de la interfaz ante errores.
+- Desarrollar `barra.html`, en coordinación con el responsable del backend de pedidos, con actualización automática cada 10 segundos.
+Trabajaremos con OpenSpec, SDD y TDD, respetando estrictamente las decisiones y reglas del equipo.
+Antes de hacer cualquier modificación:
+1. Leé `AGENTS.md`, `decisiones.md` y `openspec/config.yaml`.
+2. Revisá el schema GraphQL existente y las especificaciones de OpenSpec.
+3. Inspeccioná la estructura actual del frontend.
+4. Identificá las skills de OpenSpec disponibles.
+5. Identificá las dependencias de mis tareas respecto al trabajo de los demás integrantes.
+6. Informame qué archivos revisaste, qué entendiste y qué dudas o inconsistencias encontraste.
+Reglas de trabajo:
+- No implementar funcionalidades sin una especificación previamente aprobada.
+- No modificar el schema GraphQL sin una decisión previa del equipo.
+- No modificar tests para conseguir que una implementación pase.
+- No realizar commits, push ni cambios de rama sin mi autorización.
+- No marcar tareas como completadas automáticamente.
+- Trabajar paso a paso y esperar mi aprobación.
+- Explicarme qué hacemos y por qué, ya que también quiero aprender durante el desarrollo.
+- Respetar las reglas de documentación y registro del uso de IA.
+Por el momento estamos en una etapa de preparación y especificación. Todavía no tenemos autorización para comenzar la implementación.
+En esta primera interacción solamente quiero que analices el proyecto. No crees, modifiques ni elimines archivos. Tampoco leas ni expongas secretos del archivo `.env`.
+Read(AGENTS.md, decisiones.md, openspec/config.yaml)
+
+● Valentina, terminé la primera revisión del proyecto. Ya tengo identificado el contexto de tu trabajo como **integrante D, responsable del frontend de Cafetería Origen**.
+Estamos en una etapa de exploración y preparación de especificaciones. Vamos a respetar el flujo de OpenSpec, SDD y TDD durante todo el desarrollo.
+**No realicé ninguna modificación, no ejecuté tests, no hice commits, no cambié de rama y no leí el archivo `.env`.**
+   […]
+| [openspec/config.yaml](openspec/config.yaml) | Configuración de OpenSpec, criterios de aceptación y formato de tareas. |
+   […]
+| [GUIA-PRACTICA.md](GUIA-PRACTICA.md) | Referencias al frontend y a las correcciones de seguridad del TP4. |
+   […]
+| [src/routes/admin.routes.ts](src/routes/admin.routes.ts) | Protección CSRF, permisos y subida de archivos. |
+   […]
+| `openspec-explore` | Investigar, comprender requisitos y detectar dudas. | **Etapa actual.** |
+   […]
+
+[Adjunto de la usuaria: TP_final_GraphQL.pdf]
+
+● Recibí el PDF de la consigna del TP Final.
+
+¿Querés que lo analice y lo contraste con el proyecto actual, enfocándome en tus responsabilidades como integrante D, los requisitos de entrega y las reglas de uso de IA?
+
+Mantendré el modo de solo lectura, sin modificar archivos ni acceder al `.env`.
+
+❯ Te comparto la consigna oficial del TP Final de Programación IV.
+Ruta del PDF: [PEGAR RUTA DEL PDF]
+Necesito que leas el documento completo y lo utilices como contexto obligatorio durante el desarrollo.
+Prestá especial atención a:
+- Requisitos funcionales del frontend.
+- Migración de REST a GraphQL.
+- Seguridad y preservación de las correcciones del TP4.
+- Requisitos de OpenSpec, SDD y TDD.
+- Criterios de aceptación.
+- Pruebas obligatorias.
+- Flujo de ramas, commits y pull requests.
+- Registro de sesiones y documentación del uso de IA.
+- Criterios de evaluación y entrega.
+Contrastá la consigna con tu análisis anterior e identificá qué requisitos faltaban considerar y qué dudas quedan resueltas.
+Si no podés leer el PDF completo, avisame.
+No modifiques ningún archivo, no copies el PDF al repositorio y no comiences ninguna implementación. Seguimos en etapa de exploración.
+Read(TP_final_GraphQL.pdf)
+
+● Valentina, **pude leer las 15 páginas completas del PDF oficial**, incluyendo las tablas de requisitos, las rúbricas de evaluación y las condiciones de entrega.
+Lo voy a considerar como contexto obligatorio para nuestro trabajo, junto con `AGENTS.md`, `decisiones.md` y `openspec/config.yaml`.
+La lectura permitió resolver varias dudas del análisis anterior y detectar algunas diferencias importantes entre la consigna y el estado actual del repositorio.
+   […]
+El objetivo general es migrar el sistema del TP4 a GraphQL, conservar sus 24 correcciones de seguridad, incorporar ocho protecciones adicionales propias de GraphQL y demostrar un proceso de desarrollo verificable mediante especificaciones, pruebas e historial de commits.
+   […]
+Queda por especificar qué devuelve, cómo comunica los errores y cómo se integra con las pantallas existentes.
+   […]
+La selección de campos también tendrá que quedar reflejada en los criterios de aceptación.
+   […]
+La consigna confirma que una respuesta HTTP 200 puede contener errores GraphQL.
+   […]
+
+════════  1 / 7  ·  cliente-graphql  ════════
+
+❯ Te actualizo el contexto del proyecto: Andy ya terminó las funcionalidades compartidas que necesitábamos para avanzar con mi parte del frontend.
+## Distribución de responsabilidades
+**Integrante A — Catálogo y pedidos**
+- Productos, variedades y filtros.
+- Consultas y creación de pedidos.
+- Cambios de estado.
+- DataLoader y prevención de N+1.
+- Coordinación conmigo para la pantalla de barra.
+**Integrante B — Andy**
+- Autenticación y sesiones.
+- Autorización por roles.
+- Operaciones administrativas.
+- Funciones compartidas de autorización.
+- Configuración inicial del schema y OpenSpec.
+**Integrante C — Seguridad**
+- Fallas GraphQL 25 a 32.
+- Protecciones y límites de las operaciones.
+- Pruebas de seguridad.
+- SEGURIDAD-GRAPHQL.md.
+**Integrante D — Valentina (yo)**
+- Cliente GraphQL centralizado.
+- Migración del catálogo y filtros.
+- Migración del carrito y pedidos.
+- Integración de sesiones y reseñas.
+- Migración del panel administrativo.
+- Manejo seguro de errores.
+- Preservación del estado de la interfaz.
+- Pantalla barra.html.
+- Especificaciones y pruebas de mis funcionalidades.
+**Integrante E — Testing y documentación**
+- Infraestructura de testing.
+- Pruebas E2E con Playwright.
+- Reset y seed de datos.
+- Docker y entornos de prueba.
+- README y REST-VS-GRAPHQL.md.
+## Flujo de trabajo
+- Utilizamos dev como rama intermedia de integración.
+- No trabajamos directamente sobre dev.
+- Cada funcionalidad tiene su propia rama.
+- Las especificaciones se generan mediante OpenSpec y deben aprobarse mediante PR antes de implementar.
+- Seguimos TDD con commits separados para rojo y verde.
+- No modificamos el schema sin una decisión previa del equipo.
+- Conservamos evidencia de las sesiones con los agentes.
+## Próximo paso
+Quiero comenzar a trabajar en mi parte. Nuestra primera funcionalidad propuesta es cliente-graphql.
+Antes de avanzar:
+1. Comprobá el estado actual de Git y de la rama dev.
+2. Identificá qué funcionalidades del backend ya están disponibles localmente.
+3. Determiná si existe alguna dependencia pendiente que realmente impida comenzar mi trabajo.
+4. Diferenciá las dependencias necesarias para desarrollar con mocks de aquellas necesarias para realizar pruebas de integración reales.
+5. Proponé un orden de desarrollo para mis funcionalidades, priorizando las que puedo realizar de manera independiente.
+6. Prepará el plan para generar la primera especificación cliente-graphql mediante OpenSpec.
+No supongas que todos los resolvers están implementados solamente porque Andy terminó las funciones compartidas.
+Trabajá paso a paso, explicándome qué hacemos y por qué.
+No modifiques archivos, no cambies de rama, no hagas commits ni comiences la implementación sin mi autorización.
+Esperá mi aprobación después del análisis.
+Esperá mi aprobación.
+● [Salida parcial] fatal: unable to access 'https://github.com/AndresAguay0/cafeteria-origen-tp4.git/': Failed to connect to github.com:443 after 120 ms: Could not connect to server
+
+● Valentina, terminé el relevamiento del estado actual del proyecto y ya incorporé la distribución de responsabilidades de los cinco integrantes.
+**Podemos comenzar con la especificación de `cliente-graphql` sin esperar a que estén implementados todos los resolvers del backend.** También podremos desarrollar buena parte del cliente mediante respuestas simuladas una vez aprobada la especificación.
+Hay algunas dependencias pendientes para las pruebas de integración reales que debemos tener identificadas.
+   […]
+Revisé el código disponible en `dev`, además de las especificaciones y los nombres de los PR integrados.
+   […]
+| `formatError` | [seguridad.ts](src/graphql/seguridad.ts) | ✅ Implementación disponible, con ampliaciones pendientes |
+   […]
+- Una operación sin permisos suficientes podrá producir `FORBIDDEN`.
+   […]
+- Los errores del servidor tendrán mensajes normalizados.
+   […]
+
+❯ Apruebo el plan propuesto para cliente-graphql.
+Vamos a comenzar nuestra primera especificación mediante OpenSpec.
+Te autorizo a:
+1. Verificar que dev esté limpia y actualizada.
+2. Crear la rama spec/cliente-graphql desde dev.
+3. Utilizar la skill $openspec-propose para generar el cambio cliente-graphql.
+4. Crear exclusivamente los artefactos de especificación correspondientes:
+   - proposal.md
+   - design.md
+   - specs/cliente-graphql/spec.md
+   - tasks.md
+   - Metadatos requeridos por OpenSpec.
+La especificación debe respetar la consigna oficial, AGENTS.md, decisiones.md y openspec/config.yaml.
+Considerá los 12 criterios de aceptación propuestos anteriormente, ajustándolos cuando sea necesario para evitar duplicaciones.
+En particular:
+- La función pública será consultar(operacion, variables).
+- El futuro archivo será src/public/js/graphql.js.
+- Las operaciones serán nombradas y utilizarán variables.
+- Se detectarán errores GraphQL independientemente del estado HTTP.
+- Las respuestas con data y errors no deberán interpretarse automáticamente como exitosas.
+- Se conservará la sesión mediante las cookies existentes.
+- Los errores inesperados no deberán exponer detalles internos.
+- No se modificará el schema GraphQL.
+- Cada criterio de aceptación tendrá su identificador CA-N y escenarios GIVEN / WHEN / THEN.
+- Las tareas deberán seguir el flujo TDD, separando rojo y verde.
+- La infraestructura de testing pendiente deberá documentarse como dependencia.
+- La centralización de las solicitudes REST excepcionales deberá quedar identificada como una decisión pendiente de coordinación.
+Trabajá exclusivamente en la especificación.
+Al finalizar, validá los artefactos mediante OpenSpec y mostrame los archivos generados, las decisiones técnicas adoptadas y el resultado de la validación.
+No implementes graphql.js, no escribas tests, no instales dependencias, no hagas commits ni push y no modifiques archivos ajenos al cambio.
+Esperá mi revisión y aprobación.
+Ran shell command · git switch
+● [Salida parcial] Switched to a new branch 'spec/cliente-graphql'
+
+❯ cambiemos de rama
+
+● Ya estamos en la rama **`spec/cliente-graphql`**, creada desde `dev`.
+
+- Directorio de trabajo limpio.
+- Ningún archivo generado.
+- Ningún commit realizado.
+
+¿Querés cambiar a otra rama o continuamos en esta?
+
+❯ en esta
+Ran shell command · openspec.cmd new change cliente-graphql
+● [Salida parcial] Created change 'cliente-graphql' at openspec\changes\cliente-graphql/
+Update(openspec/changes/cliente-graphql/ · proposal.md)
+
+● Creé `proposal.md`. La propuesta separa el manejo de respuestas del cliente de la presentación en pantalla. Así podremos probar los errores con `fetch` simulado y verificar la conservación del carrito cuando migremos pedidos.
+
+● Voy a escribir la especificación de `cliente-graphql` con 12 escenarios. Separaré el caso válido `yo: null` de una respuesta sin datos utilizables y de una respuesta con datos parciales y errores.
+Update(openspec/changes/cliente-graphql/ · specs/cliente-graphql/spec.md)
+
+● Creé `spec.md` con los 12 criterios. En el diseño voy a documentar cómo se elige el mensaje seguro cuando llegan varios errores y qué fallos locales carecen de código GraphQL.
+Update(openspec/changes/cliente-graphql/ · design.md)
+Update(openspec/changes/cliente-graphql/ · tasks.md)
+Ran shell command · openspec.cmd validate cliente-graphql --strict
+● [Salida parcial] Change 'cliente-graphql' is valid
+                  All planning artifacts complete!
+Update(openspec/changes/cliente-graphql/ · specs/cliente-graphql/spec.md)
+Ran shell command · openspec.cmd validate cliente-graphql --strict
+● [Salida parcial] Change 'cliente-graphql' is valid
+                  All planning artifacts complete!
+
+● Valentina, **la primera especificación `cliente-graphql` quedó generada y validada correctamente mediante OpenSpec**. Está lista para tu revisión.
+Seguimos en la rama `spec/cliente-graphql`, creada desde `dev` actualizada.
+   […]
+Se crearon exclusivamente los cinco archivos autorizados.
+   […]
+| [spec.md](openspec/changes/cliente-graphql/specs/cliente-graphql/spec.md) | Requisitos funcionales y 12 criterios de aceptación. |
+   […]
+Conservé los 12 criterios propuestos, reorganizándolos para distinguir los errores GraphQL de los errores de comunicación.
+   […]
+| CA-6 | Detección de errores GraphQL con HTTP 200. |
+   […]
+| CA-8 | Errores GraphQL con HTTP no exitoso. |
+   […]
+
+❯ Revisé los cinco archivos de la especificación. Estoy de acuerdo con el alcance general, los 12 criterios de aceptación y la división en tres ciclos TDD.
+Antes de aprobarla, quiero revisar los siguientes puntos:
+1. Contrastar el reemplazo de mensajes GraphQL por mensajes fijos con la consigna oficial, seguridad.ts y las decisiones 30 y 31. Evaluar si estamos duplicando lógica del backend o perdiendo mensajes de validación útiles.
+2. Corregir CA-9 para que no atribuya al cliente GraphQL responsabilidades sobre la interfaz. La conservación del estado debe verificarse en las especificaciones de cada pantalla.
+3. Evaluar si conviene utilizar instancias de Error con propiedades adicionales en lugar de rechazar promesas con objetos planos. Justificar la alternativa más sencilla.
+4. Definir cómo se podrá probar consultar mediante Vitest manteniendo la compatibilidad con los scripts clásicos del navegador. Si requiere una decisión de E, documentarla como pendiente.
+5. Revisar la coherencia entre proposal.md, design.md, spec.md y tasks.md después de estos ajustes.
+Explicame las alternativas y justificá tus recomendaciones antes de modificar los archivos.
+No hagas commits, no implementes código ni escribas tests todavía.
+Read(cliente-graphql)
+
+● Valentina, revisé nuevamente la consigna oficial, `decisiones.md`, `seguridad.ts`, la estructura del frontend y los cuatro documentos de nuestra especificación.
+Encontré algunos puntos que conviene ajustar antes de solicitar la aprobación del PR. Podemos mejorar el diseño manteniendo los 12 criterios de aceptación y los tres ciclos TDD.
+**No modifiqué ningún archivo.** Lo siguiente constituye una revisión técnica con recomendaciones para que podamos decidir juntas.
+   […]
+Este es el punto más importante de la revisión.
+   […]
+- El frontend debe revisar `errors` incluso con HTTP 200 y mostrar `message` mediante `textContent`.
+Además, la consigna utiliza como ejemplo un mensaje de validación específico:
+   […]
+Por lo tanto, la consigna contempla que los mensajes puedan aportar información útil sobre la validación que falló.
+   […]
+| 31 | `formatError` normaliza los errores y oculta información interna. |
+| 33 | El mensaje de login inválido lo determina `formatError`. |
+| 34 | Determinados errores de Apollo se normalizan como `BAD_USER_INPUT`. |
+Revisé nuevamente [seguridad.ts](src/graphql/seguridad.ts) y comprobé que ya contiene una tabla centralizada de mensajes.
+   […]
+| `FORBIDDEN` | No tenés permisos para esta operación. |
+   […]
+
+❯ Apruebo las diez decisiones propuestas.
+Aplicá las correcciones exclusivamente sobre los cuatro documentos Markdown de la especificación cliente-graphql.
+Asegurate de:
+- Mantener los 12 criterios de aceptación, las nueve tareas y los tres ciclos TDD.
+- No duplicar la tabla de mensajes del backend.
+- Definir explícitamente los mensajes de respaldo y el tratamiento de códigos conocidos con mensajes inválidos.
+- Documentar que la seguridad de los mensajes esperados depende del cumplimiento del contrato de formatError del backend.
+- Mantener privadas las funciones auxiliares y exponer únicamente globalThis.consultar.
+- Documentar las dependencias pendientes con E.
+- Mantener intactos el schema, los metadatos y los archivos ajenos a esta especificación.
+Volvé a ejecutar la validación estricta de OpenSpec y mostrame los cambios realizados, el resultado de la validación y el estado de Git.
+No implementes código, no escribas tests, no instales dependencias, no hagas commits ni push todavía.
+
+● En `cliente-graphql`, si llega un código esperado con un mensaje ausente, vacío o de tipo incorrecto, propongo conservar el código y usar «No se pudo completar la operación.». Así la pantalla todavía puede distinguir, por ejemplo, un error de sesión de uno de permisos.
+Update(openspec/changes/cliente-graphql/ · proposal.md, design.md)
+Update(openspec/changes/cliente-graphql/ · specs/cliente-graphql/spec.md, tasks.md)
+Ran shell command · openspec.cmd validate cliente-graphql --strict
+● [Salida parcial] Change 'cliente-graphql' is valid
+                  All planning artifacts complete!
+
+● Valentina, apliqué las diez decisiones aprobadas exclusivamente sobre los cuatro documentos Markdown de `cliente-graphql`.
+**La validación estricta de OpenSpec pasó correctamente.** Se mantienen los 12 criterios de aceptación, las nueve tareas y los tres ciclos TDD.
+   […]
+| Archivo | Correcciones realizadas |
+   […]
+| [proposal.md](openspec/changes/cliente-graphql/proposal.md) | Responsabilidades del cliente, exposición pública y tratamiento de errores. |
+| [design.md](openspec/changes/cliente-graphql/design.md) | Política de mensajes, instancias de `Error`, funciones privadas, compatibilidad y estrategia de testing. |
+| [spec.md](openspec/changes/cliente-graphql/specs/cliente-graphql/spec.md) | Actualización de los criterios afectados y corrección de CA-9 y CA-12. |
+   […]
+Eliminé la tabla duplicada de mensajes del backend.
+   […]
+
+❯ Antes del commit, verificá nuevamente la compatibilidad de nuestra especificación con AGENTS.md y las 37 decisiones de decisiones.md.
+Prestá especial atención a las decisiones 6, 17, 30, 31, 32, 33 y 34.
+Comprobá también la diferencia entre los comandos de testing indicados en AGENTS.md y los requisitos de la consigna sobre Vitest y la ejecución sin Docker. Si requiere coordinación con E, mantenelo documentado como pendiente.
+No modifiques AGENTS.md, decisiones.md ni el schema.
+Si no encontrás contradicciones que impidan avanzar, realizá el commit `spec: cliente-graphql` siguiendo las instrucciones anteriores. No hagas push todavía.
+
+● No encontré contradicciones que impidan el commit. Voy a usar `openspec-update-change` para dejar explícito en la tarea 1.2 que E debe coordinar Vitest y la ejecución sin Docker. Los comandos de `AGENTS.md` siguen siendo los controles del equipo.
+Update(openspec/changes/cliente-graphql/ · tasks.md)
+Ran shell command · openspec.cmd validate cliente-graphql --strict
+Ran shell command · npm test
+● [Salida parcial] Change 'cliente-graphql' is valid
+Ran shell command · npm test
+Ran shell command · npm test
+● [Salida parcial] SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_os_get_passwd returned ENOMEM (not enough memory)
+Ran shell command · npm test
+
+● OpenSpec pasó la validación estricta. La primera ejecución de `npm test` falló al consultar el usuario del sistema y Docker no pudo cargar su configuración. Pedí repetir ambos controles fuera del entorno restringido para distinguir esos fallos de los resultados de la suite.
+● [Salida parcial] Error: getaddrinfo ENOTFOUND db
+Ran shell command · git add / git commit
+● [Salida parcial] [spec/cliente-graphql bd14cfc] spec: cliente-graphql
+                  5 files changed, 206 insertions(+)
+                  bd14cfc spec: cliente-graphql
+
+● Valentina, **realicé el primer commit de nuestra especificación `cliente-graphql`**. No encontré contradicciones que impidieran registrar la propuesta.
+   […]
+Revisé las 37 decisiones, prestando especial atención a las siguientes.
+| Decisión | Resultado |
+   […]
+| 17 — CSRF mediante REST | ✅ Se conserva como excepción pendiente de coordinación. |
+   […]
+| 31 — `formatError` | ✅ Se documenta su responsabilidad de seguridad y se protegen los errores inesperados. |
+   […]
+| 34 — Errores HTTP de Apollo | ✅ CA-8 contempla HTTP 400 y 405 con errores GraphQL. |
+   […]
+| `git diff --cached --check` | ✅ Sin errores |
+| `npm test` local | ⚠️ Falló por `ENOTFOUND db`. |
+   […]
+
+❯ Autorizo el push de la rama spec/cliente-graphql y la creación del Pull Request hacia dev.
+Verificá que el directorio de trabajo esté limpio y que el commit bd14cfc contenga exclusivamente los cinco archivos de la especificación.
+El PR debe tener como título `spec: cliente-graphql` y una descripción en castellano que incluya:
+- Objetivo y alcance.
+- Principales decisiones técnicas.
+- Los 12 criterios de aceptación.
+- Los tres ciclos TDD previstos.
+- Resultado de la validación de OpenSpec.
+- Dependencias pendientes y problemas de infraestructura detectados al ejecutar las pruebas.
+Redactá la descripción en primera persona.
+Mostrame el enlace del PR y el estado final de Git. Si no podés crear el PR, indicame cómo hacerlo manualmente.
+No hagas merge ni comiences la implementación.
+Ran shell command · openspec.cmd validate cliente-graphql --strict
+● [Salida parcial] bd14cfc spec: cliente-graphql
+                  Change 'cliente-graphql' is valid
+Ran shell command · git push
+● [Salida parcial] * [new branch]      spec/cliente-graphql -> spec/cliente-graphql
+
+● El push se completó y OpenSpec volvió a validar el cambio. El commit contiene únicamente los cinco archivos previstos. GitHub CLI no está instalado, así que usaré la API de GitHub con la autenticación de Git para crear el PR.
+Ran shell command · GitHub / Pull Request
+
+● ¡Listo, Valentina! El push se realizó correctamente y el Pull Request quedó abierto hacia `dev`.
+## Pull Request creado
+**[PR #29 — spec: cliente-graphql](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/29)**
+   […]
+La descripción está redactada en castellano y en primera persona. Incluye el objetivo, las decisiones técnicas, los 12 criterios de aceptación, los tres ciclos TDD, la validación y los problemas de infraestructura pendientes de coordinación con E.
+   […]
+Ahora corresponde que otro integrante del equipo revise y apruebe el PR.
+   […]
+
+════════  2 / 7  ·  frontend-catalogo  ════════
+
+❯ Mientras esperamos la aprobación del PR #29, quiero avanzar con la segunda especificación: frontend-catalogo.
+Utilizá la skill openspec-explore para analizar esta funcionalidad.
+- Revisá AGENTS.md, decisiones.md, la consigna oficial y el schema actual.
+- Analizá index.html, app.js y los archivos relacionados con el catálogo.
+- Identificá todas las llamadas REST del catálogo que debemos migrar.
+- Determiná las consultas GraphQL, variables y campos estrictamente necesarios.
+- Revisá los filtros, tipos de productos, precios, límites de colecciones y manejo de errores.
+- Identificá las dependencias con los demás integrantes y con cliente-graphql.
+- Proponé el alcance, los criterios de aceptación y los ciclos TDD.
+- Identificá posibles problemas de seguridad y comportamientos actuales que debemos conservar.
+Verificá el estado actual de dev sin modificar archivos ni integrar ramas.
+Por ahora quiero únicamente una exploración y propuesta técnica. No crees ramas, especificaciones, commits, tests ni código.
+Explicame tus recomendaciones y esperá mi aprobación.
+
+● GitHub tiene dos commits más que `dev` local. Verifiqué que agregan la especificación de `crear-pedido` y un registro de sesión. El catálogo y el schema siguen iguales. También encontré dos puntos de carga del menú y un comportamiento que conviene corregir al migrar: ante un error se borra la grilla anterior.
+
+● Valentina, terminé la exploración de `frontend-catalogo` utilizando la skill `openspec-explore`.
+**Podemos avanzar con la segunda especificación mientras esperamos la aprobación del PR #29.** El contrato del catálogo está suficientemente definido para planificar nuestra funcionalidad, aunque todavía existen dependencias para la implementación y las pruebas de integración.
+Encontré también algunas diferencias entre las respuestas REST actuales y el esquema GraphQL que tendremos que contemplar para evitar regresiones.
+   […]
+Comprobé que esta diferencia no modifica el frontend, el esquema GraphQL ni las decisiones del equipo.
+   […]
+| [admin.js](src/public/js/admin.js) | Consumo administrativo de productos y delimitación del alcance. |
+   […]
+Actualmente no significa que se estén realizando necesariamente dos solicitudes al abrir la página. El problema es que existen dos caminos diferentes para realizar prácticamente la misma operación.
+   […]
+| Ruta REST | ¿La utiliza el catálogo público? | Alcance recomendado |
+   […]
+
+❯ Apruebo la propuesta de frontend-catalogo, los 16 criterios de aceptación, las cinco decisiones técnicas y los cuatro ciclos TDD.
+El PR #29 ya está aprobado y mergeado a dev.
+Ahora sí, autorizo que actualices dev, crees la rama spec/frontend-catalogo y generes los cinco archivos de la especificación utilizando openspec-propose, respetando todas las correcciones indicadas anteriormente.
+Ejecutá la validación estricta de OpenSpec.
+Mostrame los archivos generados y el estado final de Git.
+No vuelvas a realizar la exploración. No implementes código, no escribas tests, no instales dependencias ni hagas commits o push.
+Ran shell command · git fetch / git switch / git merge --ff-only
+● [Salida parcial] Switched to branch 'dev'
+                  Fast-forward
+                  Switched to a new branch 'spec/frontend-catalogo'
+Ran shell command · openspec.cmd new change frontend-catalogo
+● [Salida parcial] Created change 'frontend-catalogo' at openspec\changes\frontend-catalogo/
+Update(openspec/changes/frontend-catalogo/ · proposal.md)
+
+● Actualicé `dev` hasta `9754d14`, que integra el PR #29, y creé `spec/frontend-catalogo`. Ya está la propuesta. Ahora voy a escribir los 16 escenarios de `frontend-catalogo`, incluidos los de errores y respuestas fuera de orden.
+Update(openspec/changes/frontend-catalogo/ · specs/frontend-catalogo/spec.md)
+Update(openspec/changes/frontend-catalogo/ · design.md)
+Update(openspec/changes/frontend-catalogo/ · tasks.md)
+Ran shell command · openspec.cmd validate frontend-catalogo --strict
+● [Salida parcial] Change 'frontend-catalogo' is valid
+                  All planning artifacts complete!
+
+● Valentina, **la especificación `frontend-catalogo` quedó generada y validada correctamente mediante OpenSpec**, respetando las decisiones aprobadas.
+   […]
+Actualicé `dev` mediante avance directo (`fast-forward`) y confirmé la integración del PR #29.
+| Comprobación | Resultado |
+   […]
+| [spec.md](openspec/changes/frontend-catalogo/specs/frontend-catalogo/spec.md) | Los 16 criterios de aceptación en formato GIVEN / WHEN / THEN. |
+   […]
+| Respuestas fuera de orden | Ignorar resultados y errores de consultas anteriores. |
+También se contemplaron las correcciones y requisitos anteriores:
+   […]
+- Conservación de resultados, filtros y carrito ante errores.
+   […]
+
+❯ Antes de autorizar el commit, quiero revisar el contenido completo de los cinco archivos generados para frontend-catalogo.
+Mostrame íntegramente:
+1. proposal.md
+2. design.md
+3. specs/frontend-catalogo/spec.md
+4. tasks.md
+5. .openspec.yaml
+No resumas ni omitas contenido.
+No modifiques ningún archivo, no hagas commits ni push. Esperá mi revisión.
+Read(frontend-catalogo)
+
+● A continuación te muestro el contenido íntegro de los cinco archivos, leído directamente del repositorio, sin modificaciones ni omisiones.
+   […]
+# Migración del catálogo público a GraphQL
+## Motivación
+El menú consulta REST por dos caminos, al abrir la página y al filtrar. Un fallo borra las tarjetas visibles y una respuesta tardía puede reemplazar una búsqueda más reciente.
+   […]
+- Mostrar datos y errores como texto seguro, conservar el último resultado válido ante fallos e ignorar respuestas obsoletas.
+   […]
+El PR #29 integró la especificación del cliente. Para verificar la integración harán falta su implementación, el servidor, el listado público de A y el entorno de pruebas coordinado con E.
+   […]
+El menú del TP4 usa `api(urlCatalogo())` tanto al iniciar como al filtrar. REST devuelve filtros y total junto a los productos. El cliente GraphQL resuelve la promesa directamente con `data` o rechaza con un `Error` público. La pantalla se ocupa del DOM y del estado de la interfaz (consigna, págs. 8 y 9).
+   […]
+
+❯ Revisé los cinco archivos de frontend-catalogo. La estructura y el alcance son correctos, pero antes del commit quiero realizar los siguientes ajustes:
+1. CA-7: exigir explícitamente que tamaño, origen y descripción se muestren cuando estén disponibles y se omitan cuando sean nulos.
+2. CA-14: incorporar la comprobación de que cambiar el tipo o el origen durante el debounce cancela el temporizador pendiente, ejecuta una consulta inmediata con todos los filtros vigentes y evita solicitudes duplicadas.
+3. CA-16: revisar el contrato actual del carrito, su persistencia y el envío REST de pedidos. Especificar cómo mantener la compatibilidad entre IDs numéricos y de texto sin duplicar productos ni romper el envío de pedidos durante la migración progresiva. No migrar todavía la creación de pedidos.
+4. tasks.md: aclarar que las pruebas de regresión correspondientes a comportamientos ya correctos del TP4 pueden pasar desde el principio. No provocar fallos artificiales. Registrar el rojo real de las funcionalidades nuevas antes de su implementación.
+Mantené los 16 criterios de aceptación y los cuatro ciclos TDD, incorporando estas comprobaciones en los criterios y tareas existentes.
+Modificá únicamente los documentos Markdown de frontend-catalogo que sean necesarios.
+Volvé a ejecutar la validación estricta de OpenSpec y mostrame las modificaciones realizadas.
+No implementes código, no escribas tests, no instales dependencias ni hagas commits o push.
+
+● Encontré una incompatibilidad que ya existe en el TP4. El botón entrega el ID como texto y `enviarPedido` lo reenvía sin convertirlo, pero REST exige un entero seguro positivo. Voy a especificar la conversión al preparar el pedido REST, conservando el formato guardado y evitando duplicados al agregar.
+Update(openspec/changes/frontend-catalogo/ · specs/frontend-catalogo/spec.md)
+Update(openspec/changes/frontend-catalogo/ · design.md, proposal.md)
+Update(openspec/changes/frontend-catalogo/ · tasks.md)
+Ran shell command · openspec.cmd validate frontend-catalogo --strict
+● [Salida parcial] Change 'frontend-catalogo' is valid
+
+● Valentina, apliqué las cuatro correcciones solicitadas y **la validación estricta de OpenSpec volvió a pasar correctamente**.
+Durante la revisión de CA-16 encontré una incompatibilidad real entre el carrito actual y el backend REST que conviene tener presente antes de implementar.
+   […]
+Archivo modificado: [spec.md](openspec/changes/frontend-catalogo/specs/frontend-catalogo/spec.md).
+   […]
+En los tres casos se comprobará que no se produzcan solicitudes duplicadas.
+   […]
+- [pedidos.service.ts — validación del productoId](src/services/pedidos.service.ts#L89).
+   […]
+| Validación del backend REST | Exige un número entero seguro positivo |
+   […]
+Por lo tanto, **el valor textual `"5"` puede ser rechazado aunque represente un producto existente con ID numérico `5`**.
+Esta incompatibilidad ya está presente potencialmente en el TP4. La encontramos mediante inspección del código, sin ejecutar pedidos reales.
+   […]
+Esto permite mantener la compatibilidad con carritos guardados anteriormente y preservar el contrato del backend durante la migración progresiva.
+También incorporé el tratamiento preventivo de identificadores inválidos. Si un identificador persistido no representa un entero seguro positivo, se deberá impedir el envío, informar el problema de manera segura y conservar el carrito.
+   […]
+- **THEN** Agregar no genera otra consulta. Si el producto es nuevo se guarda su ID, nombre, precio y cantidad 1. Si ya existe se incrementa una sola línea sin duplicarla. Tras recargar se conservan las cantidades y los demás ítems. El POST a `/api/pedidos` mantiene `mesa`, `cliente` e `items` con `productoId` numérico (entero seguro positivo) y `cantidad`. Ante un ID persistido inválido se evita el envío y se conserva el carrito
+   […]
+También fue necesario modificar [proposal.md](openspec/changes/frontend-catalogo/proposal.md), porque su redacción anterior excluía completamente el envío de pedidos y habría quedado en contradicción con CA-16.
+   […]
+
+❯ Apruebo la versión corregida de frontend-catalogo.
+Autorizo realizar el commit de la segunda especificación.
+Antes del commit:
+- Verificá que estamos en spec/frontend-catalogo.
+- Confirmá que únicamente existen los cinco archivos nuevos de esta especificación.
+- Ejecutá nuevamente la validación estricta de OpenSpec.
+- Confirmá los 16 criterios de aceptación, las 10 tareas pendientes y los cuatro ciclos TDD.
+- Conservá el hallazgo de incompatibilidad entre IDs textuales y numéricos como posible entrada para nuestra bitácora de IA, sin modificarla todavía.
+Agregá al staging únicamente openspec/changes/frontend-catalogo/ y ejecutá git diff --cached --check.
+Realizá el commit con el mensaje:
+spec: frontend-catalogo
+Incluí el trailer:
+Co-Authored-By: Codex [correo omitido]
+Mostrame los comandos ejecutados, el hash del commit, los archivos incluidos y el estado final de Git.
+Si detectás alguna inconsistencia, detenete antes del commit.
+No hagas push, no crees el PR, no implementes código, no escribas tests ni instales dependencias.
+Ran shell command · openspec.cmd validate frontend-catalogo --strict
+● [Salida parcial] Change 'frontend-catalogo' is valid
+Ran shell command · git add / git commit
+● [Salida parcial] [spec/frontend-catalogo 7643441] spec: frontend-catalogo
+                  5 files changed, 229 insertions(+)
+
+● Valentina, **el commit de la segunda especificación se realizó correctamente.** Todas las verificaciones previas fueron satisfactorias.
+   […]
+| Comprobación | Resultado |
+   […]
+| Rama `spec/frontend-catalogo` | ✅ Correcta |
+   […]
+| `git diff --cached --check` | ✅ Sin errores |
+   […]
+Git mostró advertencias sobre la futura conversión de finales de línea LF a CRLF en Windows. No se detectaron errores en el diff.
+   […]
+| Problema detectado | Incompatibilidad entre identificadores textuales del frontend y numéricos del backend REST. |
+| Cómo se detectó | Revisión del contrato del carrito, almacenamiento local y validación de `productoId` en el servicio de pedidos. |
+   […]
+
+❯ Autorizo publicar la rama spec/frontend-catalogo y crear el Pull Request hacia dev.
+Antes de publicar, verificá que el commit 7643441 contenga únicamente los cinco archivos autorizados y que el directorio de trabajo esté limpio.
+Realizá el push y creá el PR con:
+Título: spec: frontend-catalogo
+Redactá la descripción en español, en primera persona, incluyendo:
+- Objetivo de la especificación.
+- Alcance y funcionalidades excluidas.
+- Decisiones técnicas.
+- Los 16 criterios de aceptación.
+- Los cuatro ciclos TDD.
+- El hallazgo de incompatibilidad entre IDs numéricos y textuales del carrito.
+- Resultado de la validación estricta de OpenSpec.
+- Dependencias pendientes con los demás integrantes.
+Aclarar que este PR contiene exclusivamente documentación de la especificación, sin implementación ni pruebas nuevas.
+Verificá que el PR incluya únicamente los cambios correspondientes a frontend-catalogo.
+Mostrame el número del PR, su enlace y el estado final de Git.
+No hagas merge ni comiences la implementación.
+Ran shell command · openspec.cmd validate frontend-catalogo --strict
+● [Salida parcial] 7643441ab451a0a217d97e369fddf4be9e3d762d spec: frontend-catalogo
+                  Change 'frontend-catalogo' is valid
+Ran shell command · git push
+● [Salida parcial] * [new branch]      spec/frontend-catalogo -> spec/frontend-catalogo
+Ran shell command · GitHub / Pull Request
+
+● ¡Listo, Valentina! La rama se publicó correctamente y el Pull Request quedó abierto hacia `dev`.
+## Pull Request #31
+**[Ver PR #31 — spec: frontend-catalogo](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/31)**
+   […]
+| Validación estricta de OpenSpec | ✅ Correcta |
+   […]
+- El hallazgo sobre la incompatibilidad de IDs del carrito y su corrección propuesta.
+   […]
+**Nuestra segunda especificación quedó publicada y pendiente de revisión grupal.** Esperaremos su aprobación antes de comenzar la implementación correspondiente.
+
+════════  3 / 7  ·  frontend-carrito-pedidos  ════════
+
+❯ El PR #31 de frontend-catalogo ya fue aprobado y mergeado a dev.
+Cambiá a dev, actualizá la rama local y verificá que las especificaciones cliente-graphql y frontend-catalogo estén integradas.
+Utilizá openspec-explore para explorar la tercera especificación: frontend-carrito-pedidos.
+Analizá:
+- La consigna oficial, AGENTS.md, decisiones.md y el schema GraphQL actualizado.
+- El funcionamiento actual del carrito, su persistencia y la creación de pedidos.
+- Las llamadas REST que debemos migrar.
+- Las operaciones crearPedido y pedido, sus variables, tipos y campos estrictamente necesarios.
+- Las validaciones de cantidades, productos, mesa y cliente.
+- La posibilidad de realizar pedidos sin iniciar sesión y retirar por barra.
+- La compatibilidad entre IDs numéricos y textuales, considerando lo definido en CA-16 de frontend-catalogo.
+- La conservación del carrito ante errores y su limpieza únicamente después de una creación exitosa.
+- La prevención de envíos duplicados.
+- El seguimiento público del pedido.
+- El tratamiento seguro de datos y mensajes mediante textContent.
+- Las dependencias con las especificaciones anteriores y los demás integrantes.
+- El estado actual de Vitest y del entorno DOM.
+Proponé las decisiones técnicas, los criterios de aceptación numerados en formato GIVEN / WHEN / THEN y los ciclos TDD correspondientes.
+Identificá cualquier contradicción, dependencia pendiente o decisión que requiera aprobación.
+No generes todavía la especificación, no crees ramas nuevas, no modifiques archivos, no implementes código ni escribas tests.
+Primero quiero revisar tu propuesta.
+Ran shell command · git switch
+● [Salida parcial] Switched to branch 'dev'
+                  Fast-forward
+
+● Valentina, terminé la exploración de **`frontend-carrito-pedidos`** mediante `openspec-explore`.
+Esta tercera funcionalidad tiene algunas particularidades importantes. Además de migrar una operación REST, debemos adaptar las validaciones, mantener la compatibilidad del carrito, incorporar pedidos para retirar y definir el seguimiento público.
+También encontré una dependencia entre nuestra especificación anterior y esta nueva migración que debemos resolver antes de implementar.
+   […]
+| Errores | Mensajes seguros mediante `textContent`. |
+   […]
+La función actual controla errores al interpretar JSON, pero no comprueba completamente la estructura de cada ítem recuperado.
+   […]
+| Enviar sin productos | Sin validación local suficiente. | Impedirlo. |
+   […]
+| Error de envío | Conserva el carrito en los casos detectados. | Extender a todos los errores GraphQL y locales. |
+   […]
+
+❯ Apruebo las 15 decisiones técnicas, los 24 criterios de aceptación y los cinco ciclos TDD propuestos para frontend-carrito-pedidos, con los siguientes ajustes:
+1. Documentá formalmente la sustitución del requisito REST transitorio de CA-16 de frontend-catalogo. Definí cómo actualizar la especificación y las pruebas afectadas respetando las reglas SDD y TDD. No modifiques unilateralmente la especificación anterior.
+2. Incorporá en CA-24 la protección contra respuestas y errores obsoletos cuando se realizan consultas de seguimiento consecutivas.
+3. Precisá en CA-6 el tratamiento del almacenamiento inválido. No eliminar silenciosamente productos recuperables, permitir corregirlos o quitarlos e impedir el envío mientras existan datos inválidos.
+4. Incorporá la validación previa al envío de entre 1 y 20 renglones, independientemente de las restricciones de los controles visuales.
+5. Precisá la validación de IDs para evitar conversiones permisivas de booleanos, espacios, cadenas vacías, decimales o notación científica.
+6. CA-17 debe exigir la misma limpieza del carrito, persistencia y formulario que CA-16 después de una confirmación válida.
+7. Definí exactamente qué campos y valores debe contener una confirmación válida antes de limpiar el carrito.
+8. Ante una respuesta incierta de creación, conservar el carrito, informar que no se pudo confirmar el pedido y advertir sobre el posible riesgo de duplicación al reintentar. No realizar reintentos automáticos.
+9. Respetá el contrato integrado de consulta-pedido respecto de pedido: null, documentando la diferencia con la consigna como punto pendiente de coordinación con A.
+10. Conservá las pruebas de regresión que ya pasen, sin provocar fallos artificiales ni duplicar pruebas del cliente GraphQL o del backend.
+Verificá que dev esté actualizada y creá desde ella la rama spec/frontend-carrito-pedidos.
+Utilizá openspec-propose para generar los cinco archivos de la tercera especificación, manteniendo los 24 criterios y los cinco ciclos TDD.
+Ejecutá la validación estricta de OpenSpec y mostrame los resultados, las decisiones documentadas y el estado final de Git.
+No implementes código, no escribas tests, no instales dependencias ni hagas commits o push.
+Ran shell command · git fetch / git merge --ff-only / git switch
+● [Salida parcial] Already up to date.
+                  Switched to a new branch 'spec/frontend-carrito-pedidos'
+Ran shell command · openspec.cmd new change frontend-carrito-pedidos
+● [Salida parcial] Created change 'frontend-carrito-pedidos' at openspec\changes\frontend-carrito-pedidos/
+Update(openspec/changes/frontend-carrito-pedidos/ · proposal.md)
+
+● `dev` ya estaba actualizada en `77a0f9a`. Creé `spec/frontend-carrito-pedidos` y la propuesta. Ahora voy a escribir los 24 escenarios de `frontend-carrito-pedidos`, con casos separados para el rechazo de un pedido y la falta de confirmación.
+Update(openspec/changes/frontend-carrito-pedidos/ · specs/frontend-carrito-pedidos/spec.md)
+Update(openspec/changes/frontend-carrito-pedidos/ · design.md)
+Update(openspec/changes/frontend-carrito-pedidos/ · tasks.md)
+Ran shell command · openspec.cmd validate frontend-carrito-pedidos --strict
+● [Salida parcial] Change 'frontend-carrito-pedidos' is valid
+                  All planning artifacts complete!
+
+● Valentina, **la tercera especificación `frontend-carrito-pedidos` quedó generada y validada correctamente mediante OpenSpec**.
+Incorporé los diez ajustes solicitados, manteniendo las 15 decisiones técnicas aprobadas, los 24 criterios de aceptación y los cinco ciclos TDD.
+   […]
+Antes de comenzar, comprobé que `dev` estuviera limpia y sincronizada con GitHub.
+   […]
+| [spec.md](openspec/changes/frontend-carrito-pedidos/specs/frontend-carrito-pedidos/spec.md) | Los 24 criterios de aceptación en formato GIVEN / WHEN / THEN. |
+   […]
+2. Presentar una revisión SDD separada del requisito anterior, mediante un commit `spec:` propio y aprobación del equipo.
+3. Conservar las pruebas de identidad, persistencia y ausencia de productos duplicados.
+   […]
+También contemplé la posibilidad de que la etapa REST transitoria todavía no se haya implementado cuando llegue el momento de migrar pedidos. En ese caso, no se deberá construir una implementación REST artificial únicamente para demostrar su reemplazo.
+   […]
+
+❯ Mostrame el contenido completo y actualizado de los cinco archivos generados para frontend-carrito-pedidos:
+- .openspec.yaml
+- proposal.md
+- design.md
+- specs/frontend-carrito-pedidos/spec.md
+- tasks.md
+No resumas ni omitas ninguna sección.
+Quiero revisar especialmente:
+- La transición formal de CA-16 de frontend-catalogo.
+- El tratamiento del almacenamiento inválido.
+- La validación de identificadores y cantidades.
+- Las condiciones de confirmación exitosa.
+- Los errores que pueden dejar una creación incierta.
+- La protección contra respuestas obsoletas.
+- La trazabilidad entre los 24 criterios y los cinco ciclos TDD.
+No modifiques archivos, no hagas commits ni push. Esta revisión debe ser exclusivamente de lectura.
+Read(frontend-carrito-pedidos)
+
+● A continuación te muestro el contenido íntegro y actualizado de los cinco archivos de `frontend-carrito-pedidos`, leído directamente del repositorio.
+   […]
+schema: spec-driven
+created: 2026-12-14
+   […]
+El sitio del TP4 envía pedidos por REST y pide mesa y nombre. La migración debe permitir retirar por barra, proteger el carrito cuando el resultado es incierto y ofrecer una consulta pública por número de pedido.
+   […]
+- Mantener la persistencia del carrito y permitir corregir datos inválidos antes del envío.
+   […]
+Ninguna especificación consolidada se edita aquí. Se propone sustituir la exigencia transitoria del POST REST de CA-16 de `frontend-catalogo` mediante la revisión separada descrita en el diseño. La transición requiere aprobación antes de reemplazar esa expectativa en las pruebas.
+   […]
+En el TP4, `app.js` recupera JSON desde el navegador y envía `mesa`, `cliente` e `items` por REST. El formulario usa `novalidate` y marca ambos campos obligatorios. El nuevo flujo permite retiro sin sesión y distingue un total estimado de una compra confirmada. La pantalla consume `globalThis.consultar` y mantiene privadas sus funciones auxiliares. El servidor conserva Zod, permisos, persistencia, cálculo de precios y validación de productos.
+   […]
+
+❯ Alesio realizó un nuevo PR. Antes de continuar con frontend-carrito-pedidos, necesito verificar si nuestra rama está actualizada.
+- Ejecutá git fetch origin.
+- Identificá los nuevos PR y commits incorporados a origin/dev.
+- Verificá si el PR de Alesio ya fue mergeado.
+- Compará nuestra rama spec/frontend-carrito-pedidos con origin/dev.
+- Analizá los cambios en el schema, decisiones.md, resolvers, especificaciones e infraestructura de testing.
+- Determiná si alguno afecta nuestra tercera especificación.
+- Proponé cómo actualizar nuestra rama sin perder los cinco archivos nuevos ni las correcciones realizadas.
+No hagas merge, rebase, pull, stash, commits ni modificaciones de archivos todavía.
+Mostrame los resultados antes de continuar.
+Ran shell command · git fetch
+
+● Valentina, ejecuté `git fetch origin` y confirmé que **el nuevo PR de Alesio ya fue mergeado a `dev`**.
+Nuestra rama está dos commits por detrás de la rama remota, pero los cambios incorporados son compatibles con nuestra tercera especificación.
+No realicé merge, rebase, pull, stash, commits ni modificaciones en los archivos de trabajo.
+   […]
+Revisé directamente los documentos remotos mediante `git show`, sin integrar la rama.
+   […]
+Estos permisos mantienen la coherencia con la especificación anterior de autorización.
+   […]
+Nuestra operación prevista continúa siendo:
+   […]
+Existe un detalle adicional que podemos considerar en las futuras pruebas. Alesio especifica que la lectura de un estado desconocido almacenado en la base deberá producir un `INTERNAL_SERVER_ERROR` saneado.
+   […]
+
+❯ Autorizo actualizar nuestra rama mediante fast-forward.
+Seguí el procedimiento propuesto:
+1. Ejecutá git fetch origin y verificá nuevamente que las condiciones no hayan cambiado.
+2. Registrá los hashes SHA-256 de nuestros cinco archivos locales.
+3. Confirmá que no existan rutas coincidentes en origin/dev.
+4. Ejecutá git merge --ff-only origin/dev desde spec/frontend-carrito-pedidos.
+5. Actualizá también dev local mediante avance directo y regresá a nuestra rama de trabajo.
+6. Compará los hashes de los cinco archivos para confirmar que permanecen intactos.
+7. Ejecutá la validación estricta de OpenSpec.
+8. Verificá el estado final de Git y la sincronización de ambas ramas con origin/dev.
+Si detectás alguna divergencia, conflicto o modificación inesperada, detenete e informame.
+No hagas commits, push, stash, rebase ni modificaciones a nuestras especificaciones.
+Mostrame los resultados antes de continuar con las correcciones pendientes del paso 28.
+Ran shell command · git fetch
+
+● **Me detuve antes del fast-forward porque detecté un cambio inesperado en `origin/dev`.**
+   […]
+81b3639..564f109  dev -> origin/dev
+[new branch] feat/dataloader-pedidos
+   […]
+Desde nuestra última revisión se incorporaron nuevos cambios relacionados con `dataloader-pedidos`.
+   […]
+| Validación estricta de OpenSpec | Pendiente |
+   […]
+
+❯ Autorizo continuar con la actualización mediante fast-forward, tomando 564f109 como nueva referencia de origin/dev e incluyendo dataloader-pedidos.
+Si durante un nuevo fetch aparecen commits adicionales, podés continuar sin solicitar otra autorización siempre que:
+- No exista divergencia de historial.
+- Los cambios sean exclusivamente documentación, especificaciones o registros de sesiones.
+- No existan rutas coincidentes con nuestros cinco archivos.
+- No se detecten incompatibilidades con nuestra especificación.
+Revisá también dataloader-pedidos para identificar posibles dependencias con frontend-carrito-pedidos, frontend-barra y frontend-admin.
+Registrá los hashes SHA-256 de nuestros cinco archivos, actualizá ambas ramas mediante fast-forward, regresá a spec/frontend-carrito-pedidos y comprobá que los archivos permanezcan intactos.
+Ejecutá la validación estricta de OpenSpec y mostrame el estado final de Git.
+Detenete únicamente si encontrás conflictos, divergencias, cambios de código, modificaciones del schema, cambios en las decisiones del equipo o incompatibilidades técnicas.
+No hagas commits, push, stash, rebase ni modificaciones a nuestras especificaciones.
+Ran shell command · git fetch
+● [Salida parcial] 665274b spec: dataloader-pedidos
+                  829aacd spec: gestion-pedidos
+Ran shell command · git merge --ff-only / git switch
+● [Salida parcial] Fast-forward
+                  Switched to branch 'spec/frontend-carrito-pedidos'
+Ran shell command · openspec.cmd validate frontend-carrito-pedidos --strict
+● [Salida parcial] Change 'frontend-carrito-pedidos' is valid
+
+● Valentina, **la actualización mediante fast-forward se completó correctamente en ambas ramas.** Los cinco archivos de nuestra tercera especificación permanecen intactos y la validación estricta de OpenSpec pasó satisfactoriamente.
+   […]
+Ejecuté nuevamente `git fetch origin` y comprobé las condiciones autorizadas.
+| Comprobación | Resultado |
+   […]
+| Commits adicionales desde la última revisión | 0 |
+   […]
+| Incompatibilidades técnicas detectadas | Ninguna |
+   […]
+**Integridad verificada en 5 de 5 archivos.** No se perdió ninguna corrección realizada anteriormente.
+   […]
+El cambio contiene 14 criterios de aceptación relacionados con la funcionalidad 10 de la consigna oficial, la prevención del problema N+1.
+   […]
+
+❯ Con ambas ramas actualizadas y la integridad de los cinco archivos verificada, retomemos las correcciones pendientes de frontend-carrito-pedidos.
+Realizá únicamente los siguientes ajustes:
+1. Precisá en CA-6 y design.md el tratamiento de productos duplicados recuperados del almacenamiento. Permitir resolver la inconsistencia sin eliminar productos silenciosamente ni fusionar cantidades que superen 20. Impedir el envío mientras persista la inconsistencia.
+2. Definí que los precios utilizados para las estimaciones deben ser números finitos no negativos, sin convertir cadenas ni utilizar importes inválidos.
+3. Incorporá expresamente en CA-6 el comportamiento ante fallos de escritura en localStorage, conservando el estado en memoria e informando el problema.
+4. Incorporá en CA-16 y CA-17 el caso de una creación confirmada cuya limpieza de localStorage falla. Mantener la confirmación, vaciar el carrito en memoria, advertir sobre la persistencia anterior y no presentar el pedido como rechazado.
+5. Incorporá en CA-24 el tratamiento de respuestas de seguimiento incompletas, inválidas o con un ID diferente del solicitado. Mostrar un aviso seguro y conservar el último detalle válido correctamente identificado. Contemplar también INTERNAL_SERVER_ERROR.
+6. Asegurá que las pruebas de CA-24 contemplen la invalidación de consultas pendientes al editar el ID o completar uno nuevo después de crear un pedido.
+Actualizá design.md, spec.md y tasks.md según corresponda.
+Conservá los 24 criterios de aceptación, los cinco ciclos TDD y las 13 tareas pendientes.
+Ejecutá la validación estricta de OpenSpec y mostrame las modificaciones realizadas y el estado final de Git.
+No modifiques el schema, las especificaciones anteriores ni las decisiones del equipo. No implementes código, no escribas tests, no instales dependencias y no hagas commits ni push.
+Update(openspec/changes/frontend-carrito-pedidos/ · design.md)
+Update(openspec/changes/frontend-carrito-pedidos/ · specs/frontend-carrito-pedidos/spec.md)
+Update(openspec/changes/frontend-carrito-pedidos/ · tasks.md)
+Ran shell command · openspec.cmd validate frontend-carrito-pedidos --strict
+● [Salida parcial] Change 'frontend-carrito-pedidos' is valid
+
+● Valentina, apliqué los seis ajustes solicitados sobre `frontend-carrito-pedidos`.
+**La validación estricta de OpenSpec pasó correctamente.** Se mantienen los 24 criterios de aceptación, los cinco ciclos TDD y las 13 tareas pendientes.
+   […]
+| Archivo | Estado |
+   […]
+Comparé los hashes SHA-256 con los registrados antes de las correcciones y confirmé que únicamente cambiaron los tres documentos autorizados.
+   […]
+Quedó documentada la diferencia entre agregar un producto existente desde la interfaz y recuperar registros duplicados previamente almacenados.
+   […]
+| Recuperar dos renglones con ID `5` y `"5"` | Identificar ambos como duplicados. |
+| Duplicados cuya suma sea menor o igual a 20 | Permitir resolución explícita. |
+| Duplicados cuya suma supere 20 | Evitar fusionarlos o truncarlos automáticamente. |
+| Duplicados sin resolver | Bloquear el envío. |
+| Fallo de escritura en `localStorage` | Conservar la edición en memoria e informar el problema. |
+   […]
+- **GIVEN** un carrito vacío, líneas dañadas o duplicadas, precios inválidos, JSON ilegible, una raíz que no es lista o un fallo de lectura o escritura
+   […]
+- **THEN** se conservan los productos recuperables y se señalan los errores. Los duplicados por ID numérico o textual se resuelven mediante edición y eliminación explícita, sin descarte silencioso ni fusiones que excedan 20 unidades. Se bloquea el envío mientras haya duplicados, datos inválidos o carrito vacío. Nunca se envía solo una parte. Solo se estiman importes con precios numéricos finitos no negativos, sin convertir cadenas. El contenido ilegible requiere descarte explícito antes de sobrescribirlo. Si el almacenamiento es inaccesible o falla la escritura, se avisa y se conserva el estado en memoria
+   […]
+
+❯ Apruebo la versión corregida de frontend-carrito-pedidos y autorizo realizar el commit de la especificación.
+Antes del commit:
+- Verificá que estamos en spec/frontend-carrito-pedidos.
+- Ejecutá git fetch origin y comprobá si existen nuevos cambios en dev, siguiendo las condiciones de actualización previamente autorizadas.
+- Confirmá que los únicos archivos propios pendientes sean los cinco correspondientes a frontend-carrito-pedidos.
+- Verificá los 24 criterios de aceptación, los cinco ciclos TDD y las 13 tareas pendientes.
+- Ejecutá la validación estricta de OpenSpec.
+Agregá al staging exclusivamente openspec/changes/frontend-carrito-pedidos/.
+Ejecutá git diff --cached --check y verificá el contenido preparado.
+Realizá el commit con el mensaje:
+spec: frontend-carrito-pedidos
+Incluí el trailer Co-Authored-By correspondiente a Codex, respetando las reglas del proyecto.
+Mostrame los comandos ejecutados, el hash del commit, los archivos incluidos y el estado final de Git.
+No hagas push ni crees el PR todavía. No implementes código, no escribas tests ni instales dependencias.
+Ran shell command · git fetch
+Ran shell command · openspec.cmd validate frontend-carrito-pedidos --strict
+● [Salida parcial] Change 'frontend-carrito-pedidos' is valid
+Ran shell command · openspec.cmd validate frontend-carrito-pedidos --strict
+● [Salida parcial] Change 'frontend-carrito-pedidos' is valid
+Ran shell command · git add / git commit
+● [Salida parcial] 5 files changed, 292 insertions(+)
+                  [spec/frontend-carrito-pedidos a9b971e] spec: frontend-carrito-pedidos
+
+● ## ✅ Commit realizado correctamente
+La tercera especificación, `frontend-carrito-pedidos`, quedó registrada localmente y lista para su próxima publicación.
+### 1. Verificaciones previas
+   […]
+| Validación estricta de OpenSpec | ✅ Aprobada |
+| `git diff --cached --check` | ✅ Sin errores |
+   […]
+| Confirmaciones y errores | CA-16 a CA-20 |
+   […]
+Git mostró advertencias sobre la futura conversión de finales de línea LF a CRLF en Windows. No se detectaron errores en el contenido preparado.
+   […]
+
+❯ Autorizo realizar el push de spec/frontend-carrito-pedidos y crear el Pull Request hacia dev.
+Verificá previamente si existen nuevos cambios en origin/dev y si afectan nuestra especificación.
+Título del PR: spec: frontend-carrito-pedidos
+Redactá la descripción en español y en primera persona, incluyendo el alcance, las decisiones técnicas, los 24 criterios de aceptación, los cinco ciclos TDD, la validación de OpenSpec y las dependencias pendientes.
+Confirmá que el PR contenga exclusivamente los cinco archivos de nuestra especificación.
+Mostrame el número del PR, su enlace y el estado final de Git.
+No hagas merge ni implementes código.
+Ran shell command · openspec.cmd validate frontend-carrito-pedidos --strict
+● [Salida parcial] error: cannot open '.git/FETCH_HEAD': Permission denied
+                  a9b971e spec: frontend-carrito-pedidos
+                  Change 'frontend-carrito-pedidos' is valid
+Ran shell command · git fetch
+● [Salida parcial] 5 files changed, 292 insertions(+)
+
+● `origin/dev` sigue en `564f109`, sin cambios nuevos. La validación estricta pasó y la comparación muestra solo los cinco archivos previstos. Como `gh` no está disponible, voy a usar la API de GitHub para crear el PR y comprobar su contenido remoto.
+Ran shell command · git push
+● [Salida parcial] * [new branch]      spec/frontend-carrito-pedidos -> spec/frontend-carrito-pedidos
+Ran shell command · GitHub / Pull Request
+● [Salida parcial] https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/34
+
+● ## ✅ Pull Request creado correctamente
+**[PR #34 — spec: frontend-carrito-pedidos](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/34)**
+| Información | Resultado |
+   […]
+También ejecuté nuevamente la validación estricta.
+   […]
+- ✅ Los 24 criterios de aceptación individualizados.
+   […]
+- ✅ Diferencia entre la consigna y el contrato `pedido: null`.
+   […]
+| `frontend-carrito-pedidos` | [#34](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/34) | 🟡 Pendiente de revisión |
+Tenemos **52 criterios de aceptación documentados** entre nuestras tres especificaciones.
+   […]
+
+════════  4 / 7  ·  frontend-sesion  ════════
+
+❯ El PR #34 de frontend-carrito-pedidos ya está publicado y pendiente de aprobación.
+Vamos a avanzar con la exploración de nuestra cuarta especificación: frontend-sesion.
+Cambiá a dev, actualizá la rama local y verificá los nuevos cambios incorporados por los demás integrantes.
+Utilizá openspec-explore para analizar:
+- La consigna oficial, AGENTS.md, decisiones.md y el schema GraphQL.
+- Las especificaciones sesion, autorizacion-rol y cliente-graphql.
+- El funcionamiento actual de la autenticación en index.html, admin.html, app.js y admin.js.
+- Las llamadas REST de autenticación que debemos migrar.
+- Las operaciones GraphQL login, logout y yo.
+- La conservación de la sesión mediante cookies.
+- La autenticación de clientes para publicar reseñas.
+- Los permisos y la presentación de controles según CLIENTE, MOZO, BARISTA y ADMIN.
+- La expiración de sesión y los errores UNAUTHENTICATED, FORBIDDEN y TOO_MANY_REQUESTS.
+- La protección de credenciales y la prevención de XSS.
+- El tratamiento de CSRF y las excepciones REST autorizadas.
+- La conservación del carrito y otros estados de la interfaz durante el inicio y cierre de sesión.
+- Las dependencias con frontend-resenas, frontend-barra y frontend-admin.
+- La disponibilidad actual de Vitest y del entorno DOM.
+Proponé el alcance, las decisiones técnicas, los criterios de aceptación numerados en formato GIVEN / WHEN / THEN y los ciclos TDD correspondientes.
+Evitá duplicar responsabilidades del backend y pruebas de otras especificaciones.
+Identificá las decisiones que necesiten aprobación del equipo.
+Por ahora realizá únicamente la exploración. No generes archivos de especificación, no crees ramas nuevas, no implementes código, no escribas tests ni hagas commits.
+Primero quiero revisar tu propuesta.
+Ran shell command · git fetch / git switch / git merge --ff-only
+● [Salida parcial] Switched to branch 'dev'
+                  Already up to date.
+● [Salida parcial] 665274b spec: dataloader-pedidos
+                  829aacd spec: gestion-pedidos
+
+● # Exploración de la cuarta especificación — `frontend-sesion`
+Finalicé la exploración utilizando la skill `openspec-explore`.
+**Mi recomendación es que `frontend-sesion` sea la funcionalidad compartida que gestione la identidad del usuario en el sitio público, el panel administrativo y la futura pantalla de barra.**
+   […]
+Pude extraer el contenido del PDF original directamente desde su ubicación, sin copiarlo al repositorio. Revisé especialmente los apartados relacionados con autenticación, autorización, frontend, seguridad y testing.
+   […]
+| [cliente-graphql](openspec/changes/cliente-graphql/) | Transporte, cookies, errores y contrato de `consultar`. |
+| [gestion-pedidos](openspec/changes/gestion-pedidos/) | Permisos de lectura y modificación de pedidos. |
+   […]
+| Errores GraphQL | Utilizar el contrato de errores de `cliente-graphql`. |
+   […]
+
+❯ La exploración de frontend-sesion ya está revisada y aprobada.
+Ejecutá ahora la generación de la especificación, aplicando los 14 ajustes que te indiqué en mi mensaje anterior.
+Creá la rama spec/frontend-sesion desde dev actualizado y utilizá openspec-propose para generar:
+- .openspec.yaml
+- proposal.md
+- design.md
+- specs/frontend-sesion/spec.md
+- tasks.md
+Mantené los 26 criterios de aceptación, los cinco ciclos TDD y las 13 tareas pendientes.
+Ejecutá la validación estricta de OpenSpec.
+No repitas la exploración. Quiero que generes efectivamente los archivos y me informes el resultado.
+No hagas commit, push ni implementación todavía.
+
+● Voy a usar `openspec-propose` y crear la rama desde `dev` actualizado. En el historial disponible veo la propuesta aprobada, pero no aparece el mensaje con los 14 ajustes. Voy a avanzar con los archivos y dejar la verificación de esos ajustes pendiente hasta recibirlos.
+
+● ¿Podés reenviarme los 14 ajustes? El mensaje anterior disponible termina con la exploración y no incluye esa lista.
+Ran shell command · git fetch / git merge --ff-only / git switch
+● [Salida parcial] Already up to date.
+                  Switched to a new branch 'spec/frontend-sesion'
+Ran shell command · openspec.cmd new change frontend-sesion
+● [Salida parcial] Created change 'frontend-sesion' at openspec\changes\frontend-sesion/
+Update(openspec/changes/frontend-sesion/ · proposal.md)
+Update(openspec/changes/frontend-sesion/ · design.md)
+Update(openspec/changes/frontend-sesion/ · specs/frontend-sesion/spec.md)
+
+● Ya están escritos los 26 escenarios. Voy a comprobar que cada criterio aparezca en las dos fases de su ciclo y que las 13 tareas queden sin marcar. La lista de 14 ajustes sigue pendiente, así que no puedo confirmar todavía que esta versión los incluya.
+Update(openspec/changes/frontend-sesion/ · tasks.md)
+Ran shell command · openspec.cmd validate frontend-sesion --strict
+● [Salida parcial] Change 'frontend-sesion' is valid
+                  All planning artifacts complete!
+
+● ## ✅ Especificación `frontend-sesion` generada
+Creé la cuarta especificación mediante `openspec-propose` desde `dev` actualizado.
+**Queda pendiente verificar los 14 ajustes que mencionaste**, porque ese mensaje no aparece en el historial disponible. Generé los archivos tomando como base la exploración aprobada, sin inventar las correcciones faltantes.
+   […]
+| [specs/frontend-sesion/spec.md](openspec/changes/frontend-sesion/specs/frontend-sesion/spec.md) | Los 26 criterios de aceptación. |
+   […]
+| Correspondencia con los 14 ajustes | ⏳ Pendiente |
+   […]
+| 4 | Cierre y expiración | CA-19 a CA-22 |
+   […]
+**La especificación está generada y validada estructuralmente.** Necesito que me reenvíes los 14 ajustes para incorporarlos y comprobar su cumplimiento antes de considerar definitiva esta versión.
+   […]
+
+[Read(Pasted text.txt) · instrucción adjunta]
+
+❯ La especificación frontend-sesion ya está generada. Autorizo corregir los documentos existentes incorporando los siguientes 14 ajustes:
+**1. Componente compartido de sesión**
+Utilizá src/public/js/sesion.js como componente compartido, con auxiliares privados y una interfaz pública mínima. Definí expresamente sus métodos, estados, responsabilidades y mecanismo de comunicación con las pantallas consumidoras.
+**2. Formulario público**
+Utilizá una sección integrada de autenticación en el sitio público, accesible desde la navegación y las reseñas, sin crear una página independiente ni perder el estado de la interfaz.
+**3. Permisos según roles**
+Proponé reservar el panel administrativo completo a ADMIN, permitir a MOZO acceder a barra en modo lectura y habilitar los cambios de estado correspondientes a BARISTA y ADMIN. Documentá estas decisiones como sujetas a aprobación del equipo.
+**4. Autenticación para reseñas**
+Conservá la posibilidad de publicar reseñas para cualquier usuario autenticado. Coordiná la transición del formulario REST anterior con frontend-resenas, evitando habilitar publicaciones inseguras durante la migración.
+**5. Conservación de borradores**
+Conservá el borrador de reseña en memoria ante expiración o fallos de autenticación, pero limpialo ante un cierre explícito confirmado o un cambio de cuenta. Nunca publiques automáticamente después del login.
+**6. Cambio de contraseña propia**
+Documentá que el cambio de contraseña propia deberá estar disponible para todos los roles autenticados mediante una futura sección de cuenta, respetando la decisión 29. No implementes esta funcionalidad dentro de frontend-sesion.
+**7. Protección de credenciales**
+Incorporá expresamente en CA-12:
+- Eliminación de las credenciales de demostración visibles en admin.html.
+- Prevención del envío convencional de credenciales mediante URL si falla JavaScript.
+- Limpieza del campo de contraseña después de cada intento enviado.
+- Prohibición de guardar credenciales en almacenamiento persistente, estado compartido o registros.
+- Conservación exacta de la contraseña introducida, sin aplicar trim ni otras transformaciones.
+**8. Validación de identidad**
+Precisá las condiciones necesarias para considerar válida una identidad recibida:
+- id textual y no vacío.
+- usuario textual y no vacío.
+- nombre explícitamente presente, de tipo string o null.
+- rol perteneciente a CLIENTE, MOZO, BARISTA o ADMIN.
+No aceptes campos obligatorios ausentes, tipos incorrectos ni roles desconocidos. Diferenciá una respuesta inválida de una respuesta válida con yo: null.
+**9. Exclusión mutua entre login y logout**
+Garantizá que login y logout nunca puedan ejecutarse simultáneamente dentro de la misma instancia de la página. No confíes exclusivamente en ignorar respuestas obsoletas, porque estas mutaciones pueden modificar las cookies del navegador.
+Incluí bloqueo lógico y visual, prevención de doble clic y envíos mediante Enter.
+**10. Protección contra respuestas obsoletas**
+Incorporá en CA-26 la protección contra resultados exitosos y errores de operaciones privadas pertenecientes a una identidad anterior.
+Definí cómo los consumidores identificarán la generación de sesión correspondiente y comprobarán su vigencia antes de actualizar datos, controles o mensajes.
+Incluí casos de cambio de cuenta, cierre de sesión, pérdida de permisos y nueva autenticación con la misma cuenta.
+**11. Sesión no verificada**
+Ante una sesión no verificada, protegé tanto los controles como los datos privados previamente visibles.
+No confundas un error de comunicación con un cierre confirmado.
+Ante resultados inciertos de login o logout, permití volver a comprobar la sesión mediante yo, sin repetir automáticamente las mutaciones.
+**12. Contrato de errores**
+Conservá los mensajes públicos establecidos por el equipo, sin duplicar la normalización de errores de cliente-graphql.
+Diferenciá UNAUTHENTICATED durante login, UNAUTHENTICATED durante una operación protegida, FORBIDDEN y TOO_MANY_REQUESTS.
+No cierres automáticamente una sesión ante FORBIDDEN.
+**13. Dependencias pendientes**
+Documentá las coordinaciones pendientes sobre:
+- CSRF.
+- Excepciones REST.
+- Ruta definitiva de subida de imágenes.
+- Centralización de solicitudes REST excepcionales.
+- Invalidación de tokens CSRF temporales al cambiar de identidad.
+- Vitest.
+- Entorno DOM.
+- Implementación de consultar.
+- Endpoint y resolvers GraphQL.
+No modifiques contratos compartidos ni instales dependencias.
+**14. Flujo TDD y regresiones**
+Conservá las pruebas de regresión que ya pasen, sin provocar fallos artificiales ni duplicar las pruebas del backend.
+Cada criterio debe tener trazabilidad con sus pruebas y su ciclo TDD.
+Los fallos de infraestructura no cuentan como una fase roja válida.
+No se deben modificar pruebas para conseguir que una implementación incorrecta pase.
+**Verificaciones finales**
+Modificá únicamente los documentos Markdown de openspec/changes/frontend-sesion/.
+Mantené:
+- 26 criterios de aceptación completos.
+- 26 escenarios GIVEN / WHEN / THEN.
+- 5 ciclos TDD.
+- 13 tareas pendientes.
+- 0 tareas completadas.
+Asegurate de que proposal.md, design.md, spec.md y tasks.md sean coherentes entre sí.
+Ejecutá openspec.cmd validate frontend-sesion --strict.
+Mostrame una tabla con los 14 ajustes, los archivos afectados, los criterios relacionados y cómo quedó resuelto cada punto.
+Mostrame también el estado final de Git.
+No implementes código, no escribas tests, no instales dependencias, no modifiques el schema, no hagas commit ni push.
+
+● Recibí los 14 ajustes. Voy a usar `openspec-update-change` para corregir únicamente los cuatro Markdown. En particular, voy a distinguir el bloqueo de mutaciones que cambian cookies del control de respuestas antiguas que podrían volver a mostrar datos privados.
+Read(frontend-sesion)
+Update(openspec/changes/frontend-sesion/ · proposal.md)
+Update(openspec/changes/frontend-sesion/ · design.md)
+
+● El diseño ya define cómo se comunican las pantallas con `sesion.js`. También dejé explícito que el formulario REST de reseñas debe quedar bloqueado incluso para usuarios autenticados hasta que `frontend-resenas` habilite la publicación segura. Ahora voy a reflejar esas reglas en los escenarios y tareas.
+Update(openspec/changes/frontend-sesion/ · specs/frontend-sesion/spec.md)
+Update(openspec/changes/frontend-sesion/ · tasks.md)
+Ran shell command · openspec.cmd validate frontend-sesion --strict
+● [Salida parcial] Change 'frontend-sesion' is valid
+
+● ## ✅ Especificación `frontend-sesion` corregida
+Incorporé los **14 ajustes solicitados** mediante `openspec-update-change`, manteniendo los 26 criterios de aceptación, los cinco ciclos TDD y las 13 tareas pendientes.
+La validación estricta de OpenSpec finalizó correctamente.
+   […]
+| N.º | Ajuste | Archivos | Criterios | Resolución |
+   […]
+| 3 | Permisos según roles | P, D, S, T | CA-13 a CA-16 | Se documentó el panel completo para ADMIN, lectura de barra para MOZO y cambios de estado para BARISTA y ADMIN, sujetos a aprobación del equipo. |
+   […]
+| 5 | Conservación de borradores | P, D, S, T | CA-17, CA-20 a CA-22, CA-24 | Se conserva el borrador en memoria ante expiración o fallo y se elimina ante cierre explícito confirmado o cambio de cuenta. |
+   […]
+| 8 | Validación de identidad | P, D, S, T | CA-2 a CA-5, CA-9, CA-22 | Se precisaron campos, tipos, obligatoriedad y roles admitidos, diferenciando identidad inválida de `yo: null`. |
+| 9 | Exclusión mutua | P, D, S, T | CA-25 | Se estableció un bloqueo lógico y visual compartido entre login y logout, incluyendo doble clic, Enter y llamadas directas. |
+| 10 | Respuestas obsoletas | P, D, S, T | CA-1, CA-18, CA-26 | Se definió una generación de sesión para invalidar resultados exitosos, errores y finalizaciones correspondientes a estados anteriores. |
+   […]
+| 12 | Contrato de errores | D, S, T | CA-10, CA-11, CA-18, CA-21 a CA-23 | Se mantienen los mensajes públicos del cliente GraphQL y se distingue cada contexto de autenticación y autorización. |
+| 13 | Dependencias pendientes | P, D, T | Transversal | Se documentaron CSRF, excepciones REST, subida, invalidación de tokens, Vitest, DOM, cliente y backend. |
+   […]
+| `informarError(generacion, error)` | Comunicar errores de operaciones privadas y descartar aquellos correspondientes a sesiones anteriores. |
+   […]
+
+❯ Apruebo las correcciones documentadas de frontend-sesion para avanzar con su commit.
+Antes de realizarlo:
+1. Verificá que estamos en spec/frontend-sesion.
+2. Ejecutá git fetch origin y comprobá si existen nuevos cambios en dev.
+3. Verificá si el PR #34 de frontend-carrito-pedidos ya fue integrado.
+4. Si existen nuevos cambios exclusivamente documentales y compatibles, actualizá mediante fast-forward. Detenete si existen conflictos, divergencias o cambios de contratos que afecten nuestra especificación.
+5. Confirmá que únicamente estén pendientes los cinco archivos de frontend-sesion.
+6. Comprobá que los 14 ajustes estén incorporados.
+7. Verificá que se mantengan los 26 criterios de aceptación, cinco ciclos TDD y 13 tareas pendientes.
+8. Confirmá que las decisiones sujetas a aprobación del equipo estén identificadas.
+9. Verificá que el cierre explícito incierto, seguido de una comprobación que confirme yo: null, también produzca la eliminación del borrador de reseña.
+10. Ejecutá openspec.cmd validate frontend-sesion --strict.
+Si todas las comprobaciones son correctas, agregá exclusivamente los archivos de openspec/changes/frontend-sesion/ y ejecutá git diff --cached --check.
+Realizá el commit:
+git commit -m "spec: frontend-sesion" -m "Co-Authored-By: Codex [correo omitido]"
+Mostrame el hash del commit, los archivos incluidos, las verificaciones realizadas y el estado final de Git.
+Si detectás alguna inconsistencia, informala antes de realizar el commit.
+No hagas push, no crees el PR, no implementes código, no escribas tests ni instales dependencias.
+Ran shell command · git fetch
+● [Salida parcial] a9b971e spec: frontend-carrito-pedidos
+Ran shell command · git merge --ff-only
+● [Salida parcial] Fast-forward
+                  5 files changed, 292 insertions(+)
+Ran shell command · openspec.cmd validate frontend-sesion --strict
+● [Salida parcial] Change 'frontend-sesion' is valid
+Ran shell command · git add / git commit
+● [Salida parcial] 5 files changed, 306 insertions(+)
+                  [spec/frontend-sesion d39bff1] spec: frontend-sesion
+
+● ## ✅ Commit de `frontend-sesion` realizado correctamente
+La cuarta especificación quedó registrada localmente después de superar todas las verificaciones solicitadas.
+**Hash corto:** `d39bff1`
+   […]
+Revisé los cambios antes de actualizar nuestra rama.
+   […]
+Los cuatro documentos Markdown coinciden con la versión corregida que aprobaste. Los metadatos permanecen intactos.
+   […]
+| 3 | Permisos según roles sujetos a aprobación del equipo | ✅ |
+   […]
+| 8 | Validación estricta de identidad | ✅ |
+   […]
+
+❯ Autorizo expresamente el push de spec/frontend-sesion y la creación de su Pull Request hacia dev.
+Antes de publicar:
+1. Ejecutá git fetch origin y verificá que no existan cambios incompatibles en dev.
+2. Confirmá que el commit d39bff1 esté registrado correctamente.
+3. Verificá que el directorio de trabajo esté limpio.
+4. Confirmá que el cambio contiene exclusivamente los cinco archivos de openspec/changes/frontend-sesion/.
+5. Ejecutá openspec.cmd validate frontend-sesion --strict.
+Si las verificaciones son correctas, ejecutá el push y creá el Pull Request hacia dev.
+Título:\
+spec: frontend-sesion
+Redactá la descripción en español y en primera persona, incluyendo:
+- Objetivo y alcance de la especificación.
+- Arquitectura compartida mediante sesion.js.
+- Operaciones GraphQL login, logout y yo.
+- Estados y validación de identidad.
+- Distribución de permisos según roles.
+- Protección de credenciales.
+- Conservación del carrito y del estado público.
+- Protección de información privada y borradores.
+- Exclusión mutua entre login y logout.
+- Protección contra respuestas obsoletas mediante generaciones de sesión.
+- Transición segura de las reseñas desde REST.
+- Los 26 criterios de aceptación individualizados.
+- Los cinco ciclos TDD y su trazabilidad.
+- Las 13 tareas pendientes.
+- Validación estricta de OpenSpec.
+- Dependencias con las demás especificaciones e integrantes.
+- Decisiones de arquitectura y permisos sujetas a aprobación del equipo.
+- Aclaración de que el PR contiene exclusivamente documentación.
+Verificá los archivos publicados en GitHub y devolveme el número y enlace del PR, su estado y el estado final de Git.
+No hagas merge, no implementes código, no escribas tests ni instales dependencias.
+Ran shell command · openspec.cmd validate frontend-sesion --strict
+● [Salida parcial] d39bff1 spec: frontend-sesion
+                  Change 'frontend-sesion' is valid
+Ran shell command · git push
+Ran shell command · GitHub / Pull Request
+● [Salida parcial] * [new branch]      spec/frontend-sesion -> spec/frontend-sesion
+                  https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/35
+
+● ## ✅ Pull Request publicado correctamente
+**[PR #35 — spec: frontend-sesion](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/35)**
+| Información | Resultado |
+   […]
+| Estado | 🟢 Abierto, listo para revisión |
+   […]
+| Validación estricta de OpenSpec | ✅ Aprobada |
+   […]
+- ✅ Generaciones de sesión y respuestas obsoletas.
+   […]
+- ✅ Los 26 criterios de aceptación individualizados.
+   […]
+| `frontend-sesion` | 26 | [#35](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/35) | 🟡 Pendiente de revisión |
+   […]
+
+════════  5 / 7  ·  frontend-resenas  ════════
+
+❯ Vamos a avanzar con la exploración de nuestra quinta especificación: frontend-resenas.
+El PR #35 de frontend-sesion ya está publicado y pendiente de aprobación.
+Cambiá a dev, actualizá la rama local y verificá los nuevos cambios incorporados por los demás integrantes.
+Utilizá openspec-explore para analizar:
+**1. Documentación y contratos**
+- Consigna oficial del TP Final.
+- AGENTS.md.
+- decisiones.md.
+- Schema GraphQL actualizado.
+- Especificaciones cliente-graphql, frontend-sesion y autorizacion-rol.
+- Especificaciones del backend relacionadas con reseñas, si existen.
+Si frontend-sesion todavía no está integrada en dev, consultá sus documentos desde origin/spec/frontend-sesion sin modificar ni fusionar esa rama.
+**2. Frontend actual**
+- Formulario de reseñas en index.html.
+- Funciones relacionadas con comentarios y reseñas en app.js.
+- Llamadas REST que debemos migrar.
+- Validaciones actuales.
+- Representación de autores, textos, fechas y puntuaciones.
+- Comportamientos existentes que debemos conservar.
+**3. Migración a GraphQL**
+- Query resenas.
+- Mutation crearResena.
+- Operaciones nombradas y variables.
+- Campos mínimos necesarios.
+- Límites y paginación establecidos por el equipo.
+- Actualización del listado después de publicar correctamente.
+- Tratamiento de respuestas vacías, incompletas o inválidas.
+**4. Autenticación y permisos**
+- Lectura pública de reseñas.
+- Publicación permitida para cualquier usuario autenticado.
+- Integración con globalThis.sesion.
+- Eliminación del campo editable de autor.
+- Identidad del autor determinada exclusivamente por el backend.
+- Transición segura desde el formulario REST heredado.
+- Exclusión de eliminarResena si corresponde a frontend-admin.
+**5. Validaciones y seguridad**
+- Texto de entre 1 y 500 caracteres según la decisión 24.
+- Restricciones de puntaje según el contrato vigente.
+- Prevención de XSS mediante textContent o nodos de texto.
+- Tratamiento de UNAUTHENTICATED, FORBIDDEN, BAD_USER_INPUT y demás errores aplicables.
+- Prevención de publicaciones duplicadas.
+- Ausencia de reintentos automáticos de mutaciones.
+- Protección contra respuestas obsoletas mediante generaciones de sesión.
+**6. Conservación del estado**
+Respetá las decisiones documentadas en frontend-sesion:
+- Conservar el borrador en memoria ante expiración o fallos.
+- Recuperarlo al autenticar nuevamente la misma cuenta.
+- Eliminarlo ante cambio de cuenta o cierre explícito confirmado.
+- Protegerlo ante un cierre de sesión incierto.
+- Eliminarlo si posteriormente yo confirma la ausencia de sesión tras ese cierre explícito.
+- Nunca publicar automáticamente después del login.
+- No modificar el carrito, filtros ni pedidos públicos.
+Analizá también cuándo corresponde limpiar el formulario después de una publicación exitosa y cómo tratar una publicación cuyo resultado sea incierto.
+**7. Testing y dependencias**
+- Verificá el estado actual de Vitest y del entorno DOM.
+- Identificá qué resolvers están disponibles.
+- Determiná quién es responsable del backend de reseñas.
+- Identificá las dependencias con nuestras otras especificaciones.
+- Evitá duplicar pruebas de sesión, transporte y autorización del backend.
+**Resultado esperado**
+Presentame:
+- Estado actualizado del repositorio.
+- Hallazgos del código actual.
+- Alcance incluido y excluido.
+- Operaciones GraphQL propuestas.
+- Decisiones técnicas justificadas.
+- Criterios de aceptación numerados en formato GIVEN / WHEN / THEN.
+- Ciclos TDD.
+- Cantidad de tareas previstas.
+- Dependencias y decisiones pendientes de aprobación.
+Por ahora realizá exclusivamente la exploración.
+No generes archivos de especificación, no crees ramas nuevas, no implementes código, no escribas tests, no instales dependencias ni hagas commits.
+Primero quiero revisar tu propuesta.
+Ran shell command · git fetch / git switch / git merge --ff-only
+● [Salida parcial] Switched to branch 'dev'
+                  Already up to date.
+
+● # Exploración de la quinta especificación — `frontend-resenas`
+Finalicé la exploración mediante `openspec-explore`.
+**Recomiendo que `frontend-resenas` gestione la consulta pública, la presentación segura y la publicación autenticada de reseñas, reutilizando los contratos de `cliente-graphql` y `frontend-sesion`.**
+Encontré algunas diferencias importantes entre el TP4 y el contrato GraphQL, especialmente en la validación del texto, la identidad del autor y la conservación del formulario cuando una publicación tiene un resultado incierto.
+Mi propuesta inicial contempla **18 decisiones técnicas, 24 criterios de aceptación, cinco ciclos TDD y 13 tareas**.
+   […]
+| [cliente-graphql](openspec/changes/cliente-graphql/) | Transporte, variables, errores y respuestas parciales. |
+| [frontend-sesion — PR #35](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/35/files) | Identidad, generaciones, permisos y conservación del borrador. |
+   […]
+
+[Read(Pasted text.txt) · instrucción adjunta]
+
+❯ Apruebo la propuesta general de frontend-resenas, las 18 decisiones técnicas, los 24 criterios de aceptación, los cinco ciclos TDD y las 13 tareas, con los siguientes ajustes obligatorios.
+**1. Operaciones GraphQL**
+Conservá ConsultarResenas con límite explícito de 50 y selección exclusiva de autor, texto y puntaje.
+Conservá PublicarResena con variables texto y puntaje y selección exclusiva de id.
+No agregues fechas, paginación adicional ni campos administrativos.
+**2. Validación del texto**
+Conservá el intervalo de 1 a 500 caracteres para nuevas publicaciones.
+No recortes, trunques, escapes manualmente ni transformes el contenido antes de enviarlo.
+Documentá como pendientes de coordinación con backend el tratamiento del texto compuesto exclusivamente por espacios y el criterio de conteo Unicode.
+No impongas unilateralmente restricciones adicionales.
+Incluí pruebas de frontera con textos de 0, 1, 2, 280, 281, 500 y 501 caracteres simples.
+**3. Reseñas históricas**
+No apliques retroactivamente las restricciones de entrada a los registros históricos recibidos.
+Validá completamente la estructura del listado, sus tipos, su límite y sus puntuaciones antes de sustituir la vista.
+No inventes valores para completar registros inválidos.
+**4. Actualización manual del listado**
+Incorporá un control que permita volver a consultar las reseñas sin ejecutar ninguna mutación.
+Incluí su comportamiento ante una primera carga fallida, una actualización fallida y una publicación incierta.
+Integralo dentro de los criterios existentes sin aumentar su cantidad.
+**5. Confirmación de publicación**
+Conservá la separación entre una publicación confirmada y la actualización posterior del listado.
+Si la publicación se confirma, limpiá exclusivamente el borrador correspondiente y restablecé el puntaje a 5.
+Si posteriormente falla la consulta, conservá el agradecimiento y el último listado válido.
+No restaures el borrador enviado ni repitas la mutación.
+**6. Resultados inciertos**
+Conservá el aviso:
+No pudimos confirmar la publicación. Si volvés a enviarla, podrías duplicar la reseña.
+Mantené esta advertencia asociada al borrador correspondiente cuando exista incertidumbre.
+No infieras que una reseña fue creada buscando coincidencias de autor, texto y puntaje.
+No realices reintentos automáticos.
+**7. Borradores y privacidad**
+Respetá todas las transiciones establecidas en frontend-sesion.
+Conservá texto, puntaje y advertencia de incertidumbre en memoria cuando corresponda.
+Protegé los borradores asociados a una identidad anterior.
+Recuperalos únicamente cuando se confirme nuevamente la misma cuenta.
+Eliminalos ante cambio de cuenta o cierre explícito confirmado, incluyendo el cierre incierto posteriormente confirmado mediante yo: null.
+No utilices localStorage ni sessionStorage.
+Nunca publiques automáticamente después del login.
+**8. Concurrencia de publicaciones**
+Incorporá bloqueo lógico y visual antes de ejecutar la mutación.
+Bloqueá los envíos mediante clic, Enter e invocaciones repetidas del manejador.
+Protegé la edición del texto y puntaje durante la publicación correspondiente.
+Mantené la exclusión de mutaciones simultáneas dentro de la misma instancia de página incluso cuando cambie la generación de sesión.
+Diferenciá el bloqueo de transporte de la vigencia de la operación para actualizar la interfaz.
+La finalización de una operación obsoleta podrá liberar exclusivamente su propio bloqueo interno, pero no modificar borradores, mensajes ni estados de una identidad posterior.
+No afirmes que este mecanismo proporciona idempotencia entre pestañas o en el servidor.
+**9. Respuestas obsoletas**
+Conservá identificadores independientes para las consultas públicas y las mutaciones privadas.
+Las consultas públicas no deben invalidarse únicamente por un cambio de identidad.
+Los resultados exitosos, errores y finalizaciones de mutaciones privadas obsoletas no deben afectar la identidad actual.
+Nunca comuniques un UNAUTHENTICATED obsoleto mediante informarError.
+Si una mutación pierde vigencia mientras está pendiente, conservá prudentemente la indicación de incertidumbre para el borrador protegido cuando corresponda.
+**10. Transición segura desde REST**
+Eliminá los manejadores REST heredados cuando corresponda implementar esta especificación.
+No permitas fallback hacia REST.
+Mientras falten las dependencias necesarias para publicar de forma segura, mantené bloqueada la publicación.
+Documentá la prevención del envío convencional del formulario mediante URL si JavaScript falla.
+No modifiques unilateralmente CA-17 de frontend-sesion.
+**11. Errores y seguridad**
+Reutilizá los mensajes públicos y códigos de cliente-graphql.
+Diferenciá los rechazos confirmados de los resultados inciertos.
+No cierres automáticamente la sesión ante FORBIDDEN.
+Utilizá textContent o nodos de texto para autores, textos, identidades y mensajes.
+Conservá las regresiones de XSS del TP4 sin introducir fallos artificiales.
+**12. Coordinación con backend**
+Documentá expresamente:
+- Responsable de resenas, crearResena y eliminarResena todavía no confirmado.
+- Servicio REST actual que aplica trim al texto.
+- Diferencias entre los límites de HTML, REST y GraphQL.
+- Restricciones heredadas de longitud del autor.
+- Posibles registros históricos con campos nulos.
+- Orden de las reseñas más recientes primero pendiente de coordinación.
+- Tratamiento de espacios y Unicode pendiente.
+- Motivos concretos de transición de frontend-sesion pendientes de coordinación.
+No modifiques servicios, resolvers, schema, base de datos ni decisiones compartidas.
+**13. Alcance y testing**
+Reservá eliminarResena para frontend-admin, sujeto a coordinación del equipo.
+Conservá carrito, catálogo, filtros y pedidos públicos.
+Documentá las dependencias pendientes de Vitest, entorno DOM, consultar, sesion.js y endpoint GraphQL.
+Cada criterio debe tener trazabilidad con sus pruebas.
+No dupliques pruebas de transporte, autenticación ni autorización del backend.
+Los fallos de infraestructura no cuentan como fase roja válida.
+**Generación de la especificación**
+Actualizá dev y verificá si el PR #35 ya fue integrado.
+Si continúa abierto, documentá frontend-sesion como dependencia pendiente y utilizá exclusivamente su contrato publicado para planificar.
+Creá desde dev la rama spec/frontend-resenas.
+Utilizá openspec-propose para generar:
+- .openspec.yaml
+- proposal.md
+- design.md
+- specs/frontend-resenas/spec.md
+- tasks.md
+Mantené las 18 decisiones técnicas, los 24 criterios completos GIVEN / WHEN / THEN, los cinco ciclos TDD y las 13 tareas pendientes.
+Integrá los ajustes dentro de los criterios y decisiones existentes.
+Ejecutá openspec.cmd validate frontend-resenas --strict.
+Mostrame cómo quedó resuelto cada ajuste, las dependencias pendientes, los resultados de validación y el estado final de Git.
+No implementes código, no escribas tests, no instales dependencias, no hagas commits ni push todavía.
+Ran shell command · git fetch / git merge --ff-only / git switch
+● [Salida parcial] Already up to date.
+                  Switched to a new branch 'spec/frontend-resenas'
+Ran shell command · openspec.cmd new change frontend-resenas
+● [Salida parcial] Created change 'frontend-resenas' at openspec\changes\frontend-resenas/
+Update(openspec/changes/frontend-resenas/ · proposal.md)
+Update(openspec/changes/frontend-resenas/ · design.md)
+
+● La propuesta y el diseño ya están escritos. Separé el bloqueo de publicación de la vigencia de la respuesta. Si cambia la cuenta durante un envío, la mutación pendiente sigue impidiendo otro envío, pero su resultado no puede tocar el borrador ni los mensajes de la nueva cuenta. Voy a verificar que los escenarios y las tareas cubran ambos casos.
+Update(openspec/changes/frontend-resenas/ · specs/frontend-resenas/spec.md)
+Update(openspec/changes/frontend-resenas/ · tasks.md)
+Ran shell command · openspec.cmd validate frontend-resenas --strict
+● [Salida parcial] All planning artifacts complete!
+                  Change 'frontend-resenas' is valid
+
+● # ✅ Especificación `frontend-resenas` generada
+Generé la quinta especificación mediante `openspec-propose`, incorporando los **13 ajustes obligatorios** y conservando la estructura aprobada.
+La validación estricta de OpenSpec finalizó correctamente.
+   […]
+| [proposal.md](openspec/changes/frontend-resenas/proposal.md) | Objetivo, alcance, cambios previstos y dependencias. |
+   […]
+| [spec.md](openspec/changes/frontend-resenas/specs/frontend-resenas/spec.md) | Los 24 criterios de aceptación completos. |
+   […]
+| N.º | Ajuste | Criterios relacionados | Resolución |
+   […]
+| 2 | Validación del texto | CA-9 | Intervalo de 1 a 500, conservación exacta del contenido y siete fronteras explícitas. Espacios y Unicode quedan pendientes de coordinación. |
+   […]
+
+❯ Apruebo la especificación frontend-resenas para realizar su commit.
+Antes de realizarlo:
+1. Confirmá que estamos en spec/frontend-resenas.
+2. Ejecutá git fetch origin y verificá si existen nuevos cambios en dev.
+3. Comprobá si el PR #35 de frontend-sesion ya fue integrado.
+4. Si existen cambios exclusivamente documentales y compatibles, actualizá mediante fast-forward. Detenete ante conflictos, divergencias o cambios incompatibles de contratos.
+5. Confirmá que únicamente estén pendientes los cinco archivos de frontend-resenas.
+6. Verificá nuevamente los 13 ajustes, las 18 decisiones técnicas, los 24 criterios de aceptación, los cinco ciclos TDD y las 13 tareas pendientes.
+7. Revisá especialmente CA-13, CA-19, CA-20 y CA-23.
+8. Confirmá que, al finalizar una mutación obsoleta, se libere su bloqueo de transporte y la disponibilidad del formulario se derive del estado actual de sesión, sin recuperar mensajes ni datos de la identidad anterior.
+9. Confirmá que las dependencias y decisiones pendientes de coordinación estén documentadas.
+10. Ejecutá openspec.cmd validate frontend-resenas --strict.
+Si todas las comprobaciones son correctas, agregá exclusivamente los archivos de openspec/changes/frontend-resenas/ y ejecutá git diff --cached --check.
+Realizá el commit:
+git commit -m "spec: frontend-resenas" -m "Co-Authored-By: Codex [correo omitido]"
+Mostrame el hash del commit, los archivos incluidos, las verificaciones realizadas y el estado final de Git.
+Si detectás inconsistencias, informalas antes del commit.
+No hagas push, no crees el PR, no implementes código, no escribas tests ni instales dependencias.
+Ran shell command · git fetch
+Ran shell command · openspec.cmd validate frontend-resenas --strict
+● [Salida parcial] Change 'frontend-resenas' is valid
+
+● ## ⚠️ Verificación previa al commit — Una inconsistencia pendiente
+Completé las verificaciones solicitadas y detecté una imprecisión relacionada con el punto 8 de tu pedido.
+**Me detuve antes del staging y del commit**, tal como indicaste.
+   […]
+> Una finalización obsoleta solo puede liberar el bloqueo interno que le pertenece. La siguiente acción de la pantalla vigente reevalúa la disponibilidad.
+   […]
+> Éxitos, errores y finalizaciones antiguos no cambian identidad, controles, mensajes, borradores ni listado.
+   […]
+7. Se libera el bloqueo interno de transporte.
+   […]
+La especificación no garantiza expresamente que esa reevaluación ocurra al liberar el bloqueo.
+   […]
+> Una finalización obsoleta únicamente podrá liberar el bloqueo interno de transporte que le pertenece. Al liberarse dicho bloqueo, la disponibilidad del formulario deberá reevaluarse inmediatamente a partir del estado actual de sesión, los permisos vigentes y la inexistencia de otra publicación activa. Esta reevaluación no podrá recuperar datos, mensajes, borradores ni estados de procesamiento pertenecientes a una identidad anterior.
+   […]
+> Solo se libera el bloqueo interno propio sin afectar uno posterior. Al liberarse, la disponibilidad del formulario se determina nuevamente según el estado actual de sesión y los permisos vigentes. Si existe una identidad autenticada habilitada y no quedan publicaciones activas, se permite un nuevo envío sin requerir una interacción adicional. Si la sesión no está confirmada, la publicación permanece bloqueada. Nunca se recuperan datos ni mensajes de una identidad anterior.
+   […]
+| 6.1 — Rojo | Verificar la recuperación de disponibilidad después de finalizar una mutación obsoleta con otra cuenta autenticada, con una sesión anónima y con una sesión no verificada. |
+| 6.2 — Verde | Derivar la disponibilidad del formulario del estado vigente de sesión y del bloqueo de transporte, sin aplicar efectos pertenecientes a operaciones obsoletas. |
+   […]
+| Existe otro bloqueo vigente | 🔒 Bloqueada |
+   […]
+
+❯ Autorizo las correcciones propuestas exclusivamente en design.md, spec.md y tasks.md.
+Aplicá las precisiones en la decisión técnica 15, CA-23 y las tareas 6.1 y 6.2.
+Asegurate de que:
+- La disponibilidad del formulario se reevalúe inmediatamente al liberar el bloqueo de transporte.
+- No sea necesaria una interacción adicional del usuario.
+- La disponibilidad dependa de la sesión actual, los permisos vigentes y la ausencia de otra mutación activa.
+- Una respuesta obsoleta no recupere mensajes, borradores ni información de una identidad anterior.
+- La finalización antigua no pueda liberar un bloqueo perteneciente a otra operación.
+- Las pruebas contemplen otra cuenta autenticada, la misma cuenta nuevamente autenticada, sesión anónima, en verificación, no verificada y permisos restringidos.
+Utilizá openspec-update-change para realizar estas precisiones.
+Conservá las 18 decisiones técnicas, los 24 criterios de aceptación, los cinco ciclos TDD y las 13 tareas pendientes.
+No modifiques proposal.md ni .openspec.yaml.
+Ejecutá nuevamente:
+openspec.cmd validate frontend-resenas --strict
+Si todas las comprobaciones son correctas, realizá el staging exclusivamente de los cinco archivos de frontend-resenas, ejecutá git diff --cached --check y realizá el commit previamente autorizado:
+git commit -m "spec: frontend-resenas" -m "Co-Authored-By: Codex [correo omitido]"
+Mostrame las correcciones realizadas, el resultado de la validación, el hash del commit y el estado final de Git.
+No hagas push, no crees el PR, no implementes código, no escribas tests ni instales dependencias.
+Read(frontend-resenas)
+Update(openspec/changes/frontend-resenas/ · design.md, specs/frontend-resenas/spec.md, tasks.md)
+Ran shell command · openspec.cmd validate frontend-resenas --strict
+● [Salida parcial] Change 'frontend-resenas' is valid
+Ran shell command · git add / git commit
+● [Salida parcial] 5 files changed, 283 insertions(+)
+                  [spec/frontend-resenas f1f1df7] spec: frontend-resenas
+
+● ## ✅ Correcciones aplicadas y commit realizado
+La quinta especificación, `frontend-resenas`, quedó corregida, validada y registrada localmente.
+**Hash corto:** `f1f1df7`
+   […]
+| [design.md](openspec/changes/frontend-resenas/design.md#L38) | Decisión 15 | Liberación del bloqueo propio y reevaluación inmediata del formulario. |
+| [spec.md](openspec/changes/frontend-resenas/specs/frontend-resenas/spec.md#L161) | CA-23 | Disponibilidad del formulario según la sesión y los permisos actuales. |
+   […]
+| [tasks.md](openspec/changes/frontend-resenas/tasks.md#L33) | Tarea 6.2 — Verde | Comprobación de titularidad del bloqueo y reevaluación inmediata. |
+   […]
+> Al finalizar, incluso si el envío quedó obsoleto, liberar el bloqueo solo si su dueño coincide con el identificador de esa operación. Si pertenece a otra, dejarlo intacto. La liberación dispara inmediatamente una reevaluación del formulario por la vista vigente, sin esperar otra interacción.
+   […]
+También se mantiene la prohibición de recuperar información, mensajes y borradores de identidades anteriores, así como de comunicar un `UNAUTHENTICATED` obsoleto.
+   […]
+| Otra cuenta autenticada con permiso | ✅ Habilitado |
+| Misma cuenta nuevamente autenticada con permiso | ✅ Habilitado |
+   […]
+| Ajustes obligatorios incorporados | ✅ 13/13 |
+   […]
+`git diff --cached --check` finalizó sin errores.
+   […]
+
+❯ Autorizo publicar la rama spec/frontend-resenas y crear el Pull Request hacia dev.
+Antes del push, verificá que el directorio de trabajo esté limpio, que el commit sea f1f1df7 y que no existan cambios incompatibles en origin/dev.
+Publicá la rama mediante:
+git push -u origin spec/frontend-resenas
+Creá el Pull Request con el título:
+spec: frontend-resenas
+Redactá la descripción en español, en primera persona, manteniendo el formato de nuestros PR anteriores.
+Incluí:
+- Objetivo y alcance de la especificación.
+- Migración de consulta y publicación de reseñas a GraphQL.
+- Integración con sesión y autoría determinada por el backend.
+- Validaciones, prevención de XSS y protección de borradores.
+- Manejo de publicaciones inciertas, concurrencia y respuestas obsoletas.
+- 18 decisiones técnicas, 24 criterios de aceptación, cinco ciclos TDD y 13 tareas pendientes.
+- Validación estricta de OpenSpec.
+- Dependencias pendientes de backend, frontend-sesion e infraestructura de testing del integrante E.
+- Decisiones pendientes de coordinación con el equipo.
+Verificá que el PR contenga exclusivamente los cinco archivos autorizados.
+Mostrame el enlace, número del PR, commit publicado y estado final de Git.
+No hagas merge, no implementes código, no escribas tests ni instales dependencias.
+Ran shell command · openspec.cmd validate frontend-resenas --strict
+● [Salida parcial] f1f1df7 spec: frontend-resenas
+                  Change 'frontend-resenas' is valid
+Ran shell command · git push
+Ran shell command · GitHub / Pull Request
+● [Salida parcial] * [new branch]      spec/frontend-resenas -> spec/frontend-resenas
+                  https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/36
+
+● ## ✅ Pull Request publicado correctamente
+**[PR #36 — spec: frontend-resenas](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/36)**
+| Información | Resultado |
+   […]
+| Estado | 🟢 Abierto, listo para revisión |
+   […]
+| Validación estricta de OpenSpec | ✅ Aprobada |
+   […]
+- ✅ Publicaciones inciertas, concurrencia y respuestas obsoletas.
+   […]
+- ✅ Los 24 criterios de aceptación individualizados.
+   […]
+| `frontend-resenas` | 24 | [#36](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/36) | 🟡 Pendiente de revisión |
+   […]
+
+════════  6 / 7  ·  frontend-barra  ════════
+
+❯ Vamos a comenzar la sexta especificación: frontend-barra.
+Utilizá openspec-explore. Por ahora, únicamente realizá una exploración y propuesta de diseño.
+Primero:
+- Verificá que el directorio de trabajo esté limpio.
+- Volvé a dev y actualizá mediante fast-forward.
+- Comprobá el estado de los PR #35 y #36.
+- Informá cualquier cambio relevante incorporado por otros integrantes.
+Leé nuevamente:
+- La consigna completa del trabajo final.
+- AGENTS.md.
+- decisiones.md.
+- El schema GraphQL actual.
+- Las especificaciones gestion-pedidos, dataloader-pedidos, autorizacion-rol, cliente-graphql y frontend-sesion.
+- Los archivos actuales del frontend y del backend relacionados con pedidos.
+Analizá y proponé:
+1. Estructura de barra.html y barra.js, reutilizando los estilos existentes.
+2. Consulta GraphQL nombrada que permita obtener los pedidos PENDIENTE y EN_PREPARACION en una única operación, incluyendo únicamente los campos necesarios para mostrar pedidos, ítems y mesas.
+3. Posibilidad de utilizar dos aliases en una misma consulta, verificando su compatibilidad con las restricciones de seguridad y las especificaciones del backend.
+4. Tratamiento de los límites de resultados y posibles pedidos omitidos.
+5. Integración con consultar y sesion.js, sin duplicar sus responsabilidades.
+6. Permisos diferenciados para CLIENTE, MOZO, BARISTA y ADMIN.
+7. Transiciones de estado permitidas y botones correspondientes.
+8. Mutación GraphQL nombrada para cambiar el estado de un pedido.
+9. Actualización automática cada 10 segundos, evitando consultas superpuestas y acumulación de solicitudes.
+10. Comportamiento ante actualizaciones manuales, mutaciones pendientes y respuestas obsoletas.
+11. Prevención de mutaciones duplicadas por doble clic o acciones concurrentes.
+12. Tratamiento de cambios de estado realizados simultáneamente por otros empleados.
+13. Manejo de errores GraphQL, errores de conexión y resultados inciertos, sin reintentar automáticamente mutaciones.
+14. Conservación del último listado válido ante errores de actualización, siempre que la sesión y los permisos continúen vigentes.
+15. Eliminación inmediata de información privada cuando se pierde la sesión o los permisos.
+16. Cancelación del polling cuando corresponda y prevención de respuestas antiguas que recuperen información privada.
+17. Renderizado seguro mediante textContent y nodos DOM.
+18. Dependencias con Alesio, Andy, el integrante de seguridad y el integrante E.
+Proponé los criterios de aceptación numerados en formato GIVEN / WHEN / THEN, las decisiones técnicas, los ciclos TDD y las tareas correspondientes.
+Identificá qué decisiones necesitan aprobación del equipo. No inventes contratos ni modifiques el schema.
+No generes todavía los archivos de OpenSpec. No implementes código, no escribas tests, no instales dependencias, no crees ramas nuevas ni realices commits.
+Mostrame el informe completo de exploración para revisarlo antes de autorizar la generación de la especificación.
+Ran shell command · git fetch / git switch / git merge --ff-only
+● [Salida parcial] Switched to branch 'dev'
+                  Already up to date.
+
+● # Exploración de la sexta especificación — `frontend-barra`
+Finalicé la exploración mediante `openspec-explore`, respetando la etapa de planificación de OpenSpec y el flujo SDD del equipo.
+**Recomiendo implementar la futura pantalla de barra como una interfaz independiente, conectada al cliente GraphQL centralizado y al componente compartido de sesión, con dos columnas de pedidos, una única consulta GraphQL y actualización automática cada 10 segundos.**
+La propuesta contempla **20 decisiones técnicas, 30 criterios de aceptación, seis ciclos TDD y 15 tareas pendientes**.
+   […]
+No se incorporaron nuevos commits en `origin/dev` desde nuestra última revisión.
+   […]
+| #32 | `gestion-pedidos` | Consultas de pedidos, permisos y transiciones atómicas. |
+   […]
+Revisé los documentos de las siguientes funcionalidades.
+   […]
+
+[Read(Pasted text.txt) · instrucción adjunta]
+
+❯ Apruebo la propuesta de frontend-barra con sus 20 decisiones técnicas, 30 criterios de aceptación, seis ciclos TDD y 15 tareas pendientes, incorporando obligatoriamente las siguientes precisiones:
+1. ESTRUCTURA: utilizar barra.html, barra.js y los estilos existentes, con dos columnas responsive. Integrar autenticación mediante el componente compartido de sesión, sin duplicar sus responsabilidades ni cargar app.js o admin.js. No permitir envíos convencionales de credenciales mediante URL.
+2. CONSULTA: utilizar ConsultarBarra con dos alias, pendientes y enPreparacion, estados mediante variables y límite explícito provisional de 50 por estado. Solicitar id, estado, mesa { numero } e items { cantidad producto { nombre } }. Incluí estado para validar defensivamente la correspondencia entre cada pedido y su columna. No solicitar cliente, importes, fechas ni campos administrativos.
+3. LÍMITES: identificar los contadores como pedidos visibles y advertir cuando una colección alcance el límite. No afirmar que se recuperó la cola completa. Documentar el riesgo de ocultar pedidos antiguos y la coordinación pendiente con Alesio y C. No modificar el schema ni aumentar límites de seguridad unilateralmente.
+4. ORDEN Y VALIDACIÓN: presentar primero los IDs más bajos del conjunto recibido. Validar ambas colecciones completamente antes de reemplazar la vista. Rechazar IDs duplicados dentro de una columna o entre columnas, estados incompatibles, estructuras inválidas y límites excedidos. Conservar líneas históricas y productos repetidos sin fusionarlos. No aplicar retroactivamente el máximo de 20 unidades a pedidos históricos. Documentar como pendiente el tratamiento de pedidos sin ítems y no habilitar acciones sobre registros incompletos.
+5. PERMISOS: MOZO tendrá lectura; BARISTA y ADMIN tendrán lectura y escritura. CLIENTE y sesiones no confirmadas no podrán acceder. Limitar las acciones a PENDIENTE → EN_PREPARACION y EN_PREPARACION → LISTO. Reservar cancelación y entrega para la interfaz que acuerde el equipo.
+6. POLLING: realizar una consulta inicial inmediata y utilizar un único temporizador de 10.000 ms. Omitir turnos ocupados sin acumularlos. Una actualización manual reinicia el intervalo desde su inicio. No incorporar una política específica de pausa por pestaña oculta. Documentar las limitaciones de temporización del navegador.
+7. EXCLUSIÓN: mantener una única operación de cola o mutación activa por página, sin superposición entre ambas. Adquirir el bloqueo lógico y visual antes de invocar consultar. No encolar clics, cambios de estado ni turnos automáticos. La reconciliación posterior tendrá prioridad y comenzará cuando termine el transporte de la mutación, sin habilitar escrituras entre ambas operaciones.
+8. CONFIRMACIÓN: CambiarEstadoBarra utilizará id y estado como variables y solicitará exclusivamente ambos campos. Confirmar únicamente cuando el ID y el estado coincidan exactamente con lo solicitado y la operación continúe vigente. No realizar cambios optimistas.
+9. RECONCILIACIÓN: después de una confirmación válida, mover el pedido a preparación o retirarlo si pasó a LISTO y ejecutar una única consulta de reconciliación. Si falla, conservar el cambio confirmado, advertir que la cola está desactualizada y bloquear nuevas escrituras hasta obtener una lectura válida. No revertir ni repetir la mutación. No presentar una modificación local como una actualización completa de la cola.
+10. INCERTIDUMBRE: ante una mutación no confirmada, conservar el aviso y bloquear acciones sobre ese pedido hasta obtener una lectura válida que permita determinar su estado actual. Si reaparece en una columna válida, derivar las acciones de ese estado sin afirmar quién realizó la transición. Si desaparece, no inferir que pasó a LISTO ni anunciar éxito. No incorporar consultas individuales adicionales ni reintentos automáticos de mutaciones.
+11. ERRORES: reutilizar los mensajes y códigos de cliente-graphql. Ante BAD_USER_INPUT o NOT_FOUND, reconciliar sin atribuir automáticamente el rechazo a otro empleado. Ante TOO_MANY_REQUESTS en una consulta o mutación, pausar el polling, evitar reconciliaciones inmediatas automáticas y permitir recuperación mediante una acción explícita de lectura, sujeto a coordinación con C. No inventar tiempos de desbloqueo.
+12. AUTORIZACIÓN: UNAUTHENTICATED vigente deberá comunicarse a sesión y retirar inmediatamente los datos privados. FORBIDDEN en una consulta deberá retirar la cola y detener el polling. FORBIDDEN en una mutación deberá bloquear la escritura y comunicar el rechazo a sesión, sin cerrar automáticamente la sesión. No recuperar funcionalidades restringidas hasta confirmar los permisos correspondientes.
+13. GENERACIONES Y PRIVACIDAD: retirar datos privados, mensajes, hora de actualización y controles anteriores ante cambios de identidad o generación que invaliden el acceso. Cancelar temporizadores e invalidar resultados antiguos. No comunicar UNAUTHENTICATED ni FORBIDDEN obsoletos mediante informarError. No almacenar pedidos privados de forma persistente.
+14. BLOQUEOS OBSOLETOS: mantener la exclusión de transporte incluso durante cambios de generación. Cada finalización podrá liberar exclusivamente su propio bloqueo. Al liberarlo, el coordinador vigente deberá reevaluar inmediatamente la disponibilidad y efectuar una única consulta inicial pendiente de la nueva identidad autorizada, sin esperar otra interacción. No recuperar datos ni temporizadores de identidades anteriores. Documentar el riesgo de una promesa que nunca finalice, sin modificar unilateralmente consultar.
+15. SEGURIDAD Y TESTING: utilizar textContent y nodos DOM seguros. No utilizar REST como fallback. Mantener trazabilidad CA-N, temporizadores simulados y promesas controlables. No duplicar pruebas de SQL, DataLoader, transporte ni autorización del backend. Los fallos de infraestructura no constituyen una fase roja válida y no deben provocarse fallos artificiales.
+16. DEPENDENCIAS: documentar expresamente la coordinación con Alesio, Andy, C y E. La implementación requiere las aprobaciones correspondientes y la infraestructura de Vitest y DOM del integrante E. La integración real requiere endpoint, resolvers, cliente GraphQL, sesión y comprobación de costo y consistencia de los alias.
+Conservá las decisiones pendientes de aprobación del equipo como propuestas, no como acuerdos ya confirmados.
+Actualizá dev mediante fast-forward si corresponde y verificá nuevamente los PR #35 y #36. Detenete ante divergencias o cambios incompatibles.
+Creá la rama spec/frontend-barra desde dev y utilizá openspec-propose para generar exclusivamente:
+- openspec/changes/frontend-barra/.openspec.yaml
+- openspec/changes/frontend-barra/proposal.md
+- openspec/changes/frontend-barra/design.md
+- openspec/changes/frontend-barra/specs/frontend-barra/spec.md
+- openspec/changes/frontend-barra/tasks.md
+Mantené las 20 decisiones técnicas, los 30 criterios GIVEN / WHEN / THEN, los seis ciclos TDD y las 15 tareas pendientes.
+Ejecutá:
+openspec.cmd validate frontend-barra --strict
+Mostrame los archivos generados, la incorporación de las 16 precisiones, las dependencias, la trazabilidad TDD, la validación y el estado de Git.
+No implementes código, no escribas tests, no instales dependencias, no realices commits ni push.
+Ran shell command · git fetch
+Ran shell command · git merge --ff-only / git switch
+● [Salida parcial] Already up to date.
+                  Switched to a new branch 'spec/frontend-barra'
+Ran shell command · openspec.cmd new change frontend-barra
+● [Salida parcial] Created change 'frontend-barra' at openspec\changes\frontend-barra/
+Update(openspec/changes/frontend-barra/ · proposal.md)
+Update(openspec/changes/frontend-barra/ · design.md)
+Update(openspec/changes/frontend-barra/ · specs/frontend-barra/spec.md)
+Update(openspec/changes/frontend-barra/ · tasks.md)
+Ran shell command · openspec.cmd validate frontend-barra --strict
+● [Salida parcial] All planning artifacts complete!
+                  Change 'frontend-barra' is valid
+
+● # ✅ Especificación `frontend-barra` generada
+Generé la sexta especificación mediante `openspec-propose`, incorporando las **16 precisiones obligatorias** y manteniendo la estructura aprobada.
+La validación estricta de OpenSpec finalizó correctamente.
+   […]
+| [proposal.md](openspec/changes/frontend-barra/proposal.md) | Objetivo, alcance, cambios previstos e impacto. |
+   […]
+| [spec.md](openspec/changes/frontend-barra/specs/frontend-barra/spec.md) | Los 30 criterios de aceptación completos. |
+   […]
+| 3 | Límites | CA-11 | Contadores de pedidos visibles, advertencia al alcanzar 50 y riesgo documentado de omitir pedidos antiguos. |
+| 4 | Orden y validación | CA-8 a CA-12 | Orden numérico ascendente, validación conjunta, rechazo de duplicados e inconsistencias y conservación de líneas históricas. |
+   […]
+
+❯ Apruebo la especificación frontend-barra para realizar el commit de planificación.
+Antes del commit:
+1. Verificá que estés en la rama spec/frontend-barra.
+2. Revisá las decisiones técnicas 13 a 19 y los criterios CA-16, CA-22, CA-24, CA-25, CA-26 y CA-29, comprobando que no existan contradicciones entre polling, reconciliación, permisos, incertidumbre y liberación de bloqueos.
+3. Confirmá que las decisiones pendientes de coordinación continúen identificadas como propuestas.
+4. Ejecutá openspec.cmd validate frontend-barra --strict.
+5. Verificá los 30 criterios de aceptación, los seis ciclos TDD y las 15 tareas pendientes.
+6. Confirmá que únicamente se incorporen los cinco archivos de openspec/changes/frontend-barra/.
+Si detectás alguna contradicción, detenete y explicámela antes de modificar los documentos.
+Si todas las comprobaciones son correctas, realizá el commit:
+spec: frontend-barra
+Incluí el trailer:
+Co-Authored-By: Codex [correo omitido]
+Mostrame el hash del commit, los archivos incluidos, las estadísticas, el resultado de la validación y el estado final de Git.
+No realices push, no abras un PR, no implementes código, no escribas tests ni instales dependencias.
+
+● Voy a revisar primero las decisiones y los criterios señalados, incluyendo qué ocurre si cambia la sesión durante una reconciliación. Si encuentro una contradicción, me detendré antes de modificar documentos o preparar el commit.
+Ran shell command · openspec.cmd validate frontend-barra --strict
+● [Salida parcial] Change 'frontend-barra' is valid
+
+● No encontré contradicciones. La lectura inicial de una nueva sesión autorizada sustituye a cualquier reconciliación obsoleta, y solo la operación propietaria puede liberar el bloqueo. OpenSpec pasó la validación estricta y confirmé los 30 escenarios, los seis ciclos y las 15 tareas pendientes. Voy a comprobar el contenido preparado antes del commit.
+Ran shell command · git add / git commit
+● [Salida parcial] 5 files changed, 351 insertions(+)
+                  [spec/frontend-barra 1d3335f] spec: frontend-barra
+
+● ## ✅ Commit de `frontend-barra` realizado correctamente
+La sexta especificación quedó registrada localmente después de superar todas las verificaciones solicitadas.
+**Hash corto:** `1d3335f`
+   […]
+Revisé especialmente las decisiones técnicas 13 a 19 y los seis criterios señalados.
+**No encontré contradicciones que impidieran realizar el commit.** Los documentos aprobados permanecieron intactos.
+   […]
+| CA-24 | Diferenciación entre fallos de lectura y restricciones de tasa. | ✅ |
+   […]
+| CA-26 | Liberación exclusiva del bloqueo propio y reevaluación inmediata. | ✅ |
+   […]
+
+❯ Autorizo publicar la rama spec/frontend-barra y crear el Pull Request hacia dev.
+Antes del push:
+- Ejecutá git fetch origin.
+- Verificá el estado de los PR #35 y #36.
+- Confirmá que no existan cambios incompatibles en origin/dev.
+- Verificá que el directorio de trabajo esté limpio y que el commit sea 1d3335f.
+- Confirmá que únicamente se incluyan los cinco archivos autorizados.
+- Ejecutá openspec.cmd validate frontend-barra --strict.
+Publicá la rama mediante:
+git push -u origin spec/frontend-barra
+Creá el Pull Request con el título:
+spec: frontend-barra
+Redactá la descripción en español, en primera persona y siguiendo el formato de nuestros PR anteriores.
+Incluí:
+- Objetivo y alcance exclusivamente documental.
+- Nueva pantalla de barra y distribución de permisos.
+- Consulta GraphQL mediante dos alias.
+- Límites de resultados y cobertura de la cola.
+- Actualización automática cada 10 segundos.
+- Transiciones de estado y reconciliación.
+- Manejo de concurrencia, errores y resultados inciertos.
+- Protección de información privada y respuestas obsoletas.
+- Las 20 decisiones técnicas.
+- Los 30 criterios de aceptación.
+- Los seis ciclos TDD y las 15 tareas pendientes.
+- Resultado de la validación estricta.
+- Dependencias y decisiones pendientes de coordinación con Alesio, Andy, C y E.
+Verificá que los archivos publicados coincidan exactamente con los del commit local.
+Mostrame el enlace, número del PR, commit publicado y estado final de Git.
+No hagas merge, no implementes código, no escribas tests ni instales dependencias.
+Ran shell command · openspec.cmd validate frontend-barra --strict
+● [Salida parcial] 1d3335f spec: frontend-barra
+                  5 files changed, 351 insertions(+)
+                  Change 'frontend-barra' is valid
+Ran shell command · git push
+Ran shell command · GitHub / Pull Request
+● [Salida parcial] * [new branch]      spec/frontend-barra -> spec/frontend-barra
+                  https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/37
+
+● ## ✅ Pull Request publicado correctamente
+**[PR #37 — spec: frontend-barra](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/37)**
+| Información | Resultado |
+   […]
+| Estado | 🟢 Abierto, listo para revisión |
+   […]
+| Validación estricta de OpenSpec | ✅ Aprobada |
+   […]
+- ✅ Nueva pantalla de barra y distribución de permisos.
+   […]
+- ✅ Límites de resultados y posibles pedidos omitidos.
+   […]
+| `frontend-barra` | 30 | [#37](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/37) | 🟡 Pendiente |
+   […]
+
+════════  7 / 7  ·  frontend-admin  ════════
+
+[Read(Pasted text.txt) · instrucción adjunta]
+
+❯ Vamos a comenzar nuestra séptima y última especificación: frontend-admin.
+Utilizá openspec-explore. Por ahora, únicamente realizá una exploración y propuesta de diseño.
+Primero:
+- Verificá que el directorio de trabajo esté limpio.
+- Volvé a dev y actualizá mediante fast-forward.
+- Comprobá el estado de los PR #35, #36 y #37.
+- Informá cualquier cambio relevante incorporado por otros integrantes.
+- Si alguna especificación nuestra continúa pendiente de integración, consultá su versión publicada sin fusionarla.
+Leé nuevamente:
+- La consigna completa del trabajo final.
+- AGENTS.md.
+- decisiones.md.
+- El schema GraphQL actual.
+- Las especificaciones de backend relacionadas con administración, autorización y seguridad.
+- Nuestras seis especificaciones anteriores.
+- admin.html, admin.js, los estilos existentes y los archivos relacionados del backend.
+Realizá un inventario de todas las funcionalidades actuales del panel administrativo, indicando para cada una:
+- Endpoint REST utilizado actualmente.
+- Operación GraphQL equivalente.
+- Campos y variables necesarios.
+- Permisos requeridos.
+- Validaciones existentes.
+- Diferencias entre el comportamiento actual y el contrato GraphQL.
+- Dependencias y responsable del backend.
+- Funcionalidades sin equivalente GraphQL.
+Analizá y proponé:
+1. ARQUITECTURA: organización del panel administrativo, reutilización de estilos y separación de responsabilidades. Evaluá si conviene dividir admin.js en módulos pequeños sin introducir dependencias nuevas.
+2. SESIÓN: integración con sesion.js y consultar, sin duplicar autenticación, manejo de cookies ni transporte. Acceso administrativo exclusivo de ADMIN, sujeto a los acuerdos del equipo.
+3. PRODUCTOS: consulta, creación, actualización y eliminación. Validaciones de campos, precios, variedades, tipos, estados y tratamiento de errores. No inventar campos que no existan en el schema.
+4. USUARIOS: consulta, actualización y cambio de rol. Diferenciar las operaciones disponibles y respetar la prohibición de modificar el propio rol. No enviar campos administrativos en operaciones que no los admitan.
+5. PEDIDOS: determinar qué funcionalidades deben mantenerse en administración y cuáles pertenecen a barra.html. Revisar especialmente cancelación y entrega, evitando duplicaciones innecesarias.
+6. REPORTES: analizar facturacion, masVendido, cantidadVendidaPorTipo, ticketPromedio y reportePorOrigen. Proponer consultas nombradas, filtros de fechas, presentación de resultados vacíos, valores nulos y errores.
+7. RESEÑAS: analizar la consulta y eliminación administrativa, considerando que frontend-resenas ya define la lectura y publicación pública. No duplicar sus responsabilidades.
+8. CONTRASEÑAS: analizar cambiarMiContrasena y cómo permitir su utilización por todos los roles autenticados sin conceder acceso al panel administrativo. No almacenar, registrar ni enviar contraseñas mediante URL.
+9. IMÁGENES: revisar la excepción REST de carga de archivos, las validaciones de TP4, CSRF y la discrepancia entre la ruta indicada en la consigna y la ruta existente. Proponer una solución compatible con la centralización de fetch, sin modificar contratos compartidos unilateralmente.
+10. DIAGNÓSTICO: analizar probarConexion y el endpoint REST de diagnóstico existente. Identificar qué funcionalidades deben conservarse, migrarse o retirarse según la consigna y las restricciones de seguridad.
+11. OPERACIONES GRAPHQL: proponer todas las consultas y mutaciones nombradas, utilizando variables separadas y solicitando exclusivamente los campos necesarios.
+12. ERRORES: reutilizar los mensajes y códigos de cliente-graphql. Diferenciar rechazos confirmados de resultados inciertos. No reintentar automáticamente mutaciones.
+13. CONCURRENCIA: definir bloqueos lógicos y visuales, prevención de envíos duplicados, reconciliación posterior y tratamiento de operaciones simultáneas entre módulos. Justificar el alcance de cada bloqueo.
+14. PRIVACIDAD: invalidar resultados obsoletos, retirar información privada ante pérdida de autorización y evitar que finalizaciones antiguas recuperen datos, formularios, mensajes o permisos de otra identidad. Aplicar lo aprendido en frontend-resenas y frontend-barra sobre titularidad y liberación de bloqueos.
+15. SEGURIDAD: renderizado mediante textContent y nodos DOM seguros, protección de credenciales, validación defensiva de respuestas y ausencia de fallback REST no autorizado.
+16. LÍMITES: analizar paginación, restricciones de alias, profundidad, complejidad y frecuencia de consultas. No asumir que las listas recuperadas contienen todos los registros.
+17. MIGRACIÓN: identificar los endpoints REST que dejarán de utilizarse y las excepciones que deben conservarse. No eliminar rutas ni funcionalidades durante esta etapa.
+18. TESTING: proponer criterios de aceptación numerados en formato GIVEN / WHEN / THEN, decisiones técnicas, ciclos TDD y tareas correspondientes. Organizar los ciclos por módulos funcionales, manteniendo tareas pequeñas y trazables.
+19. DEPENDENCIAS: identificar bloqueos de implementación e integración relacionados con Alesio, Andy, C y E.
+20. ALCANCE: distinguir requisitos obligatorios, funcionalidades existentes que deben conservarse, propuestas pendientes de aprobación y mejoras opcionales que no corresponden a esta entrega.
+Evitá ampliar innecesariamente el alcance del proyecto. Priorizá los requisitos de la consigna y la conservación de las funcionalidades existentes.
+No inventes contratos ni modifiques el schema.
+No generes todavía los archivos de OpenSpec. No implementes código, no escribas tests, no instales dependencias, no crees ramas nuevas ni realices commits.
+Mostrame el informe completo de exploración para revisarlo antes de autorizar la generación de la última especificación.
+Ran shell command · git fetch / git switch / git merge --ff-only
+● [Salida parcial] Switched to branch 'dev'
+                  Already up to date.
+
+● # Exploración de la séptima especificación — `frontend-admin`
+Finalicé la exploración mediante `openspec-explore`, revisando la consigna oficial, los contratos GraphQL, las especificaciones anteriores y la implementación actual del panel administrativo.
+**Recomiendo mantener `frontend-admin` como una única especificación de planificación, organizada internamente por módulos funcionales y desarrollada mediante ciclos TDD independientes.**
+Es la funcionalidad más amplia de nuestra parte del proyecto. Además de migrar las operaciones REST, debemos resolver algunas diferencias entre el panel heredado del TP4, el schema GraphQL y las decisiones de seguridad del equipo.
+   […]
+Encontré algunos problemas de contrato que conviene resolver antes de aprobar la especificación definitiva. Los detallo a continuación.
+   […]
+No se incorporaron nuevos commits en `origin/dev` desde nuestra última revisión.
+   […]
+| [cliente-graphql](openspec/changes/cliente-graphql/) | Transporte, cookies, mensajes públicos y errores GraphQL. |
+   […]
+
+❯ Apruebo avanzar con la generación de la especificación `frontend-admin` mediante `openspec-propose`, considerando las siguientes precisiones:
+- Mantener una única especificación con 45 criterios de aceptación, 9 ciclos TDD y 21 tareas pendientes.
+- Reservar el panel administrativo exclusivamente para ADMIN.
+- Realizar las consultas de cada pestaña bajo demanda.
+- Completar la edición existente de productos sin modificar el schema ni inventar campos de salida.
+- Mantener el listado de usuarios y el cambio de roles. No incorporar actualización general de usuarios ni restablecimiento de contraseñas de terceros sin aprobación del equipo.
+- Conservar las cuatro transiciones válidas de pedidos desde administración, respetando los permisos y estados de origen.
+- Incorporar la eliminación de reseñas como propuesta pendiente de aprobación.
+- Proponer una sección compartida de cambio de contraseña propia para todos los roles autenticados.
+- Mantener la subida de imágenes como excepción REST, documentando la discrepancia de rutas, la protección CSRF y la necesidad de revisar formalmente la especificación `cliente-graphql`.
+- Retirar el consumo del diagnóstico interno y conservar `probarConexion` según su contrato y permisos.
+- Documentar las decisiones pendientes sobre fechas, redondeos, campos omitidos, valores null, límites de colecciones y validaciones de productos.
+- Reutilizar los contratos de sesión y cliente GraphQL existentes.
+- Proteger los datos privados ante cambios de sesión, evitar respuestas obsoletas y solicitudes duplicadas, utilizar textContent y no realizar reintentos automáticos de mutaciones.
+- No modificar unilateralmente las especificaciones anteriores, el schema ni las decisiones compartidas.
+- Documentar las dependencias con los integrantes A, B, C y E.
+Crear la rama `spec/frontend-admin` desde dev actualizado y generar exclusivamente los archivos correspondientes a OpenSpec.
+Mantener los criterios numerados en formato Given/When/Then y vincularlos con los ciclos TDD. No provocar fallos artificiales.
+Ejecutar `openspec.cmd validate frontend-admin --strict`.
+Al finalizar, mostrarme los archivos generados, las decisiones técnicas, los criterios de aceptación, las tareas, las dependencias pendientes y el estado de Git.
+No implementar código, escribir tests, instalar dependencias, realizar commits ni hacer push todavía. Esperar mi revisión.
+Ran shell command · git fetch
+● [Salida parcial] error: cannot open '.git/FETCH_HEAD': Permission denied
+Ran shell command · git fetch
+● [Salida parcial] 1d3335f spec: frontend-barra
+                  f1f1df7 spec: frontend-resenas
+                  d39bff1 spec: frontend-sesion
+Ran shell command · git merge --ff-only / git switch
+● [Salida parcial] Fast-forward
+                  Switched to a new branch 'spec/frontend-admin'
+Ran shell command · openspec.cmd new change frontend-admin
+● [Salida parcial] Created change 'frontend-admin' at openspec\\changes\\frontend-admin/
+Update(openspec/changes/frontend-admin/ · proposal.md)
+Update(openspec/changes/frontend-admin/ · design.md)
+Update(openspec/changes/frontend-admin/ · specs/frontend-admin/spec.md)
+Update(openspec/changes/frontend-admin/ · tasks.md)
+Ran shell command · openspec.cmd validate frontend-admin --strict
+● [Salida parcial] All planning artifacts complete!
+                  Change 'frontend-admin' is valid
+
+● # Especificación `frontend-admin` generada ✅
+Valentina, quedó preparada la séptima y última especificación de tu parte del frontend mediante `openspec-propose`.
+La validación estricta de OpenSpec fue exitosa. Los documentos quedan pendientes de tu revisión y aprobación.
+   […]
+Podés abrir directamente cada documento para revisarlo.
+   […]
+| [spec.md](openspec/changes/frontend-admin/specs/frontend-admin/spec.md) | 45 criterios de aceptación en formato GIVEN / WHEN / THEN |
+   […]
+- Manejo seguro de errores, concurrencia y datos privados.
+   […]
+- Centralización de las excepciones REST mediante una revisión formal de `cliente-graphql`.
+   […]
+Se documentaron **18 operaciones nombradas**, incluyendo las propuestas condicionadas a aprobación.
+   […]
+**Corrección del recuento:** la tabla contiene **16 operaciones nombradas propias del panel y sus secciones propuestas**. Las operaciones de autenticación se reutilizan mediante `frontend-sesion` y no se vuelven a definir.
+   […]
+
+❯ Realizá la revisión funcional final de frontend-admin antes de hacer el commit.
+Verificá los cinco archivos generados y especialmente:
+1. Que las 16 operaciones nombradas coincidan exactamente con el schema actual. Corregí cualquier referencia incorrecta al total de 18 operaciones.
+2. Que el campo activo no se envíe durante una edición si su valor no puede conocerse y el usuario no solicitó modificarlo.
+3. Que los valores omitidos, null y cero se diferencien correctamente.
+4. Que las rutas REST de imágenes y CSRF queden pendientes de coordinación y revisión formal de cliente-graphql.
+5. Que los criterios condicionados a aprobación no puedan implementarse antes de obtenerla.
+6. Que las cuatro transiciones de pedidos sean compatibles con gestion-pedidos y frontend-barra.
+7. Que el acuerdo con Alesio sobre FIFO, orden ASC/DESC, límite de 50 y rendimiento quede registrado como coordinación pendiente, sin modificar todavía el schema ni frontend-barra.
+8. Que las finalizaciones obsoletas liberen exclusivamente su propio bloqueo y reevalúen inmediatamente los permisos y controles vigentes.
+9. Que las medidas de seguridad se apliquen desde el primer ciclo correspondiente, sin esperar al último ciclo TDD.
+10. Que las operaciones con resultados inciertos no se reintenten automáticamente ni se presenten como éxitos confirmados.
+11. Que los 45 criterios tengan cobertura mediante las tareas TDD correspondientes.
+Verificá también que dev y origin/dev no hayan incorporado cambios incompatibles.
+Si encontrás contradicciones funcionales o contratos incorrectos, detenete y mostrame el problema antes de hacer el commit.
+Si todo es correcto, ejecutá nuevamente:
+openspec.cmd validate frontend-admin --strict
+Agregá exclusivamente los cinco archivos de openspec/changes/frontend-admin/ al staging y ejecutá git diff --cached --check.
+Realizá el commit:
+spec: frontend-admin
+Incluí el trailer:
+Co-Authored-By: Codex [correo omitido]
+Mostrame el resultado de la revisión, el hash del commit, los archivos incluidos y el estado final de Git.
+No hagas push, no abras el PR todavía, no implementes código, no escribas tests ni instales dependencias.
+
+● Voy a contrastar los cinco archivos con el schema, las especificaciones de pedidos y el estado de `dev`. Si encuentro una contradicción funcional o un contrato incorrecto, me detendré antes del staging.
+Ran shell command · git fetch
+Read(frontend-admin)
+
+● Confirmé que son 16 operaciones, 8 consultas y 8 mutaciones. La cifra de 18 apareció solo en mi informe anterior. Las cuatro transiciones coinciden con `gestion-pedidos`. Falta explicitar la coordinación sobre FIFO y rendimiento, así que voy a registrarla en `frontend-admin` sin cambiar el contrato vigente.
+Update(openspec/changes/frontend-admin/ · specs/frontend-admin/spec.md, tasks.md)
+Update(openspec/changes/frontend-admin/ · design.md)
+Ran shell command · openspec.cmd validate frontend-admin --strict
+● [Salida parcial] Change 'frontend-admin' is valid
+Ran shell command · npm test
+Ran shell command · npm test
+● [Salida parcial] SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_os_get_passwd returned ENOMEM (not enough memory)
+Ran shell command · npm test
+
+● OpenSpec pasó la validación estricta y confirmé que los 45 criterios están vinculados a sus tareas de rojo y verde. También lancé `npm test` según `AGENTS.md`. El primer intento falló al iniciar Node en el entorno restringido y estoy verificando el resultado fuera de ese entorno.
+Ran shell command · npm test
+● [Salida parcial] Error: getaddrinfo ENOTFOUND db
+
+● La suite existente falló porque Node no pudo resolver el host `db`. Docker Compose tampoco pudo iniciar la verificación con la configuración disponible. Es un bloqueo de infraestructura. No encontré contradicciones funcionales ni contratos incorrectos en la especificación, así que voy a preparar y verificar el commit documental autorizado.
+Ran shell command · git add / git commit
+● [Salida parcial] [spec/frontend-admin 0b41fe2] spec: frontend-admin
+                  5 files changed, 453 insertions(+)
+
+● # Commit realizado correctamente ✅
+La revisión funcional final de `frontend-admin` quedó completada. No encontré contradicciones funcionales ni incompatibilidades con el schema actual que impidieran realizar el commit de planificación.
+   […]
+| N.º | Verificación | Resultado |
+   […]
+| 3 | Diferenciación entre omisión, `null` y cero | ✅ Precisado |
+| 4 | Coordinación pendiente de imágenes, CSRF y `cliente-graphql` | ✅ |
+   […]
+| 8 | Liberación exclusiva de bloqueos y reevaluación inmediata | ✅ |
+   […]
+| 10 | Tratamiento de resultados inciertos sin reintentos automáticos | ✅ Reforzado |
+   […]
+La referencia incorrecta a 18 operaciones apareció en mi informe anterior. Los documentos ahora indican expresamente el total correcto.
+   […]
+- Diferenciación entre propiedades omitidas, valores `null` y valores numéricos cero.
+   […]
+También incorporé una regla transversal que impide presentar resultados inciertos como éxitos confirmados o reintentar automáticamente las mutaciones.
+   […]
+| Modificación del schema | Pendiente de acuerdo previo |
+   […]
+No había cambios nuevos ni incompatibilidades.
+   […]
+La suite no pudo completarse por un problema de infraestructura.
+   […]
+Error: getaddrinfo ENOTFOUND db
+   […]
+
+❯ Autorizo la publicación de la séptima especificación, frontend-admin.
+Antes de publicar:
+- Ejecutá git fetch origin.
+- Verificá que no existan cambios incompatibles en origin/dev.
+- Confirmá que el directorio de trabajo esté limpio.
+- Verificá el commit 0b41fe2 y que incluya exclusivamente los cinco archivos de frontend-admin.
+- Ejecutá openspec.cmd validate frontend-admin --strict.
+Si todo es correcto, ejecutá:
+git push -u origin spec/frontend-admin
+Creá un Pull Request desde spec/frontend-admin hacia dev con el título:
+spec: frontend-admin
+Redactá la descripción en español y en primera persona, incluyendo:
+- Objetivo y alcance de la especificación.
+- Las funcionalidades administrativas contempladas.
+- Las 26 decisiones técnicas.
+- Las 16 operaciones GraphQL.
+- Los 45 criterios de aceptación.
+- Los 9 ciclos TDD y las 21 tareas pendientes.
+- Las dependencias y decisiones pendientes de coordinación con A, B, C y E.
+- El acuerdo pendiente sobre FIFO con Alesio.
+- La validación estricta satisfactoria de OpenSpec.
+- El problema de infraestructura ENOTFOUND db que impidió completar npm test.
+- La aclaración de que este PR contiene exclusivamente planificación SDD.
+Verificá que los archivos publicados coincidan con el commit local.
+Al finalizar, mostrame el enlace al PR, su número, el hash del commit y el estado final de Git.
+No hagas merge, no implementes código, no escribas tests ni instales dependencias.
+Ran shell command · openspec.cmd validate frontend-admin --strict
+● [Salida parcial] Change 'frontend-admin' is valid
+Ran shell command · git push
+● [Salida parcial] * [new branch]      spec/frontend-admin -> spec/frontend-admin
+Ran shell command · GitHub / Pull Request
+● [Salida parcial] https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/38
+
+● # PR #38 publicado correctamente ✅
+La séptima y última especificación del frontend ya está publicada en GitHub.
+**[PR #38 — spec: frontend-admin](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/38)**
+   […]
+| Estado | 🟢 Abierto, pendiente de revisión |
+   […]
+| Sin cambios incompatibles en `origin/dev` | ✅ |
+   […]
+- Los 45 criterios de aceptación individualizados.
+   […]
+- Problema de infraestructura `ENOTFOUND db` que impidió completar `npm test`.
+   […]
+| [#38](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/38) | `frontend-admin` | 45 | 🟡 Pendiente |
+   […]
