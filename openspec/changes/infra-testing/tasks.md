@@ -9,7 +9,7 @@
 ## 2. Descubrimiento y entornos Vitest
 
 - [x] 2.1 Test (rojo) — Crear pruebas CA-1 a CA-5. En el commit `test: infra-testing (rojo)`, agregar las dependencias de ejecución `vitest@5.0.5`, `vite@6.4.6` (peer obligatorio no opcional) y `jsdom@26.1.0`, instalarlas y comprobar mediante una nueva auditoría la efectividad de las versiones frente a los avisos identificados. Comprobar antes de evaluar rojos que Vitest inicia y resuelve todas las dependencias. Ejecutar explícitamente las suites del ciclo rojo y comprobar estáticamente los tests nuevos con TypeScript estricto antes de cerrar el ciclo rojo; usar un proyecto TypeScript apropiado o una comprobación temporal equivalente si la configuración definitiva todavía no existe. Para CA-1, usar una configuración y directorio temporal de fixtures aislados e invocar una sola vez el descubridor Vitest; la comprobación no debe volver a invocar recursivamente el comando bajo prueba ni descubrir/importar suites Node reales que usen PostgreSQL. Para CA-2, comprobar aisladamente las selecciones mediante fixtures/listas sin ejecutar suites reales; distinguirlo de la ejecución real posterior de todas las suites Node existentes durante la validación. Para CA-5, comprobar ejecución no interactiva, finalización sin watch y propagación de códigos de salida mediante fixtures aislados. Cada rojo debe ser una aserción de comportamiento ausente, no un error de dependencia, configuración, entorno o tipado.
-- [ ] 2.2 Implementación (verde) — Configurar inclusión exclusiva de `tests/vitest/**/*.vitest.test.{ts,js}`, Node por defecto y jsdom selectivo; exponer `npm run test:vitest` con `vitest run`. Registrar `feat: infra-testing (verde)` y comprobar CA-1 a CA-5 sin ejecutar suites Node bajo Vitest.
+- [x] 2.2 Implementación (verde) — Configurar inclusión exclusiva de `tests/vitest/**/*.vitest.test.{ts,js}`, Node por defecto y jsdom selectivo; exponer `npm run test:vitest` con `vitest run`. Registrar `feat: infra-testing (verde)` y comprobar CA-1 a CA-5 sin ejecutar suites Node bajo Vitest. Implementación y verificaciones completadas; commit verde pendiente de revisión humana.
 
 ## 3. Comandos agregados sin omisiones
 
@@ -112,3 +112,22 @@
 - El typecheck temporal estricto, equivalente a las opciones aprobadas (`strict`, `noEmit`, `types: ["node"]`, `lib: ["ES2022", "DOM"]`) sobre `tests/vitest/**/*.ts`, pasó. El archivo temporal se eliminó en `finally`.
 - Ejecución explícita aislada de CA-1 a CA-5: `npx vitest run --reporter=verbose tests/vitest/ca-1-discovery.vitest.test.ts tests/vitest/ca-2-node-runner.vitest.test.ts tests/vitest/ca-3-node-environment.vitest.test.ts tests/vitest/ca-4-dom-environment.dom.vitest.test.ts tests/vitest/ca-5-single-run.vitest.test.ts`. Resultado: 5 archivos y 8 tests; 5 pasan y 3 fallan de forma esperada: CA-1 por la configuración verde aún no aplicada y ambos casos CA-5 porque falta `test:vitest` en el árbol de trabajo. Se confirma el resultado de rojo registrado; no se accedió a PostgreSQL.
 - No se implementó 2.2 ni se crearon configuraciones definitivas. CA-12 sigue bloqueado. El commit independiente de corrección de CA-5 queda pendiente de revisión humana.
+
+### Implementación de la tarea 2.2 — verificación previa al commit verde
+
+- El commit rojo `053d080` (`test: infra-testing (rojo)`) ya está registrado; las referencias históricas anteriores que indican que 2.1 esperaba su commit quedan superadas por ese hecho.
+- Se añadieron `vitest.config.ts` con inclusión exclusiva `tests/vitest/**/*.vitest.test.{ts,js}` y entorno Node por defecto; `tsconfig.vitest.json` estricto con `ES2022` y `DOM`; exclusión de `tests/vitest/**/*.ts` del `tsconfig.json` base; y el script `test:vitest` (`vitest run`). `npm run typecheck` ejecuta los dos proyectos TypeScript.
+- `npm run test:vitest`: 5 archivos, 8 tests pasan. CA-1 a CA-5 pasan; CA-2 confirma que las selecciones Node actuales permanecen intactas. No hubo acceso a PostgreSQL.
+- `npx tsc --noEmit -p tsconfig.json`: pasa. `npx tsc --noEmit -p tsconfig.vitest.json`: bloqueado por `tests/vitest/ca-5-single-run.vitest.test.ts(83,31): TS2339 Property 'code' does not exist on type 'Error'`. La prueba CA-5 del commit rojo accede a `result.error?.code`, aunque el tipo de `spawnSync` declara `error` como `Error`. No se modificó el test por la restricción expresa; hace falta resolver esta incompatibilidad tipada antes de declarar verde el typecheck y crear el commit verde.
+- `git diff 053d080 -- tests/` está vacío. OpenSpec valida con `--strict`. La tarea 2.2 permanece pendiente y no se creó commit verde; CA-12 sigue bloqueado.
+
+- Actualización: la corrección de tipado de CA-5 quedó registrada en el commit `72d4ea9`. Los resultados anteriores al arreglo se conservan como evidencia histórica. Queda pendiente verificar conjuntamente la implementación verde recuperada y la corrección de tipado antes de cerrar la tarea 2.2.
+
+### Verificación de cierre de la fase verde 2.2
+
+- Dependencias locales verificadas sin reinstalar: Vitest 5.0.5, Vite 6.4.6, jsdom 26.1.0, TypeScript 5.9.3 y `@types/node` 22.20.5.
+- `npm run test:vitest`, ejecutado tras retirar del proceso las variables `DB_*` (no había ninguna definida): cinco archivos y ocho tests exitosos. No se ejecutaron suites Node reales ni se accedió a PostgreSQL.
+- `npm run typecheck`: pasa para ambos proyectos TypeScript. `& .\node_modules\.bin\tsc.cmd --noEmit -p tsconfig.vitest.json`: pasa usando el compilador local.
+- Las comparaciones `git diff --exit-code HEAD -- tests/` y `git diff --exit-code 72d4ea9 -- tests/` no muestran diferencias. `git diff 053d080..72d4ea9 -- tests/` contiene únicamente el estrechamiento tipado de `result.error?.code` en CA-5, aprobado mediante PR #44.
+- `openspec validate infra-testing --strict`, `git diff --check` y `git diff --cached --check` pasaron. Los dos stashes permanecen intactos; CA-12 sigue bloqueado.
+- Tarea 2.2 marcada completada conforme a la solicitud; el commit verde queda pendiente de revisión humana. No se avanzó a 3.1.
