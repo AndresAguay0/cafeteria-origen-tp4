@@ -58,6 +58,9 @@ Alternativa descartada: usar Vitest 5 sin declarar Vite o asumir que npm siempre
 - Conservar los tests existentes en `tests/` y sus nombres `*.test.ts`.
 - Ubicar las suites nuevas bajo `tests/vitest/` y nombrarlas `*.vitest.test.ts` (o `*.vitest.test.js` para scripts clásicos sin TypeScript). Las suites que necesitan DOM se nombran `*.dom.vitest.test.ts` y declaran el entorno jsdom en el propio archivo. El resto hereda Node.
 - Configurar Vitest para incluir solo `tests/vitest/**/*.vitest.test.{ts,js}`. Mantener Node Test Runner con los patrones/listas actuales, que no recorren el subdirectorio dedicado. No cambiar imports de `node:test` ni adaptar su aserción.
+- Mantener las selecciones Node aprobadas en `tests/vitest/fixtures/approved-node-selections.json`, independiente de `package.json`, con las listas funcional y de seguridad, y el inventario completo de suites raíz. CA-2 compara las selecciones explícitas con las listas y contrasta el inventario real `tests/*.test.ts` con la lista raíz. CA-2, CA-6 y CA-7 generan fixtures y esperan conjuntos exactos de marcadores desde esta referencia; los comandos bajo prueba no generan sus propias expectativas.
+- Cada PR que incorpore, reemplace o elimine suites Node actualiza esta referencia y los scripts correspondientes. Las eliminaciones se justifican en el PR, especialmente durante la migración REST a GraphQL. Estos cambios ordinarios de inventario no requieren una nueva revisión de la especificación.
+- Queda pendiente diagnosticar por qué CA-6 y CA-7 se informaron exitosos aunque sus arrays y fixtures parecen no incluir las cuatro suites Node añadidas recientemente. No se atribuye una causa hasta comprobarlo durante la corrección de esos tests.
 
 Alternativa descartada: escanear todo `tests/**/*.test.*` desde ambos runners; se podrían ejecutar archivos escritos para un runner bajo la semántica del otro, duplicar casos o romper hooks.
 
