@@ -79,22 +79,33 @@ Salvo que el ítem diga otra cosa, cada test tiene que fallar porque la operaci�
 
 ## 2. Implementación (verde)
 
-- [ ] 2.1 Agregar `listarRecientes` y `publicarResena` en `src/services/comentarios.service.ts` (design, sección 5), sin modificar `listar`, `crear` ni `eliminar`. Verificar:
+- [x] 2.1 Agregar `listarRecientes` y `publicarResena` en `src/services/comentarios.service.ts` (design, sección 5), sin modificar `listar`, `crear` ni `eliminar`. Verificar:
   - `docker compose exec app npm run typecheck`: sin errores.
   - `git diff dev -- src/services/comentarios.service.ts`: solo agrega líneas, salvo la importación de tipos.
-- [ ] 2.2 `resenas`: resolver en `query.ts`, tipo `Resena` en `resena.ts` y su registro en `index.ts` (design, secciones 1 y 4). Verificar que pasen CA-1 a CA-5.
-- [ ] 2.3 `crearResena` en `mutation.ts` (design, secciones 2 y 4). Verificar que pasen CA-6 a CA-9 y CA-11 a CA-19, y que CA-10 siga en verde.
-- [ ] 2.4 `eliminarResena` en `mutation.ts` (design, secciones 3 y 4). Verificar que pasen CA-20 a CA-24.
-- [ ] 2.5 Correr los dos archivos de tests completos y verificar que queden en verde: 14 de 14 en `tests/resenas.test.ts`, incluido CA-25, y 11 de 11 en `tests/seguridad-resenas-graphql.test.ts`.
+  - Hecho: `typecheck` sin errores. El diff contra `dev` agrega 43 líneas y solo quita la importación de tipos.
+- [x] 2.2 `resenas`: resolver en `query.ts`, tipo `Resena` en `resena.ts` y su registro en `index.ts` (design, secciones 1 y 4). Verificar que pasen CA-1 a CA-5.
+  - Hecho: pasan CA-1 a CA-5.
+- [x] 2.3 `crearResena` en `mutation.ts` (design, secciones 2 y 4). Verificar que pasen CA-6 a CA-9 y CA-11 a CA-19, y que CA-10 siga en verde.
+  - Hecho: pasan CA-6 a CA-9 y CA-11 a CA-19, y CA-10 sigue en verde.
+- [x] 2.4 `eliminarResena` en `mutation.ts` (design, secciones 3 y 4). Verificar que pasen CA-20 a CA-24.
+  - Hecho: pasan CA-20 a CA-24.
+- [x] 2.5 Correr los dos archivos de tests completos y verificar que queden en verde: 14 de 14 en `tests/resenas.test.ts`, incluido CA-25, y 11 de 11 en `tests/seguridad-resenas-graphql.test.ts`.
+  - Hecho: 14 de 14, incluido CA-25, y 11 de 11.
 
 ## 3. Verificación final
 
-- [ ] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que termine sin errores. Verificar con `grep -nw "any" src/services/comentarios.service.ts src/graphql/resolvers/*.ts tests/resenas.test.ts tests/seguridad-resenas-graphql.test.ts` que no haya `any` como tipo.
-- [ ] 3.2 Correr `docker compose exec app npm test` y verificar que todo quede en verde. Esperado: los 64 de 1.1 más 14, 78 en total.
-- [ ] 3.3 Correr `docker compose exec app npm run test:seguridad` y verificar que todo quede en verde. Esperado: los 59 de 1.1 más 11, 70 en total. Comparar por nombre con 1.1: no se pierde ni cambia de estado ninguno.
-- [ ] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔ con 37/37 críticos, igual que en 1.1.
-- [ ] 3.5 Verificar que no cambió lo que está fuera de alcance: `git diff --stat dev -- src/routes src/public src/graphql/schema.graphql docker package-lock.json` no muestra nada.
-- [ ] 3.6 Verificar que los tests no dejaron reseñas: la cantidad de filas de `comentarios` es la misma antes y después de 3.2 y 3.3.
+- [x] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que termine sin errores. Verificar con `grep -nw "any" src/services/comentarios.service.ts src/graphql/resolvers/*.ts tests/resenas.test.ts tests/seguridad-resenas-graphql.test.ts` que no haya `any` como tipo.
+  - Hecho: `typecheck` sin errores y ninguna aparición de `any`.
+- [x] 3.2 Correr `docker compose exec app npm test` y verificar que todo quede en verde. Esperado: los 64 de 1.1 más 14, 78 en total.
+  - Hecho: 78 de 78 en verde. Comparado por nombre con 1.1, no se pierde ni cambia de estado ninguno.
+- [x] 3.3 Correr `docker compose exec app npm run test:seguridad` y verificar que todo quede en verde. Esperado: los 59 de 1.1 más 11, 70 en total. Comparar por nombre con 1.1: no se pierde ni cambia de estado ninguno.
+  - Hecho: 70 de 70 en verde. Comparado por nombre con 1.1, no se pierde ni cambia de estado ninguno.
+- [x] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔ con 37/37 críticos, igual que en 1.1.
+  - Hecho: ✔ con 37/37 críticos. Siguen pendientes los mismos 3 recomendados que en 1.1: AUTH-13, AUTH-15 y CFG-05.
+- [x] 3.5 Verificar que no cambió lo que está fuera de alcance: `git diff --stat dev -- src/routes src/public src/graphql/schema.graphql docker package-lock.json` no muestra nada.
+  - Hecho: el diff no muestra nada.
+- [x] 3.6 Verificar que los tests no dejaron reseñas: la cantidad de filas de `comentarios` es la misma antes y después de 3.2 y 3.3.
+  - Hecho: `comentarios` tiene 0 filas antes de 3.2, después de 3.2 y después de 3.3. `pedidos` pasó de 195 a 200 con 3.2, como en 1.1.
 
 ## Workflow follow-up
 
