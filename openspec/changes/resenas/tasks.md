@@ -10,7 +10,8 @@ El grupo 1 tiene un ítem por criterio. El grupo 2 agrupa la implementación por
   - Esperado, según el cierre de `sesion`: `npm test` 64 de 64, `test:seguridad` 59 de 59, `check:security` en ✔ con 37/37 críticos y `typecheck` sin errores.
   - Si algo falla, informarlo antes de seguir. Si solo cambian los totales, anotar los que salgan.
   - Hecho: los cuatro comandos coinciden con el cierre de `sesion`: `npm test` 64/64, `test:seguridad` 59/59, `check:security` en ✔ con 37/37 críticos y `typecheck` sin errores. Los 3 recomendados pendientes son los mismos (AUTH-13, AUTH-15 y CFG-05). La lista de nombres por suite está guardada fuera del repo, para el PR.
-- [ ] 1.2 Crear vacíos `tests/resenas.test.ts` y `tests/seguridad-resenas-graphql.test.ts`. Agregar el primero al script `test` y el segundo a `test:seguridad` en `package.json`, y reconstruir con `docker compose up -d --build --wait`, porque `package.json` no está montado en el contenedor. Verificar que los dos scripts los ejecuten: con los archivos vacíos, `npm test` pasa a 65 y `test:seguridad` a 60.
+- [x] 1.2 Crear vacíos `tests/resenas.test.ts` y `tests/seguridad-resenas-graphql.test.ts`. Agregar el primero al script `test` y el segundo a `test:seguridad` en `package.json`, y reconstruir con `docker compose up -d --build --wait`, porque `package.json` no está montado en el contenedor. Verificar que los dos scripts los ejecuten: con los archivos vacíos, `npm test` pasa a 65 y `test:seguridad` a 60.
+  - Verificado con los archivos vacíos: `npm test` 65/65 y `test:seguridad` 60/60. Comparado por nombre con 1.1, ningún test falta ni cambió de estado; las dos entradas extra son los archivos vacíos.
 
 Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstruir la imagen:
 - `docker compose exec app node --import tsx --test tests/resenas.test.ts`
