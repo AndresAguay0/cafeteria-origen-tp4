@@ -138,6 +138,7 @@ Cómo se arman:
 - **Usuarios:** se insertan por SQL, con nombres `sec_adm_*`, y se borran al terminar por nombre. Nunca se cambia el rol ni la contraseña de un usuario existente.
 - **Sesiones:** con `sesiones.set(...)`, con el id real del usuario insertado. Solo CA-27 y CA-28 hacen un login, para comprobar la contraseña nueva. Es exitoso, así que no suma intentos.
 - **Pedidos:** se insertan por SQL con un `cliente` propio y `creado_en` en mayo de 2001, donde la base no tiene pedidos. Se borran al terminar por cliente, y sus ítems se borran en cascada. Las horas se escriben con `-03:00` explícito, para no calcular lo esperado con la misma función que se prueba.
+- **Productos:** los del reporte se insertan por SQL, con nombres `sec_adm_*` e inactivos, para que no aparezcan en el catálogo. Se borran al terminar, después de los pedidos.
 - **"No se ejecuta ningún ping":** se espía `spawn` con `mock.method(childProcess, 'spawn')`, sin reemplazarlo, y se comprueba que no se llame. Comprobado: el espía ve las llamadas del service.
 - **CA-22** usa el ping real contra `127.0.0.1`.
 - **CA-25** llama a `ejecutarComando` con un proceso de Node que no termina y un máximo de 200 ms. No sale a la red. Comprueba que el proceso haya terminado y que `error` tenga el motivo. El paso a la respuesta de GraphQL queda cubierto por CA-22, porque el resolver devuelve el resultado sin modificarlo.

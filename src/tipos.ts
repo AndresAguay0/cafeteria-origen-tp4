@@ -53,6 +53,9 @@ export interface Usuario {
   creado_en: Date;
 }
 
+/** Usuario sin el hash de la contraseña: lo único que puede salir del servidor (dec. 45). */
+export type UsuarioSinClave = Omit<Usuario, 'password'>;
+
 /** Lo que se guarda del usuario dentro de la sesión. */
 export type UsuarioSesion = Pick<Usuario, 'id' | 'username' | 'rol' | 'nombre'>;
 

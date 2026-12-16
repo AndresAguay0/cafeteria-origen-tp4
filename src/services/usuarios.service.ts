@@ -1,5 +1,6 @@
 import * as db from "../db";
-import type { Usuario } from "../tipos";
+import { cerrarSesionesDe } from "../middleware/sesion";
+import type { Rol, Usuario, UsuarioSinClave } from "../tipos";
 import bcrypt from "bcryptjs";
 
 const SALT_ROUNDS = 10;
@@ -60,9 +61,9 @@ export async function autenticar(
 }
 
 /** Lista todos los usuarios (para el panel de administración). */
-export async function listar(): Promise<Usuario[]> {
-  const { rows } = await db.query<Usuario>(
-    "SELECT * FROM usuarios ORDER BY id",
+export async function listar(): Promise<UsuarioSinClave[]> {
+  const { rows } = await db.query<UsuarioSinClave>(
+    "SELECT id, username, rol, nombre, creado_en FROM usuarios ORDER BY id",
   );
   return rows;
 }
@@ -75,7 +76,7 @@ export async function listar(): Promise<Usuario[]> {
 export async function actualizar(
   id: number | string,
   cambios: Partial<Usuario>,
-): Promise<Usuario | null> {
+): Promise<UsuarioSinClave | null> {
   const datos: Partial<Usuario> = { ...cambios };
   if (datos.password !== undefined) {
     datos.password = await bcrypt.hash(datos.password, SALT_ROUNDS);
@@ -91,21 +92,37 @@ export async function actualizar(
   }
   if (campos.length === 0) return null;
   valores.push(id);
-  const { rows } = await db.query<Usuario>(
-    `UPDATE usuarios SET ${campos.join(', ')} WHERE id = $${i} RETURNING *`,
+  const { rows } = await db.query<UsuarioSinClave>(
+    `UPDATE usuarios SET ${campos.join(', ')} WHERE id = $${i}
+     RETURNING id, username, rol, nombre, creado_en`,
     valores,
   );
   return rows[0] || null;
 }
 
-/** Cambia la contraseña de un usuario (se guarda en texto plano). */
+/**
+ * Cambia el rol de un usuario y cierra todas sus sesiones, porque cada una guarda una copia
+ * del rol (dec. 44). Se cierran solo después de guardar: si el usuario no existe, devuelve
+ * null, y si la base falla, lanza el error. En los dos casos no se cierra ninguna.
+ */
+export async function cambiarRol(
+  id: number,
+  rol: Rol,
+): Promise<UsuarioSinClave | null> {
+  const usuario = await actualizar(id, { rol });
+  if (usuario) cerrarSesionesDe(usuario.id);
+  return usuario;
+}
+
+/** Cambia la contraseña de un usuario (se guarda el hash de bcrypt). */
 export async function cambiarPassword(
   id: number,
   nuevaPassword: string,
-): Promise<Usuario | null> {
+): Promise<UsuarioSinClave | null> {
   const hash = await bcrypt.hash(nuevaPassword, SALT_ROUNDS);
-  const { rows } = await db.query<Usuario>(
-    'UPDATE usuarios SET password = $1 WHERE id = $2 RETURNING *',
+  const { rows } = await db.query<UsuarioSinClave>(
+    `UPDATE usuarios SET password = $1 WHERE id = $2
+     RETURNING id, username, rol, nombre, creado_en`,
     [hash, id],
   );
   return rows[0] || null;

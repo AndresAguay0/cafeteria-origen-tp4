@@ -110,3 +110,10 @@ export function destruirSesion(req: Request): void {
   const id = cookies.sid;
   if (id) sesiones.delete(id);
 }
+
+/** Cierra todas las sesiones de un usuario, por ejemplo al cambiarle el rol (dec. 44). */
+export function cerrarSesionesDe(usuarioId: number): void {
+  for (const [sid, sesion] of sesiones) {
+    if (sesion.usuario.id === usuarioId) sesiones.delete(sid);
+  }
+}

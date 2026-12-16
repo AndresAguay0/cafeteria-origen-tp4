@@ -3,10 +3,12 @@ import { z } from 'zod';
 
 import { claveIntentos } from '../../middleware/limiteLogin';
 import * as comentarios from '../../services/comentarios.service';
+import * as conexion from '../../services/conexion.service';
 import * as sesion from '../../services/sesion.service';
-import type { Comentario, UsuarioSesion } from '../../tipos';
+import * as usuarios from '../../services/usuarios.service';
+import type { Comentario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
 import type { Contexto } from '../contexto';
-import { requerirRol, requerirSesion } from '../seguridad';
+import { normalizarRol, requerirRol, requerirSesion } from '../seguridad';
 import { validar } from '../validacion';
 
 const esquemaLogin = z.object({
@@ -28,20 +30,28 @@ const esquemaResena = z.object({
   puntaje: z.number().int().min(1).max(5),
 });
 
-/** Máximo de una columna `integer` de PostgreSQL, el tipo de `comentarios.id`. */
+/** Máximo de una columna `integer` de PostgreSQL, el tipo de los id de las tablas. */
 const ID_MAXIMO = 2147483647;
 
 /**
- * El tipo `ID` llega como texto. Se aceptan solo dígitos, porque `Number` también convierte
- * textos como `1e1` o uno vacío.
+ * Id de una fila. El tipo `ID` llega como texto. Se aceptan solo dígitos, porque `Number`
+ * también convierte textos como `1e1` o uno vacío.
  */
-const esquemaEliminarResena = z.object({
-  id: z
-    .string()
-    .regex(/^[0-9]+$/)
-    .transform(Number)
-    .pipe(z.number().min(1).max(ID_MAXIMO)),
+const esquemaId = z
+  .string()
+  .regex(/^[0-9]+$/)
+  .transform(Number)
+  .pipe(z.number().min(1).max(ID_MAXIMO));
+
+const esquemaEliminarResena = z.object({ id: esquemaId });
+
+const esquemaCambiarRol = z.object({
+  usuarioId: esquemaId,
+  rol: z.enum(['ADMIN', 'BARISTA', 'MOZO', 'CLIENTE']),
 });
+
+/** Comparación exacta con la lista blanca, sin recortar ni pasar a minúsculas (dec. 43). */
+const esquemaProbarConexion = z.object({ host: z.enum(conexion.SERVIDORES_PERMITIDOS) });
 
 export const Mutation = {
   /**
@@ -102,5 +112,43 @@ export const Mutation = {
       });
     }
     return true;
+  },
+
+  /**
+   * Cambia el rol de otro usuario (design de `administracion`, sección 2). Solo ADMIN, y
+   * nadie puede cambiarse el propio (dec. 26). El service cierra las sesiones del usuario
+   * afectado después de guardar (dec. 44): un rechazo no cierra ninguna.
+   */
+  cambiarRol: async (_padre: unknown, args: unknown, ctx: Contexto): Promise<UsuarioSinClave> => {
+    const admin = requerirRol(ctx, 'ADMIN');
+    const { usuarioId, rol } = validar(esquemaCambiarRol, args);
+
+    if (usuarioId === admin.id) {
+      throw new GraphQLError('No se puede cambiar el propio rol.', {
+        extensions: { code: 'FORBIDDEN' },
+      });
+    }
+
+    const usuario = await usuarios.cambiarRol(usuarioId, normalizarRol(rol));
+    if (!usuario) {
+      throw new GraphQLError('Usuario no encontrado.', {
+        extensions: { code: 'NOT_FOUND' },
+      });
+    }
+    return usuario;
+  },
+
+  /**
+   * Hace ping a un host de la lista blanca. Solo ADMIN. Si el host no responde no es un error
+   * de GraphQL: el motivo va en `error` de `ResultadoPing` (dec. 8).
+   */
+  probarConexion: async (
+    _padre: unknown,
+    args: unknown,
+    ctx: Contexto
+  ): Promise<conexion.ResultadoPing> => {
+    requerirRol(ctx, 'ADMIN');
+    const { host } = validar(esquemaProbarConexion, args);
+    return conexion.probarConexion(host);
   },
 };
