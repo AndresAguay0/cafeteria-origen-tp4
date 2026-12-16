@@ -27,16 +27,23 @@ Los tests se verifican con `docker compose exec app node --import tsx --test tes
 
 ## 2. Implementación
 
-- [ ] 2.1 En `src/routes/comentarios.routes.ts`, agregar `requiereSesion, requiereRol('admin')` al DELETE y quitar el comentario `FALLA: sin verificación de rol`. Verificar que CA-1 a CA-5 pasen.
+- [x] 2.1 En `src/routes/comentarios.routes.ts`, agregar `requiereSesion, requiereRol('admin')` al DELETE y quitar el comentario `FALLA: sin verificación de rol`. Verificar que CA-1 a CA-5 pasen.
+  - Hecho: CA-1 y CA-2 pasan a verde, y CA-3, CA-4 y CA-5 siguen en verde. El GET y el POST no se modificaron.
 
 ## 3. Verificación final
 
-- [ ] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores. Verificar que no haya `any` en los archivos modificados.
-- [ ] 3.2 Correr `docker compose exec app npm test`. Esperado: 90 de 90, incluido CA-25 de `resenas` sin modificar.
-- [ ] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: 91 de 91, los 86 de 1.1 más los 5 de este change. Comparar por nombre con 1.1: no se pierde ni cambia de estado ninguno.
-- [ ] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔ con 37/37 críticos.
-- [ ] 3.5 Reiniciar con `docker compose restart app` y verificar que `DELETE /api/comentarios/2147483647` sin sesión responda 401 en el servidor real. Ese id no borra nada aunque falle el control.
-- [ ] 3.6 Verificar que no queden reseñas de prueba en la base. Si queda alguna, informar cuáles son y no borrarlas sin confirmación.
+- [x] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores. Verificar que no haya `any` en los archivos modificados.
+  - Hecho: `typecheck` sin errores y sin `any` en `src/routes/comentarios.routes.ts` ni en `tests/seguridad-resenas-rest.test.ts`.
+- [x] 3.2 Correr `docker compose exec app npm test`. Esperado: 90 de 90, incluido CA-25 de `resenas` sin modificar.
+  - Hecho: 90/90 en verde, incluido CA-25 sin modificar.
+- [x] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: 91 de 91, los 86 de 1.1 más los 5 de este change. Comparar por nombre con 1.1: no se pierde ni cambia de estado ninguno.
+  - Hecho: 91/91 en verde. Comparado por nombre con 1.1: no falta ni cambió de estado ninguno; los 5 nuevos son los de este change.
+- [x] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔ con 37/37 críticos.
+  - Hecho: ✔ con 37/37 críticos y los mismos 3 recomendados pendientes que en 1.1 (AUTH-13, AUTH-15 y CFG-05).
+- [x] 3.5 Reiniciar con `docker compose restart app` y verificar que `DELETE /api/comentarios/2147483647` sin sesión responda 401 en el servidor real. Ese id no borra nada aunque falle el control.
+  - Hecho: el servidor real respondía 404 antes de reiniciar, con el código anterior, y 401 `Necesitás iniciar sesión.` después.
+- [x] 3.6 Verificar que no queden reseñas de prueba en la base. Si queda alguna, informar cuáles son y no borrarlas sin confirmación.
+  - Hecho: no quedan reseñas de prueba; la tabla `comentarios` tiene 0 filas.
 
 ## Workflow follow-up
 
