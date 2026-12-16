@@ -6,9 +6,10 @@ El grupo 1 tiene un ítem por criterio. El grupo 2 agrupa la implementación por
 
 ### Preparación
 
-- [ ] 1.1 Registrar la línea de base: correr `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad`, `docker compose exec app npm run check:security` y `docker compose exec app npm run typecheck`, y anotar en el PR los totales y los nombres de los tests que pasan, por suite.
+- [x] 1.1 Registrar la línea de base: correr `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad`, `docker compose exec app npm run check:security` y `docker compose exec app npm run typecheck`, y anotar en el PR los totales y los nombres de los tests que pasan, por suite.
   - Esperado, según el cierre de `sesion`: `npm test` 64 de 64, `test:seguridad` 59 de 59, `check:security` en ✔ con 37/37 críticos y `typecheck` sin errores.
   - Si algo falla, informarlo antes de seguir. Si solo cambian los totales, anotar los que salgan.
+  - Hecho: los cuatro comandos coinciden con el cierre de `sesion`: `npm test` 64/64, `test:seguridad` 59/59, `check:security` en ✔ con 37/37 críticos y `typecheck` sin errores. Los 3 recomendados pendientes son los mismos (AUTH-13, AUTH-15 y CFG-05). La lista de nombres por suite está guardada fuera del repo, para el PR.
 - [ ] 1.2 Crear vacíos `tests/resenas.test.ts` y `tests/seguridad-resenas-graphql.test.ts`. Agregar el primero al script `test` y el segundo a `test:seguridad` en `package.json`, y reconstruir con `docker compose up -d --build --wait`, porque `package.json` no está montado en el contenedor. Verificar que los dos scripts los ejecuten: con los archivos vacíos, `npm test` pasa a 65 y `test:seguridad` a 60.
 
 Los tests en rojo se verifican corriendo cada archivo directamente, sin reconstruir la imagen:
@@ -80,7 +81,8 @@ Salvo que el ítem diga otra cosa, cada test tiene que fallar porque la operaci�
 - Anotar en el PR:
   - los tests que pasan desde el principio: CA-10 y CA-25;
   - el riesgo de las filas con nulos (design, Risks);
-  - que el REST permite saltear las reglas nuevas, con la dec. 41 pendiente.
+  - que el REST permite saltear las reglas nuevas, con la dec. 41 pendiente;
+  - que la tabla `pedidos` crece con cada corrida de los tests (de 185 a 190 filas en 1.1). Ya pasaba antes de este change, que no lo corrige.
 
 ## Criterios → tareas
 
