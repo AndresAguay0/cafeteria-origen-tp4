@@ -2,21 +2,28 @@
 
 ## 1. Tests en rojo
 
-- [ ] 1.1 Registrar la línea de base: correr `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad`, `docker compose exec app npm run check:security` y `docker compose exec app npm run typecheck`, y guardar los nombres de los tests por suite fuera del repo.
+- [x] 1.1 Registrar la línea de base: correr `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad`, `docker compose exec app npm run check:security` y `docker compose exec app npm run typecheck`, y guardar los nombres de los tests por suite fuera del repo.
   - Esperado, según el cierre de `administracion`: `npm test` 90 de 90, `test:seguridad` 86 de 86, `check:security` en ✔ con 37/37 críticos y `typecheck` sin errores. Si algo falla, informarlo antes de seguir.
-- [ ] 1.2 Crear `tests/seguridad-resenas-rest.test.ts`, agregarlo a `test:seguridad` en `package.json` y reconstruir con `docker compose up -d --build --wait`, porque `package.json` no está montado en el contenedor. Verificar que el script lo ejecute.
+  - Hecho: coincide con lo esperado: `npm test` 90/90, `test:seguridad` 86/86, `check:security` en ✔ con 37/37 críticos y `typecheck` sin errores. Los 3 recomendados pendientes son los mismos (AUTH-13, AUTH-15 y CFG-05). Los nombres por suite están guardados fuera del repo.
+- [x] 1.2 Crear `tests/seguridad-resenas-rest.test.ts`, agregarlo a `test:seguridad` en `package.json` y reconstruir con `docker compose up -d --build --wait`, porque `package.json` no está montado en el contenedor. Verificar que el script lo ejecute.
+  - Hecho: el script ejecuta el archivo. Con los cinco tests, `test:seguridad` pasa de 86 a 91: 89 en verde y 2 en rojo (CA-1 y CA-2). `npm test` sigue en 90/90. Comparado por nombre con 1.1, ningún test falta ni cambió de estado.
 
 Los tests se verifican con `docker compose exec app node --import tsx --test tests/seguridad-resenas-rest.test.ts`. No vale un rojo por un error de carga, de tipos o de conexión a la base.
 
-- [ ] 1.3 Test (rojo): `CA-1: rechaza borrar una reseña sin sesión con 401`. Comprueba estado y mensaje con el id de la reseña y con `abc`, y que la fila siga en la base. Verificar que falle porque el DELETE responde 200.
-- [ ] 1.4 Test (rojo): `CA-2: rechaza borrar una reseña con otro rol con 403`. Un caso por rol: CLIENTE, MOZO y BARISTA. En cada uno:
+- [x] 1.3 Test (rojo): `CA-1: rechaza borrar una reseña sin sesión con 401`. Comprueba estado y mensaje con el id de la reseña y con `abc`, y que la fila siga en la base. Verificar que falle porque el DELETE responde 200.
+  - En rojo: CA-1, en el primer caso (id de la reseña). Esperaba 401 y el DELETE responde 200.
+- [x] 1.4 Test (rojo): `CA-2: rechaza borrar una reseña con otro rol con 403`. Un caso por rol: CLIENTE, MOZO y BARISTA. En cada uno:
   - sin token, comprueba 403 con `Token anti-CSRF inválido o faltante.`;
   - con el token de la sesión en `x-csrf-token`, comprueba 403 con `No tenés permisos para esta operación.`, con el id de la reseña y con `abc`;
   - comprueba que la fila siga en la base.
   - Verificar que falle porque el DELETE con token responde 200, y no por el token.
-- [ ] 1.5 Test: `CA-3: un ADMIN borra la reseña`. Comprueba 200, la reseña devuelta, que esa fila ya no esté y que la otra siga. Pasa desde el principio.
-- [ ] 1.6 Test: `CA-4: un ADMIN recibe 400 con un id inválido y 404 con uno inexistente`. Ids `0`, `-1`, `abc` y `1.5`, y después el de una reseña ya borrada. Pasa desde el principio.
-- [ ] 1.7 Test: `CA-5: rechaza el borrado de un ADMIN sin token anti-CSRF con 403`. Comprueba el mensaje anti-CSRF exacto y que la fila siga en la base. Pasa desde el principio.
+  - En rojo: CA-2, en el primer rol (CLIENTE), con el id de la reseña y el token. Esperaba 403 y el DELETE responde 200. El paso anterior, sin token, pasa: no falla por el token.
+- [x] 1.5 Test: `CA-3: un ADMIN borra la reseña`. Comprueba 200, la reseña devuelta, que esa fila ya no esté y que la otra siga. Pasa desde el principio.
+  - Verificado: CA-3 pasa desde el principio.
+- [x] 1.6 Test: `CA-4: un ADMIN recibe 400 con un id inválido y 404 con uno inexistente`. Ids `0`, `-1`, `abc` y `1.5`, y después el de una reseña ya borrada. Pasa desde el principio.
+  - Verificado: CA-4 pasa desde el principio.
+- [x] 1.7 Test: `CA-5: rechaza el borrado de un ADMIN sin token anti-CSRF con 403`. Comprueba el mensaje anti-CSRF exacto y que la fila siga en la base. Pasa desde el principio.
+  - Verificado: CA-5 pasa desde el principio.
 
 ## 2. Implementación
 
