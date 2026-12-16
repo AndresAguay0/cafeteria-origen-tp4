@@ -20,6 +20,26 @@ export interface VentaPorVariedad {
   total: Numerico;
 }
 
+/** Filtros de `reportePorOrigen`, ya validados. Uno omitido o `null` no limita. */
+export interface FiltrosReporteOrigen {
+  origen?: Variedad | null;
+  /** Primer día del período, `AAAA-MM-DD`, en hora de Argentina. */
+  desde?: string | null;
+  /** Último día del período, incluido completo. */
+  hasta?: string | null;
+}
+
+/** Ventas de un producto, con los nombres del tipo `ReporteOrigen` del esquema GraphQL. */
+export interface FilaReporteOrigen {
+  variedad: Variedad;
+  producto: string;
+  unidades: number;
+  facturado: number;
+}
+
+/** Zona en la que se interpretan las fechas de los reportes (dec. 46). */
+const ZONA_HORARIA = 'America/Argentina/Buenos_Aires';
+
 // Creé una whitelist de variedades para la verificación
 const VARIEDADES_PERMITIDAS: ReadonlySet<Variedad> = new Set([
   "Brasil",
@@ -109,6 +129,46 @@ export async function ventasPorVariedad(variedad: string): Promise<VentaPorVarie
 
   const { rows } = await db.query<VentaPorVariedad>(sql, [variedad]);
   return rows;
+}
+
+/**
+ * Ventas por producto con variedad, para GraphQL (design de `administracion`, sección 4).
+ * Suman los pedidos de cualquier estado, también los cancelados (dec. 46).
+ *
+ * El período va desde el comienzo de `desde` hasta el comienzo del día siguiente a `hasta`,
+ * sin incluirlo. PostgreSQL devuelve las sumas como texto: se convierten a número.
+ */
+export async function reportePorOrigen({
+  origen,
+  desde,
+  hasta,
+}: FiltrosReporteOrigen): Promise<FilaReporteOrigen[]> {
+  const { rows } = await db.query<{
+    variedad: Variedad;
+    producto: string;
+    unidades: Numerico;
+    facturado: Numerico;
+  }>(
+    `SELECT pr.variedad, pr.nombre AS producto,
+            SUM(pi.cantidad) AS unidades,
+            ROUND(SUM(pi.cantidad * pi.precio_unitario)) AS facturado
+       FROM pedido_items pi
+       JOIN pedidos p ON p.id = pi.pedido_id
+       JOIN productos pr ON pr.id = pi.producto_id
+      WHERE pr.variedad IS NOT NULL
+        AND ($1::text IS NULL OR pr.variedad = $1)
+        AND ($2::date IS NULL OR p.creado_en >= ($2::date::timestamp AT TIME ZONE $4))
+        AND ($3::date IS NULL OR p.creado_en < (($3::date + 1)::timestamp AT TIME ZONE $4))
+      GROUP BY pr.id, pr.variedad, pr.nombre
+      ORDER BY pr.variedad, pr.nombre`,
+    [origen ?? null, desde ?? null, hasta ?? null, ZONA_HORARIA]
+  );
+  return rows.map((fila) => ({
+    variedad: fila.variedad,
+    producto: fila.producto,
+    unidades: Number(fila.unidades),
+    facturado: Number(fila.facturado),
+  }));
 }
 
 /** Ticket promedio por pedido. */

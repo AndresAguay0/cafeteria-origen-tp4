@@ -66,21 +66,30 @@ Salvo que el ítem diga otra cosa, cada test tiene que fallar porque la operaci�
 
 ## 2. Implementación (verde)
 
-- [ ] 2.1 Quitar el hash en `src/services/usuarios.service.ts`: lista fija de columnas en `listar`, `actualizar` y `cambiarPassword`, y tipo `UsuarioSinClave` en `src/tipos.ts` (design, sección 3). No modificar `buscarPorUsername`, `autenticar` ni `src/routes/`. Verificar que pasen CA-26 a CA-28.
-- [ ] 2.2 `usuarios` en `query.ts` (design, sección 1). Verificar que pase CA-3 y que CA-4 siga en verde.
-- [ ] 2.3 `cambiarRol` en `mutation.ts`, `usuarios.cambiarRol` en el service, `cerrarSesionesDe` en `src/middleware/sesion.ts` y `normalizarRol` exportada (design, secciones 2, 3 y 5). Verificar que pasen CA-5 a CA-9 y CA-11 a CA-13, que CA-10 siga en verde y que `tests/seguridad-resenas-graphql.test.ts` siga en verde, por el esquema de id compartido.
-- [ ] 2.4 `reportePorOrigen` en `query.ts` y en `src/services/reportes.service.ts`, sin modificar `ventasPorVariedad` (design, secciones 4 y 5). Verificar que pasen CA-14 a CA-21.
-- [ ] 2.5 `probarConexion` en `mutation.ts`, y `ejecutarComando`, `probarConexion` y `SERVIDORES_PERMITIDOS` en `src/services/conexion.service.ts` (design, sección 6). Verificar que pasen CA-22 a CA-25.
-- [ ] 2.6 Correr los dos archivos completos y verificar que queden en verde: 12 de 12 y 16 de 16. CA-1 y CA-2 pasan recién acá, porque recorren las cuatro operaciones.
+- [x] 2.1 Quitar el hash en `src/services/usuarios.service.ts`: lista fija de columnas en `listar`, `actualizar` y `cambiarPassword`, y tipo `UsuarioSinClave` en `src/tipos.ts` (design, sección 3). No modificar `buscarPorUsername`, `autenticar` ni `src/routes/`. Verificar que pasen CA-26 a CA-28.
+  - Las columnas van escritas en cada consulta y no en una constante, porque SQLI-01 de `check:security` no admite `${...}` dentro del SQL.
+- [x] 2.2 `usuarios` en `query.ts` (design, sección 1). Verificar que pase CA-3 y que CA-4 siga en verde.
+- [x] 2.3 `cambiarRol` en `mutation.ts`, `usuarios.cambiarRol` en el service, `cerrarSesionesDe` en `src/middleware/sesion.ts` y `normalizarRol` exportada (design, secciones 2, 3 y 5). Verificar que pasen CA-5 a CA-9 y CA-11 a CA-13, que CA-10 siga en verde y que `tests/seguridad-resenas-graphql.test.ts` siga en verde, por el esquema de id compartido.
+- [x] 2.4 `reportePorOrigen` en `query.ts` y en `src/services/reportes.service.ts`, sin modificar `ventasPorVariedad` (design, secciones 4 y 5). Verificar que pasen CA-14 a CA-21.
+- [x] 2.5 `probarConexion` en `mutation.ts`, y `ejecutarComando`, `probarConexion` y `SERVIDORES_PERMITIDOS` en `src/services/conexion.service.ts` (design, sección 6). Verificar que pasen CA-22 a CA-25.
+  - Revisado en el código lo que no tiene test: `tiempoMaximoMs = 10_000` por defecto y `spawn` con `shell: false`. Comprobado también al ejecutarlo: sin indicar el tiempo, corta a los 10 segundos con `SIGKILL`.
+- [x] 2.6 Correr los dos archivos completos y verificar que queden en verde: 12 de 12 y 16 de 16. CA-1 y CA-2 pasan recién acá, porque recorren las cuatro operaciones.
+  - Hecho: `administracion.test.ts` 12/12 y `seguridad-administracion-graphql.test.ts` 16/16, con CA-1 y CA-2 en verde. No quedan procesos de ping ni de prueba en el contenedor.
 
 ## 3. Verificación final
 
-- [ ] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que termine sin errores. Verificar con `grep -nw "any"` que no haya `any` como tipo en los archivos que este change crea o modifica en `src` y `tests`.
-- [ ] 3.2 Correr `docker compose exec app npm test` y verificar que todo quede en verde. Esperado: los de 1.1 más 12, 90 en total si la base es 78. Comparar por nombre con 1.1: no se pierde ni cambia de estado ninguno.
-- [ ] 3.3 Correr `docker compose exec app npm run test:seguridad` y verificar que todo quede en verde. Esperado: los de 1.1 más 16, 86 en total si la base es 70. Comparar por nombre con 1.1.
-- [ ] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔ con los mismos críticos que en 1.1.
-- [ ] 3.5 Verificar que no cambió lo que está fuera de alcance: `git diff --stat dev -- src/routes src/public src/graphql/schema.graphql docker package-lock.json` no muestra nada.
-- [ ] 3.6 Verificar que los tests no dejaron datos: no quedan usuarios ni productos `sec_adm_*`, ni pedidos de 2001, y los usuarios que ya existían conservan su rol y su contraseña, sin contar los `func_*` (ver 1.1).
+- [x] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que termine sin errores. Verificar con `grep -nw "any"` que no haya `any` como tipo en los archivos que este change crea o modifica en `src` y `tests`.
+  - Hecho: sin errores y sin `any` en los 10 archivos.
+- [x] 3.2 Correr `docker compose exec app npm test` y verificar que todo quede en verde. Esperado: los de 1.1 más 12, 90 en total si la base es 78. Comparar por nombre con 1.1: no se pierde ni cambia de estado ninguno.
+  - Hecho: 90/90. Los 78 de 1.1 siguen en verde y los 12 nuevos son los de este change.
+- [x] 3.3 Correr `docker compose exec app npm run test:seguridad` y verificar que todo quede en verde. Esperado: los de 1.1 más 16, 86 en total si la base es 70. Comparar por nombre con 1.1.
+  - Hecho: 86/86. Los 70 de 1.1 siguen en verde y los 16 nuevos son los de este change.
+- [x] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔ con los mismos críticos que en 1.1.
+  - Hecho: ✔ 37/37, con los mismos controles y los mismos 3 recomendados pendientes que en 1.1.
+- [x] 3.5 Verificar que no cambió lo que está fuera de alcance: `git diff --stat dev -- src/routes src/public src/graphql/schema.graphql docker package-lock.json` no muestra nada.
+  - Hecho: no muestra nada.
+- [x] 3.6 Verificar que los tests no dejaron datos: no quedan usuarios ni productos `sec_adm_*`, ni pedidos de 2001, y los usuarios que ya existían conservan su rol y su contraseña, sin contar los `func_*` (ver 1.1).
+  - Hecho: no quedan datos de prueba. Los 5 usuarios que no son `func_*` conservan su rol y su contraseña. `pedidos` creció 5 filas con `npm test`, por tests anteriores a este change.
 
 ## Workflow follow-up
 
