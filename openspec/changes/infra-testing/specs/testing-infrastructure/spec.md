@@ -38,7 +38,7 @@ El comando `test:vitest` SHALL ejecutar Vitest una vez y finalizar con código d
 #### Scenario: CA-5 Ejecución Vitest no interactiva y propagación de salida
 - **GIVEN** fixtures aislados de Vitest que permiten observar la ejecución y controlar resultados de éxito y fallo
 - **WHEN** se invoca `npm run test:vitest` desde un proceso sin interacción, sin entrada de terminal
-- **THEN** comprobaciones funcionales verifican que el proceso finaliza sin quedar en watch, ejecuta una sola corrida y propaga los códigos de salida de éxito y de fallo de Vitest al proceso invocador
+- **THEN** comprobaciones funcionales verifican que el proceso finaliza sin quedar en watch, ejecuta una sola corrida y propaga los códigos de salida de éxito y de fallo de Vitest al proceso invocador; los tests nuevos también superan una comprobación estática de TypeScript en modo estricto
 
 #### Scenario: CA-6 npm test conserva y combina suites
 - **GIVEN** la selección actual de suites de `npm test` y las suites Vitest incorporadas
