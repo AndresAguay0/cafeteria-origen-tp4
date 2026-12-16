@@ -2,13 +2,13 @@
 
 ## 1. Línea de base y bloqueos previos
 
-- [ ] 1.1 Antes de instalar o modificar nada, ejecutar en el entorno de base autorizado y registrar en el PR el Node efectivo, el contexto/host autorizado (sin secretos), resultados y totales de `npm test`, `npm run test:seguridad`, `npm run check:security` y `npm run typecheck`. Si falla cualquiera, informar el fallo previo y detener el trabajo hasta acordar la línea de base; no atribuirlo a este cambio.
-- [ ] 1.2 Verificar `node --version` en host y dentro de `node:22-alpine`. Registrar si ambos son `>=22.12.0`; presentar al equipo la decisión explícita entre elevar el mínimo efectivo desde `engines.node >=20` o cambiar Vitest. No modificar `engines` en este cambio sin aprobación.
+- [x] 1.1 Antes de instalar o modificar nada, ejecutar en el entorno de base autorizado y registrar en el PR el Node efectivo, el contexto/host autorizado (sin secretos), resultados y totales de `npm test`, `npm run test:seguridad`, `npm run check:security` y `npm run typecheck`. Si falla cualquiera, informar el fallo previo y detener el trabajo hasta acordar la línea de base; no atribuirlo a este cambio.
+- [x] 1.2 Verificar `node --version` en host y dentro de `node:22-alpine`. Registrar si ambos son `>=22.12.0`; presentar al equipo la decisión explícita entre elevar el mínimo efectivo desde `engines.node >=20` o cambiar Vitest. No modificar `engines` en este cambio sin aprobación.
 - [ ] 1.3 Resolver antes de abordar CA-12 el bloqueo de lifecycle de `crearApp`: revisar con el equipo una adaptación productiva aprobada que exponga teardown, incluida la instancia default que se crea al importar `src/app.ts`. No implementar esa adaptación dentro de este cambio de infraestructura; mantener bloqueadas las tareas Supertest hasta una decisión y spec aprobadas.
 
 ## 2. Descubrimiento y entornos Vitest
 
-- [ ] 2.1 Test (rojo) — Crear pruebas CA-1 a CA-5. En el commit `test: infra-testing (rojo)`, agregar las dependencias de ejecución `vitest@5.0.5`, `vite@6.4.6` (peer obligatorio no opcional) y `jsdom@26.1.0`, instalarlas y comprobar mediante una nueva auditoría la efectividad de las versiones frente a los avisos identificados. Comprobar antes de evaluar rojos que Vitest inicia y resuelve todas las dependencias. Ejecutar explícitamente las suites del ciclo rojo. Para CA-1, usar una configuración y directorio temporal de fixtures aislados e invocar una sola vez el descubridor Vitest; la comprobación no debe volver a invocar recursivamente el comando bajo prueba ni descubrir/importar suites Node reales que usen PostgreSQL. Para CA-2, comprobar aisladamente las selecciones mediante fixtures/listas sin ejecutar suites reales; distinguirlo de la ejecución real posterior de todas las suites Node existentes durante la validación. Para CA-5, comprobar ejecución no interactiva, finalización sin watch y propagación de códigos de salida mediante fixtures aislados. Cada rojo debe ser una aserción de comportamiento ausente, no un error de dependencia, configuración o entorno.
+- [x] 2.1 Test (rojo) — Crear pruebas CA-1 a CA-5. En el commit `test: infra-testing (rojo)`, agregar las dependencias de ejecución `vitest@5.0.5`, `vite@6.4.6` (peer obligatorio no opcional) y `jsdom@26.1.0`, instalarlas y comprobar mediante una nueva auditoría la efectividad de las versiones frente a los avisos identificados. Comprobar antes de evaluar rojos que Vitest inicia y resuelve todas las dependencias. Ejecutar explícitamente las suites del ciclo rojo. Para CA-1, usar una configuración y directorio temporal de fixtures aislados e invocar una sola vez el descubridor Vitest; la comprobación no debe volver a invocar recursivamente el comando bajo prueba ni descubrir/importar suites Node reales que usen PostgreSQL. Para CA-2, comprobar aisladamente las selecciones mediante fixtures/listas sin ejecutar suites reales; distinguirlo de la ejecución real posterior de todas las suites Node existentes durante la validación. Para CA-5, comprobar ejecución no interactiva, finalización sin watch y propagación de códigos de salida mediante fixtures aislados. Cada rojo debe ser una aserción de comportamiento ausente, no un error de dependencia, configuración o entorno.
 - [ ] 2.2 Implementación (verde) — Configurar inclusión exclusiva de `tests/vitest/**/*.vitest.test.{ts,js}`, Node por defecto y jsdom selectivo; exponer `npm run test:vitest` con `vitest run`. Registrar `feat: infra-testing (verde)` y comprobar CA-1 a CA-5 sin ejecutar suites Node bajo Vitest.
 
 ## 3. Comandos agregados sin omisiones
@@ -35,9 +35,71 @@
 
 ## Workflow follow-up
 
+### Registro de línea de base (entorno local, informado por el equipo)
+
+- Host: Windows con Git Bash; Node v22.23.3; PostgreSQL 16.16 local; `DB_HOST=127.0.0.1`, base y usuario de testing configurados; `NODE_ENV=development`; `SESSION_SECRET` configurado. No se registran valores secretos.
+- Dependencias existentes instaladas con `npm ci --include=dev`; no se instalaron dependencias para `infra-testing`.
+- `npm test`: 64/64, 0 fallos, 0 omitidos.
+- `npm run test:seguridad`: 59/59, 0 fallos, 0 omitidos.
+- `npm run check:security`: 37/37 controles críticos cubiertos; AUTH-13, AUTH-15 y CFG-05 recomendados pendientes, coincidentes con la línea de base informada en el PR de sesión.
+- `npm run typecheck`: sin errores visibles.
+- Docker Desktop no inicia por limitación de virtualización; el runtime dentro de `node:22-alpine` no está comprobado. No se declara completada la verificación Docker de 1.2.
+
+### Verificación de Node para la tarea 1.2 (informada por el equipo)
+
+- Host Windows/Git Bash: `node --version` devolvió `v22.23.3`.
+- `docker run --rm node:22-alpine node --version` devolvió `v22.24.0`.
+- Ambos runtimes cumplen `>=22.12.0`. La verificación Docker ejecutó únicamente la imagen Node; no se verificó el contenedor completo de la aplicación.
+- Decisión explícita del equipo: mantener Vitest 5.0.0, Vite 6.4.1 y jsdom 26.1.0; elevar `engines.node` a `^22.12.0` para el mínimo efectivo dentro de la rama Node 22.
+
+### Ciclo rojo de la tarea 2.1 (entorno host, sin PostgreSQL)
+
+- Dependencias instaladas como devDependencies exactas: Vitest 5.0.0, Vite 6.4.1 y jsdom 26.1.0. `package-lock.json` coincide con `package.json`; instalación realizada con `--ignore-scripts`.
+- `npx vitest --version`: Vitest 5.0.0 inició en Node v22.23.3.
+- Ejecución aislada explícita de los cinco archivos en `tests/vitest/`; no había variables de entorno `DB_*` presentes y no se importaron helpers ni módulos de PostgreSQL.
+- CA-1: rojo esperado — falta la configuración que limita el descubrimiento a `tests/vitest/**/*.vitest.test.{ts,js}`.
+- CA-2: pasa como prueba de no regresión — los comandos Node actuales mantienen su selección y no apuntan a `tests/vitest`.
+- CA-3: pasa como prueba de no regresión — entorno Node sin `window` ni `document` en una suite sin anotación.
+- CA-4: pasa como prueba de no regresión — la anotación `@vitest-environment jsdom` provee `window`, `document` y `localStorage` selectivamente.
+- CA-5: rojo esperado — todavía no existe el script `test:vitest` con `vitest run`.
+- Resultado agregado: 5 archivos, 3 tests pasaron y 2 fallaron; ambos rojos fueron aserciones sobre funcionalidades pendientes. Vitest resolvió sus dependencias y jsdom; no hubo errores de importación, peer, configuración ni conexión a base de datos.
+- Se dejó preparado el ciclo rojo sin crear el commit, según la instrucción explícita de no generar commits. La fase verde 2.2 no fue iniciada.
+
 - Antes de implementar, obtener aprobación de esta especificación mediante PR.
 - La tarea 1.1 es una puerta de entrada obligatoria: cualquier falla previa se informa y detiene la implementación.
 - Resolver las decisiones/bloqueos 1.2 y 1.3 antes de los criterios afectados; no cambiar `engines` ni `src/app.ts` por inferencia.
 - Commits en orden: `spec: infra-testing`; por cada grupo, `test: infra-testing (rojo)` antes de `feat: infra-testing (verde)`; `refactor:` solo si hace falta.
 - La ejecución completa sin Docker queda pendiente de la especificación independiente de base de datos de testing.
 - No crear ni cambiar operaciones GraphQL ni modificar `schema.graphql`.
+
+### Actualización del ciclo rojo 2.1 tras la corrección aprobada de la especificación
+
+- La decisión registrada antes sobre Vitest 5.0.0 y Vite 6.4.1 queda reemplazada por la corrección aprobada mediante PR independiente. Las versiones vigentes para este ciclo son Vitest 5.0.5, Vite 6.4.6 y jsdom 26.1.0; el registro histórico anterior se conserva como evidencia.
+- Se ejecutó `npm install --save-dev --save-exact --ignore-scripts vitest@5.0.5 vite@6.4.6 jsdom@26.1.0`. `engines.node` permanece en `^22.12.0`. `npm ls --depth=0 vitest vite jsdom` resolvió las tres versiones exactas y `npx vitest --version` inició Vitest 5.0.5 con Node v22.23.3.
+- La comparación del lockfile mostró únicamente actualizaciones transitivas del árbol de desarrollo de Vite/Vitest y la eliminación de `siginfo` y `stackback`, dependencias transitivas anteriores de desarrollo. No cambiaron dependencias productivas ni sus versiones.
+- `npm audit`: 5 avisos (1 moderado, 4 altos). `npm audit --omit=dev`: los mismos 5 avisos de producción. Ambos resultados coinciden con la línea de base de cinco vulnerabilidades. No aparecen GHSA-qxg6-89mg-rqv8, GHSA-xp26-3454-mjgp ni nuevos avisos de Vite. Se mantiene la decisión 37 respecto de los avisos preexistentes de Apollo/GraphQL y uuid; no se aplicaron correcciones automáticas.
+- La ejecución aislada explícita fue `npx vitest run --reporter=verbose tests/vitest/ca-1-discovery.vitest.test.ts tests/vitest/ca-2-node-runner.vitest.test.ts tests/vitest/ca-3-node-environment.vitest.test.ts tests/vitest/ca-4-dom-environment.dom.vitest.test.ts tests/vitest/ca-5-single-run.vitest.test.ts`. No había variables `DB_*`; los fixtures se ejecutaron bajo directorios temporales y no importaron suites Node productivas ni conectaron con PostgreSQL.
+- CA-1: pasa como comprobación funcional aislada; Vitest ejecutó su fixture y excluyó el fixture `node:test`.
+- CA-2: pasa como comprobación funcional aislada en sus tres selecciones: `npm test` (selección del hijo Node, distinta del futuro agregador), `test:seguridad` y `test:todo`. Los fixtures Node se ejecutaron y el sentinel Vitest no.
+- CA-3: pasa como prueba de no regresión; una suite sin anotación recibe entorno Node sin globals DOM.
+- CA-4: pasa como prueba de no regresión; la suite anotada recibe `window`, `document` y `localStorage`.
+- CA-5: rojo esperado; los dos casos terminan sin timeout, pero `npm run test:vitest` informa `Missing script: "test:vitest"`. Por ello no se ejecuta el fixture de éxito ni el fixture de fallo: falta el comando de una sola corrida cuya implementación corresponde a 2.2. No se atribuye el rojo a dependencias o configuración de Vitest.
+- Resultado agregado: 5 archivos, 6 tests pasan y los 2 casos de CA-5 fallan por la ausencia del script pendiente. Las versiones de dependencias y los resultados anteriores en este archivo quedan como evidencia histórica, sustituidos para el estado vigente por esta sección.
+- Se detiene antes del commit rojo y sin iniciar 2.2, conforme a la instrucción de revisión humana. CA-12 continúa bloqueado.
+
+### Revisión adicional de las pruebas rojas 2.1
+
+- Esta sección sustituye los resultados de CA-1 y CA-2 de la actualización anterior; conserva los registros anteriores como evidencia histórica. No se cambiaron dependencias en esta revisión.
+- CA-1 usa `vitest.config.ts` del proyecto si existe y nunca define un patrón `include` propio. Ejecuta una sola vez Vitest con `--root` apuntando a fixtures aislados `.vitest.test.ts`, `.vitest.test.js` y `node:test`. En el estado actual no existe `vitest.config.ts`: Vitest descubre ambos fixtures Vitest, pero también descubre y ejecuta el fixture Node. El rojo es la aserción funcional `expect(existsSync(nodeMarker)).toBe(false)`, que recibe `true`; no importa ni ejecuta suites reales o PostgreSQL.
+- CA-2 contrasta cada selección real contra listas independientes de las selecciones originales aprobadas: siete archivos de `npm test`, seis archivos de `test:seguridad` y el patrón exacto `tests/*.test.ts` de `test:todo`. Los fixtures escriben sus rutas identificables; se compara el conjunto ejecutado esperado, y se comprueba que los marcadores Vitest y de subdirectorios no existan. Los tres casos pasan. La selección Node de `npm test` puede extraerse de su futuro comando hijo sin implementar el agregador CA-6.
+- CA-5 conserva los fixtures de éxito/fallo, stdin cerrado, timeout, marcador de una ejecución y validación de salida; añade ausencia de error de lanzamiento, ausencia de señal y estado de salida numérico. El `finally` cubre preparación, ejecución y aserciones para eliminar el directorio temporal. Los dos casos quedan rojos porque falta `test:vitest`: éxito recibe 1 en lugar de 0; fallo termina normalmente con 1, pero no ejecuta el fixture ni emite `CA5_INTENTIONAL_FAILURE`.
+- Comando explícito: `npx vitest run --reporter=verbose tests/vitest/ca-1-discovery.vitest.test.ts tests/vitest/ca-2-node-runner.vitest.test.ts tests/vitest/ca-3-node-environment.vitest.test.ts tests/vitest/ca-4-dom-environment.dom.vitest.test.ts tests/vitest/ca-5-single-run.vitest.test.ts`. Resultado: cinco archivos, ocho tests; cinco pasan y tres fallan. Los tres rojos corresponden a la configuración de descubrimiento ausente en CA-1 y al script `test:vitest` pendiente en CA-5. CA-2 (tres casos), CA-3 y CA-4 pasan.
+- Los procesos de fixtures eliminan variables `DB_*`; no se accedió a PostgreSQL. La tarea 2.1 permanece pendiente hasta registrar su commit rojo. No se inició 2.2 y CA-12 sigue bloqueado.
+
+### Verificación de argumentos y límites de procesos hijos CA-5
+
+- La comprobación inicial aislada en Windows mostró que `spawnSync('npm.cmd', args, { shell: true })` separaba en múltiples argumentos las rutas con espacios. Se corrigió CA-5 para lanzar `npm-cli.js` mediante `process.execPath`, pasar cada argumento por separado y usar `shell: false`; así se mantiene la invocación de `npm run test:vitest` sin modificar el `package.json` real.
+- Un paquete temporal aislado, con un script que solo registra `process.argv`, recibió intactos `--root` y su ruta con espacios, `--config` y su ruta con espacios, `--reporter=verbose` y el path del fixture con espacios. Terminó con código 0 y sin señal. No se añadió ningún script al manifiesto real.
+- Vitest 5.0.5 declara `testTimeout` predeterminado de 5000 ms. Los procesos hijos de CA-1, CA-2 y CA-5 tienen timeout de 30000 ms; sus tests ahora declaran 35000 ms para que el timeout del runner padre no expire antes que el proceso hijo.
+- Se reejecutaron explícitamente CA-1 a CA-5 con el comando `npx vitest run --reporter=verbose tests/vitest/ca-1-discovery.vitest.test.ts tests/vitest/ca-2-node-runner.vitest.test.ts tests/vitest/ca-3-node-environment.vitest.test.ts tests/vitest/ca-4-dom-environment.dom.vitest.test.ts tests/vitest/ca-5-single-run.vitest.test.ts`. Resultado: cinco archivos, ocho tests; cinco pasan y tres fallan en los rojos esperados. CA-1 detecta que el fixture Node se ejecuta por falta de configuración real de descubrimiento; CA-5 detecta que falta `test:vitest` (éxito recibe 1 y el fixture de fallo no llega a correr). CA-2 (tres casos), CA-3 y CA-4 pasan.
+- No se modificaron dependencias ni tests originales, no se accedió a PostgreSQL, no se implementó 2.2 y no se generó commit. La tarea 2.1 permanece pendiente hasta registrar el commit rojo; CA-12 sigue bloqueado.
