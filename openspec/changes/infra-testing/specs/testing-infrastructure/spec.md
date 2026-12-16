@@ -59,9 +59,31 @@ El comando `test:vitest` SHALL ejecutar Vitest una vez y finalizar con código d
 La infraestructura SHALL permitir doubles tipados para servicios, contexto GraphQL, transporte y estado frontend, sin introducir `any` en los helpers ni relajar los tipos existentes.
 
 #### Scenario: CA-9 Mocks reutilizables tipados
+
+La API de doubles compartidos SHALL exportarse desde `tests/vitest/helpers/doubles.ts`:
+
+```ts
+export function crearMockFuncion<F extends (...args: never[]) => unknown>(): Mock<F>;
+
+export interface ContextoMockOptions {
+  usuario?: Contexto['usuario'];
+  configurarReq?: (req: Contexto['req']) => void;
+  configurarRes?: (res: Contexto['res']) => void;
+}
+
+export function crearContextoMock(opciones?: ContextoMockOptions): Contexto;
+export function crearMockFetch(): Mock<typeof fetch>;
+```
+
+`crearMockFuncion` SHALL fallar explícitamente si se invoca antes de configurarse y SHALL permitir configurar respuestas, rechazos e implementaciones mediante la API tipada de Vitest. La firma se derivará del servicio mediante `typeof servicio.funcion`; cubre funciones síncronas y asíncronas y no invoca servicios reales. `crearMockFetch` SHALL rechazar si se invoca sin configuración y nunca llamar al `fetch` real. Toda implementación proporcionada por una prueba SHALL evitar red y PostgreSQL.
+
+`crearContextoMock` SHALL crear un `Contexto` independiente en cada invocación. Por defecto `usuario` será `null`. `req` y `res` se obtendrán al invocar una aplicación Express aislada con instancias inicializadas de Node HTTP y un middleware tipado que capture ambos objetos. No se iniciará un servidor escuchando ni se conectará un socket. Las opciones permitirán configurar `usuario`, request y response mediante callbacks tipados. Los campos de request/sesión y el comportamiento de response que necesite cada caso se configurarán explícitamente. El helper no simulará un transporte HTTP activo.
+
+Los contratos de `scripts/vitest-pg-guard.ts` y `scripts/vitest-state-setup.ts` SHALL estar incluidos en el proyecto TypeScript estricto de Vitest. El setup de restauración SHALL cargarse después del guard mediante `setupFiles` con `sequence.setupFiles: 'list'`.
+
 - **GIVEN** un test unitario de resolver o frontend que reemplaza un servicio, contexto GraphQL o `fetch`
-- **WHEN** el test crea su doble mediante los helpers compartidos
-- **THEN** el doble conserva los tipos de la interfaz reemplazada y los errores de tipos se detectan sin usar `any`
+- **WHEN** el test crea su doble con `crearMockFuncion`, `crearContextoMock` o `crearMockFetch` de los helpers compartidos, derivando mediante `typeof` el contrato real del servicio cuando corresponda
+- **THEN** cada doble conserva los parámetros y retornos del contrato real, las llamadas incompatibles producen un diagnóstico de TypeScript y las respuestas y errores configurados conservan esos tipos, sin usar `any`
 
 #### Scenario: CA-10 Estado restaurado entre tests
 - **GIVEN** un test que modifica mocks, temporizadores, `fetch`, propiedades globales o `localStorage`

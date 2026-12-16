@@ -10,7 +10,8 @@ Los cambios activos de frontend necesitan una forma compartida de probar lógica
 - Definir convenciones de ubicación, nombres, descubrimiento y exclusión mutua entre Vitest y `node:test`.
 - Preservar las suites y aserciones existentes; integrar Vitest progresivamente en `npm test` sin omitir suites existentes.
 - Añadir `npm run test:vitest` en modo de ejecución única, sin watch.
-- Establecer convenciones reutilizables para mocks tipados de servicios, contexto GraphQL, `fetch`, temporizadores y estado global.
+- Añadir helpers compartidos en `tests/vitest/helpers/doubles.ts` para mocks de funciones de servicios síncronas y asíncronas, contexto GraphQL y `fetch`, con tipos derivados de los contratos reales y sin llamadas externas implícitas.
+- Añadir `scripts/vitest-state-setup.ts` para restaurar mocks, timers, `fetch`, globals y `localStorage`, y comprobar que la limpieza preserve el guard de PostgreSQL en las configuraciones reales y temporales.
 - Proporcionar patrones de prueba reutilizables para `server.executeOperation` y Supertest, apoyados en las funciones existentes del servidor.
 - Incorporar pruebas mínimas de infraestructura para verificar selección de entornos y aislamiento/restauración.
 - Mantener `test:todo`, `test:seguridad` y `check:security` compatibles con sus alcances actuales.

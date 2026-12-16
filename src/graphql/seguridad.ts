@@ -38,7 +38,7 @@ export type RolGraphQL = 'ADMIN' | 'BARISTA' | 'MOZO' | 'CLIENTE';
  * Traduce un rol del enum GraphQL al rol guardado en la sesión (minúsculas).
  * Es el único lugar donde se hace esa traducción (design.md, decisión 2).
  */
-function normalizarRol(rol: Rol | RolGraphQL): Rol {
+export function normalizarRol(rol: Rol | RolGraphQL): Rol {
   switch (rol) {
     case 'ADMIN':
       return 'admin';
