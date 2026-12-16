@@ -1,5 +1,6 @@
 import express from 'express';
 import * as comentarios from '../services/comentarios.service';
+import { requiereSesion, requiereRol } from '../middleware/auth';
 import { proteccionCsrf } from '../middleware/csrf';
 
 const router = express.Router();
@@ -39,7 +40,7 @@ router.post('/', async (req, res, next) => {
 });
 
 /** DELETE /api/comentarios/:id */
-router.delete('/:id', async (req, res, next) => {
+router.delete('/:id', requiereSesion, requiereRol('admin'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
 
@@ -49,7 +50,6 @@ router.delete('/:id', async (req, res, next) => {
       });
     }
 
-    // FALLA: sin verificación de rol — cualquiera puede borrar reseñas.
     const comentario = await comentarios.eliminar(id);
     if (!comentario) {
       return res.status(404).json({ error: 'Comentario no encontrado.' });
