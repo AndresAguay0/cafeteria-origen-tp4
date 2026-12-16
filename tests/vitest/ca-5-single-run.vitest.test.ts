@@ -80,7 +80,10 @@ function withFixture(fixtureName: string, verify: (result: ProcessResult) => voi
       output: `${result.stdout}\n${result.stderr}`,
       signal: result.signal,
       status: result.status,
-      timedOut: result.error?.code === 'ETIMEDOUT',
+      timedOut:
+        result.error !== undefined &&
+        'code' in result.error &&
+        result.error.code === 'ETIMEDOUT',
     });
   } finally {
     rmSync(workspace, { recursive: true, force: true });
