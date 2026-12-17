@@ -30,6 +30,9 @@ function capturarReqResExpress(): CapturedExpressContext {
   });
 
   const req = new IncomingMessage(new Socket());
+  req.url = '/';
+  req.method = 'GET';
+
   const res = new ServerResponse(req);
   app(req, res);
   if (!captured) throw new Error('No se capturó el contexto Express aislado.');
