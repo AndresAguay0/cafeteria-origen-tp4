@@ -21,6 +21,10 @@ RUN npm ci --no-audit --no-fund
 # los tests y el typecheck dentro del contenedor.
 COPY vitest.config.ts tsconfig.vitest.json ./
 
+# Configuración de GraphQL Code Generator para generar
+# y verificar tipos desde el SDL dentro del contenedor.
+COPY codegen.ts ./
+
 # Código de la aplicación (TypeScript: lo ejecuta tsx, sin paso de compilación)
 COPY src ./src
 COPY scripts ./scripts

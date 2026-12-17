@@ -45,7 +45,7 @@
 
 ## 4. Docker y no regresión
 
-- [ ] 4.1 Incorporar la configuración de Codegen
+- [x] 4.1 Incorporar la configuración de Codegen
   al Dockerfile.
 - [ ] 4.2 Verificar CA-6 dentro de Docker con asistencia
   de otro integrante, incluyendo la versión efectiva
@@ -54,7 +54,7 @@
   npm run test:todo, npm run test:seguridad,
   npm run check:security y npm run typecheck.
 - [ ] 4.4 Comparar los resultados con la línea de base.
-- [ ] 4.5 Verificar npm audit y revisar nuevos avisos.
+- [x] 4.5 Verificar npm audit y revisar nuevos avisos.
 - [ ] 4.6 Documentar resultados de CA-7.
 
 ## 5. Entrega
@@ -176,3 +176,20 @@ Zod ni los permisos como parte de este cambio.
 - Se configuró .gitattributes para conservar finales LF
   en types.ts y permitir exclusivamente la línea vacía
   final producida por Codegen, sin editar el archivo generado.
+
+- Se incorporó codegen.ts al Dockerfile.
+- Se mantienen la imagen node:22-alpine y la instalación
+  de dependencias mediante npm ci.
+- La reconstrucción y validación efectiva del contenedor
+  quedan pendientes de la colaboración de otro integrante.
+
+  ### Validación local posterior a la integración de Dockerfile
+
+- Vitest: 85/85 tests exitosos en 12 archivos.
+- Typecheck y codegen:check correctos.
+- Checklist de seguridad: 37/37 controles críticos cubiertos.
+- npm audit: 5 vulnerabilidades preexistentes (1 moderada y 4 altas).
+- npm audit --omit=dev: las mismas 5 vulnerabilidades.
+- No se detectaron nuevos avisos de seguridad.
+- OpenSpec y git diff --check correctos.
+- Validación efectiva en Docker pendiente.
