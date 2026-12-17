@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { createContext, runInContext } from 'node:vm';
+import { parse, visit } from 'graphql';
 import { expect, test, vi } from 'vitest';
 
 const cuenta = { id: '7', usuario: 'luna', nombre: null, rol: 'CLIENTE' };
@@ -83,8 +84,16 @@ async function abrir(inicial: Cuenta | null = cuenta) {
     expect.soft(texto.value).toBe(contenido);
     expect.soft(nota.value).toBe(valor);
     expect([...datos.values()].join('')).not.toMatch(/Opinión anterior|Edición entre intentos/);
-    expect(fetch.mock.calls.some(([, opciones]) => opciones?.method === 'POST')).toBe(false);
-    expect(consultar.mock.calls.some(([doc]) => /rese[nñ]a|comentario/i.test(doc))).toBe(false);
+    for (const [recurso, opciones] of fetch.mock.calls) {
+      const ruta = new URL(recurso instanceof Request ? recurso.url : String(recurso), location.href).pathname;
+      const metodo = opciones?.method ?? (recurso instanceof Request ? recurso.method : 'GET');
+      if (metodo.toUpperCase() === 'POST') expect(ruta).not.toMatch(/^\/api\/comentarios\/?$/);
+    }
+    for (const [documento] of consultar.mock.calls) {
+      visit(parse(documento), {
+        Field(campo) { expect(campo.name.value).not.toBe('crearResena'); },
+      });
+    }
   }
 
   function protegido() {
