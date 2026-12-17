@@ -15,9 +15,9 @@ Las suites Vitest y Node Test Runner SHALL descubrir únicamente los archivos as
 - **THEN** se verifica que se ejecuta el fixture Vitest seleccionado y se excluye el fixture Node; la comprobación no vuelve a invocar el comando bajo prueba, no descubre ni importa suites reales Node y no conecta con PostgreSQL
 
 #### Scenario: CA-2 Node Test Runner conserva las suites existentes
-- **GIVEN** las selecciones Node Test Runner actualmente configuradas para `npm test`, `test:seguridad` y `test:todo`, distintas del futuro agregador `npm test`, y fixtures aislados de cada runner
-- **WHEN** primero se comprueban aisladamente las listas/patrones seleccionados contra los fixtures, y luego se ejecutan las selecciones reales Node Test Runner en la validación de la suite existente
-- **THEN** las comprobaciones aisladas confirman que cada selección incluye sus fixtures Node y excluye los de Vitest; la ejecución real posterior conserva y corre todas las suites Node correspondientes sin que Node Test Runner descubra suites Vitest
+- **GIVEN** las selecciones Node Test Runner para el proceso funcional `test:node`, `test:seguridad` y la selección raíz completa de `test:node:todo`, junto con la referencia versionada `tests/vitest/fixtures/approved-node-selections.json`, independiente de `package.json`
+- **WHEN** se comparan exactamente las selecciones explícitas y el inventario real `tests/*.test.ts` con la referencia, y se ejecutan fixtures aislados generados desde ella
+- **THEN** los marcadores confirman que cada selección ejecuta exactamente sus fixtures Node y excluye Vitest, subdirectorios y suites ajenas; la validación posterior conserva la ejecución de todas las suites Node reales. La referencia enumera las selecciones funcional, seguridad y totalidad de suites Node raíz. Los PR que incorporan, reemplazan o eliminan suites Node actualizan la referencia y los scripts correspondientes; las eliminaciones se justifican en el PR, especialmente durante la migración REST a GraphQL. Estas actualizaciones ordinarias del inventario no requieren rediseñar la especificación
 
 ### Requirement: Entornos de ejecución explícitos
 Las suites Vitest SHALL usar Node por defecto y MUST poder seleccionar un entorno DOM únicamente en las suites que lo requieren.
