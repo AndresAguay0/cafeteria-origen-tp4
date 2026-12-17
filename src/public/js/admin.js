@@ -74,42 +74,14 @@
     globalThis.sesion.iniciar($('#login-usuario').value, $('#login-password').value);
   }
 
-  async function solicitarCierreRest() {
-    const respuesta = await api('/auth/csrf-token', { cache: 'no-store' });
-    const token = respuesta.data?.csrfToken;
-    if (!respuesta.ok || typeof token !== 'string' || !token.trim()) return false;
-    const cierre = await api('/auth/logout', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-csrf-token': token },
-      body: '{}',
-    });
-    return cierre.ok;
-  }
-
-  async function cerrarSesion() {
-    let aceptado;
-    try {
-      aceptado = await solicitarCierreRest();
-    } catch {
-      aceptado = false;
-    }
-    // Solo el aviso de sesión determina si corresponde mostrar el formulario.
-    await globalThis.sesion.verificar();
-    if (usuario) {
-      $('#verificacion-sesion').hidden = false;
-      $('#estado-sesion').textContent = aceptado
-        ? 'La sesión sigue activa.'
-        : 'No se pudo cerrar la sesión.';
-    }
-  }
-
   function mostrarSesion(aviso) {
     generacion = aviso.generacion;
     usuario = aviso.identidad;
     const fallo = aviso.estado === 'no-verificada';
     const denegado = aviso.motivo === 'FORBIDDEN';
     $('#verificacion-sesion').hidden = !fallo && !denegado && aviso.estado !== 'verificando';
-    $('#estado-sesion').textContent = fallo || denegado ? aviso.mensaje : 'Verificando sesión…';
+    $('#estado-sesion').textContent = fallo || denegado || aviso.operacion === 'cerrar'
+      ? aviso.mensaje : 'Verificando sesión…';
     $('#reintentar-sesion').hidden = !fallo;
     $('#vista-login').hidden = aviso.estado !== 'anonima';
     for (const control of $('#form-login').elements) {
@@ -138,6 +110,7 @@
     });
     panel.querySelectorAll('form').forEach(function (form) { form.reset(); });
     $('#producto-id').value = '';
+    $('#reporte-variedad').value = '';
   }
 
   function mostrarPanel() {
@@ -151,7 +124,7 @@
       const salir = document.createElement('button');
       salir.type = 'button';
       salir.textContent = 'Cerrar sesión';
-      salir.addEventListener('click', cerrarSesion);
+      salir.addEventListener('click', globalThis.sesion.cerrar);
       $('#admin-user').append(salir);
       return;
     }
@@ -717,7 +690,7 @@ function cargarProductos() {
     }
 
     $('#form-login').addEventListener('submit', iniciarSesion);
-    $('#btn-logout').addEventListener('click', cerrarSesion);
+    $('#btn-logout').addEventListener('click', globalThis.sesion.cerrar);
     $('#btn-refrescar').addEventListener('click', cargarTodo);
     $('#tabs').addEventListener('click', activarTab);
     $('#tabla-pedidos').addEventListener('change', cambiarEstado);

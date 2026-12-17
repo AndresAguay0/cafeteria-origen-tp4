@@ -28,12 +28,17 @@ Cada prueba cita su CA-N. Mantener las regresiones correctas del TP4 aunque pase
   - Vitest registró 149 pruebas aprobadas y 15 fallos esperados de CA-17 y CA-18. Los cuatro roles se verificaron sobre la identidad y el acceso al panel existente.
 - [ ] 4.2 Verde — CA-13, CA-14, CA-15, CA-16, CA-17, CA-18. Condicionar el panel, comunicar permisos, invalidar accesos revocados y bloquear publicación heredada hasta el relevo seguro.
   - Vitest aprobó 164 de 164 pruebas y TypeScript pasó sin errores. CA-17 conserva lectura y borrador sin publicar por REST. En CA-18, FORBIDDEN limpia los datos privados, descarta respuestas obsoletas y comparte una única reverificación sin cerrar la sesión por el error.
-  - Siguen pendientes los acuerdos grupales de CA-13 a CA-16, la integración con frontend-barra y frontend-resenas y la verificación integral con npm test en una base aislada.
+  - El equipo aprobó los permisos de CA-13 a CA-16. Siguen pendientes la integración con frontend-barra y frontend-resenas y la verificación integral con npm test en una base aislada.
 
 ## 5. Cierre y expiración
 
 - [ ] 5.1 Rojo — CA-19, CA-20, CA-21, CA-22. Simular logout confirmado, expiración, resultados inválidos y fallos de red o internos en ambas mutaciones. Verificar retirada de datos privados y recuperación mediante yo.
+  - En cff1952 pasaron 168 pruebas y fallaron 14 del archivo nuevo. TypeScript pasó sin errores.
+  - En f817b4e pasaron 180 pruebas y falló la regresión de CA-20. El filtro de origen persistía tras el cierre y quedaba visible para el siguiente administrador.
 - [ ] 5.2 Verde — CA-19, CA-20, CA-21, CA-22. Integrar CerrarSesion y distinguir expiración de salida explícita. Permitir verificar incertidumbre sin reenvío y limpiar el borrador solo cuando corresponda.
+  - CA-19 verifica una única mutación CerrarSesion mediante el cliente GraphQL, sin REST ni manipulación de cookies. CA-20 exige `logout: true` para confirmar el cierre. CA-22 protege el panel ante resultados inciertos y permite consultar `yo` sin anunciar éxito ni reenviar la mutación. Esta cobertura sustituye las dos pruebas transitorias de token CSRF y rechazo HTTP 403 del logout REST.
+  - CA-20 limpia `#reporte-variedad` al retirar los datos privados. La regresión confirma que el siguiente administrador recibe el campo vacío. CA-21 cubre la expiración por UNAUTHENTICATED o `yo` nulo. En jsdom se verificaron la conservación del carrito y el pedido público, la recuperación del texto y la puntuación para la misma cuenta y la limpieza del borrador al confirmar la salida.
+  - Vitest aprobó 181 de 181 pruebas y TypeScript terminó sin errores. Siguen pendientes las integraciones con barra y reseñas y las verificaciones integrales en un entorno aislado.
 
 ## 6. Seguridad y concurrencia
 

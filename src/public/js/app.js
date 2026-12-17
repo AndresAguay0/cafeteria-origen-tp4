@@ -392,7 +392,37 @@
     globalThis.sesion.iniciar($('#login-usuario').value, $('#login-password').value);
   }
 
+  let cuentaDelBorrador = null;
+  let borradorReservado = null;
+
+  function protegerBorrador(aviso) {
+    const texto = $('#resena-texto');
+    const calificacion = $('#resena-calificacion');
+    if (aviso.motivo === 'cierre' || aviso.motivo === 'ausencia-tras-cierre') {
+      cuentaDelBorrador = null;
+      borradorReservado = null;
+      $('#form-resena').reset();
+      return;
+    }
+    if (aviso.estado !== 'autenticada') {
+      if (cuentaDelBorrador !== null) {
+        borradorReservado = { id: cuentaDelBorrador, texto: texto.value, calificacion: calificacion.value };
+        cuentaDelBorrador = null;
+        $('#form-resena').reset();
+      }
+      return;
+    }
+    cuentaDelBorrador = aviso.identidad.id;
+    if (borradorReservado?.id === cuentaDelBorrador) {
+      texto.value = borradorReservado.texto;
+      calificacion.value = borradorReservado.calificacion;
+    }
+    borradorReservado = null;
+  }
+
   function mostrarSesion(aviso) {
+    protegerBorrador(aviso);
+    $('#btn-logout').hidden = aviso.estado !== 'autenticada';
     const identidad = aviso.identidad;
     const anonima = aviso.estado === 'anonima';
     $('#estado-sesion').textContent = aviso.motivo === 'FORBIDDEN' ? aviso.mensaje : identidad
@@ -420,6 +450,7 @@
       boton.addEventListener('click', abrirLogin);
     });
     $('#form-login').addEventListener('submit', iniciarSesion);
+    $('#btn-logout').addEventListener('click', globalThis.sesion.cerrar);
     $('#reintentar-sesion').addEventListener('click', globalThis.sesion.verificar);
     globalThis.sesion.suscribir(mostrarSesion);
 

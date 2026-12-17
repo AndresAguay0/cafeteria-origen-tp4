@@ -2,6 +2,7 @@
   'use strict';
 
   const consulta = 'query ConsultarSesion { yo { id usuario nombre rol } }';
+  const cerrarSesion = 'mutation CerrarSesion { logout }';
   const iniciarSesion = `mutation IniciarSesion($usuario: String!, $contrasena: String!) {
     login(usuario: $usuario, contrasena: $contrasena) { id usuario nombre rol }
   }`;
@@ -9,6 +10,7 @@
   let generacion = 0;
   let actual;
   let pendiente;
+  let cierreIncierto = false;
 
   function identidadValida(yo) {
     if (!yo || typeof yo.id !== 'string' || !yo.id.trim() ||
@@ -24,7 +26,8 @@
   function publicar(estado, motivo, identidad = null, mensaje = '') {
     actual = Object.freeze({
       estado, identidad, generacion, motivo, mensaje,
-      operacion: estado === 'verificando' ? 'verificar' : motivo === 'iniciando' ? 'iniciar' : null,
+      operacion: motivo === 'cerrando' ? 'cerrar' : estado === 'verificando' ? 'verificar'
+        : motivo === 'iniciando' ? 'iniciar' : null,
     });
     for (const receptor of receptores) receptor(actual);
   }
@@ -38,12 +41,18 @@
       return;
     }
     if (datos?.yo === null) {
-      publicar('anonima', 'sin-sesion');
+      const motivo = cierreIncierto ? 'ausencia-tras-cierre' : 'sin-sesion';
+      cierreIncierto = false;
+      publicar('anonima', motivo);
       return;
     }
     const identidad = identidadValida(datos?.yo);
-    if (identidad) publicar('autenticada', denegacion ? 'FORBIDDEN' : 'recuperada', identidad, denegacion);
-    else publicar('no-verificada', 'identidad-invalida', null, 'No se pudo verificar la sesión.');
+    if (!identidad) {
+      publicar('no-verificada', 'identidad-invalida', null, 'No se pudo verificar la sesión.');
+      return;
+    }
+    cierreIncierto = false;
+    publicar('autenticada', denegacion ? 'FORBIDDEN' : 'recuperada', identidad, denegacion);
   }
 
   function comprobar(denegacion = '') {
@@ -68,6 +77,11 @@
 
   function informarError(origen, error) {
     if (origen !== generacion || actual?.estado !== 'autenticada') return;
+    if (error?.extensions?.code === 'UNAUTHENTICATED') {
+      generacion++;
+      publicar('anonima', 'expirada', null, error.message);
+      return;
+    }
     if (error?.extensions?.code !== 'FORBIDDEN') return;
     return comprobar(error.message);
   }
@@ -97,6 +111,24 @@
     else publicar('no-verificada', 'identidad-invalida', null, 'No se pudo verificar la sesión.');
   }
 
+  async function cerrar() {
+    if (actual?.estado !== 'autenticada') return;
+    generacion++;
+    publicar('verificando', 'cerrando', null, 'Cerrando sesión…');
+    let datos;
+    try {
+      datos = await globalThis.consultar(cerrarSesion);
+    } catch {
+      // El servidor pudo completar la mutación aunque no llegara la respuesta.
+    }
+    if (datos?.logout === true) {
+      publicar('anonima', 'cierre');
+      return;
+    }
+    cierreIncierto = true;
+    publicar('no-verificada', 'cierre-incierto', null, 'No se pudo confirmar el cierre. Volvé a verificar la sesión.');
+  }
+
   function suscribir(receptor) {
     receptores.add(receptor);
     if (actual) receptor(actual);
@@ -104,5 +136,5 @@
     return () => receptores.delete(receptor);
   }
 
-  globalThis.sesion = Object.freeze({ suscribir, verificar, iniciar, informarError });
+  globalThis.sesion = Object.freeze({ suscribir, verificar, iniciar, cerrar, informarError });
 })();
