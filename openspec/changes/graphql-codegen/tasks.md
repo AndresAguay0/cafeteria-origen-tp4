@@ -1,10 +1,24 @@
 ## 1. Preparación
 
-- [ ] 1.1 Confirmar aprobación de la especificación.
-- [ ] 1.2 Registrar versiones de Node, npm y auditoría inicial.
-- [ ] 1.3 Registrar línea de base de tests y typecheck.
-- [ ] 1.4 Instalar las dependencias de Codegen aprobadas
-  y verificar compatibilidad de dependencias transitivas.
+- [x] 1.1 Confirmar aprobación de la especificación original.
+- [x] 1.2 Registrar versiones de Node, npm y auditoría inicial.
+- [ ] 1.3 Completar y actualizar la línea de base de tests
+  y typecheck.
+- [ ] 1.4 Obtener aprobación formal de la corrección
+  de dependencias y requisitos de Node.
+- [ ] 1.5 Instalar las dependencias directas aprobadas,
+  actualizar engines.node a ^22.22.2 y aplicar el
+  override específico de minimatch.
+- [ ] 1.6 Verificar los requisitos engines.node de
+  las dependencias transitivas del lockfile.
+- [ ] 1.7 Ejecutar npm audit y npm audit --omit=dev.
+  Confirmar la eliminación de los avisos nuevos y
+  comprobar que no aparezcan avisos adicionales.
+- [ ] 1.8 Revisar los scripts de instalación bloqueados
+  y no autorizarlos sin justificación.
+- [ ] 1.9 Verificar las dependencias instaladas y
+  registrar la compatibilidad funcional del override
+  durante las pruebas de generación.
 
 ## 2. TDD (rojo)
 
@@ -34,7 +48,8 @@
 - [ ] 4.1 Incorporar la configuración de Codegen
   al Dockerfile.
 - [ ] 4.2 Verificar CA-6 dentro de Docker con asistencia
-  de otro integrante.
+  de otro integrante, incluyendo la versión efectiva
+  de Node y la ejecución de los comandos de Codegen.
 - [ ] 4.3 Ejecutar npm run test:vitest, npm test,
   npm run test:todo, npm run test:seguridad,
   npm run check:security y npm run typecheck.
@@ -58,3 +73,34 @@ a los integrantes responsables de cada funcionalidad.
 
 No modificar el SDL, los servicios, las validaciones
 Zod ni los permisos como parte de este cambio.
+
+## Registro de preparación — 17/12/2026
+
+- Especificación original aprobada e integrada
+  mediante PR #66.
+- Node local: 22.23.3.
+- npm local: 12.2.0.
+- Vitest: 80/80 tests exitosos.
+- Tests funcionales Node: 89/90.
+- Tests de seguridad: 107/107.
+- Checklist de seguridad: 37/37 controles críticos.
+- TypeScript estricto: correcto.
+- CA-22 de administracion.test.ts presenta una
+  incompatibilidad con el comando ping de Windows.
+- Un integrante informó que las pruebas funcionan
+  dentro de Docker.
+- Auditoría inicial: 5 vulnerabilidades.
+- Auditoría posterior a la instalación inicial:
+  8 vulnerabilidades.
+- Auditoría de producción: 5 vulnerabilidades.
+- Se detectaron incompatibilidades transitivas con
+  Node 22.12.0.
+- El equipo autorizó elevar el mínimo de Node y
+  evaluar el override de minimatch.
+- La instalación inicial se guardó mediante git stash
+  antes de corregir la especificación.
+- Queda pendiente completar la línea de base,
+  actualizarla con los cambios recientes de dev y
+  validar la solución propuesta.
+- No se inició la fase roja ni se modificaron tests
+  existentes.

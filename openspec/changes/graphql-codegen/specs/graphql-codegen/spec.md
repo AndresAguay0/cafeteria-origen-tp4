@@ -71,9 +71,11 @@ configuración y archivos necesarios para ejecutar Codegen.
 #### Scenario: CA-6 Ejecución dentro de Docker
 
 - **GIVEN** la imagen reconstruida con Docker Compose
-- **WHEN** se ejecutan codegen, codegen:check y typecheck
+- **WHEN** se comprueba la versión efectiva de Node
+- **THEN** satisface el requisito ^22.22.2
+- **AND** se ejecutan codegen, codegen:check y typecheck
   dentro del contenedor
-- **THEN** los tres comandos finalizan correctamente
+- **AND** los tres comandos finalizan correctamente
 - **AND** se conserva el funcionamiento de las suites
   existentes
 
@@ -90,3 +92,7 @@ de los resolvers ni las funcionalidades existentes.
 - **THEN** las validaciones previamente exitosas
   continúan en verde
 - **AND** no se eliminan ni debilitan tests existentes
+- **AND** los requisitos engines.node declarados por
+  las dependencias instaladas son compatibles con Node 22.22.2
+- **AND** no se introducen avisos de seguridad adicionales
+  respecto de la línea de base aprobada
