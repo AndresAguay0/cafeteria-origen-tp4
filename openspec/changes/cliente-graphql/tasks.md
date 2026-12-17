@@ -14,7 +14,7 @@ Cada criterio tendrá al menos una prueba cuyo nombre empiece con su CA-N. Regis
 
 ## 3. Errores GraphQL y privacidad
 
-- [ ] 3.1 Rojo — CA-6, CA-7, CA-8, CA-9 y CA-12. Probar errores con HTTP 200, 400 y 405, datos parciales, primer error, instancias de `Error`, conservación de un mensaje simulado distinto del predeterminado, mensajes inválidos con código esperado y códigos internos, desconocidos o ausentes con detalles técnicos. Registrar los fallos de Vitest y comprobar que siguen pasando los casos de éxito.
+- [x] 3.1 Rojo — CA-6, CA-7, CA-8, CA-9 y CA-12. Probar errores con HTTP 200, 400 y 405, datos parciales, primer error, instancias de `Error`, conservación de un mensaje simulado distinto del predeterminado, mensajes inválidos con código esperado y códigos internos, desconocidos o ausentes con detalles técnicos. Registrar los fallos de Vitest y comprobar que siguen pasando los casos de éxito.
 - [ ] 3.2 Verde — CA-6, CA-7, CA-8, CA-9 y CA-12. Priorizar los errores sobre el estado HTTP y los datos. Usar `Error` con `extensions.code`, conservar mensajes públicos válidos y aplicar los respaldos de CA-12. Verificar que se conserva el código esperado incluso con mensaje inválido, la ausencia de detalles del servidor y `npm test` en verde.
 
 ## 4. Red y respuestas inválidas
