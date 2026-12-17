@@ -14,6 +14,8 @@
     "test:seguridad": "node --import tsx --test --test-concurrency=1 tests/seguridad.test.ts tests/seguridad-login.test.ts tests/seguridad-fuerza-bruta.test.ts tests/seguridad-graphql.test.ts tests/seguridad-sesion-graphql.test.ts tests/seguridad-sesion-limite.test.ts tests/seguridad-resenas-graphql.test.ts tests/seguridad-administracion-graphql.test.ts tests/seguridad-resenas-rest.test.ts tests/seguridad-limites-consulta.test.ts tests/seguridad-sesion-cookies.test.ts",
     "test:node:todo": "node --import tsx --test --test-concurrency=1 \"tests/*.test.ts\"",
     "test:todo": "node --import tsx scripts/test-aggregate.ts test:node:todo",
+    "codegen": "graphql-codegen --config codegen.ts",
+    "codegen:check": "graphql-codegen --config codegen.ts --check",
     "check:security": "node --import tsx scripts/check-security.ts"
   },
   "engines": {

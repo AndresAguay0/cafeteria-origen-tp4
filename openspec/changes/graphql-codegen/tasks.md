@@ -16,32 +16,32 @@
   comprobar que no aparezcan avisos adicionales.
 - [x] 1.8 Revisar los scripts de instalación bloqueados
   y no autorizarlos sin justificación.
-- [ ] 1.9 Verificar las dependencias instaladas y
+- [x] 1.9 Verificar las dependencias instaladas y
   registrar la compatibilidad funcional del override
   durante las pruebas de generación.
 
 ## 2. TDD (rojo)
 
-- [ ] 2.1 Crear tests de generación automática CA-1.
-- [ ] 2.2 Crear fixtures de tipado positivo y negativo
+- [x] 2.1 Crear tests de generación automática CA-1.
+- [x] 2.2 Crear fixtures de tipado positivo y negativo
   para CA-2 y CA-3.
-- [ ] 2.3 Crear tests de generación reproducible y
+- [x] 2.3 Crear tests de generación reproducible y
   detección de desactualización CA-4 y CA-5.
-- [ ] 2.4 Usar copias temporales aisladas y eliminarlas
+- [x] 2.4 Usar copias temporales aisladas y eliminarlas
   después de cada prueba.
-- [ ] 2.5 Verificar los rojos esperados sin modificar
+- [x] 2.5 Verificar los rojos esperados sin modificar
   el SDL ni los resolvers.
-- [ ] 2.6 Registrar commit test: graphql-codegen (rojo).
+- [x] 2.6 Registrar commit test: graphql-codegen (rojo).
 
 ## 3. Implementación (verde)
 
-- [ ] 3.1 Crear codegen.ts.
-- [ ] 3.2 Configurar los plugins y Contexto.
-- [ ] 3.3 Incorporar scripts codegen y codegen:check.
-- [ ] 3.4 Generar y versionar types.ts.
-- [ ] 3.5 Verificar CA-1 a CA-5 en verde.
-- [ ] 3.6 Verificar TypeScript estricto.
-- [ ] 3.7 Registrar commit feat: graphql-codegen (verde).
+- [x] 3.1 Crear codegen.ts.
+- [x] 3.2 Configurar los plugins y Contexto.
+- [x] 3.3 Incorporar scripts codegen y codegen:check.
+- [x] 3.4 Generar y versionar types.ts.
+- [x] 3.5 Verificar CA-1 a CA-5 en verde.
+- [x] 3.6 Verificar TypeScript estricto.
+- [x] 3.7 Registrar commit feat: graphql-codegen (verde).
 
 ## 4. Docker y no regresión
 
@@ -146,3 +146,33 @@ Zod ni los permisos como parte de este cambio.
 - La compilación efectiva de los contratos y la comprobación de drift quedan pendientes de la fase verde.
 - No se modificaron los resolvers ni el esquema GraphQL.
 - Validación en Docker pendiente.
+
+### Primera generación de tipos
+
+- npm run codegen ejecutado correctamente.
+- npm run codegen:check ejecutado correctamente.
+- Typecheck estricto correcto.
+- Se detectaron tres usos de any generados automáticamente
+  por typescript-resolvers en los helpers de suscripciones,
+  en las líneas 379, 380 y 388 de types.ts.
+- No se modificó manualmente el archivo generado.
+- Aceptación de estos helpers pendiente de aprobación del equipo.
+
+### Validación de la fase verde
+
+- CA-1 a CA-5: 5/5 tests exitosos en 42,41 segundos.
+- npm run codegen y npm run codegen:check correctos.
+- Typecheck estricto correcto con TypeScript 5.9.3.
+- Compatibilidad funcional del override de minimatch
+  comprobada mediante las pruebas de generación.
+- Un integrante del equipo aprobó conservar los tres
+  usos de any generados automáticamente en los helpers
+  de suscripciones.
+- La excepción se limita al archivo autogenerado types.ts.
+  Se mantiene la prohibición de utilizar any en código manual.
+- No se modificaron el SDL ni los resolvers existentes.
+- Validación integral y Docker pendientes.
+
+- Se configuró .gitattributes para conservar finales LF
+  en types.ts y permitir exclusivamente la línea vacía
+  final producida por Codegen, sin editar el archivo generado.
