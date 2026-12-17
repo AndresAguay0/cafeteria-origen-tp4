@@ -16,6 +16,11 @@ WORKDIR /app
 COPY package.json package-lock.json tsconfig.json ./
 RUN npm ci --no-audit --no-fund
 
+
+# Configuración de Vitest y TypeScript para ejecutar
+# los tests y el typecheck dentro del contenedor.
+COPY vitest.config.ts tsconfig.vitest.json ./
+
 # Código de la aplicación (TypeScript: lo ejecuta tsx, sin paso de compilación)
 COPY src ./src
 COPY scripts ./scripts
