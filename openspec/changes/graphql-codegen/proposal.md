@@ -11,6 +11,12 @@ de los resolvers.
 ## What Changes
 
 - Incorporar GraphQL Code Generator como dependencia de desarrollo.
+- Elevar el mínimo efectivo de Node a ^22.22.2,
+  manteniendo Node 22 como versión principal del proyecto.
+- Evaluar un override específico de minimatch para corregir
+  los avisos de seguridad introducidos por Codegen.
+- Verificar la compatibilidad de las dependencias transitivas
+  y preservar la línea de base de seguridad.
 - Configurar la generación de tipos desde src/graphql/schema.graphql.
 - Generar tipos del esquema, argumentos y resolvers.
 - Integrar el tipo Contexto existente.
@@ -34,6 +40,7 @@ Ninguna.
 
 Archivos afectados:
 
+- decisiones.md
 - package.json
 - package-lock.json
 - codegen.ts

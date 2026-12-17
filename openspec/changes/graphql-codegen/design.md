@@ -35,7 +35,7 @@ La infraestructura Vitest ya se encuentra integrada en dev.
 
 ### 1. Dependencias
 
-Versiones candidatas:
+Versiones directas aprobadas:
 
 - @graphql-codegen/cli: 7.4.6
 - @graphql-codegen/typescript: 6.1.2
@@ -43,14 +43,41 @@ Versiones candidatas:
 
 Se instalarán como devDependencies con versiones exactas.
 
-Sus requisitos directos son compatibles con Node 22.12
-y GraphQL 16.
+Durante la instalación inicial se detectó que, aunque
+sus requisitos directos eran compatibles con Node 22.12,
+algunas dependencias transitivas requieren versiones
+superiores.
 
-Antes de cerrar la implementación se comprobarán las
-dependencias transitivas, los requisitos de Node y
-la auditoría de seguridad.
+Entre ellas:
 
-No elevar el mínimo de Node sin aprobación del equipo.
+- Paquetes de @whatwg-node: Node >=22.15.0.
+- Paquetes de @inquirer: Node >=22.13.0 dentro de Node 22.
+- listr2: Node >=22.13.0.
+
+Además, npm 12.2.0 requiere Node >=22.22.2 dentro
+de la rama Node 22.
+
+Con autorización del equipo se establece el nuevo
+mínimo del proyecto:
+
+engines.node: ^22.22.2
+
+Se mantiene Node 22 como versión principal.
+
+Entornos comprobados previamente:
+
+- Host: Node 22.23.3.
+- Imagen Docker node:22-alpine: Node 22.24.0.
+
+La versión efectiva deberá comprobarse nuevamente
+dentro del contenedor reconstruido.
+
+Se verificarán los requisitos engines.node de todas
+las dependencias registradas en package-lock.json
+contra Node 22.22.2.
+
+No se aceptarán incompatibilidades transitivas
+sin una nueva revisión del equipo.
 
 ### 2. Fuente del esquema
 
@@ -125,6 +152,15 @@ El Dockerfile debe incorporar codegen.ts a la imagen.
 Las dependencias se instalarán mediante npm ci,
 respetando package-lock.json.
 
+Se mantiene la imagen node:22-alpine.
+
+Antes de aceptar la implementación se comprobará
+que la versión efectiva de Node dentro del contenedor
+satisfaga engines.node: ^22.22.2.
+
+Si no cumple el mínimo aprobado, se detendrá la
+integración y se consultará al equipo.
+
 La imagen debe permitir ejecutar:
 
 - npm run codegen
@@ -138,19 +174,67 @@ Verificar también el funcionamiento mediante Docker Compose.
 
 ### 7. Seguridad
 
-Comparar npm audit antes y después de la instalación.
+Comparar npm audit y npm audit --omit=dev antes
+y después de instalar las dependencias.
 
 Línea de base observada:
 
 - 5 vulnerabilidades: 1 moderada y 4 altas.
 - Avisos previamente identificados en Apollo Server,
   GraphQL Tools y UUID.
+- Riesgos preexistentes documentados en la decisión 37.
 
-No ejecutar npm audit fix --force.
+La instalación inicial de Codegen produjo:
 
-Si aparecen avisos nuevos, cambios de severidad o
-incompatibilidades de dependencias, detenerse y consultar
-al equipo antes de integrar el cambio.
+- 8 vulnerabilidades: 4 moderadas y 4 altas.
+- 5 vulnerabilidades en npm audit --omit=dev.
+
+Se identificó la siguiente cadena de dependencias:
+
+- @graphql-codegen/cli 7.4.6.
+- graphql-config 5.1.8.
+- minimatch 10.2.6.
+
+Avisos nuevos:
+
+- GHSA-g3hv-75wg-m249.
+- GHSA-c859-jr93-m5j4.
+
+El equipo autorizó evaluar un override específico:
+
+"overrides": {
+  "graphql-config@5.1.8": {
+    "minimatch": "11.0.15"
+  }
+}
+
+El override queda limitado a graphql-config 5.1.8.
+
+Dado que graphql-config declara minimatch ^10.0.0,
+la sustitución por la versión 11 requiere verificar
+explícitamente su compatibilidad funcional.
+
+La aceptación del override está condicionada a:
+
+- Resolución correcta del árbol de dependencias.
+- Compatibilidad con Node 22.22.2.
+- Ejecución satisfactoria de Codegen.
+- Generación reproducible de tipos.
+- Eliminación de los nuevos avisos de seguridad.
+- Ausencia de nuevos avisos adicionales.
+- Preservación del comportamiento existente.
+
+No modificar dependencias productivas fuera
+del alcance aprobado.
+
+No ejecutar npm audit fix ni npm audit fix --force.
+
+Los scripts de instalación bloqueados por npm no
+se autorizarán automáticamente.
+
+Si el override resulta incompatible, aparecen
+nuevos avisos o se requieren cambios adicionales,
+detenerse y consultar al equipo antes de integrar.
 
 ## Risks / Trade-offs
 
@@ -164,6 +248,11 @@ al equipo antes de integrar el cambio.
   copiarla explícitamente y verificar su presencia.
 - Limitación de virtualización del equipo local:
   solicitar la validación Docker a otro integrante.
+- Override de una dependencia transitiva a una versión
+  mayor fuera del rango declarado por graphql-config:
+  verificar su funcionamiento antes de aceptar el cambio.
+- Elevación del mínimo efectivo de Node:
+  documentar el requisito y comprobar los entornos.
 
 ## Migration Plan
 
