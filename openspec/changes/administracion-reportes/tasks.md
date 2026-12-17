@@ -34,18 +34,18 @@ Cada test tiene que fallar porque la operación no tiene resolver: las tres con 
 
 ## 2. Implementación
 
-- [ ] 2.1 En `src/services/reportes.service.ts`, agregar el período opcional a las cuatro funciones, y el orden fijo a `masVendido` y `cantidadVendidaPorTipo`. No cambiar `reportePorOrigen` ni `ventasPorVariedad`. Verificar que `tests/reportes.test.ts` siga en verde.
-- [ ] 2.2 Crear `src/graphql/tipoProducto.ts` con la traducción de la dec. 11.
-- [ ] 2.3 En `src/graphql/resolvers/reporte.ts`, agregar los resolvers de `Facturacion`, `CantidadPorTipo` y `ProductoMasVendido`, y registrarlos en `index.ts`.
-- [ ] 2.4 En `src/graphql/resolvers/query.ts`, sacar la validación del período a una parte común y agregar las cuatro queries. Verificar que CA-1 a CA-13 pasen, y que las dos suites de `administracion` sigan en verde.
+- [x] 2.1 En `src/services/reportes.service.ts`, agregar el período opcional a las cuatro funciones, y el orden fijo a `masVendido` y `cantidadVendidaPorTipo`. No cambiar `reportePorOrigen` ni `ventasPorVariedad`. Verificar que `tests/reportes.test.ts` siga en verde.
+- [x] 2.2 Crear `src/graphql/tipoProducto.ts` con la traducción de la dec. 11.
+- [x] 2.3 En `src/graphql/resolvers/reporte.ts`, agregar los resolvers de `Facturacion`, `CantidadPorTipo` y `ProductoMasVendido`, y registrarlos en `index.ts`.
+- [x] 2.4 En `src/graphql/resolvers/query.ts`, sacar la validación del período a una parte común y agregar las cuatro queries. Verificar que CA-1 a CA-13 pasen, y que las dos suites de `administracion` sigan en verde.
 
 ## 3. Verificación final
 
-- [ ] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores. Verificar que no haya `any` en los archivos nuevos o modificados.
-- [ ] 3.2 Correr `docker compose exec app npm test`. Esperado: los tests de 1.1 más los 10 de este change, en verde, incluido CA-2 de `infra-testing`.
-- [ ] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: los tests de 1.1 más los 3 de este change, en verde. Comparar por nombre: no se pierde ni cambia de estado ninguno.
-- [ ] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
-- [ ] 3.5 Reiniciar con `docker compose restart app` y verificar en el servidor real, sin sesión, que los cuatro reportes respondan `UNAUTHENTICATED` por GraphQL.
+- [x] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores. Verificar que no haya `any` en los archivos nuevos o modificados.
+- [x] 3.2 Correr `docker compose exec app npm test`. Esperado: los tests de 1.1 más los 10 de este change, en verde, incluido CA-2 de `infra-testing`.
+- [x] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: los tests de 1.1 más los 3 de este change, en verde. Comparar por nombre: no se pierde ni cambia de estado ninguno.
+- [x] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
+- [x] 3.5 Reiniciar con `docker compose restart app` y verificar en el servidor real, sin sesión, que los cuatro reportes respondan `UNAUTHENTICATED` por GraphQL.
 - [ ] 3.6 Verificar que no queden pedidos ni productos de prueba en la base. Si quedan, informarlo y no borrarlos sin confirmación.
 
 ## Workflow follow-up
