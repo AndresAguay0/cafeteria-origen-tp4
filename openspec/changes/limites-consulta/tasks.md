@@ -26,17 +26,17 @@ Los tests se verifican con `docker compose exec app node --import tsx --test tes
 
 ## 2. Implementación
 
-- [ ] 2.1 Crear `src/graphql/maximaProfundidad.ts` y agregar la regla a `validationRules` en `src/graphql/servidor.ts`. Verificar que CA-1, CA-2 y CA-3 pasen.
-- [ ] 2.2 Crear `src/graphql/maximoCosto.ts` con `MAXIMO_COSTO`, `ErrorCosto`, el cálculo y el plugin, y agregarlo a `plugins` en `src/graphql/servidor.ts`. Verificar que CA-4 a CA-13 y la dec. 49 pasen.
-- [ ] 2.3 En `formatError` (`src/graphql/seguridad.ts`), responder "La consulta supera el costo permitido." para `ErrorCosto`. Verificar que CA-14 y CA-15 pasen, y que los tests de la dec. 30 en `tests/autorizacion.test.ts` sigan en verde sin modificarlos.
+- [x] 2.1 Crear `src/graphql/maximaProfundidad.ts` y agregar la regla a `validationRules` en `src/graphql/servidor.ts`. Verificar que CA-1, CA-2 y CA-3 pasen.
+- [x] 2.2 Crear `src/graphql/maximoCosto.ts` con `MAXIMO_COSTO`, `ErrorCosto`, el cálculo y el plugin, y agregarlo a `plugins` en `src/graphql/servidor.ts`. Verificar que CA-4 a CA-13 y la dec. 49 pasen.
+- [x] 2.3 En `formatError` (`src/graphql/seguridad.ts`), responder "La consulta supera el costo permitido." para `ErrorCosto`. Verificar que CA-14 y CA-15 pasen, y que los tests de la dec. 30 en `tests/autorizacion.test.ts` sigan en verde sin modificarlos.
 
 ## 3. Verificación final
 
-- [ ] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores. Verificar que no haya `any` en los archivos nuevos y modificados.
-- [ ] 3.2 Correr `docker compose exec app npm test`. Esperado: los mismos tests que en 1.1, en verde.
-- [ ] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: los tests de 1.1 más los 16 de este change, en verde. Comparar por nombre: no se pierde ni cambia de estado ninguno.
-- [ ] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
-- [ ] 3.5 Reiniciar con `docker compose restart app` y verificar en el servidor real que la operación de CA-5 responda 429 con su mensaje y la de CA-2 responda 400.
+- [x] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores. Verificar que no haya `any` en los archivos nuevos y modificados.
+- [x] 3.2 Correr `docker compose exec app npm test`. Esperado: los mismos tests que en 1.1, en verde.
+- [x] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: los tests de 1.1 más los 16 de este change, en verde. Comparar por nombre: no se pierde ni cambia de estado ninguno.
+- [x] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
+- [x] 3.5 Reiniciar con `docker compose restart app` y verificar en el servidor real que la operación de CA-5 responda 429 con su mensaje y la de CA-2 responda 400.
 
 ## Workflow follow-up
 

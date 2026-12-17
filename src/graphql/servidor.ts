@@ -4,7 +4,9 @@ import { ApolloServerPluginLandingPageDisabled } from '@apollo/server/plugin/dis
 
 import config from '../config';
 import type { Contexto } from './contexto';
+import { MAXIMA_PROFUNDIDAD, maximaProfundidad } from './maximaProfundidad';
 import { MAXIMO_ALIAS, maximoAlias } from './maximoAlias';
+import { MAXIMO_COSTO, maximoCosto } from './maximoCosto';
 import { formatError } from './seguridad';
 
 /**
@@ -44,8 +46,14 @@ export function crearServidor({ typeDefs, resolvers }: OpcionesServidor): Apollo
     allowBatchedHttpRequests: false, // default en Apollo 4; explícito (CA-16)
     includeStacktraceInErrorResponses: false, // explícito (CA-12)
     introspection: config.nodeEnv !== 'production', // dec. 38 (falla 25)
-    validationRules: [maximoAlias(MAXIMO_ALIAS)], // dec. 36 (CA-14 y CA-15)
-    plugins: [ApolloServerPluginLandingPageDisabled()], // sin Sandbox (falla 25)
+    validationRules: [
+      maximoAlias(MAXIMO_ALIAS), // dec. 36 (CA-14 y CA-15)
+      maximaProfundidad(MAXIMA_PROFUNDIDAD), // dec. 49 (falla 27)
+    ],
+    plugins: [
+      ApolloServerPluginLandingPageDisabled(), // sin Sandbox (falla 25)
+      maximoCosto(MAXIMO_COSTO), // dec. 49 (falla 28)
+    ],
   });
 
   servidor.startInBackgroundHandlingStartupErrorsByLoggingAndFailingAllRequests();

@@ -1,6 +1,7 @@
 import { GraphQLError, type GraphQLFormattedError } from 'graphql';
 
 import type { Contexto } from './contexto';
+import { ErrorCosto } from './maximoCosto';
 import type { Rol, UsuarioSesion } from '../tipos';
 
 /**
@@ -19,6 +20,12 @@ const MENSAJES = {
   TOO_MANY_REQUESTS: 'Demasiados intentos. Probá más tarde.',
   INTERNAL_SERVER_ERROR: 'Error interno.',
 } as const;
+
+/**
+ * Mensaje fijo del rechazo por costo (dec. 49). Su código es TOO_MANY_REQUESTS, pero
+ * el mensaje de ese código sería engañoso: reintentar la misma consulta no sirve.
+ */
+const MENSAJE_COSTO = 'La consulta supera el costo permitido.';
 
 /** Códigos que se le pueden mostrar al cliente (todos menos INTERNAL_SERVER_ERROR). */
 type CodigoEsperado = 'UNAUTHENTICATED' | 'FORBIDDEN' | 'BAD_USER_INPUT' | 'NOT_FOUND' | 'TOO_MANY_REQUESTS';
@@ -108,10 +115,11 @@ function errorConMensajeFijo(codigo: keyof typeof MENSAJES): GraphQLFormattedErr
 }
 
 /**
- * `formatError` de Apollo Server (decisiones 30, 31 y 34):
+ * `formatError` de Apollo Server (decisiones 30, 31, 34 y 49):
  * - GRAPHQL_VALIDATION_FAILED y BAD_REQUEST se convierten en BAD_USER_INPUT.
  *   BAD_REQUEST es el rechazo de Apollo a una petición mal armada: CSRF,
  *   mutación por GET o un array de operaciones (dec. 34).
+ * - Un `ErrorCosto` mantiene TOO_MANY_REQUESTS, con su propio mensaje fijo (dec. 49).
  * - Un código esperado se mantiene, con su mensaje fijo.
  * - Cualquier otro error se convierte en INTERNAL_SERVER_ERROR; el detalle
  *   se registra solo en el log del servidor.
@@ -121,6 +129,9 @@ export function formatError(formattedError: GraphQLFormattedError, error: unknow
 
   if (codigo === 'GRAPHQL_VALIDATION_FAILED' || codigo === 'BAD_REQUEST') {
     return errorConMensajeFijo('BAD_USER_INPUT');
+  }
+  if (error instanceof ErrorCosto) {
+    return { message: MENSAJE_COSTO, extensions: { code: 'TOO_MANY_REQUESTS' } };
   }
   if (esCodigoEsperado(codigo)) {
     return errorConMensajeFijo(codigo);
