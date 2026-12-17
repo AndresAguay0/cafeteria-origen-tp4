@@ -697,6 +697,67 @@ describe('Seguridad · Configuración y exposición de información', () => {
     }
   });
 
+  // Dec. 48: el test anterior entra sin sesión y no llega a ver la respuesta.
+  test('el diagnóstico NO expone secretos a un ADMIN', async (t) => {
+    t.after(() => limpiarDatosDePrueba());
+    const { res: resLogin } = await crearUsuarioDePrueba(
+      'sec_diagnostico',
+      'Sec_Clave_2024!',
+      'admin'
+    );
+    assert.equal(resLogin.status, 200, 'el ADMIN de prueba tiene que poder iniciar sesión');
+    const cookie = cookieCruda(resLogin).split(';')[0];
+
+    const res = await request(app).get('/api/_diagnostico').set('Cookie', cookie);
+
+    assert.equal(res.status, 200);
+
+    // Lista cerrada: cualquier campo nuevo, como un `env`, hace fallar el test.
+    assert.deepEqual(Object.keys(res.body).sort(), ['mensaje', 'sistema', 'version']);
+    assert.deepEqual(Object.keys(res.body.sistema).sort(), [
+      'arquitectura',
+      'memoria',
+      'node',
+      'pid',
+      'plataforma',
+      'uptime',
+    ]);
+    assert.deepEqual(Object.keys(res.body.sistema.memoria).sort(), [
+      'arrayBuffers',
+      'external',
+      'heapTotal',
+      'heapUsed',
+      'rss',
+    ]);
+
+    // Variables de .env.example. Los mensajes nombran la variable y nunca muestran su valor.
+    const variables = [
+      'NODE_ENV',
+      'PORT',
+      'APP_PORT',
+      'POSTGRES_PASSWORD',
+      'DB_HOST',
+      'DB_PORT',
+      'DB_NAME',
+      'DB_USER',
+      'DB_PASSWORD',
+      'SESSION_SECRET',
+      'UPLOADS_DIR',
+    ];
+    for (const secreta of ['DB_PASSWORD', 'SESSION_SECRET']) {
+      assert.ok(process.env[secreta], `${secreta} tiene que estar definida para poder buscarla`);
+    }
+    for (const variable of variables) {
+      assert.ok(!res.text.includes(variable), `El diagnóstico nombra ${variable}.`);
+
+      // Por valor no se buscan los números ni los textos de menos de 6 caracteres: pueden
+      // coincidir por casualidad con parte de la respuesta.
+      const valor = process.env[variable];
+      if (!valor || valor.length < 6 || /^\d+$/.test(valor)) continue;
+      assert.ok(!res.text.includes(valor), `El diagnóstico expone el valor de ${variable}.`);
+    }
+  });
+
   test('la API NO devuelve stack traces al cliente', async () => {
     const res = await agente().post('/api/pedidos').send({
       mesa: '1',
