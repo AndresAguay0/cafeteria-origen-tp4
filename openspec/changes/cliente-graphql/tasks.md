@@ -19,7 +19,7 @@ Cada criterio tendrá al menos una prueba cuyo nombre empiece con su CA-N. Regis
 
 ## 4. Red y respuestas inválidas
 
-- [ ] 4.1 Rojo — CA-10 y CA-11. Simular fallos de red, JSON inválido, estructuras incorrectas y HTTP no exitoso sin errores GraphQL. Comprobar `instanceof Error`, el mensaje de respaldo y la ausencia de `extensions`. Registrar qué aserciones fallan en Vitest.
+- [x] 4.1 Rojo — CA-10 y CA-11. Simular fallos de red, JSON inválido, estructuras incorrectas y HTTP no exitoso sin errores GraphQL. Comprobar `instanceof Error`, el mensaje de respaldo y la ausencia de `extensions`. Registrar qué aserciones fallan en Vitest.
 - [ ] 4.2 Verde — CA-10 y CA-11. Rechazar con `Error` y el mensaje local correspondiente sin `extensions` ni causa original. Comprobar con Vitest los rechazos exactos y ejecutar `npm test`.
 
 ## 5. Verificación conjunta
