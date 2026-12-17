@@ -6,6 +6,7 @@
 
   var API = '/api';
   var usuario = null;
+  var generacion = 0;
   var productosCache = {};
 
   function $(sel) { return document.querySelector(sel); }
@@ -68,42 +69,115 @@
   }
 
   /* ------------------------------------------------------------------ login */
-  function iniciarSesion(evento) {
+  async function iniciarSesion(evento) {
     evento.preventDefault();
-    var caja = $('#login-feedback');
+    const caja = $('#login-feedback');
     caja.className = 'form-feedback';
+    caja.textContent = '';
 
-    postJSON('/auth/login', {
-      username: $('#login-usuario').value,
-      password: $('#login-password').value,
-    }).then(function (resp) {
-      if (!resp.ok) {
-        // FALLA (XSS reflejado): el mensaje del servidor (que incluye el
-        // usuario enviado) se pinta con innerHTML.
-        feedback(caja, 'No pudimos iniciar sesión: ' + (resp.data.error || 'error desconocido'), false);
-        return;
-      }
-      usuario = resp.data.usuario;
-      mostrarPanel();
-    });
+    let resp;
+    try {
+      resp = await postJSON('/auth/login', {
+        username: $('#login-usuario').value,
+        password: $('#login-password').value,
+      });
+    } catch {
+      feedback(caja, 'No se pudo confirmar el inicio de sesión.', false);
+      await globalThis.sesion.verificar();
+      return;
+    }
+    if (!resp.ok) {
+      feedback(caja, 'No pudimos iniciar sesión: ' + (resp.data?.error || 'error desconocido'), false);
+      return;
+    }
+    await globalThis.sesion.verificar();
   }
 
-  function cerrarSesion() {
-    postJSON('/auth/logout', {}).then(function () {
-      usuario = null;
-      $('#vista-login').hidden = false;
-      $('#vista-panel').hidden = true;
-      $('#admin-user').textContent = '';
+  async function solicitarCierreRest() {
+    const respuesta = await api('/auth/csrf-token', { cache: 'no-store' });
+    const token = respuesta.data?.csrfToken;
+    if (!respuesta.ok || typeof token !== 'string' || !token.trim()) return false;
+    const cierre = await api('/auth/logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-csrf-token': token },
+      body: '{}',
     });
+    return cierre.ok;
+  }
+
+  async function cerrarSesion() {
+    let aceptado;
+    try {
+      aceptado = await solicitarCierreRest();
+    } catch {
+      aceptado = false;
+    }
+    // Solo el aviso de sesión determina si corresponde mostrar el formulario.
+    await globalThis.sesion.verificar();
+    if (usuario) {
+      $('#verificacion-sesion').hidden = false;
+      $('#estado-sesion').textContent = aceptado
+        ? 'La sesión sigue activa.'
+        : 'No se pudo cerrar la sesión.';
+    }
+  }
+
+  function mostrarSesion(aviso) {
+    generacion = aviso.generacion;
+    usuario = aviso.identidad;
+    const fallo = aviso.estado === 'no-verificada';
+    $('#verificacion-sesion').hidden = !fallo && aviso.estado !== 'verificando';
+    $('#estado-sesion').textContent = fallo ? aviso.mensaje : 'Verificando sesión…';
+    $('#reintentar-sesion').hidden = !fallo;
+    $('#vista-login').hidden = aviso.estado !== 'anonima';
+    if (usuario) {
+      mostrarPanel();
+      return;
+    }
+
+    const panel = $('#vista-panel');
+    panel.hidden = true;
+    $('#admin-user').textContent = '';
+    $('#panel-bienvenida').textContent = 'Panel';
+    productosCache = {};
+    panel.querySelectorAll('table, .kpi-grid, .output, .form-feedback').forEach(function (nodo) {
+      nodo.replaceChildren();
+    });
+    panel.querySelectorAll('form').forEach(function (form) { form.reset(); });
+    $('#producto-id').value = '';
   }
 
   function mostrarPanel() {
+    const nombre = usuario.nombre?.trim() || usuario.usuario;
     $('#vista-login').hidden = true;
-    $('#vista-panel').hidden = false;
     $('#admin-user').textContent =
-      'Sesión de ' + usuario.nombre + ' · rol: ' + usuario.rol;
-    $('#panel-bienvenida').textContent = 'Hola, ' + usuario.nombre;
+      'Sesión de ' + nombre + ' · rol: ' + usuario.rol;
+    const esAdmin = usuario.rol === 'ADMIN';
+    $('#vista-panel').hidden = !esAdmin;
+    if (!esAdmin) {
+      const salir = document.createElement('button');
+      salir.type = 'button';
+      salir.textContent = 'Cerrar sesión';
+      salir.addEventListener('click', cerrarSesion);
+      $('#admin-user').append(salir);
+      return;
+    }
+    $('#panel-bienvenida').textContent = 'Hola, ' + nombre;
     cargarTodo();
+  }
+
+  // La misma cuenta puede volver a verificarse mientras hay respuestas en vuelo.
+  function siSigueVigente(aplicar) {
+    const inicio = generacion;
+    const identidad = usuario;
+    return function (resultado) {
+      if (inicio !== generacion || !identidad || usuario !== identidad || $('#vista-panel').hidden) return;
+      aplicar(resultado);
+    };
+  }
+
+  function alResponder(peticion, aplicar) {
+    return peticion.then(siSigueVigente(aplicar));
   }
 
   function cargarTodo() {
@@ -116,9 +190,9 @@
 
   /* ---------------------------------------------------------------- resumen */
   function cargarResumen() {
-    api('/reportes/facturacion').then(function (f) {
-      api('/reportes/mas-vendido').then(function (m) {
-        api('/reportes/cantidad-vendida').then(function (c) {
+    alResponder(api('/reportes/facturacion'), function (f) {
+      alResponder(api('/reportes/mas-vendido'), function (m) {
+        alResponder(api('/reportes/cantidad-vendida'), function (c) {
           var mas = m.data.producto;
           var kpis = [
             { label: 'Facturación total', value: money(f.data.facturado) },
@@ -239,7 +313,7 @@
   }
 
   function cargarPedidos() {
-    api('/pedidos').then(function (resp) {
+    alResponder(api('/pedidos'), function (resp) {
       var pedidos = resp.data.pedidos || [];
         $('#tabla-pedidos').replaceChildren(tablaPedidos(pedidos, true));
         $('#tabla-ultimos').replaceChildren(tablaPedidos(pedidos.slice(0, 5), false));
@@ -250,7 +324,7 @@
     var select = evento.target.closest('.sel-estado');
     if (!select) return;
     var id = select.getAttribute('data-pedido');
-    patchJSON('/pedidos/' + id + '/estado', { estado: select.value }).then(function (resp) {
+    alResponder(patchJSON('/pedidos/' + id + '/estado', { estado: select.value }), function (resp) {
       if (!resp.ok) {
         alert('No se pudo cambiar el estado: ' + (resp.data.error || 'error'));
       }
@@ -263,7 +337,7 @@
 // para evitar la ejecución de código HTML o JavaScript malicioso.
 // mantuve la estructura de la tabla y el botón Borrar.
 function cargarProductos() {
-  api('/productos').then(function (resp) {
+  alResponder(api('/productos'), function (resp) {
     var productos = resp.data.productos || [];
     productosCache = {};
 
@@ -350,7 +424,7 @@ function cargarProductos() {
 
     var peticion = id ? putJSON('/admin/productos/' + id, cuerpo) : postJSON('/admin/productos', cuerpo);
 
-    peticion.then(function (resp) {
+    alResponder(peticion, function (resp) {
       if (!resp.ok) {
         feedback(caja, 'No se pudo guardar: ' + (resp.data.error || 'error desconocido'), false);
         return;
@@ -368,7 +442,7 @@ function cargarProductos() {
     var id = btn.getAttribute('data-borrar');
     if (!confirm('¿Borrar el producto #' + id + '?')) return;
 
-    api('/admin/productos/' + id, { method: 'DELETE' }).then(function (resp) {
+    alResponder(api('/admin/productos/' + id, { method: 'DELETE' }), function (resp) {
       if (!resp.ok) alert('No se pudo borrar: ' + (resp.data.error || 'error'));
       cargarProductos();
     });
@@ -392,28 +466,28 @@ function cargarProductos() {
     var archivo = input.files[0];
     var lector = new FileReader();
 
-    lector.onload = function () {
+    lector.onload = siSigueVigente(function () {
       var base64 = String(lector.result).split(',')[1] || '';
-      postJSON('/admin/subir-archivo', {
+      alResponder(postJSON('/admin/subir-archivo', {
         nombre: archivo.name,
         contenidoBase64: base64,
-      }).then(function (resp) {
+      }), function (resp) {
         if (!resp.ok) {
           feedback(caja, 'No se pudo subir: ' + (resp.data.error || 'error desconocido'), false);
           return;
         }
         feedback(caja, 'Archivo subido a ' + resp.data.url, true);
       });
-    };
+    });
 
     lector.readAsDataURL(archivo);
   }
 
   /* -------------------------------------------------------------- reportes */
   function cargarReportes() {
-    api('/reportes/facturacion').then(function (f) {
-      api('/reportes/ticket-promedio').then(function (t) {
-        api('/reportes/mas-vendido').then(function (m) {
+    alResponder(api('/reportes/facturacion'), function (f) {
+      alResponder(api('/reportes/ticket-promedio'), function (t) {
+        alResponder(api('/reportes/mas-vendido'), function (m) {
           var mas = m.data.producto;
           var kpis = [
             { label: 'Facturación', value: money(f.data.facturado) },
@@ -450,7 +524,7 @@ function cargarProductos() {
     var caja = $('#reporte-feedback');
     var variedad = $('#reporte-variedad').value;
 
-    api('/reportes/ventas-por-variedad?variedad=' + encodeURIComponent(variedad)).then(function (resp) {
+    alResponder(api('/reportes/ventas-por-variedad?variedad=' + encodeURIComponent(variedad)), function (resp) {
       var tabla = $('#tabla-ventas');
 
       if (!resp.ok) {
@@ -509,7 +583,7 @@ function cargarProductos() {
   /* -------------------------------------------------------------- usuarios */
 
   function cargarUsuarios() {
-    api('/admin/usuarios').then(function (resp) {
+    alResponder(api('/admin/usuarios'), function (resp) {
       var usuarios = resp.data.usuarios || [];
       var tabla = $('#tabla-usuarios');
 
@@ -582,7 +656,7 @@ function cargarProductos() {
     if (!select) return;
     var id = select.getAttribute('data-usuario');
 
-    putJSON('/admin/usuarios/' + id, { rol: select.value }).then(function (resp) {
+    alResponder(putJSON('/admin/usuarios/' + id, { rol: select.value }), function (resp) {
       if (!resp.ok) alert('No se pudo actualizar: ' + (resp.data.error || 'error'));
       cargarUsuarios();
     });
@@ -591,7 +665,7 @@ function cargarProductos() {
   function cambiarPassword(evento) {
     evento.preventDefault();
     var caja = $('#password-feedback');
-    postJSON('/admin/cambiar-contrasena', { nueva: $('#nueva-password').value }).then(function (resp) {
+    alResponder(postJSON('/admin/cambiar-contrasena', { nueva: $('#nueva-password').value }), function (resp) {
       if (!resp.ok) {
         feedback(caja, 'No se pudo cambiar: ' + (resp.data.error || 'error desconocido'), false);
         return;
@@ -607,7 +681,7 @@ function cargarProductos() {
     var salida = $('#salida-conexion');
     salida.textContent = 'Probando…';
 
-    postJSON('/admin/probar-conexion', { host: $('#conexion-host').value }).then(function (resp) {
+    alResponder(postJSON('/admin/probar-conexion', { host: $('#conexion-host').value }), function (resp) {
       if (!resp.ok) {
         salida.textContent = 'Error: ' + (resp.data.error || 'desconocido');
         return;
@@ -622,7 +696,7 @@ function cargarProductos() {
   function verDiagnostico() {
     var salida = $('#salida-diagnostico');
     salida.textContent = 'Cargando…';
-    api('/_diagnostico').then(function (resp) {
+    alResponder(api('/_diagnostico'), function (resp) {
       salida.textContent = JSON.stringify(resp.data, null, 2);
     });
   }
@@ -665,13 +739,8 @@ function cargarProductos() {
     $('#form-conexion').addEventListener('submit', probarConexion);
     $('#btn-diagnostico').addEventListener('click', verDiagnostico);
 
-    // ¿Ya hay sesión?
-    api('/auth/yo').then(function (resp) {
-      if (resp.ok) {
-        usuario = resp.data.usuario;
-        mostrarPanel();
-      }
-    });
+    $('#reintentar-sesion').addEventListener('click', globalThis.sesion.verificar);
+    globalThis.sesion.suscribir(mostrarSesion);
   }
 
   if (document.readyState === 'loading') {

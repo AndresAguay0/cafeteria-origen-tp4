@@ -398,8 +398,19 @@
   }
 
   /* ------------------------------------------------------------- listeners */
+  function mostrarSesion(aviso) {
+    const identidad = aviso.identidad;
+    $('#estado-sesion').textContent = identidad
+      ? (identidad.nombre?.trim() || identidad.usuario)
+      : aviso.mensaje;
+    $('#reintentar-sesion').hidden = aviso.estado !== 'no-verificada';
+    $('.nav-admin').textContent = aviso.estado === 'anonima' ? 'Iniciar sesión' : 'Panel';
+  }
+
   function init() {
     window.__productos = {};
+    $('#reintentar-sesion').addEventListener('click', globalThis.sesion.verificar);
+    globalThis.sesion.suscribir(mostrarSesion);
 
     // Filtros
     document.querySelectorAll('.chip').forEach(function (chip) {

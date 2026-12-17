@@ -26,7 +26,11 @@
   <div class="wrap">
 
     <!-- ============ LOGIN ============ -->
-    <section class="card login-card" id="vista-login">
+    <div id="verificacion-sesion">
+      <span id="estado-sesion" role="status">Verificando sesión…</span>
+      <button type="button" id="reintentar-sesion" hidden>Volver a verificar</button>
+    </div>
+    <section class="card login-card" id="vista-login" hidden>
       <h1>Iniciar sesión</h1>
       <p class="muted">Acceso al panel de la cafetería.</p>
       <form id="form-login" novalidate>
@@ -207,6 +211,8 @@
   </div>
 </main>
 
+<script src="/js/graphql.js"></script>
+<script src="/js/sesion.js"></script>
 <script src="/js/admin.js"></script>
 </body>
 </html>
