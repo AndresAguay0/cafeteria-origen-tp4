@@ -20,17 +20,17 @@ Los tests se verifican con `docker compose exec app node --import tsx --test tes
 
 ## 2. Implementación
 
-- [ ] 2.1 En `leerCookies` (`src/middleware/sesion.ts`), ignorar solo la cookie que lanza `URIError` y volver a lanzar cualquier otro error. Verificar que CA-1 a CA-9 pasen.
-- [ ] 2.2 En `crearSesion`, quitar el `try/catch` de la dec. 40 y su comentario. Verificar que CA-4, CA-5 y CA-6 sigan en verde, igual que CA-3 de `sesion` por GraphQL y por REST.
+- [x] 2.1 En `leerCookies` (`src/middleware/sesion.ts`), ignorar solo la cookie que lanza `URIError` y volver a lanzar cualquier otro error. Verificar que CA-1 a CA-9 pasen.
+- [x] 2.2 En `crearSesion`, quitar el `try/catch` de la dec. 40 y su comentario. Verificar que CA-4, CA-5 y CA-6 sigan en verde, igual que CA-3 de `sesion` por GraphQL y por REST.
 
 ## 3. Verificación final
 
-- [ ] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores. Verificar que no haya `any` en los archivos modificados.
-- [ ] 3.2 Correr `docker compose exec app npm test`. Esperado: los mismos tests que en 1.1, en verde, incluido CA-2 de `infra-testing`.
-- [ ] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: los tests de 1.1 más los 9 de este change, en verde. Comparar por nombre: no se pierde ni cambia de estado ninguno.
-- [ ] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
-- [ ] 3.5 Reiniciar con `docker compose restart app` y verificar en el servidor real, con la cookie `x=%`, que `GET /api/auth/yo` responda 401 y que `yo` por GraphQL devuelva `null`.
-- [ ] 3.6 Verificar que no quede el usuario de prueba en la base. Si queda, informarlo y no borrarlo sin confirmación.
+- [x] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores. Verificar que no haya `any` en los archivos modificados.
+- [x] 3.2 Correr `docker compose exec app npm test`. Esperado: los mismos tests que en 1.1, en verde, incluido CA-2 de `infra-testing`.
+- [x] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: los tests de 1.1 más los 9 de este change, en verde. Comparar por nombre: no se pierde ni cambia de estado ninguno.
+- [x] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
+- [x] 3.5 Reiniciar con `docker compose restart app` y verificar en el servidor real, con la cookie `x=%`, que `GET /api/auth/yo` responda 401 y que `yo` por GraphQL devuelva `null`.
+- [x] 3.6 Verificar que no quede el usuario de prueba en la base. Si queda, informarlo y no borrarlo sin confirmación.
 
 ## Workflow follow-up
 
