@@ -19,7 +19,8 @@
     "tests/seguridad-sesion-limite.test.ts",
     "tests/seguridad-resenas-graphql.test.ts",
     "tests/seguridad-administracion-graphql.test.ts",
-    "tests/seguridad-resenas-rest.test.ts"
+    "tests/seguridad-resenas-rest.test.ts",
+    "tests/seguridad-limites-consulta.test.ts"
   ],
   "root": [
     "tests/administracion.test.ts",
@@ -33,6 +34,7 @@
     "tests/seguridad-administracion-graphql.test.ts",
     "tests/seguridad-fuerza-bruta.test.ts",
     "tests/seguridad-graphql.test.ts",
+    "tests/seguridad-limites-consulta.test.ts",
     "tests/seguridad-login.test.ts",
     "tests/seguridad-resenas-graphql.test.ts",
     "tests/seguridad-resenas-rest.test.ts",

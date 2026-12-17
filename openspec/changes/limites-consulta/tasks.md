@@ -2,27 +2,27 @@
 
 ## 1. Tests en rojo
 
-- [ ] 1.1 Registrar la línea de base: correr `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad`, `docker compose exec app npm run check:security` y `docker compose exec app npm run typecheck`, y guardar los nombres de los tests por suite fuera del repo. Esperado: todo en verde.
-- [ ] 1.2 Crear `tests/seguridad-limites-consulta.test.ts` con la app de prueba del design (sección 7) y agregarlo a `test:seguridad` en `package.json`. En el mismo paso, agregarlo a `security` y a `root` en `tests/vitest/fixtures/approved-node-selections.json`. Reconstruir con `docker compose up -d --build --wait`, porque `package.json` no está montado en el contenedor. Verificar que el script ejecute el archivo y que CA-2 de `infra-testing` siga en verde.
+- [x] 1.1 Registrar la línea de base: correr `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad`, `docker compose exec app npm run check:security` y `docker compose exec app npm run typecheck`, y guardar los nombres de los tests por suite fuera del repo. Esperado: todo en verde.
+- [x] 1.2 Crear `tests/seguridad-limites-consulta.test.ts` con la app de prueba del design (sección 7) y agregarlo a `test:seguridad` en `package.json`. En el mismo paso, agregarlo a `security` y a `root` en `tests/vitest/fixtures/approved-node-selections.json`. Reconstruir con `docker compose up -d --build --wait`, porque `package.json` no está montado en el contenedor. Verificar que el script ejecute el archivo y que CA-2 de `infra-testing` siga en verde.
 
 Los tests se verifican con `docker compose exec app node --import tsx --test tests/seguridad-limites-consulta.test.ts`. No vale un rojo por un error de carga o de tipos.
 
-- [ ] 1.3 Test: `CA-1: acepta una operación de profundidad 6`. Pasa desde el principio.
-- [ ] 1.4 Test (rojo): `CA-2: rechaza una operación de profundidad 7 con BAD_USER_INPUT`. Verificar que falle porque la operación se ejecuta.
-- [ ] 1.5 Test (rojo): `CA-3: los campos dentro de fragmentos cuentan para la profundidad`. Verificar que falle porque la operación se ejecuta.
-- [ ] 1.6 Test: `CA-4: acepta una operación de costo 1000`. Pasa desde el principio.
-- [ ] 1.7 Test (rojo): `CA-5: rechaza una operación de costo 1001 con TOO_MANY_REQUESTS`. Comprueba también el HTTP 429. Verificar que falle porque la operación se ejecuta.
-- [ ] 1.8 Test (rojo): `CA-6: un limit omitido o null cuenta como 50`. Verificar que fallen los dos primeros casos.
-- [ ] 1.9 Test (rojo): `CA-7: el costo usa el valor de las variables en cada petición`. Las peticiones van a la misma app y con el mismo documento. Verificar que falle el caso de `limit` 100.
-- [ ] 1.10 Test (rojo): `CA-8: cada uso de un fragmento suma su costo`. Verificar que falle el caso de 4 alias.
-- [ ] 1.11 Test (rojo): `CA-9: un limit fuera de rango no baja el costo ni cambia su error`. Los casos de `resenas` usan la app real y pasan desde el principio. Verificar que falle el caso de `limit` -1000.
-- [ ] 1.12 Test: `CA-10: las consultas del panel pasan los dos límites`. Un caso por consulta y por `limit`, que informa su nombre. Pasa desde el principio.
-- [ ] 1.13 Test: `CA-11: la consulta de la barra pasa los dos límites`. Pasa desde el principio.
-- [ ] 1.14 Test: `CA-12: la consulta estándar de introspección pasa los dos límites`. Usa `getIntrospectionQuery()` y comprueba antes que `NODE_ENV` sea `development`. Pasa desde el principio.
-- [ ] 1.15 Test (rojo): `CA-13: agregar introspección no evita los límites`. Verificar que fallen los dos casos.
-- [ ] 1.16 Test (rojo): `CA-14: los rechazos por profundidad y costo usan su mensaje fijo`. Verificar que falle porque las respuestas no tienen errores.
-- [ ] 1.17 Test: `CA-15: los demás TOO_MANY_REQUESTS conservan su mensaje`. Pasa desde el principio.
-- [ ] 1.18 Test (rojo): `Dec. 49: los límites recorren cada fragmento una sola vez`. Usa 25 fragmentos en los que cada uno usa dos veces el siguiente, y comprueba que el rechazo por costo tarde menos de 1 segundo. Verificar que falle porque la operación no se rechaza.
+- [x] 1.3 Test: `CA-1: acepta una operación de profundidad 6`. Pasa desde el principio.
+- [x] 1.4 Test (rojo): `CA-2: rechaza una operación de profundidad 7 con BAD_USER_INPUT`. Verificar que falle porque la operación se ejecuta.
+- [x] 1.5 Test (rojo): `CA-3: los campos dentro de fragmentos cuentan para la profundidad`. Verificar que falle porque la operación se ejecuta.
+- [x] 1.6 Test: `CA-4: acepta una operación de costo 1000`. Pasa desde el principio.
+- [x] 1.7 Test (rojo): `CA-5: rechaza una operación de costo 1001 con TOO_MANY_REQUESTS`. Comprueba también el HTTP 429. Verificar que falle porque la operación se ejecuta.
+- [x] 1.8 Test (rojo): `CA-6: un limit omitido o null cuenta como 50`. Verificar que fallen los dos primeros casos.
+- [x] 1.9 Test (rojo): `CA-7: el costo usa el valor de las variables en cada petición`. Las peticiones van a la misma app y con el mismo documento. Verificar que falle el caso de `limit` 100.
+- [x] 1.10 Test (rojo): `CA-8: cada uso de un fragmento suma su costo`. Verificar que falle el caso de 4 alias.
+- [x] 1.11 Test (rojo): `CA-9: un limit fuera de rango no baja el costo ni cambia su error`. Los casos de `resenas` usan la app real y pasan desde el principio. Verificar que falle el caso de `limit` -1000.
+- [x] 1.12 Test: `CA-10: las consultas del panel pasan los dos límites`. Un caso por consulta y por `limit`, que informa su nombre. Pasa desde el principio.
+- [x] 1.13 Test: `CA-11: la consulta de la barra pasa los dos límites`. Pasa desde el principio.
+- [x] 1.14 Test: `CA-12: la consulta estándar de introspección pasa los dos límites`. Usa `getIntrospectionQuery()` y comprueba antes que `NODE_ENV` sea `development`. Pasa desde el principio.
+- [x] 1.15 Test (rojo): `CA-13: agregar introspección no evita los límites`. Verificar que fallen los dos casos.
+- [x] 1.16 Test (rojo): `CA-14: los rechazos por profundidad y costo usan su mensaje fijo`. Verificar que falle porque las respuestas no tienen errores.
+- [x] 1.17 Test: `CA-15: los demás TOO_MANY_REQUESTS conservan su mensaje`. Pasa desde el principio.
+- [x] 1.18 Test (rojo): `Dec. 49: los límites recorren cada fragmento una sola vez`. Usa 25 fragmentos en los que cada uno usa dos veces el siguiente, y comprueba que el rechazo por costo tarde menos de 1 segundo. Verificar que falle porque la operación no se rechaza.
 
 ## 2. Implementación
 
