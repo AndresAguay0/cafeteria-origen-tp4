@@ -4,12 +4,12 @@ Cada criterio tendrá al menos una prueba cuyo nombre empiece con su CA-N. Regis
 
 ## 1. Preparación
 
-- [ ] 1.1 Confirmar la aprobación grupal del PR de `spec: cliente-graphql` y verificar que la rama de implementación parte de la especificación aprobada.
+- [x] 1.1 Confirmar la aprobación grupal del PR de `spec: cliente-graphql` y verificar que la rama de implementación parte de la especificación aprobada.
 - [ ] 1.2 Pendiente con E antes del primer rojo. Confirmar ruta, extensión y descubrimiento de las pruebas del cliente con Vitest. Verificar que `npm test` corre unitarios, resolvers e integración sin Docker, con base en memoria o de prueba (consigna, pág. 10). Registrar también la línea de base de `AGENTS.md` con `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security`. Resolver con el equipo cualquier fallo previo.
 
 ## 2. Solicitud y respuesta exitosa
 
-- [ ] 2.1 Rojo — CA-1, CA-2, CA-3, CA-4 y CA-5. Cargar el script aislado, comprobar que solo publica `globalThis.consultar`, simular `fetch` y restaurar los globales. Verificar que fallan por falta del cliente o del comportamiento pedido y registrar la salida de Vitest.
+- [x] 2.1 Rojo — CA-1, CA-2, CA-3, CA-4 y CA-5. Cargar el script aislado, comprobar que solo publica `globalThis.consultar`, simular `fetch` y restaurar los globales. Verificar que fallan por falta del cliente o del comportamiento pedido y registrar la salida de Vitest.
 - [ ] 2.2 Verde — CA-1, CA-2, CA-3, CA-4 y CA-5. Exponer solo `globalThis.consultar(operacion, variables)` con auxiliares privadas en `src/public/js/graphql.js`, enviar el POST JSON con sesión del mismo origen y devolver `data`. Verificar los cinco criterios con Vitest y ejecutar `npm test`.
 
 ## 3. Errores GraphQL y privacidad
