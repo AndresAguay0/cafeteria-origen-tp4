@@ -1,0 +1,42 @@
+import type { Contexto } from '../../../../src/graphql/contexto';
+import type {
+  Producto,
+  QueryProductosArgs,
+  QueryResolvers,
+  TipoProducto,
+} from '../../../../src/graphql/generated/types';
+
+type EsIgual<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends
+  (<T>() => T extends B ? 1 : 2) ? true : false;
+
+const args: QueryProductosArgs = { filtro: null, limit: 5 };
+const tipo: TipoProducto = 'EXPRESO';
+
+const producto: Producto = {
+  id: '1',
+  tipo,
+  nombre: 'Espresso',
+  tamanio: null,
+  gramosCafe: null,
+  variedad: null,
+  precioBase: 100,
+  precioPorGramo: 0,
+  descripcion: null,
+  precio: 100,
+};
+
+const resolver: QueryResolvers['productos'] = async (_parent, resolverArgs, context) => {
+  const contextoCorrecto: EsIgual<typeof context, Contexto> = true;
+  const limit: number | null | undefined = resolverArgs.limit;
+  const usuarioId: number | undefined = context.usuario?.id;
+
+  void contextoCorrecto;
+  void limit;
+  void usuarioId;
+
+  return [producto];
+};
+
+void args;
+void resolver;

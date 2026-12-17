@@ -94,7 +94,46 @@ docker compose exec app npm run check:security
 Devuelve **1** mientras queden controles críticos sin cubrir. Es el **análisis
 estático** que complementa a la batería: mira el código, no ejecuta ataques.
 El objetivo es que termine en `✔` sin que se rompan los tests.
+### GraphQL Code Generator
 
+Los tipos de GraphQL se generan automáticamente a partir de
+`src/graphql/schema.graphql`.
+
+Requisitos: Node.js ^22.22.2 y las dependencias instaladas
+mediante npm ci.
+
+Para generar o actualizar los tipos:
+
+```bash
+npm run codegen
+```
+
+Para verificar que los tipos estén sincronizados con el SDL:
+
+```bash
+npm run codegen:check
+```
+
+Estos comandos también pueden ejecutarse dentro de Docker:
+
+```bash
+docker compose exec app npm run codegen
+docker compose exec app npm run codegen:check
+```
+
+Los tipos generados se encuentran en
+`src/graphql/generated/types.ts` e incluyen argumentos,
+resultados y tipos de resolvers vinculados al Contexto GraphQL.
+
+El archivo generado se versiona y no debe editarse manualmente.
+Los cambios aprobados del SDL deben acompañarse de la
+regeneración de los tipos.
+
+Los tipos generados no reemplazan las validaciones Zod.
+Los tres usos de any producidos automáticamente en los
+helpers de suscripciones constituyen una excepción exclusiva
+del código autogenerado, aprobada por el equipo.
+Se mantiene la prohibición de utilizar any en código manual.
 ---
 
 ## 2. Usuarios de prueba
