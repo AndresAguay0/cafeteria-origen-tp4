@@ -232,10 +232,6 @@
         <form class="card form-card" id="form-resena">
           <h3>Dejá tu reseña</h3>
           <label class="field">
-            <span>Tu nombre</span>
-            <input type="text" id="resena-autor" name="autor" required minlength="2" maxlength="40" placeholder="¿Cómo te llamás?">
-          </label>
-          <label class="field">
             <span>Puntuación</span>
             <select id="resena-calificacion" name="calificacion" required>
               <option value="5">★★★★★ — Excelente</option>
@@ -249,8 +245,8 @@
             <span>Tu opinión</span>
             <textarea id="resena-texto" name="texto" rows="4" required minlength="3" maxlength="280" placeholder="¿Qué te gustó?"></textarea>
           </label>
-          <button type="submit" class="btn btn-primary btn-block">Publicar reseña</button>
-          <p class="form-feedback" id="resena-feedback"></p>
+          <button type="submit" class="btn btn-primary btn-block" disabled>Publicar reseña</button>
+          <p class="form-feedback" id="resena-feedback" role="status">Podés escribir un borrador. La publicación está temporalmente deshabilitada.</p>
         </form>
 
         <div class="reviews-list" id="lista-resenas">

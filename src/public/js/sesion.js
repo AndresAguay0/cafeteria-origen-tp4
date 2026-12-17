@@ -29,7 +29,7 @@
     for (const receptor of receptores) receptor(actual);
   }
 
-  async function recuperar() {
+  async function recuperar(denegacion) {
     let datos;
     try {
       datos = await globalThis.consultar(consulta);
@@ -42,23 +42,34 @@
       return;
     }
     const identidad = identidadValida(datos?.yo);
-    if (identidad) publicar('autenticada', 'recuperada', identidad);
+    if (identidad) publicar('autenticada', denegacion ? 'FORBIDDEN' : 'recuperada', identidad, denegacion);
     else publicar('no-verificada', 'identidad-invalida', null, 'No se pudo verificar la sesión.');
   }
 
-  function verificar() {
+  function comprobar(denegacion = '') {
     if (pendiente) return pendiente;
     // Un receptor puede volver a verificar durante el aviso síncrono.
     const { promise, resolve, reject } = Promise.withResolvers();
     pendiente = promise.finally(() => { pendiente = null; });
     generacion++;
     try {
-      publicar('verificando', 'consulta');
-      resolve(recuperar());
+      if (denegacion) publicar('verificando', 'FORBIDDEN', actual.identidad, denegacion);
+      else publicar('verificando', 'consulta');
+      resolve(recuperar(denegacion));
     } catch (error) {
       reject(error);
     }
     return pendiente;
+  }
+
+  function verificar() {
+    return comprobar();
+  }
+
+  function informarError(origen, error) {
+    if (origen !== generacion || actual?.estado !== 'autenticada') return;
+    if (error?.extensions?.code !== 'FORBIDDEN') return;
+    return comprobar(error.message);
   }
 
   async function iniciar(usuario, contrasena) {
@@ -93,5 +104,5 @@
     return () => receptores.delete(receptor);
   }
 
-  globalThis.sesion = Object.freeze({ suscribir, verificar, iniciar });
+  globalThis.sesion = Object.freeze({ suscribir, verificar, iniciar, informarError });
 })();

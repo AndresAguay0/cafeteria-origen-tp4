@@ -374,27 +374,9 @@
     });
   }
 
-  function enviarReseña(evento) {
+  // Hasta integrar frontend-resenas, solo se edita el borrador.
+  function bloquearPublicacion(evento) {
     evento.preventDefault();
-    var feedback = $('#resena-feedback');
-    feedback.className = 'form-feedback';
-    feedback.textContent = 'Publicando…';
-
-    postJSON('/comentarios', {
-      autor: $('#resena-autor').value,
-      texto: $('#resena-texto').value,
-      calificacion: Number($('#resena-calificacion').value),
-    }).then(function (resp) {
-      if (!resp.ok) {
-        feedback.className = 'form-feedback is-error';
-        feedback.textContent = 'No se pudo publicar: ' + (resp.data.error || 'error desconocido');
-        return;
-      }
-      feedback.className = 'form-feedback is-ok';
-      feedback.textContent = '¡Gracias por tu reseña!';
-      $('#form-resena').reset();
-      cargarReseñas();
-    });
   }
 
   /* ------------------------------------------------------------- listeners */
@@ -413,9 +395,12 @@
   function mostrarSesion(aviso) {
     const identidad = aviso.identidad;
     const anonima = aviso.estado === 'anonima';
-    $('#estado-sesion').textContent = identidad
+    $('#estado-sesion').textContent = aviso.motivo === 'FORBIDDEN' ? aviso.mensaje : identidad
       ? (identidad.nombre?.trim() || identidad.usuario)
       : anonima ? '' : aviso.mensaje;
+    $('#resena-feedback').textContent = aviso.estado === 'autenticada'
+      ? 'Tu cuenta permite publicar reseñas. La publicación está temporalmente deshabilitada.'
+      : 'Podés escribir un borrador. La publicación está temporalmente deshabilitada.';
     $('#reintentar-sesion').hidden = aviso.estado !== 'no-verificada';
     document.querySelectorAll('.acceso-sesion').forEach(function (boton) {
       boton.hidden = !anonima;
@@ -478,7 +463,7 @@
     });
 
     $('#form-pedido').addEventListener('submit', enviarPedido);
-    $('#form-resena').addEventListener('submit', enviarReseña);
+    $('#form-resena').addEventListener('submit', bloquearPublicacion);
 
     // Carga inicial
     api(urlCatalogo()).then(function (resp) {

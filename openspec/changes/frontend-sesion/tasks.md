@@ -25,7 +25,10 @@ Cada prueba cita su CA-N. Mantener las regresiones correctas del TP4 aunque pase
 ## 4. Roles e integración
 
 - [ ] 4.1 Rojo — CA-13, CA-14, CA-15, CA-16, CA-17, CA-18. Simular los cuatro roles y FORBIDDEN. Verificar accesos, ausencia de cargas indebidas y bloqueo REST por clic y Enter incluso con sesión.
+  - Vitest registró 149 pruebas aprobadas y 15 fallos esperados de CA-17 y CA-18. Los cuatro roles se verificaron sobre la identidad y el acceso al panel existente.
 - [ ] 4.2 Verde — CA-13, CA-14, CA-15, CA-16, CA-17, CA-18. Condicionar el panel, comunicar permisos, invalidar accesos revocados y bloquear publicación heredada hasta el relevo seguro.
+  - Vitest aprobó 164 de 164 pruebas y TypeScript pasó sin errores. CA-17 conserva lectura y borrador sin publicar por REST. En CA-18, FORBIDDEN limpia los datos privados, descarta respuestas obsoletas y comparte una única reverificación sin cerrar la sesión por el error.
+  - Siguen pendientes los acuerdos grupales de CA-13 a CA-16, la integración con frontend-barra y frontend-resenas y la verificación integral con npm test en una base aislada.
 
 ## 5. Cierre y expiración
 

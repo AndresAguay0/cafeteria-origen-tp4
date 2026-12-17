@@ -107,8 +107,9 @@
     generacion = aviso.generacion;
     usuario = aviso.identidad;
     const fallo = aviso.estado === 'no-verificada';
-    $('#verificacion-sesion').hidden = !fallo && aviso.estado !== 'verificando';
-    $('#estado-sesion').textContent = fallo ? aviso.mensaje : 'Verificando sesión…';
+    const denegado = aviso.motivo === 'FORBIDDEN';
+    $('#verificacion-sesion').hidden = !fallo && !denegado && aviso.estado !== 'verificando';
+    $('#estado-sesion').textContent = fallo || denegado ? aviso.mensaje : 'Verificando sesión…';
     $('#reintentar-sesion').hidden = !fallo;
     $('#vista-login').hidden = aviso.estado !== 'anonima';
     for (const control of $('#form-login').elements) {
@@ -118,10 +119,12 @@
     const mensaje = aviso.motivo === 'UNAUTHENTICATED'
       ? 'No pudimos iniciar sesión: ' + aviso.mensaje
       : aviso.mensaje;
-    feedback($('#login-feedback'), fallo ? '' : mensaje, false);
-    if (usuario) {
+    feedback($('#login-feedback'), aviso.estado === 'anonima' ? mensaje : '', false);
+    if (aviso.estado === 'autenticada') {
       $('#form-login').reset();
       mostrarPanel();
+      // Después de FORBIDDEN la actualización debe ser explícita.
+      if (usuario.rol === 'ADMIN' && !denegado) cargarTodo();
       return;
     }
 
@@ -153,7 +156,6 @@
       return;
     }
     $('#panel-bienvenida').textContent = 'Hola, ' + nombre;
-    cargarTodo();
   }
 
   // La misma cuenta puede volver a verificarse mientras hay respuestas en vuelo.
