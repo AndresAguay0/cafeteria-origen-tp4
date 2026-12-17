@@ -85,6 +85,8 @@ Los contratos de `scripts/vitest-pg-guard.ts` y `scripts/vitest-state-setup.ts` 
 - **WHEN** el test crea su doble con `crearMockFuncion`, `crearContextoMock` o `crearMockFetch` de los helpers compartidos, derivando mediante `typeof` el contrato real del servicio cuando corresponda
 - **THEN** cada doble conserva los parámetros y retornos del contrato real, las llamadas incompatibles producen un diagnóstico de TypeScript y las respuestas y errores configurados conservan esos tipos, sin usar `any`
 
+- El helper de contexto y los fixtures que invoquen directamente una aplicación Express mediante `IncomingMessage` y `ServerResponse` deben inicializar `req.url = '/'` y `req.method = 'GET'` antes de invocar la aplicación, para permitir la ejecución del middleware sin utilizar transporte HTTP real.
+
 #### Scenario: CA-10 Estado restaurado entre tests
 - **GIVEN** un test que modifica mocks, temporizadores, `fetch`, propiedades globales o `localStorage`
 - **WHEN** el test termina, incluso con una aserción fallida
