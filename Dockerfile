@@ -16,6 +16,11 @@ WORKDIR /app
 COPY package.json package-lock.json tsconfig.json ./
 RUN npm ci --no-audit --no-fund
 
+
+# Configuración de Vitest y TypeScript para ejecutar
+# los tests y el typecheck dentro del contenedor.
+COPY vitest.config.ts tsconfig.vitest.json ./
+
 # Código de la aplicación (TypeScript: lo ejecuta tsx, sin paso de compilación)
 COPY src ./src
 COPY scripts ./scripts
@@ -25,8 +30,9 @@ COPY tests ./tests
 # (configuración de Docker, mínimos privilegios en la base de datos).
 COPY docker-compose.yml Dockerfile ./
 
-# Carpeta de archivos subidos
-RUN mkdir -p /app/uploads
+# Carpeta de archivos subidos y directorio temporal
+# utilizado por los fixtures de infraestructura de Vitest.
+RUN mkdir -p /app/uploads /app/node_modules/.cache
 
 EXPOSE 3000
 
