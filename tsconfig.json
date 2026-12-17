@@ -12,5 +12,11 @@
     "noEmit": true
   },
   "include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts"],
-  "exclude": ["node_modules", "src/public", "tests/vitest/**/*.ts"]
+  "exclude": [
+    "node_modules",
+    "src/public",
+    "tests/vitest/**/*.ts",
+    "scripts/vitest-pg-guard.ts",
+    "scripts/vitest-state-setup.ts"
+  ]
 }

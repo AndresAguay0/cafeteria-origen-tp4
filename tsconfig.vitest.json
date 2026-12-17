@@ -6,6 +6,11 @@
     "strict": true,
     "noEmit": true
   },
-  "include": ["vitest.config.ts", "tests/vitest/**/*.ts"],
+  "include": [
+    "vitest.config.ts",
+    "scripts/vitest-pg-guard.ts",
+    "scripts/vitest-state-setup.ts",
+    "tests/vitest/**/*.ts"
+  ],
   "exclude": ["node_modules", "src/public"]
 }

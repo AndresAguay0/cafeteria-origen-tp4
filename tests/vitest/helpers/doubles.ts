@@ -1,9 +1,16 @@
 import type { Mock } from 'vitest';
+import { vi } from 'vitest';
 
 import type { Contexto } from '../../../src/graphql/contexto';
+import express from 'express';
+import { IncomingMessage, ServerResponse } from 'node:http';
+import { Socket } from 'node:net';
 
-export function crearMockFuncion<F extends (...args: never[]) => unknown>(): Mock<F> {
-  throw new Error('CA9_HELPER_NOT_IMPLEMENTED');
+export function crearMockFuncion<F extends (...args: never[]) => unknown>(): Mock<F>;
+export function crearMockFuncion() {
+  return vi.fn(() => {
+    throw new Error('CA9_MOCK_NOT_CONFIGURED');
+  });
 }
 
 export interface ContextoMockOptions {
@@ -13,10 +20,34 @@ export interface ContextoMockOptions {
 }
 
 export function crearContextoMock(opciones?: ContextoMockOptions): Contexto {
-  void opciones;
-  throw new Error('CA9_HELPER_NOT_IMPLEMENTED');
+  let contextoCapturado: Pick<Contexto, 'req' | 'res'> | undefined;
+  const app = express();
+  app.use((req, res) => {
+    contextoCapturado = { req, res };
+  });
+
+  const req = new IncomingMessage(new Socket());
+  req.url = '/';
+  req.method = 'GET';
+  const res = new ServerResponse(req);
+  app(req, res);
+
+  if (!contextoCapturado) {
+    throw new Error('Express no capturó el contexto del request de prueba.');
+  }
+
+  const contexto: Contexto = {
+    usuario: opciones?.usuario ?? null,
+    req: contextoCapturado.req,
+    res: contextoCapturado.res,
+  };
+  opciones?.configurarReq?.(contexto.req);
+  opciones?.configurarRes?.(contexto.res);
+  return contexto;
 }
 
 export function crearMockFetch(): Mock<typeof fetch> {
-  throw new Error('CA9_HELPER_NOT_IMPLEMENTED');
+  return vi.fn<typeof fetch>(() =>
+    Promise.reject(new Error('CA9_FETCH_NOT_CONFIGURED'))
+  );
 }
