@@ -8,7 +8,8 @@
     "tests/servidor-graphql.test.ts",
     "tests/sesion.test.ts",
     "tests/resenas.test.ts",
-    "tests/administracion.test.ts"
+    "tests/administracion.test.ts",
+    "tests/reportes-graphql.test.ts"
   ],
   "security": [
     "tests/seguridad.test.ts",
@@ -21,7 +22,8 @@
     "tests/seguridad-administracion-graphql.test.ts",
     "tests/seguridad-resenas-rest.test.ts",
     "tests/seguridad-limites-consulta.test.ts",
-    "tests/seguridad-sesion-cookies.test.ts"
+    "tests/seguridad-sesion-cookies.test.ts",
+    "tests/seguridad-reportes-graphql.test.ts"
   ],
   "root": [
     "tests/administracion.test.ts",
@@ -30,6 +32,7 @@
     "tests/catalogo-seguridad.test.ts",
     "tests/pedidos.test.ts",
     "tests/productos.test.ts",
+    "tests/reportes-graphql.test.ts",
     "tests/reportes.test.ts",
     "tests/resenas.test.ts",
     "tests/seguridad-administracion-graphql.test.ts",
@@ -37,6 +40,7 @@
     "tests/seguridad-graphql.test.ts",
     "tests/seguridad-limites-consulta.test.ts",
     "tests/seguridad-login.test.ts",
+    "tests/seguridad-reportes-graphql.test.ts",
     "tests/seguridad-resenas-graphql.test.ts",
     "tests/seguridad-resenas-rest.test.ts",
     "tests/seguridad-sesion-cookies.test.ts",
