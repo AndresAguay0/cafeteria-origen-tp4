@@ -48,6 +48,7 @@
 | 44 | Sesiones al cambiar un rol | Un `cambiarRol` aceptado cierra todas las sesiones del usuario afectado. Rige para GraphQL. | El rol se lee de la sesión. Sin esto, quien pierde ADMIN lo conserva hasta que la sesión vence, a los 30 minutos (fallas 18 y 19). |
 | 45 | Hash de la contraseña en el REST | `GET /api/admin/usuarios`, `PUT /api/admin/usuarios/:id` y `POST /api/admin/cambiar-contrasena` dejan de devolver `password`. Las rutas se mantienen. | El hash no tiene que salir del servidor (falla 11). El panel no usa ese campo. |
 | 46 | Período y cancelados en `reportePorOrigen` | `desde` y `hasta` son fechas `AAAA-MM-DD`, en hora de Argentina y con los dos días incluidos. Los pedidos cancelados suman. | La dec. 10 no fija el formato ni la zona, y la base guarda en UTC. Sumar los cancelados mantiene los números del REST. |
+| 47 | Cookies mal codificadas | `leerCookies` ignora solo la cookie que no se puede decodificar (`URIError`) y sigue leyendo las demás; cualquier otro error se vuelve a lanzar. Una `sid` mal codificada equivale a no tener sesión. Se quita el `try/catch` de `crearSesion`. Rige para GraphQL y REST. | Cierra los dos huecos de la dec. 40. Una cookie ajena a la app no tiene que impedir iniciar o cerrar sesión, ni dejar activa la sesión anterior (dec. 32). |
 
 ## Notas para el README (Lo voy a agregar al readme cuando lo dejemos mas preparado)
 
