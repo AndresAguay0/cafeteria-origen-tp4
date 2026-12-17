@@ -17,7 +17,10 @@ Cada prueba cita su CA-N. Mantener las regresiones correctas del TP4 aunque pase
 ## 3. Inicio y credenciales
 
 - [ ] 3.1 Rojo — CA-6, CA-7, CA-8, CA-9, CA-10, CA-11, CA-12. Probar acceso desde navegación, reseñas y panel, credenciales vacías, contraseña exacta, errores públicos, ausencia de credenciales de prueba, envío sin JavaScript, limpieza y no persistencia.
+  - En c5292fc fallaron 24 de los 25 casos nuevos. El formulario propio del panel ya cumplía CA-6. Pasaron los 117 casos anteriores.
 - [ ] 3.2 Verde — CA-6, CA-7, CA-8, CA-9, CA-10, CA-11, CA-12. Integrar la sección pública y el panel con IniciarSesion. Evitar envío por URL, proteger credenciales y retirar las de demostración.
+  - Pasaron los 25 casos del ciclo, los 141 de Vitest en total y el chequeo de TypeScript. Se comprobó en jsdom con el cliente compartido y transporte simulado que ambas pantallas ejecutan una consulta inicial y una mutación por intento, con documentos válidos según el SDL.
+  - CA-9 sustituye la regresión temporal de login REST. Verifica que el panel muestra la identidad confirmada y la comparte con los suscriptores sin repetir la consulta de sesión. Se conservan las dos pruebas de logout REST. Queda pendiente ejecutar `npm test` antes de marcar las tareas.
 
 ## 4. Roles e integración
 

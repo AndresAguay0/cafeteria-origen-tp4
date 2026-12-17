@@ -62,17 +62,6 @@ async function abrirPanel(conSesion: boolean, estadoLogout = 200) {
   return { dom, actual, salir, token, avisos };
 }
 
-test('CA-3: tras el login REST el panel y la sesión compartida reflejan la misma identidad', async () => {
-  const { dom, actual } = await abrirPanel(false);
-  dom.querySelector<HTMLInputElement>('#login-usuario')!.value = identidad.usuario;
-  dom.querySelector<HTMLInputElement>('#login-password')!.value = randomUUID();
-  dom.querySelector('form#form-login')!.dispatchEvent(new Event('submit', { cancelable: true }));
-  await setImmediate();
-  expect(dom.getElementById('vista-panel')?.hidden).toBe(false);
-  expect(dom.getElementById('admin-user')?.textContent).toContain(identidad.nombre);
-  expect(actual()).toMatchObject({ estado: 'autenticada', identidad });
-});
-
 test('CA-19: el cierre REST transitorio envía el token CSRF de la sesión', async () => {
   const { salir, token } = await abrirPanel(true);
   const opciones = await salir();

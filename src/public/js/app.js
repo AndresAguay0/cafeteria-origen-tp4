@@ -398,17 +398,43 @@
   }
 
   /* ------------------------------------------------------------- listeners */
+  function abrirLogin() {
+    const vista = $('#vista-login');
+    vista.hidden = false;
+    vista.scrollIntoView?.({ block: 'start' });
+    $('#login-usuario').focus();
+  }
+
+  function iniciarSesion(evento) {
+    evento.preventDefault();
+    globalThis.sesion.iniciar($('#login-usuario').value, $('#login-password').value);
+  }
+
   function mostrarSesion(aviso) {
     const identidad = aviso.identidad;
+    const anonima = aviso.estado === 'anonima';
     $('#estado-sesion').textContent = identidad
       ? (identidad.nombre?.trim() || identidad.usuario)
-      : aviso.mensaje;
+      : anonima ? '' : aviso.mensaje;
     $('#reintentar-sesion').hidden = aviso.estado !== 'no-verificada';
-    $('.nav-admin').textContent = aviso.estado === 'anonima' ? 'Iniciar sesión' : 'Panel';
+    document.querySelectorAll('.acceso-sesion').forEach(function (boton) {
+      boton.hidden = !anonima;
+    });
+    if (!anonima) $('#vista-login').hidden = true;
+    for (const control of $('#form-login').elements) {
+      control.disabled = !anonima || aviso.operacion === 'iniciar';
+    }
+    if (aviso.operacion === 'iniciar') $('#login-password').value = '';
+    if (identidad) $('#form-login').reset();
+    $('#login-feedback').textContent = anonima ? aviso.mensaje : '';
   }
 
   function init() {
     window.__productos = {};
+    document.querySelectorAll('.acceso-sesion').forEach(function (boton) {
+      boton.addEventListener('click', abrirLogin);
+    });
+    $('#form-login').addEventListener('submit', iniciarSesion);
     $('#reintentar-sesion').addEventListener('click', globalThis.sesion.verificar);
     globalThis.sesion.suscribir(mostrarSesion);
 

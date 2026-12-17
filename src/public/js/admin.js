@@ -69,28 +69,9 @@
   }
 
   /* ------------------------------------------------------------------ login */
-  async function iniciarSesion(evento) {
+  function iniciarSesion(evento) {
     evento.preventDefault();
-    const caja = $('#login-feedback');
-    caja.className = 'form-feedback';
-    caja.textContent = '';
-
-    let resp;
-    try {
-      resp = await postJSON('/auth/login', {
-        username: $('#login-usuario').value,
-        password: $('#login-password').value,
-      });
-    } catch {
-      feedback(caja, 'No se pudo confirmar el inicio de sesión.', false);
-      await globalThis.sesion.verificar();
-      return;
-    }
-    if (!resp.ok) {
-      feedback(caja, 'No pudimos iniciar sesión: ' + (resp.data?.error || 'error desconocido'), false);
-      return;
-    }
-    await globalThis.sesion.verificar();
+    globalThis.sesion.iniciar($('#login-usuario').value, $('#login-password').value);
   }
 
   async function solicitarCierreRest() {
@@ -130,7 +111,16 @@
     $('#estado-sesion').textContent = fallo ? aviso.mensaje : 'Verificando sesión…';
     $('#reintentar-sesion').hidden = !fallo;
     $('#vista-login').hidden = aviso.estado !== 'anonima';
+    for (const control of $('#form-login').elements) {
+      control.disabled = aviso.estado !== 'anonima' || aviso.operacion === 'iniciar';
+    }
+    if (aviso.operacion === 'iniciar') $('#login-password').value = '';
+    const mensaje = aviso.motivo === 'UNAUTHENTICATED'
+      ? 'No pudimos iniciar sesión: ' + aviso.mensaje
+      : aviso.mensaje;
+    feedback($('#login-feedback'), fallo ? '' : mensaje, false);
     if (usuario) {
+      $('#form-login').reset();
       mostrarPanel();
       return;
     }

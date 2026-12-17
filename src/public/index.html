@@ -25,12 +25,28 @@
       <a href="#cafe">Café</a>
       <a href="#origenes">Orígenes</a>
       <a href="#resenas">Reseñas</a>
+      <button type="button" class="acceso-sesion" aria-controls="vista-login" hidden>Iniciar sesión</button>
       <a href="/admin.html" class="nav-admin">Panel</a>
     </nav>
   </div>
 </header>
 
 <main>
+  <section class="wrap card login-card" id="vista-login" aria-labelledby="titulo-login" hidden>
+    <h2 id="titulo-login">Iniciar sesión</h2>
+    <form id="form-login" method="post" novalidate>
+      <label class="field">
+        <span>Usuario</span>
+        <input type="text" id="login-usuario" required disabled autocomplete="username">
+      </label>
+      <label class="field">
+        <span>Contraseña</span>
+        <input type="password" id="login-password" required disabled autocomplete="current-password">
+      </label>
+      <button type="submit" class="btn btn-primary btn-block" disabled>Entrar</button>
+      <p class="form-feedback is-error" id="login-feedback" role="alert"></p>
+    </form>
+  </section>
 
   <!-- ===================== HERO ===================== -->
   <section class="hero">
@@ -209,6 +225,7 @@
       <header class="section-head">
         <p class="eyebrow">Comunidad</p>
         <h2>Qué dicen nuestros clientes</h2>
+        <button type="button" class="acceso-sesion" aria-controls="vista-login" hidden>Iniciar sesión</button>
       </header>
 
       <div class="reviews-layout">
