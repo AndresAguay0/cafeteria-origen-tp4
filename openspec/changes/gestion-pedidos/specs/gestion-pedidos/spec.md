@@ -34,9 +34,15 @@ El sistema SHALL exigir BARISTA, MOZO o ADMIN en Query.pedidos y Mesa.pedidos an
 - **WHEN** se consulta una colección vacía o se filtra por un estado sin coincidencias en una mesa
 - **THEN** se devuelve [] sin errores.
 
-### Requirement: Filtros y límites
+### Requirement: Filtros, orden y límites
 
-El sistema SHALL compartir las reglas de selección entre ambos listados para usuarios autorizados, con filtros antes del orden descendente por ID y del límite.
+El sistema SHALL filtrar, ordenar por ID numérico y luego limitar ambos listados.
+
+Solo `Query.pedidos` admite `orden: OrdenPedido = DESC` (`ASC` o `DESC`). La omisión y `null` equivalen a `DESC` (decisión 50).
+
+`Mesa.pedidos` conserva solo `estado` y `limit` y siempre ordena en forma descendente.
+
+La incorporación de `orden` y el soporte de `ASC` corresponden a [cola-barra, CA-1 a CA-7](../../../cola-barra/specs/cola-barra/spec.md).
 
 #### Scenario: CA-5 Filtros nulos
 
@@ -65,20 +71,20 @@ El sistema SHALL compartir las reglas de selección entre ambos listados para us
 #### Scenario: CA-9 Filtros combinados
 
 - **GIVEN** dos mesas con estados distintos y compartidos
-- **WHEN** se combina mesaId con estado y se consulta el mismo estado desde esa mesa
-- **THEN** ambos resultados coinciden y cumplen las dos condiciones.
+- **WHEN** se combina `mesaId` con `estado` en `Query.pedidos` con orden efectivo `DESC` y se consulta el mismo estado desde `Mesa.pedidos` para esa mesa, con igual límite efectivo
+- **THEN** ambos resultados coinciden en contenido y orden descendente por ID numérico y cumplen las dos condiciones.
 
 #### Scenario: CA-10 Límite predeterminado
 
 - **GIVEN** más de 100 coincidencias en una mesa
-- **WHEN** se omite limit y se repite con null en ambos listados
-- **THEN** se obtienen los mismos 50 ID más altos en orden descendente.
+- **WHEN** se omite `limit` y se repite con `null` en ambos listados para esa mesa, con orden efectivo `DESC` en `Query.pedidos`
+- **THEN** se obtienen los mismos 50 ID numéricos más altos en orden descendente.
 
 #### Scenario: CA-11 Límites válidos
 
-- **GIVEN** más de 100 coincidencias intercaladas con pedidos de otro estado
-- **WHEN** se filtra por estado con limit 1, 7 y 100 en ambos listados
-- **THEN** se devuelven respectivamente los 1, 7 y 100 mayores ID coincidentes en orden descendente.
+- **GIVEN** más de 100 coincidencias en una mesa intercaladas con pedidos de otro estado
+- **WHEN** se filtra por estado para esa mesa con `limit` 1, 7 y 100 en ambos listados, con orden efectivo `DESC` en `Query.pedidos`
+- **THEN** se devuelven respectivamente los 1, 7 y 100 mayores ID numéricos coincidentes en orden descendente.
 
 #### Scenario: CA-12 Límites rechazados
 

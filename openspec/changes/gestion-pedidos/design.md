@@ -4,7 +4,7 @@
 
 En `src/services/pedidos.service.ts`, listar ya parametriza la mesa y ordena por ID descendente. cambiarEstado actualiza por ID sin comprobar el estado anterior. Las pruebas REST cubren el paso de abierto a preparando. Las de autorizacion-rol prueban auxiliares y requieren cobertura de los resolvers reales.
 
-Fragmento del SDL vigente, con las demás operaciones omitidas.
+Fragmento del SDL vigente antes de incorporar la ampliación de la decisión 50, con las demás operaciones omitidas.
 
 ```graphql
 enum EstadoPedido { PENDIENTE EN_PREPARACION LISTO ENTREGADO CANCELADO }
@@ -29,11 +29,13 @@ type Pedido {
 }
 ```
 
-El cambio cubre la funcionalidad 6. Mantener el SDL, la creación y la consulta pública. Usar tipos generados y TypeScript estricto sin `any`. DataLoader, la caché por solicitud y sus pruebas específicas corresponden a la funcionalidad 10.
+La decisión 50 amplía exclusivamente `Query.pedidos` con `orden: OrdenPedido = DESC`. El enum admite `ASC` y `DESC`. `Mesa.pedidos` conserva su firma vigente.
+
+El cambio cubre la funcionalidad 6. Mantener la creación y la consulta pública. Usar tipos generados y TypeScript estricto sin `any`. DataLoader, la caché por solicitud y sus pruebas específicas corresponden a la funcionalidad 10.
 
 ## Cuatro decisiones aprobadas para revisar en el PR
 
-1. **Listado.** Omitir filtros nulos. Normalizar limit omitido o null a 50. Aceptar 1 a 100 inclusive y rechazar los demás valores con BAD_USER_INPUT. Aplicar los filtros antes de ordenar por ID descendente y limitar.
+1. **Listado.** Omitir filtros nulos. Normalizar limit omitido o null a 50. Aceptar 1 a 100 inclusive y rechazar los demás valores con BAD_USER_INPUT. Aplicar primero los filtros, luego ordenar por ID numérico y finalmente limitar. En `Query.pedidos` el orden efectivo es `DESC` ante omisión, `null` o `DESC` explícito, y `ASC` cuando se solicita. En `Mesa.pedidos` es siempre `DESC`.
 2. **ID de la mutación.** Tras la coerción de ID!, aceptar solo dígitos decimales con valor entre 1 y 2147483647 (SERIAL). Rechazar el resto con BAD_USER_INPUT. Un identificador válido ausente produce NOT_FOUND porque la mutación devuelve Pedido! y no puede expresar ausencia mediante null sin error.
 3. **REST transitorio.** Conservar GET y PATCH con sus formas de respuesta, estados HTTP y comportamiento actual. Mantener el listado REST sin límite implícito. El equipo debe revisar el riesgo de elusión descrito abajo.
 4. **Estado persistido desconocido.** Al leer un valor ajeno al enum, informar INTERNAL_SERVER_ERROR saneado. Al intentar modificar esa fila, devolver BAD_USER_INPUT sin alterarla. Un enum inválido enviado por el cliente falla durante la validación o coerción con BAD_USER_INPUT.
@@ -43,6 +45,14 @@ El cambio cubre la funcionalidad 6. Mantener el SDL, la creación y la consulta 
 Después de la validación de GraphQL, ejecutar requerirRol en cada resolver antes de leer o escribir pedidos. Query.pedidos y Mesa.pedidos admiten BARISTA, MOZO y ADMIN. Mutation.cambiarEstadoPedido admite BARISTA y ADMIN. Conservar el control propio de Pedido.cliente mediante tieneRol. Verificar autorizacion-rol CA-1 a CA-5 y CA-14 a CA-19, también con alias y fragmentos.
 
 Usar una única operación de listado en el servicio para ambos campos GraphQL. Query.pedidos acepta mesaId entre 1 y 20. Mesa.pedidos siempre toma numero del padre, incluso si los argumentos opcionales son null. Convertir el número a texto para pedidos.mesa. Sin filtro de mesa incluir retiros. Combinar mesa y estado con AND, usar fragmentos SQL fijos y ligar todos los valores, incluido LIMIT. Sin coincidencias devolver [].
+
+La dirección corresponde a cada campo. `Mesa.pedidos` mantiene el orden descendente independientemente del orden de la raíz. Elegir la dirección SQL entre variantes fijas `ASC` y `DESC`, sin interpolar entradas del usuario ni tratar la dirección como parámetro de datos. Ligar mesa, estado, límite e identificadores. La verificación específica de la dirección SQL corresponde a [cola-barra CA-5](../cola-barra/specs/cola-barra/spec.md).
+
+## Coordinación con cola-barra
+
+Gestión aporta el listado compartido, sus filtros, límites, orden descendente de referencia, controles de autorización y transiciones atómicas. La incorporación de `orden` al esquema y al resolver, la regeneración de tipos y el soporte de `ASC` corresponden a `cola-barra`. Gestión puede desarrollarse, verificarse y cerrarse de forma independiente con el argumento omitido. `cola-barra` extiende el listado y reutiliza las regresiones de gestión.
+
+Conservar la delegación de [consulta-pedido CA-15 a CA-17](../consulta-pedido/specs/consulta-pedido/spec.md) y la clave de [dataloader-pedidos CA-6 y CA-7](../dataloader-pedidos/specs/dataloader-pedidos/spec.md) por número de mesa, estado y límite efectivos, con orden descendente por mesa.
 
 ## Orden de integración con consulta-pedido
 
@@ -88,4 +98,4 @@ Los errores de los campos raíz no anulables propagan null hasta data. En pedido
 
 ## Riesgos y migración
 
-GET REST permite consultar datos de clientes y PATCH permite eludir los permisos y las transiciones de GraphQL, incluso sobrescribir el resultado de una operación válida. Registrar ambos riesgos en el PR y acordar su corrección o retiro por separado. No convertir las vulnerabilidades en requisitos de regresión. Para revertir la integración, retirar los resolvers nuevos conservando REST y los datos. No se requieren cambios de esquema.
+GET REST permite consultar datos de clientes y PATCH permite eludir los permisos y las transiciones de GraphQL, incluso sobrescribir el resultado de una operación válida. Registrar ambos riesgos en el PR y acordar su corrección o retiro por separado. No convertir las vulnerabilidades en requisitos de regresión. Para revertir la integración, retirar los resolvers nuevos conservando REST y los datos. Gestión no introduce cambios propios al SDL ni requiere migraciones de datos. La ampliación del esquema prevista por la decisión 50 pertenece a `cola-barra`.
