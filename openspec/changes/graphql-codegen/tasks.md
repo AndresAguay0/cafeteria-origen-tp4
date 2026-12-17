@@ -2,19 +2,19 @@
 
 - [x] 1.1 Confirmar aprobación de la especificación original.
 - [x] 1.2 Registrar versiones de Node, npm y auditoría inicial.
-- [ ] 1.3 Completar y actualizar la línea de base de tests
+- [x] 1.3 Completar y actualizar la línea de base de tests
   y typecheck.
-- [ ] 1.4 Obtener aprobación formal de la corrección
+- [x] 1.4 Obtener aprobación formal de la corrección
   de dependencias y requisitos de Node.
-- [ ] 1.5 Instalar las dependencias directas aprobadas,
+- [x] 1.5 Instalar las dependencias directas aprobadas,
   actualizar engines.node a ^22.22.2 y aplicar el
   override específico de minimatch.
-- [ ] 1.6 Verificar los requisitos engines.node de
+- [x] 1.6 Verificar los requisitos engines.node de
   las dependencias transitivas del lockfile.
-- [ ] 1.7 Ejecutar npm audit y npm audit --omit=dev.
+- [x] 1.7 Ejecutar npm audit y npm audit --omit=dev.
   Confirmar la eliminación de los avisos nuevos y
   comprobar que no aparezcan avisos adicionales.
-- [ ] 1.8 Revisar los scripts de instalación bloqueados
+- [x] 1.8 Revisar los scripts de instalación bloqueados
   y no autorizarlos sin justificación.
 - [ ] 1.9 Verificar las dependencias instaladas y
   registrar la compatibilidad funcional del override
@@ -104,3 +104,36 @@ Zod ni los permisos como parte de este cambio.
   validar la solución propuesta.
 - No se inició la fase roja ni se modificaron tests
   existentes.
+
+  ## Registro posterior a la corrección de dependencias
+
+- Corrección de la especificación aprobada mediante PR #69.
+- Línea de base actualizada sobre el commit fb67b4b.
+- npm test: Node 89/90 y Vitest 80/80.
+- npm run test:seguridad: 116/116.
+- npm run test:todo: Node 209/210 y Vitest 80/80.
+- El único fallo corresponde al CA-22 de administración
+  relacionado con ping en Windows.
+- Checklist de seguridad: 37/37 controles críticos.
+- TypeScript estricto: correcto.
+- engines.node actualizado a ^22.22.2.
+- Dependencias directas de Codegen instaladas con
+  versiones exactas y --ignore-scripts.
+- Override de minimatch 11.0.15 aplicado correctamente.
+- npm audit: 5 vulnerabilidades preexistentes.
+- npm audit --omit=dev: 5 vulnerabilidades preexistentes.
+- Los nuevos avisos de minimatch dejaron de aparecer.
+- No se detectaron requisitos engines.node incompatibles
+  con Node 22.22.2 en el lockfile.
+- Typecheck posterior a la instalación: correcto.
+- Compatibilidad funcional del override pendiente
+  de las pruebas de generación.
+- Validación Docker pendiente.
+- No se detectaron cambios de versión ni eliminaciones
+  en las dependencias productivas preexistentes al
+  comparar las entradas de ambos lockfiles.
+- El ejecutable local de GraphQL Code Generator
+  responde correctamente con la versión 7.4.6.
+- npm install-scripts ls informa tres scripts bloqueados:
+  @apollo/protobufjs 1.2.8, esbuild 0.28.2 y esbuild 0.25.12.
+- No se autorizó la ejecución de estos scripts.
