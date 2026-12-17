@@ -47,21 +47,21 @@
 
 - [x] 4.1 Incorporar la configuración de Codegen
   al Dockerfile.
-- [ ] 4.2 Verificar CA-6 dentro de Docker con asistencia
+- [x] 4.2 Verificar CA-6 dentro de Docker con asistencia
   de otro integrante, incluyendo la versión efectiva
   de Node y la ejecución de los comandos de Codegen.
-- [ ] 4.3 Ejecutar npm run test:vitest, npm test,
+- [x] 4.3 Ejecutar npm run test:vitest, npm test,
   npm run test:todo, npm run test:seguridad,
   npm run check:security y npm run typecheck.
-- [ ] 4.4 Comparar los resultados con la línea de base.
+- [x] 4.4 Comparar los resultados con la línea de base.
 - [x] 4.5 Verificar npm audit y revisar nuevos avisos.
-- [ ] 4.6 Documentar resultados de CA-7.
+- [x] 4.6 Documentar resultados de CA-7.
 
 ## 5. Entrega
 
-- [ ] 5.1 Documentar comandos de generación y verificación.
-- [ ] 5.2 Documentar ubicación y uso de los tipos.
-- [ ] 5.3 Registrar el uso de IA y la revisión humana.
+- [x] 5.1 Documentar comandos de generación y verificación.
+- [x] 5.2 Documentar ubicación y uso de los tipos.
+- [x] 5.3 Registrar el uso de IA y la revisión humana.
 - [ ] 5.4 Abrir PR de implementación con evidencia.
 - [ ] 5.5 Obtener aprobación e integrar en dev.
 - [ ] 5.6 Comunicar al equipo la disponibilidad de los tipos.
@@ -193,3 +193,45 @@ Zod ni los permisos como parte de este cambio.
 - No se detectaron nuevos avisos de seguridad.
 - OpenSpec y git diff --check correctos.
 - Validación efectiva en Docker pendiente.
+
+### Validación integral en Docker
+
+Resultados informados por otro integrante del equipo
+sobre la rama feat/graphql-codegen-impl dentro de Docker:
+
+- Node: v22.24.0, compatible con engines.node ^22.22.2.
+- npm test: 175/175 (90 Node + 85 Vitest).
+- npm run test:todo: 295/295 (210 Node + 85 Vitest).
+- npm run test:seguridad: 116/116.
+- npm run check:security: 37/37 controles críticos;
+  3 controles recomendados pendientes.
+- npm run codegen: correcto.
+- npm run codegen:check: correcto antes y después
+  de la regeneración.
+- npm run typecheck: correcto.
+- Cero tests fallidos o cancelados.
+- Git sin modificaciones después de la generación.
+
+### Comparación con la línea de base
+
+- Vitest: de 80 a 85 tests exitosos.
+- Se incorporaron cinco tests de infraestructura de Codegen.
+- Las suites Node pasan completamente dentro de Docker.
+- No se reproduce la incompatibilidad de ping observada
+  previamente en Windows.
+- La batería de seguridad mantiene 116/116 tests exitosos.
+- No se introdujeron nuevas vulnerabilidades.
+- CA-1 a CA-7 verificados satisfactoriamente.
+
+### Uso de IA y revisión humana
+
+- Codex asistió en la creación inicial de las pruebas TDD.
+- ChatGPT asistió en la revisión de los fixtures,
+  la configuración de Codegen y la preparación de
+  los comandos de validación.
+- La integrante E realizó correcciones y verificaciones
+  manuales durante las fases roja y verde.
+- Otro integrante aprobó la excepción de los tres any
+  autogenerados y verificó la integración dentro de Docker.
+- El detalle de las interacciones se incorporará a la
+  bitácora general USO-DE-IA.md durante su consolidación.
