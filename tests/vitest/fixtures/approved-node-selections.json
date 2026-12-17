@@ -1,0 +1,46 @@
+{
+  "functional": [
+    "tests/productos.test.ts",
+    "tests/pedidos.test.ts",
+    "tests/auth.test.ts",
+    "tests/reportes.test.ts",
+    "tests/autorizacion.test.ts",
+    "tests/servidor-graphql.test.ts",
+    "tests/sesion.test.ts",
+    "tests/resenas.test.ts",
+    "tests/administracion.test.ts"
+  ],
+  "security": [
+    "tests/seguridad.test.ts",
+    "tests/seguridad-login.test.ts",
+    "tests/seguridad-fuerza-bruta.test.ts",
+    "tests/seguridad-graphql.test.ts",
+    "tests/seguridad-sesion-graphql.test.ts",
+    "tests/seguridad-sesion-limite.test.ts",
+    "tests/seguridad-resenas-graphql.test.ts",
+    "tests/seguridad-administracion-graphql.test.ts",
+    "tests/seguridad-resenas-rest.test.ts"
+  ],
+  "root": [
+    "tests/administracion.test.ts",
+    "tests/auth.test.ts",
+    "tests/autorizacion.test.ts",
+    "tests/catalogo-seguridad.test.ts",
+    "tests/pedidos.test.ts",
+    "tests/productos.test.ts",
+    "tests/reportes.test.ts",
+    "tests/resenas.test.ts",
+    "tests/seguridad-administracion-graphql.test.ts",
+    "tests/seguridad-fuerza-bruta.test.ts",
+    "tests/seguridad-graphql.test.ts",
+    "tests/seguridad-login.test.ts",
+    "tests/seguridad-resenas-graphql.test.ts",
+    "tests/seguridad-resenas-rest.test.ts",
+    "tests/seguridad-sesion-graphql.test.ts",
+    "tests/seguridad-sesion-limite.test.ts",
+    "tests/seguridad.test.ts",
+    "tests/servidor-graphql.test.ts",
+    "tests/sesion-expiracion.test.ts",
+    "tests/sesion.test.ts"
+  ]
+}

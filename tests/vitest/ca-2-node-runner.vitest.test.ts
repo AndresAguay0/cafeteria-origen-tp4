@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -8,34 +16,49 @@ interface PackageManifest {
   scripts?: Record<string, string>;
 }
 
-const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as PackageManifest;
-const scripts = manifest.scripts ?? {};
+interface ApprovedNodeSelections {
+  functional: string[];
+  security: string[];
+  root: string[];
+}
 
-const approvedSelections: Record<string, string[]> = {
-  test: [
-    'tests/productos.test.ts',
-    'tests/pedidos.test.ts',
-    'tests/auth.test.ts',
-    'tests/reportes.test.ts',
-    'tests/autorizacion.test.ts',
-    'tests/servidor-graphql.test.ts',
-    'tests/sesion.test.ts',
-  ],
-  'test:seguridad': [
-    'tests/seguridad.test.ts',
-    'tests/seguridad-login.test.ts',
-    'tests/seguridad-fuerza-bruta.test.ts',
-    'tests/seguridad-graphql.test.ts',
-    'tests/seguridad-sesion-graphql.test.ts',
-    'tests/seguridad-sesion-limite.test.ts',
-  ],
-  'test:todo': ['tests/*.test.ts'],
-};
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+function readApprovedSelections(projectRoot: string): ApprovedNodeSelections {
+  const referencePath = join(
+    projectRoot,
+    'tests',
+    'vitest',
+    'fixtures',
+    'approved-node-selections.json'
+  );
+  const parsed: unknown = JSON.parse(readFileSync(referencePath, 'utf8'));
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    !('functional' in parsed) ||
+    !isStringArray(parsed.functional) ||
+    !('security' in parsed) ||
+    !isStringArray(parsed.security) ||
+    !('root' in parsed) ||
+    !isStringArray(parsed.root)
+  ) {
+    throw new Error(`Referencia de selecciones Node inválida: ${referencePath}`);
+  }
+  return {
+    functional: parsed.functional,
+    security: parsed.security,
+    root: parsed.root,
+  };
+}
 
 function environmentWithoutDatabase(markerPath: string): NodeJS.ProcessEnv {
-  const environment = Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith('DB_'))
-  ) as NodeJS.ProcessEnv;
+  const environment: NodeJS.ProcessEnv = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (!name.startsWith('DB_')) environment[name] = value;
+  }
   environment.NODE_ENV = 'test';
   environment.CA2_MARKER = markerPath;
   return environment;
@@ -52,64 +75,77 @@ function selectedFiles(command: string): string[] {
   );
 }
 
-function nodeRunnerCommand(preferredName: string, identifyingPath: string): string {
-  const preferred = scripts[preferredName];
-  if (preferred?.includes('--test')) return preferred;
-
-  // CA-2 reads the explicit Node child selection after npm test becomes an aggregator.
-  const extracted = Object.entries(scripts).find(
-    ([name, command]) =>
-      name !== 'test' &&
-      name !== 'test:todo' &&
-      name !== 'test:seguridad' &&
-      name !== 'test:vitest' &&
-      command.includes('--test') &&
-      command.includes(identifyingPath)
-  );
-  return extracted?.[1] ?? '';
+function actualRootInventory(projectRoot: string): string[] {
+  return readdirSync(join(projectRoot, 'tests'), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.test.ts'))
+    .map((entry) => `tests/${entry.name}`)
+    .sort();
 }
 
-function verifyNodeSelection(preferredName: string): void {
-  const approved = approvedSelections[preferredName];
-  const identifyingPath = preferredName === 'test'
-    ? 'tests/productos.test.ts'
-    : preferredName === 'test:seguridad'
-      ? 'tests/seguridad.test.ts'
-      : 'tests/*.test.ts';
-  const command = nodeRunnerCommand(preferredName, identifyingPath);
+function commandForSelection(
+  scripts: Record<string, string>,
+  scriptName: 'test:node' | 'test:seguridad' | 'test:node:todo'
+): string {
+  return scripts[scriptName] ?? '';
+}
+
+function writeNodeFixture(path: string, label: string): void {
+  writeFileSync(
+    path,
+    `import { test } from 'node:test';\n` +
+      `import { appendFileSync } from 'node:fs';\n` +
+      `test(${JSON.stringify(label)}, () => appendFileSync(process.env.CA2_MARKER ?? '', ${JSON.stringify(`node:${label}\n`)}));\n`
+  );
+}
+
+function verifyNodeSelection(
+  scriptName: 'test:node' | 'test:seguridad' | 'test:node:todo'
+): void {
+  const projectRoot = resolve(process.cwd());
+  const reference = readApprovedSelections(projectRoot);
+  const manifest = JSON.parse(
+    readFileSync(join(projectRoot, 'package.json'), 'utf8')
+  ) as PackageManifest;
+  const scripts = manifest.scripts ?? {};
+  const command = commandForSelection(scripts, scriptName);
   const selected = selectedFiles(command);
+  const expectedSelection =
+    scriptName === 'test:node'
+      ? reference.functional
+      : scriptName === 'test:seguridad'
+        ? reference.security
+        : ['tests/*.test.ts'];
+  const rootInventory = actualRootInventory(projectRoot);
+
+  expect(rootInventory).toEqual([...reference.root].sort());
+  expect(command).toContain('--test');
+  expect([...selected].sort()).toEqual([...expectedSelection].sort());
+
   const workspace = mkdtempSync(join(tmpdir(), 'origen-ca2-'));
   const markerPath = join(workspace, 'executed.txt');
   const vitestMarker = join(workspace, 'vitest.marker');
   const nestedMarker = join(workspace, 'nested.marker');
   const fixtureArguments: string[] = [];
   const expectedRuns: string[] = [];
-  const projectRoot = resolve(process.cwd());
 
   try {
-    expect(command).toContain('--test');
-    expect(selected).toEqual(approved);
+    const isRootPattern = scriptName === 'test:node:todo';
+    const selectedReference = isRootPattern
+      ? reference.root
+      : scriptName === 'test:node'
+        ? reference.functional
+        : reference.security;
 
-    for (const selection of approved) {
-      if (selection.includes('*')) {
-        const fixturePattern = selection.replace(/\.test\.ts$/, '.test.mjs');
-        for (const name of ['origen-a.test.mjs', 'origen-b.test.mjs']) {
-          const relativePath = `tests/${name}`;
-          const absolutePath = join(workspace, relativePath);
-          mkdirSync(join(absolutePath, '..'), { recursive: true });
-          writeNodeFixture(absolutePath, relativePath);
-          expectedRuns.push(`node:${relativePath}`);
-        }
-        fixtureArguments.push(fixturePattern);
-      } else {
-        const fixturePath = selection.replace(/\.test\.ts$/, '.test.mjs');
-        const absolutePath = join(workspace, fixturePath);
-        mkdirSync(join(absolutePath, '..'), { recursive: true });
-        writeNodeFixture(absolutePath, fixturePath);
-        fixtureArguments.push(fixturePath);
-        expectedRuns.push(`node:${fixturePath}`);
-      }
+    for (const selection of selectedReference) {
+      const fixturePath = selection.replace(/\.test\.ts$/, '.test.mjs');
+      const absolutePath = join(workspace, fixturePath);
+      mkdirSync(join(absolutePath, '..'), { recursive: true });
+      writeNodeFixture(absolutePath, fixturePath);
+      expectedRuns.push(`node:${fixturePath}`);
+      if (!isRootPattern) fixtureArguments.push(fixturePath);
     }
+
+    if (isRootPattern) fixtureArguments.push('tests/*.test.mjs');
 
     const nestedPath = join(workspace, 'tests', 'nested', 'hidden.test.mjs');
     mkdirSync(join(nestedPath, '..'), { recursive: true });
@@ -142,7 +178,10 @@ function verifyNodeSelection(preferredName: string): void {
     );
 
     expect(result.error, `${result.stdout}\n${result.stderr}`).toBeUndefined();
+    expect(result.signal, `${result.stdout}\n${result.stderr}`).toBeNull();
     expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    expect(existsSync(markerPath)).toBe(true);
+    if (!existsSync(markerPath)) return;
     const executed = readFileSync(markerPath, 'utf8').trim().split('\n').sort();
     expect(executed).toEqual(expectedRuns.sort());
     expect(existsSync(vitestMarker)).toBe(false);
@@ -152,25 +191,16 @@ function verifyNodeSelection(preferredName: string): void {
   }
 }
 
-function writeNodeFixture(path: string, label: string): void {
-  writeFileSync(
-    path,
-    `import { test } from 'node:test';\n` +
-      `import { appendFileSync } from 'node:fs';\n` +
-      `test(${JSON.stringify(label)}, () => appendFileSync(process.env.CA2_MARKER, ${JSON.stringify(`node:${label}\n`)}));\n`
-  );
-}
-
-describe('CA-2: el Node Test Runner conserva las selecciones aprobadas y excluye Vitest', () => {
-  it('conserva los siete archivos Node de npm test, separado del futuro agregador', () => {
-    verifyNodeSelection('test');
+describe('CA-2: Node conserva las selecciones aprobadas', () => {
+  it('compara la selección funcional explícita con la referencia independiente', () => {
+    verifyNodeSelection('test:node');
   }, 35_000);
 
-  it('conserva los seis archivos Node de test:seguridad', () => {
+  it('compara la selección de seguridad explícita con la referencia independiente', () => {
     verifyNodeSelection('test:seguridad');
   }, 35_000);
 
-  it('conserva el patrón raíz de test:todo y excluye los subdirectorios', () => {
-    verifyNodeSelection('test:todo');
+  it('verifica el patrón raíz de test:todo contra el inventario y excluye subdirectorios', () => {
+    verifyNodeSelection('test:node:todo');
   }, 35_000);
 });

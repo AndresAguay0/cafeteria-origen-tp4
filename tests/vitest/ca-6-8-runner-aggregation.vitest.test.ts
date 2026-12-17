@@ -14,37 +14,11 @@ import { join, resolve } from 'node:path';
 import { Client, Pool } from 'pg';
 import { afterEach, describe, expect, it } from 'vitest';
 
-const NODE_SELECTION = [
-  'productos.test.ts',
-  'pedidos.test.ts',
-  'auth.test.ts',
-  'reportes.test.ts',
-  'autorizacion.test.ts',
-  'servidor-graphql.test.ts',
-  'sesion.test.ts',
-] as const;
-
-const SECURITY_SELECTION = [
-  'seguridad.test.ts',
-  'seguridad-login.test.ts',
-  'seguridad-fuerza-bruta.test.ts',
-  'seguridad-graphql.test.ts',
-  'seguridad-sesion-graphql.test.ts',
-  'seguridad-sesion-limite.test.ts',
-] as const;
-
-const TODO_SELECTION = [
-  'productos.test.ts',
-  'pedidos.test.ts',
-  'auth.test.ts',
-  'reportes.test.ts',
-  'autorizacion.test.ts',
-  'servidor-graphql.test.ts',
-  'sesion.test.ts',
-  'catalogo-seguridad.test.ts',
-  'sesion-expiracion.test.ts',
-  ...SECURITY_SELECTION,
-] as const;
+interface ApprovedNodeSelections {
+  functional: string[];
+  security: string[];
+  root: string[];
+}
 
 interface ChildResult {
   error: Error | undefined;
@@ -55,9 +29,50 @@ interface ChildResult {
 
 interface FixtureProject {
   root: string;
+  selections: ApprovedNodeSelections;
   marker(name: string): string;
   markerNames(): string[];
   run(script: string, overrides?: NodeJS.ProcessEnv): ChildResult;
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+function readApprovedSelections(projectRoot: string): ApprovedNodeSelections {
+  const referencePath = join(
+    projectRoot,
+    'tests',
+    'vitest',
+    'fixtures',
+    'approved-node-selections.json'
+  );
+  const parsed: unknown = JSON.parse(readFileSync(referencePath, 'utf8'));
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    !('functional' in parsed) ||
+    !isStringArray(parsed.functional) ||
+    !('security' in parsed) ||
+    !isStringArray(parsed.security) ||
+    !('root' in parsed) ||
+    !isStringArray(parsed.root)
+  ) {
+    throw new Error(`Referencia de selecciones Node inválida: ${referencePath}`);
+  }
+  return {
+    functional: parsed.functional,
+    security: parsed.security,
+    root: parsed.root,
+  };
+}
+
+function fixtureName(selection: string): string {
+  const prefix = 'tests/';
+  if (!selection.startsWith(prefix)) {
+    throw new Error(`Ruta fuera del inventario raíz de tests: ${selection}`);
+  }
+  return selection.slice(prefix.length);
 }
 
 const workspaces: string[] = [];
@@ -86,6 +101,7 @@ function baseEnvironment(overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
 
 function createFixtureProject(): FixtureProject {
   const projectRoot = resolve(process.cwd());
+  const selections = readApprovedSelections(projectRoot);
   const workspace = mkdtempSync(join(projectRoot, 'node_modules', '.cache', 'origen-ca68-'));
   workspaces.push(workspace);
 
@@ -117,7 +133,7 @@ function createFixtureProject(): FixtureProject {
   };
 
   const nodeNames = new Set<string>([
-    ...TODO_SELECTION,
+    ...selections.root.map(fixtureName),
     'extra.test.ts',
   ]);
   for (const name of nodeNames) writeFileSync(join(testsRoot, name), nodeFixture(name));
@@ -144,6 +160,7 @@ function createFixtureProject(): FixtureProject {
 
   return {
     root: workspace,
+    selections,
     marker: (name) => join(markerRoot, name),
     markerNames: () => readdirSync(markerRoot).sort(),
     run: (script, overrides = {}) => {
@@ -208,7 +225,10 @@ describe('CA-6: npm test combina Node Test Runner y Vitest', () => {
 
     expectNormalProcess(result);
     expect(result.status, result.output).toBe(0);
-    expectExactMarkers(fixture, [...NODE_SELECTION, 'vitest.json']);
+    expectExactMarkers(fixture, [
+      ...fixture.selections.functional.map(fixtureName),
+      'vitest.json',
+    ]);
   }, 70_000);
 
   it('un fallo de Vitest no omite la selección Node y hace fallar npm test', () => {
@@ -217,17 +237,25 @@ describe('CA-6: npm test combina Node Test Runner y Vitest', () => {
 
     expectNormalProcess(result);
     expect(result.status, result.output).not.toBe(0);
-    expectExactMarkers(fixture, [...NODE_SELECTION, 'vitest.json']);
+    expectExactMarkers(fixture, [
+      ...fixture.selections.functional.map(fixtureName),
+      'vitest.json',
+    ]);
     expect(result.output).toContain('CA68_VITEST_FAILURE');
   }, 70_000);
 
   it('un fallo Node no impide ejecutar Vitest y hace fallar npm test', () => {
     const fixture = createFixtureProject();
-    const result = fixture.run('test', { CA68_NODE_FAIL: NODE_SELECTION[0] });
+    const result = fixture.run('test', {
+      CA68_NODE_FAIL: fixtureName(fixture.selections.functional[0]),
+    });
 
     expectNormalProcess(result);
     expect(result.status, result.output).not.toBe(0);
-    expectExactMarkers(fixture, [...NODE_SELECTION, 'vitest.json']);
+    expectExactMarkers(fixture, [
+      ...fixture.selections.functional.map(fixtureName),
+      'vitest.json',
+    ]);
     expect(result.output).toContain('CA68_NODE_FAILURE');
   }, 70_000);
 });
@@ -251,7 +279,11 @@ describe('CA-7: los comandos de uso diario preservan su selección', () => {
     const result = fixture.run('test:todo');
     expectNormalProcess(result);
     expect(result.status, result.output).toBe(0);
-    expectExactMarkers(fixture, [...TODO_SELECTION, 'extra.test.ts', 'vitest.json']);
+    expectExactMarkers(fixture, [
+      ...fixture.selections.root.map(fixtureName),
+      'extra.test.ts',
+      'vitest.json',
+    ]);
     expect(existsSync(nestedMarker)).toBe(false);
   }, 70_000);
 
@@ -261,7 +293,7 @@ describe('CA-7: los comandos de uso diario preservan su selección', () => {
 
     expectNormalProcess(result);
     expect(result.status, result.output).toBe(0);
-    expectExactMarkers(fixture, [...SECURITY_SELECTION]);
+    expectExactMarkers(fixture, fixture.selections.security.map(fixtureName));
   }, 70_000);
 
   it('check:security mantiene ejecución y resultado satisfactorios', () => {
@@ -303,14 +335,18 @@ describe('CA-8: aislamiento de procesos y PostgreSQL', () => {
 
     expectNormalProcess(result);
     expect(result.status, result.output).toBe(0);
-    const nodeMarkerExists = existsSync(fixture.marker(NODE_SELECTION[0]));
+    const firstFunctionalFixture = fixtureName(fixture.selections.functional[0]);
+    const nodeMarkerExists = existsSync(fixture.marker(firstFunctionalFixture));
     const vitestMarkerExists = existsSync(fixture.marker('vitest.json'));
     expect(nodeMarkerExists).toBe(true);
     expect(vitestMarkerExists).toBe(true);
     if (!nodeMarkerExists || !vitestMarkerExists) return;
 
-    expectExactMarkers(fixture, [...NODE_SELECTION, 'vitest.json']);
-    const nodeEnvironment = readNodeEnvironment(fixture.marker(NODE_SELECTION[0]));
+    expectExactMarkers(fixture, [
+      ...fixture.selections.functional.map(fixtureName),
+      'vitest.json',
+    ]);
+    const nodeEnvironment = readNodeEnvironment(fixture.marker(firstFunctionalFixture));
     expect(nodeEnvironment.nodeEnv).toBe('development');
     expect(nodeEnvironment.dbSentinel).toBe('fixture-only');
 
