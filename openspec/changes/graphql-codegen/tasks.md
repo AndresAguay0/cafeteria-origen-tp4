@@ -137,3 +137,12 @@ Zod ni los permisos como parte de este cambio.
 - npm install-scripts ls informa tres scripts bloqueados:
   @apollo/protobufjs 1.2.8, esbuild 0.28.2 y esbuild 0.25.12.
 - No se autorizó la ejecución de estos scripts.
+
+### Validación de la fase roja
+
+- CA-1 a CA-5: cinco fallos esperados por ausencia del script `codegen`.
+- Se revisaron manualmente los fixtures positivos y negativos, la inferencia de Contexto, el aislamiento temporal y las comprobaciones de generación y sincronización.
+- Typecheck estricto y OpenSpec válidos.
+- La compilación efectiva de los contratos y la comprobación de drift quedan pendientes de la fase verde.
+- No se modificaron los resolvers ni el esquema GraphQL.
+- Validación en Docker pendiente.
