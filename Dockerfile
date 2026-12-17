@@ -30,8 +30,9 @@ COPY tests ./tests
 # (configuración de Docker, mínimos privilegios en la base de datos).
 COPY docker-compose.yml Dockerfile ./
 
-# Carpeta de archivos subidos
-RUN mkdir -p /app/uploads
+# Carpeta de archivos subidos y directorio temporal
+# utilizado por los fixtures de infraestructura de Vitest.
+RUN mkdir -p /app/uploads /app/node_modules/.cache
 
 EXPOSE 3000
 
