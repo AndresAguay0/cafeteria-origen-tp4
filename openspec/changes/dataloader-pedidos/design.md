@@ -8,7 +8,7 @@ En esta rama, `src/graphql/loaders.ts` está vacío, `crearContexto` devuelve us
 | --- | --- |
 | [servidor-graphql](../archive/2026-12-17-servidor-graphql/design.md) | Apollo sobre Express, contexto por solicitud, tipos generados y formatError |
 | [catalogo-productos](../archive/2026-12-17-catalogo-productos/design.md) | Adaptador de Producto y precio actual. El catálogo público solo muestra activos |
-| [crear-pedido](../crear-pedido/design.md) | Líneas repetidas y productos ya leídos dentro de la transacción |
+| [crear-pedido](../archive/2026-12-18-crear-pedido/design.md) | Líneas repetidas y productos ya leídos dentro de la transacción |
 | [consulta-pedido](../consulta-pedido/design.md) | obtenerConItems, adaptación del pedido y lectura histórica por lote de CA-11 |
 | [gestion-pedidos](../gestion-pedidos/design.md) | Listado compartido, filtros, estados, orden y lecturas agrupadas de ítems y productos |
 
