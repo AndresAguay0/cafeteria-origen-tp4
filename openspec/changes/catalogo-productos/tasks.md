@@ -24,7 +24,7 @@ Requerir aprobación manual del cambio antes de implementar. Seguir el orden de 
 
 ## 5. Verificación final
 
-- [ ] 5.1 Ejecutar `docker compose exec app npm test` y verificar los 23 criterios y la suite funcional en verde.
-- [ ] 5.2 Ejecutar `docker compose exec app npm run test:seguridad` y comprobar que pase la batería completa.
-- [ ] 5.3 Ejecutar `docker compose exec app npm run check:security`, verificar el ✔ final y documentar en el PR validación, visibilidad pública y errores.
-- [ ] 5.4 Ejecutar `docker compose exec app npm run typecheck` y verificar que TypeScript termine sin errores.
+- [x] 5.1 Ejecutar `docker compose exec app npm test` y verificar los 23 criterios y la suite funcional en verde.
+- [x] 5.2 Ejecutar `docker compose exec app npm run test:seguridad` y comprobar que pase la batería completa.
+- [x] 5.3 Ejecutar `docker compose exec app npm run check:security`, verificar el ✔ final y documentar en el PR validación, visibilidad pública y errores.
+- [x] 5.4 Ejecutar `docker compose exec app npm run typecheck` y verificar que TypeScript termine sin errores.
