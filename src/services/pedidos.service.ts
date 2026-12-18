@@ -133,10 +133,13 @@ export async function crear({
   return obtenerConItems(pedido.id);
 }
 
+const ID_MAXIMO_POSTGRES = 2_147_483_647;
+
 /** Retiro público por GraphQL. La entrada REST conserva sus propias reglas. */
 export async function crearParaRetirar(items: ItemPedido[]) {
   if (items.length < 1 || items.length > 20) return null;
-  if (items.some(({ cantidad }) =>
+  if (items.some(({ productoId, cantidad }) =>
+    !Number.isInteger(productoId) || productoId < 1 || productoId > ID_MAXIMO_POSTGRES ||
     !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 20
   )) return null;
 
