@@ -227,6 +227,28 @@
     </div>
   </section>
 
+  <section class="wrap card tracking" id="seguimiento" aria-labelledby="titulo-seguimiento">
+    <div class="tracking-intro">
+      <p class="eyebrow">Seguimiento</p>
+      <h2 id="titulo-seguimiento">¿Cómo va tu pedido?</h2>
+      <p class="muted">Ingresá el número de tu pedido. Volvé a consultar para actualizar el estado.</p>
+    </div>
+    <div class="tracking-body">
+      <form id="form-seguimiento" novalidate>
+        <label class="field">
+          <span>Número de pedido</span>
+          <input id="seguimiento-id" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej: 42">
+        </label>
+        <button type="submit" class="btn btn-primary">Consultar pedido</button>
+      </form>
+      <div role="status">
+        <p id="seguimiento-carga" class="form-feedback" hidden>Consultando pedido…</p>
+        <p id="seguimiento-aviso" class="form-feedback is-error" hidden></p>
+        <div id="seguimiento-detalle" hidden></div>
+      </div>
+    </div>
+  </section>
+
   <!-- ===================== RESEÑAS ===================== -->
   <section id="resenas" class="section section-alt">
     <div class="wrap">

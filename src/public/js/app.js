@@ -478,6 +478,7 @@
       feedback.className = 'form-feedback is-ok';
       feedback.textContent = '¡Pedido #' + resp.data.id + ' recibido! Total ' + money(resp.data.total) +
         '. Te atendemos en la mesa ' + resp.data.mesa + '.';
+      completarSeguimiento(resp.data.id);
       estado.carrito = [];
       guardarCarrito();
       renderCarrito();
@@ -486,6 +487,113 @@
       feedback.className = 'form-feedback is-error';
       feedback.textContent = 'Error de conexión con el servidor.';
     });
+  }
+
+  /* ---------------------------------------------------- seguimiento público */
+  const consultarPedido = `query ConsultarPedido($id: ID!) {
+    pedido(id: $id) {
+      id estado mesa { numero }
+      items { producto { nombre } cantidad subtotal }
+      total
+    }
+  }`;
+  const estadosPedido = {
+    PENDIENTE: 'Pendiente',
+    EN_PREPARACION: 'En preparación',
+    LISTO: 'Listo',
+    ENTREGADO: 'Entregado',
+    CANCELADO: 'Cancelado',
+  };
+  let versionSeguimiento = 0;
+
+  function idSeguimientoValido(id) {
+    return /^[1-9][0-9]*$/.test(id) && Number(id) <= 2147483647;
+  }
+
+  function avisarSeguimiento(mensaje) {
+    const aviso = $('#seguimiento-aviso');
+    aviso.textContent = mensaje;
+    aviso.hidden = !mensaje;
+  }
+
+  // Cada intención invalida la anterior, incluso si se repite el mismo número.
+  function invalidarSeguimiento() {
+    versionSeguimiento++;
+    $('#seguimiento-carga').hidden = true;
+    avisarSeguimiento('');
+  }
+
+  function completarSeguimiento(id) {
+    // La creación REST entrega un número. ConsultarPedido recibe un ID textual.
+    if (typeof id !== 'number' && typeof id !== 'string') return;
+    const numero = String(id);
+    if (!idSeguimientoValido(numero)) return;
+    $('#seguimiento-id').value = numero;
+    invalidarSeguimiento();
+  }
+
+  function detalleValido(pedido, id) {
+    const importe = valor => Number.isInteger(valor) && valor >= 0;
+    return pedido?.id === id &&
+      typeof pedido.estado === 'string' && Object.hasOwn(estadosPedido, pedido.estado) &&
+      (pedido.mesa === null || (Number.isInteger(pedido.mesa?.numero) &&
+        pedido.mesa.numero >= 1 && pedido.mesa.numero <= 20)) &&
+      importe(pedido.total) && Array.isArray(pedido.items) &&
+      pedido.items.every(item => typeof item?.producto?.nombre === 'string' &&
+        Number.isInteger(item.cantidad) && item.cantidad > 0 && importe(item.subtotal));
+  }
+
+  function mostrarDetalle(pedido) {
+    const contenedor = $('#seguimiento-detalle');
+    const titulo = crearElemento('h3', '', 'Pedido #' + pedido.id);
+    const destino = pedido.mesa === null ? 'Retiro por barra' : 'Mesa ' + pedido.mesa.numero;
+    const estadoPedido = crearElemento('p', '', estadosPedido[pedido.estado] + ' · ' + destino);
+    const lista = crearElemento('ul', 'summary-list');
+    for (const item of pedido.items) {
+      const fila = crearElemento('li');
+      fila.append(
+        crearElemento('span', '', item.producto.nombre + ' × ' + item.cantidad),
+        crearElemento('span', '', money(item.subtotal))
+      );
+      lista.append(fila);
+    }
+    const total = crearElemento('div', 'summary-total');
+    total.append(crearElemento('span', '', 'Total'), crearElemento('strong', '', money(pedido.total)));
+    contenedor.replaceChildren(titulo, estadoPedido, lista, total);
+    contenedor.hidden = false;
+  }
+
+  async function seguirPedido(evento) {
+    evento.preventDefault();
+    invalidarSeguimiento();
+    const id = $('#seguimiento-id').value;
+    if (!idSeguimientoValido(id)) {
+      avisarSeguimiento('Ingresá un número de pedido de 1 a 2147483647, sin espacios ni ceros iniciales.');
+      return;
+    }
+    const version = versionSeguimiento;
+    const carga = $('#seguimiento-carga');
+    carga.hidden = false;
+    let datos;
+    try {
+      datos = await globalThis.consultar(consultarPedido, { id });
+    } catch (error) {
+      if (version === versionSeguimiento) avisarSeguimiento(error.message);
+      return;
+    } finally {
+      if (version === versionSeguimiento) carga.hidden = true;
+    }
+    if (version !== versionSeguimiento) return;
+    if (datos?.pedido === null) {
+      const detalle = $('#seguimiento-detalle');
+      detalle.replaceChildren();
+      detalle.hidden = true;
+      avisarSeguimiento('No encontramos ese pedido.');
+    } else if (!detalleValido(datos?.pedido, id)) {
+      avisarSeguimiento('No se pudo validar el detalle del pedido.');
+    } else {
+      mostrarDetalle(datos.pedido);
+    }
   }
 
   /* --------------------------------------------------------------- reseñas */
@@ -675,6 +783,8 @@
 
     $('#form-pedido').addEventListener('input', function () { avisarDatosPedido(''); });
     $('#form-pedido').addEventListener('submit', enviarPedido);
+    $('#seguimiento-id').addEventListener('input', invalidarSeguimiento);
+    $('#form-seguimiento').addEventListener('submit', seguirPedido);
     $('#form-resena').addEventListener('submit', bloquearPublicacion);
 
     // Carga inicial
