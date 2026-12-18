@@ -126,3 +126,21 @@ test('CA-8: rechaza 21 ítems válidos sin guardar el pedido', async () => {
   }));
   await verificarListaRechazada(items);
 });
+
+async function verificarCantidadRechazada(cantidad: number) {
+  const { rows: [producto] } = await query<{ id: number }>(
+    'SELECT id FROM productos WHERE activo ORDER BY id LIMIT 1'
+  );
+  assert.ok(producto, 'Se necesita un producto activo');
+  await verificarListaRechazada([{ productoId: String(producto.id), cantidad }]);
+}
+
+test('CA-9: rechaza cantidades negativas o cero sin guardar el pedido', async (t) => {
+  for (const cantidad of [-1, 0]) {
+    await t.test(`cantidad ${cantidad}`, () => verificarCantidadRechazada(cantidad));
+  }
+});
+
+test('CA-10: rechaza 21 unidades de un producto sin guardar el pedido', async () => {
+  await verificarCantidadRechazada(21);
+});
