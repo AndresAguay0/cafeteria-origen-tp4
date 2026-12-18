@@ -8,7 +8,7 @@ Requerir aprobación manual antes de implementar cada cambio. Seguir AGENTS.md c
 
 ## 2. Privacidad antes de la consulta pública
 
-- [ ] 2.1 RED para CA-12, CA-13 y CA-14. Incluir en npm test un pedido aislado con y sin nombre, sin conectar aún Query.pedido al servicio. Comprobar el campo con alias sin sesión y con cada rol. Citar CA-6 a CA-9 de autorizacion-rol y registrar cualquier exposición indebida.
+- [x] 2.1 RED para CA-12, CA-13 y CA-14. Incluir en npm test un pedido aislado con y sin nombre, sin conectar aún Query.pedido al servicio. Comprobar el campo con alias sin sesión y con cada rol. Citar CA-6 a CA-9 de autorizacion-rol y registrar cualquier exposición indebida.
 - [ ] 2.2 GREEN para CA-12, CA-13 y CA-14. Registrar Pedido.cliente con tieneRol. Verificar null sin errores para visitantes y CLIENTE y el valor guardado para BARISTA, MOZO y ADMIN. Exigir estos resultados antes de habilitar la lectura pública.
 
 ## 3. Consulta pública y compatibilidad
