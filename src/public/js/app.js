@@ -11,6 +11,7 @@
   let ilegible = false;
   let sinLectura = false;
   let avisoGuardado = '';
+  let enviandoPedido = false;
 
   var estado = {
     tipo: '',
@@ -48,14 +49,6 @@
       return res.json().catch(function () { return {}; }).then(function (data) {
         return { ok: res.ok, status: res.status, data: data };
       });
-    });
-  }
-
-  function postJSON(url, cuerpo) {
-    return api(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(cuerpo || {}),
     });
   }
 
@@ -231,6 +224,7 @@
       var boton = document.createElement('button');
       boton.className = 'btn btn-ghost btn-agregar';
       boton.textContent = 'Agregar';
+      boton.disabled = enviandoPedido;
       boton.setAttribute('data-id', String(p.id));
 
       tarjeta.appendChild(boton);
@@ -265,8 +259,15 @@
 
   /* --------------------------------------------------------------- carrito */
   function idProducto(id) {
-    const numero = typeof id === 'string' && /^[1-9][0-9]*$/.test(id) ? Number(id) : id;
-    return Number.isSafeInteger(numero) && numero > 0 ? numero : null;
+    const numero = typeof id === 'string' && /^[1-9][0-9]*$/.test(id)
+      ? Number(id)
+      : id;
+
+    return Number.isSafeInteger(numero) &&
+      numero > 0 &&
+      numero <= 2147483647
+      ? numero
+      : null;
   }
 
   function revisarCarrito() {
@@ -298,7 +299,7 @@
   }
 
   function agregarAlCarrito(productoId) {
-    if (ilegible) return;
+    if (ilegible || enviandoPedido) return;
     const id = idProducto(productoId);
     const producto = window.__productos[productoId];
     if (!id || !producto) return avisarCarrito('Producto inválido.');
@@ -316,6 +317,7 @@
 
   function cambiarCantidad(indice, delta) {
     var item = estado.carrito[indice];
+    if (enviandoPedido) return;
     if (!Number.isInteger(item?.cantidad)) return;
     if (delta > 0 && item.cantidad >= maxUnidades) {
       return avisarCarrito('El máximo por producto es de ' + maxUnidades + ' unidades.');
@@ -328,6 +330,7 @@
   }
 
   function quitarDelCarrito(indice) {
+    if (enviandoPedido) return;
     estado.carrito.splice(indice, 1);
     guardarCarrito();
     renderCarrito();
@@ -391,9 +394,11 @@
         b.type = 'button';
         b.dataset.acc = accion;
         b.dataset.i = String(i);
-        if (accion !== 'quitar') {
-          b.disabled = !editable || (accion === 'menos' && item.cantidad <= 0);
-        }
+
+        b.disabled = enviandoPedido ||
+          (accion !== 'quitar' &&
+            (!editable || (accion === 'menos' && item.cantidad <= 0)));
+
         return b;
       }
 
@@ -422,6 +427,15 @@
   }
 
   /* ---------------------------------------------------------------- pedidos */
+  const crearPedido = `mutation CrearPedido($input: NuevoPedidoInput!) {
+    crearPedido(input: $input) {
+      id
+      estado
+      total
+      mesa { numero }
+    }
+  }`;
+
   function datosPedido() {
     const mesa = $('#pedido-mesa').value;
     const cliente = $('#pedido-cliente').value.trim();
@@ -452,67 +466,173 @@
     feedback.textContent = mensaje;
   }
 
-  // El servicio REST usa un ID numérico, mesa textual y total de tipo Numerico.
-  function confirmacionRestValida(pedido, mesa) {
-    if (!Number.isInteger(pedido?.id) || !idSeguimientoValido(String(pedido.id))) return false;
-    if (pedido.mesa !== mesa || (pedido.estado !== undefined && pedido.estado !== 'abierto')) return false;
-    const total = pedido.total;
-    if (typeof total === 'number') return Number.isFinite(total) && total >= 0;
-    return typeof total === 'string' && /^[0-9]+(?:\.[0-9]+)?$/.test(total) && Number.isFinite(Number(total));
+  function confirmacionGraphQLValida(pedido, mesaId) {
+    if (!pedido || typeof pedido !== 'object' || Array.isArray(pedido)) {
+      return false;
+    }
+
+    if (
+      typeof pedido.id !== 'string' ||
+      !idSeguimientoValido(pedido.id)
+    ) {
+      return false;
+    }
+
+    if (pedido.estado !== 'PENDIENTE') {
+      return false;
+    }
+
+    if (
+      !Number.isInteger(pedido.total) ||
+      pedido.total < 0 ||
+      pedido.total > 2147483647
+    ) {
+      return false;
+    }
+
+    if (mesaId === undefined) {
+      return pedido.mesa === null;
+    }
+
+    return pedido.mesa !== null &&
+      typeof pedido.mesa === 'object' &&
+      !Array.isArray(pedido.mesa) &&
+      pedido.mesa.numero === mesaId;
   }
 
   function confirmarPedido(pedido) {
     const feedback = $('#pedido-respuesta');
-    const estadoActual = pedido.estado === 'abierto' ? 'Pendiente. ' : '';
+
+    const destino = pedido.mesa === null
+      ? 'Retiro por barra'
+      : 'Mesa ' + pedido.mesa.numero;
+
     feedback.className = 'form-feedback is-ok';
-    feedback.textContent = '¡Pedido #' + pedido.id + ' recibido! ' + estadoActual +
-      'Mesa ' + pedido.mesa + '. Total ' + money(pedido.total) + '.';
+
+    feedback.textContent =
+      '¡Pedido #' + pedido.id + ' recibido! Pendiente. ' +
+      destino + '. Total ' + money(pedido.total) + '.';
+
     completarSeguimiento(pedido.id);
+
     estado.carrito = [];
+
     guardarCarrito();
+
     if (avisoGuardado) {
-      avisoGuardado = 'No se pudo limpiar el carrito guardado. Los productos anteriores podrían reaparecer al recargar.';
+      avisoGuardado =
+        'No se pudo limpiar el carrito guardado. ' +
+        'Los productos anteriores podrían reaparecer al recargar.';
     }
+
     renderCarrito();
+
     $('#form-pedido').reset();
+  }
+
+  function bloquearEnvioPedido(bloqueado) {
+    enviandoPedido = bloqueado;
+
+    for (const control of $('#form-pedido').elements) {
+      control.disabled = bloqueado;
+    }
+
+    document.querySelectorAll('.btn-agregar').forEach(function (boton) {
+      boton.disabled = bloqueado;
+    });
+
+    $('#descartar-carrito').disabled = bloqueado;
+
+    renderCarrito();
+  }
+
+  function informarErrorGraphQLPedido(error) {
+    const codigosPublicos = [
+      'BAD_USER_INPUT',
+      'UNAUTHENTICATED',
+      'FORBIDDEN',
+      'NOT_FOUND',
+      'TOO_MANY_REQUESTS',
+    ];
+
+    const codigo = error?.extensions?.code;
+    const mensaje = error?.message;
+
+    if (
+      codigosPublicos.includes(codigo) &&
+      typeof mensaje === 'string' &&
+      mensaje.trim()
+    ) {
+      informarFalloPedido(
+        'No pudimos enviar el pedido: ' + mensaje
+      );
+
+      return;
+    }
+
+    informarFalloPedido(pedidoIncierto);
   }
 
   async function enviarPedido(evento) {
     evento.preventDefault();
-    var feedback = $('#pedido-respuesta');
+
+    if (enviandoPedido) return;
+
+    const feedback = $('#pedido-respuesta');
+
     const lineas = revisarCarrito();
     const carritoValido = actualizarValidacionCarrito(lineas);
+
     const datos = datosPedido();
+
     avisarDatosPedido(datos.error || '');
+
     if (!carritoValido || datos.error) return;
 
-    // El POST vigente exige ambos campos. No inventar una mesa ni un nombre.
-    if (datos.mesaId === undefined) {
-      return avisarDatosPedido('El pedido es para retirar por barra. Esta opción aún no está disponible en línea.');
+    const items = lineas.map(({ productoId, cantidad }) => ({
+      productoId: String(productoId),
+      cantidad,
+    }));
+
+    const input = { items };
+
+    if (datos.mesaId !== undefined) {
+      input.mesaId = datos.mesaId;
     }
-    if (datos.cliente === undefined) {
-      return avisarDatosPedido('Por ahora, el envío en línea requiere un nombre.');
+
+    if (datos.cliente !== undefined) {
+      input.cliente = datos.cliente;
     }
-    const items = lineas.map(({ productoId, cantidad }) => ({ productoId, cantidad }));
+
     feedback.className = 'form-feedback';
     feedback.textContent = 'Enviando…';
 
-    const mesa = String(datos.mesaId);
-    let resp;
+    bloquearEnvioPedido(true);
+
     try {
-      resp = await postJSON('/pedidos', { mesa, cliente: datos.cliente, items });
-    } catch {
-      return informarFalloPedido(pedidoIncierto);
-    }
-    if (!resp.ok) {
-      const mensaje = resp.data?.error;
-      if (resp.status >= 500 || typeof mensaje !== 'string' || !mensaje.trim()) {
-        return informarFalloPedido(pedidoIncierto);
+      let respuesta;
+
+      try {
+        respuesta = await globalThis.consultar(
+          crearPedido,
+          { input }
+        );
+      } catch (error) {
+        informarErrorGraphQLPedido(error);
+        return;
       }
-      return informarFalloPedido('No pudimos enviar el pedido: ' + mensaje);
+
+      const pedido = respuesta?.crearPedido;
+
+      if (!confirmacionGraphQLValida(pedido, datos.mesaId)) {
+        informarFalloPedido(pedidoIncierto);
+        return;
+      }
+
+      confirmarPedido(pedido);
+    } finally {
+      bloquearEnvioPedido(false);
     }
-    if (!confirmacionRestValida(resp.data, mesa)) return informarFalloPedido(pedidoIncierto);
-    confirmarPedido(resp.data);
   }
 
   /* ---------------------------------------------------- seguimiento público */
@@ -550,7 +670,6 @@
   }
 
   function completarSeguimiento(id) {
-    // La creación REST entrega un número. ConsultarPedido recibe un ID textual.
     if (typeof id !== 'number' && typeof id !== 'string') return;
     const numero = String(id);
     if (!idSeguimientoValido(numero)) return;
@@ -786,7 +905,8 @@
 
     // Carrito (delegación de eventos)
     $('#descartar-carrito').addEventListener('click', function () {
-      if (!ilegible) return;
+      if (!ilegible || enviandoPedido) return;
+
       ilegible = false;
       guardarCarrito();
       renderCarrito();
