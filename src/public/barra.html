@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Barra | Cafetería Origen</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="pagina-barra">
+
+  <header class="barra-encabezado">
+    <a href="index.html">Cafetería Origen</a>
+    <h1>Cola de barra</h1>
+  </header>
+
+  <main class="barra-contenedor">
+
+    <section id="barra-sesion">
+      <h2>Iniciar sesión</h2>
+
+      <form id="barra-login" method="post">
+        <label for="barra-usuario">Usuario</label>
+        <input
+          id="barra-usuario"
+          type="text"
+          autocomplete="username"
+          required
+          disabled
+        >
+
+        <label for="barra-contrasena">Contraseña</label>
+        <input
+          id="barra-contrasena"
+          type="password"
+          autocomplete="current-password"
+          required
+          disabled
+        >
+
+        <button type="submit" disabled>
+          Iniciar sesión
+        </button>
+      </form>
+
+      <p id="barra-estado-sesion" role="status"></p>
+    </section>
+
+    <section id="barra-cola" hidden>
+
+      <div class="barra-acciones">
+        <button id="barra-actualizar" type="button" disabled>
+          Actualizar
+        </button>
+
+        <button id="barra-cerrar-sesion" type="button" disabled>
+          Cerrar sesión
+        </button>
+      </div>
+
+      <p id="barra-mensaje" role="status"></p>
+
+      <div class="barra-columnas">
+
+        <section class="barra-columna">
+          <h2>Pendientes</h2>
+          <p id="barra-total-pendientes"></p>
+          <div id="barra-pendientes"></div>
+        </section>
+
+        <section class="barra-columna">
+          <h2>En preparación</h2>
+          <p id="barra-total-preparacion"></p>
+          <div id="barra-preparacion"></div>
+        </section>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <script src="js/graphql.js"></script>
+  <script src="js/sesion.js"></script>
+  <script src="js/barra.js"></script>
+
+</body>
+</html>
