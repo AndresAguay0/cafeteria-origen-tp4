@@ -6,9 +6,9 @@ En cada ciclo ejecutar primero los tests y completar el verde antes de avanzar. 
 
 ## 1. Preparación
 
-- [ ] 1.1 Confirmar en el PR la aprobación de la especificación y las cuatro decisiones de design.md. Verificar que POST /graphql responda a `{ __typename }` con Query y estén disponibles Zod, los tipos generados y PostgreSQL.
-- [ ] 1.2 Registrar la línea de base de los cuatro comandos de la sección 7, incluidas las pruebas REST de pedidos y seguridad. Identificar cualquier fallo previo al ciclo RED.
-- [ ] 1.3 Regresión REST (CA-19 y CA-20). Ejecutar los tests existentes y cubrir solo los casos faltantes. Comprobar HTTP 201 para 100 unidades y HTTP 400 sin mesa o cliente. Conservar los que ya pasen y repetirlos tras cada cambio del servicio.
+- [x] 1.1 Confirmar en el PR la aprobación de la especificación y las cuatro decisiones de design.md. Verificar que POST /graphql responda a `{ __typename }` con Query y estén disponibles Zod, los tipos generados y PostgreSQL.
+- [x] 1.2 Registrar la línea de base de los cuatro comandos de la sección 7, incluidas las pruebas REST de pedidos y seguridad. Identificar cualquier fallo previo al ciclo RED.
+- [x] 1.3 Regresión REST (CA-19 y CA-20). Ejecutar los tests existentes y cubrir solo los casos faltantes. Comprobar HTTP 201 para 100 unidades y HTTP 400 sin mesa o cliente. Conservar los que ya pasen y repetirlos tras cada cambio del servicio.
 
 ## 2. Creación mínima y coerción
 
