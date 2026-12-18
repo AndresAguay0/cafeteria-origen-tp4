@@ -117,4 +117,86 @@ describe('Frontend barra — Inicialización y permisos', () => {
     expect(consultar).not.toHaveBeenCalled();
     expect(temporizador).not.toHaveBeenCalled();
     });
+
+    it.each(['verificando', 'no-verificada'] as const)(
+        'CA-2: protege la cola durante una sesión %s',
+        (estado) => {
+            const dom = new DOMParser().parseFromString(
+            readFileSync(resolve('src/public/barra.html'), 'utf8'),
+            'text/html'
+            );
+
+            const consultar = vi.fn();
+            const iniciar = vi.fn();
+            const verificar = vi.fn();
+            const temporizador = vi.fn();
+
+            const aviso = {
+            estado,
+            identidad: null,
+            generacion: 1,
+            motivo: 'consulta',
+            mensaje: 'Verificar la sesión.',
+            operacion: estado === 'verificando' ? 'verificar' : null,
+            };
+
+            const sesion = {
+            suscribir: vi.fn(
+                (receptor: (estado: typeof aviso) => void) => {
+                receptor(aviso);
+                return () => undefined;
+                }
+            ),
+            iniciar,
+            verificar,
+            cerrar: vi.fn(),
+            informarError: vi.fn(),
+            };
+
+            const contexto = createContext({
+            document: dom,
+            sesion,
+            consultar,
+            setInterval: temporizador,
+            clearInterval: vi.fn(),
+            });
+
+            runInContext('globalThis.window = globalThis', contexto);
+
+            runInContext(
+            readFileSync(resolve('src/public/js/barra.js'), 'utf8'),
+            contexto
+            );
+
+            dom.dispatchEvent(new Event('DOMContentLoaded'));
+
+            expect(dom.getElementById('barra-cola')?.hidden).toBe(true);
+
+            const usuario =
+            dom.querySelector<HTMLInputElement>('#barra-usuario')!;
+
+            const contrasena =
+            dom.querySelector<HTMLInputElement>('#barra-contrasena')!;
+
+            expect(usuario.disabled).toBe(true);
+            expect(contrasena.disabled).toBe(true);
+
+            if (estado === 'no-verificada') {
+            const boton = dom.querySelector<HTMLButtonElement>(
+                '#barra-verificar-sesion'
+            );
+
+            expect(boton).not.toBeNull();
+            expect(boton?.disabled).toBe(false);
+
+            boton?.click();
+
+            expect(verificar).toHaveBeenCalledTimes(1);
+            }
+
+            expect(iniciar).not.toHaveBeenCalled();
+            expect(consultar).not.toHaveBeenCalled();
+            expect(temporizador).not.toHaveBeenCalled();
+        }
+        );
 });
