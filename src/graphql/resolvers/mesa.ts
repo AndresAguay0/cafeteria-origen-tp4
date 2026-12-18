@@ -1,3 +1,4 @@
+import { listarPedidos } from '../../services/pedidos.service';
 import type { Contexto } from '../contexto';
 import type { Mesa as MesaGraphQL, MesaPedidosArgs } from '../generated/types';
 import { requerirRol } from '../seguridad';
@@ -13,4 +14,4 @@ export function crearResolversMesa({ listarPedidos }: Pick<DependenciasPedidos, 
   };
 }
 
-export const Mesa = crearResolversMesa({});
+export const Mesa = crearResolversMesa({ listarPedidos });

@@ -274,6 +274,25 @@ export async function listar(mesa?: string): Promise<Pedido[]> {
   return rows;
 }
 
+export interface FiltrosListadoPedidos {
+  mesaId?: number;
+  estado?: 'abierto' | 'preparando' | 'listo' | 'entregado' | 'cancelado';
+  limit: number;
+}
+
+/** Listado común de GraphQL. El listado REST conserva su contrato sin límite. */
+export async function listarPedidos({ mesaId, estado, limit }: FiltrosListadoPedidos) {
+  const { rows } = await db.query<Pedido>(
+    `SELECT * FROM pedidos
+      WHERE ($1::text IS NULL OR mesa = $1)
+        AND ($2::text IS NULL OR estado = $2)
+      ORDER BY id DESC
+      LIMIT $3`,
+    [mesaId?.toString() ?? null, estado ?? null, limit]
+  );
+  return rows.map(pedido => ({ pedido }));
+}
+
 /** Los productos pueden haberse desactivado o cambiado de precio desde la compra. */
 export async function obtenerDetalle(id: number) {
   const pedido = await obtenerConItems(id);

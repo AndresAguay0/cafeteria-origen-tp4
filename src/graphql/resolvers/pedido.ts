@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import type { Pedido as FilaPedido } from '../../tipos';
+import { validar } from '../validacion';
 import type { Contexto } from '../contexto';
 import type { EstadoPedido, Mesa, Pedido as PedidoGraphQL, QueryPedidosArgs } from '../generated/types';
 import { tieneRol } from '../seguridad';
@@ -13,14 +16,15 @@ const estados: Record<EstadoPedido, NonNullable<FiltrosListadoPedidos['estado']>
 };
 
 const estadoGraphQL = new Map<string, EstadoPedido>();
-for (const estado of Object.keys(estados) as EstadoPedido[]) {
+const nombresEstado = Object.keys(estados) as EstadoPedido[];
+for (const estado of nombresEstado) {
   estadoGraphQL.set(estados[estado], estado);
 }
 
 // El historial se resuelve por separado en Mesa.pedidos, previa autorización.
 type PedidoAdaptado = Omit<PedidoGraphQL, 'mesa'> & { mesa: Pick<Mesa, 'numero'> | null };
 
-export function pedidoAGraphQL({ pedido, items }: PedidoConDetalle): PedidoAdaptado {
+function cabeceraAGraphQL(pedido: FilaPedido): Omit<PedidoAdaptado, 'items'> {
   const estado = estadoGraphQL.get(pedido.estado);
   if (!estado) throw new Error('Estado de pedido desconocido.');
   return {
@@ -30,6 +34,12 @@ export function pedidoAGraphQL({ pedido, items }: PedidoConDetalle): PedidoAdapt
     mesa: pedido.mesa === null ? null : { numero: Number(pedido.mesa) },
     cliente: pedido.cliente,
     total: Number(pedido.total),
+  };
+}
+
+export function pedidoAGraphQL({ pedido, items }: PedidoConDetalle): PedidoAdaptado {
+  return {
+    ...cabeceraAGraphQL(pedido),
     items: items.map(({ producto, cantidad, subtotal }) => ({
       producto: productoGuardadoAGraphQL(producto),
       cantidad,
@@ -38,17 +48,19 @@ export function pedidoAGraphQL({ pedido, items }: PedidoConDetalle): PedidoAdapt
   };
 }
 
-export async function delegarListado(
-  listarPedidos: ListarPedidos | undefined,
-  { mesaId, estado, limit }: QueryPedidosArgs
-): Promise<PedidoAdaptado[]> {
-  // Dependencia opcional hasta conectar el servicio real de gestión.
-  if (!listarPedidos) throw new Error('El listado de pedidos no está configurado.');
-  const filtros: FiltrosListadoPedidos = { limit: limit ?? 50 };
+const esquemaListado = z.object({
+  mesaId: z.number().int().min(1).max(20).nullish(),
+  estado: z.enum(nombresEstado).nullish(),
+  limit: z.number().int().min(1).max(100).nullish().transform(valor => valor ?? 50),
+});
+
+export async function delegarListado(listarPedidos: ListarPedidos, args: QueryPedidosArgs) {
+  const { mesaId, estado, limit } = validar(esquemaListado, args);
+  const filtros: FiltrosListadoPedidos = { limit };
   if (mesaId != null) filtros.mesaId = mesaId;
   if (estado != null) filtros.estado = estados[estado];
-  const detalles = await listarPedidos(filtros);
-  return detalles.map(pedidoAGraphQL);
+  const filas = await listarPedidos(filtros);
+  return filas.map(({ pedido }) => cabeceraAGraphQL(pedido));
 }
 
 export const Pedido = {

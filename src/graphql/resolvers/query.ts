@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import * as catalogo from '../../services/catalogo.service';
 import * as comentarios from '../../services/comentarios.service';
-import { obtenerDetalle } from '../../services/pedidos.service';
+import { listarPedidos, obtenerDetalle } from '../../services/pedidos.service';
 import * as reportes from '../../services/reportes.service';
 import * as usuarios from '../../services/usuarios.service';
 import type { Comentario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
@@ -177,4 +177,4 @@ const otrasConsultas = {
   },
 };
 
-export const Query = crearResolversQuery({ obtenerDetalle });
+export const Query = crearResolversQuery({ obtenerDetalle, listarPedidos });
