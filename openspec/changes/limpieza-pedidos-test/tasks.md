@@ -4,17 +4,17 @@ No empezar el grupo 1 hasta que el PR con `proposal.md`, la spec, `design.md` y 
 
 ## 1. Tests en rojo
 
-- [ ] 1.1 Registrar la línea de base: correr `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad`, `docker compose exec app npm run check:security` y `docker compose exec app npm run typecheck`, y guardar los nombres de los tests por suite en el scratchpad. Esperado: todo en verde. Si algo falla, informarlo y no seguir. Guardar también la foto de ids de `pedidos` y `pedido_items` (`SELECT id FROM pedidos ORDER BY id` y `SELECT id FROM pedido_items ORDER BY id`), que se usa en 1.6 y 3.5.
-- [ ] 1.2 Crear `tests/limpieza-pedidos-test.test.ts`. Agregarlo a `test:node` en `package.json`, y a `functional` y `root` en `tests/vitest/fixtures/approved-node-selections.json`, en orden alfabético. Antes, verificar que el fixture siga con 14, 14 y 30. Reconstruir con `docker compose up -d --build --wait`, verificar que el sha256 de `package.json` sea igual en el repo y en el contenedor, y que CA-2 de `infra-testing` siga en verde.
+- [x] 1.1 Registrar la línea de base: correr `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad`, `docker compose exec app npm run check:security` y `docker compose exec app npm run typecheck`, y guardar los nombres de los tests por suite en el scratchpad. Esperado: todo en verde. Si algo falla, informarlo y no seguir. Guardar también la foto de ids de `pedidos` y `pedido_items` (`SELECT id FROM pedidos ORDER BY id` y `SELECT id FROM pedido_items ORDER BY id`), que se usa en 1.6 y 3.5.
+- [x] 1.2 Crear `tests/limpieza-pedidos-test.test.ts`. Agregarlo a `test:node` en `package.json`, y a `functional` y `root` en `tests/vitest/fixtures/approved-node-selections.json`, en orden alfabético. Antes, verificar que el fixture siga con 14, 14 y 30. Reconstruir con `docker compose up -d --build --wait`, verificar que el sha256 de `package.json` sea igual en el repo y en el contenedor, y que CA-2 de `infra-testing` siga en verde.
 
 Se verifica corriendo el archivo directamente:
 - `docker compose exec app node --import tsx --test tests/limpieza-pedidos-test.test.ts`
 
 No vale un rojo por un error de carga, de tipos o de conexión a la base.
 
-- [ ] 1.3 Test (rojo): `CA-1: pedidos.test.ts no deja pedidos nuevos`. Verificar que falle porque quedan pedidos nuevos.
-- [ ] 1.4 Test (rojo): `CA-2: reportes.test.ts no deja pedidos nuevos`. Verificar que falle porque queda un pedido nuevo.
-- [ ] 1.5 Test: `CA-3: conserva un pedido previo con los mismos datos que uno de prueba`. Esperado: en verde desde el commit de tests, porque hoy no se borra nada (`design.md`, punto 6). Es una guarda contra una limpieza por cliente o mesa. Se explica en el PR.
+- [x] 1.3 Test (rojo): `CA-1: pedidos.test.ts no deja pedidos nuevos`. Verificar que falle porque quedan pedidos nuevos.
+- [x] 1.4 Test (rojo): `CA-2: reportes.test.ts no deja pedidos nuevos`. Verificar que falle porque queda un pedido nuevo.
+- [x] 1.5 Test: `CA-3: conserva un pedido previo con los mismos datos que uno de prueba`. Esperado: en verde desde el commit de tests, porque hoy no se borra nada (`design.md`, punto 6). Es una guarda contra una limpieza por cliente o mesa. Se explica en el PR.
 - [ ] 1.6 Listar los pedidos que dejaron las corridas de 1.3 y 1.4 comparando con la foto de 1.1, y mostrar sus ids, clientes y mesas. Pedir confirmación antes de borrar. Con la confirmación, borrarlos por id con una consulta parametrizada (`DELETE FROM pedidos WHERE id = ANY($1::int[])`). Sin ella, no borrar nada y dejarlo anotado.
 
 ## 2. Implementación
