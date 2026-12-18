@@ -291,31 +291,52 @@ test('CA-17: limpia carrito, formulario y almacenamiento', async () => {
   expect(v.mensaje).toContain('#72');
 });
 
-// CA-18: Fallo de limpieza persistente.
+/// CA-18: Fallo de limpieza persistente.
 
-test('CA-18: conserva la confirmación si falla la limpieza persistente', async () => {
-  const v = await enviar(
-    () => ({
-      crearPedido: confirmado,
-    }),
-    true,
-  );
+test.each([
+  {
+    destino: 'mesa',
+    numeroMesa: '4',
+    mesa: { numero: 4 },
+    mensajeDestino: /mesa 4/i,
+  },
+  {
+    destino: 'retiro por barra',
+    numeroMesa: '',
+    mesa: null,
+    mensajeDestino: /retiro por barra/i,
+  },
+])(
+  'CA-18: conserva la confirmación de $destino si falla la limpieza persistente',
+  async ({ numeroMesa, mesa, mensajeDestino }) => {
+    const v = await enviar(
+      () => ({
+        crearPedido: {
+          ...confirmado,
+          mesa,
+        },
+      }),
+      true,
+      numeroMesa,
+    );
 
-  expect(v.mensaje).toContain('#72');
-  expect(v.mensaje).toMatch(/pendiente/i);
-  expect(v.mensaje).toContain(pesos(1750));
-  expect(v.seguimiento).toBe('72');
+    expect(v.mensaje).toContain('#72');
+    expect(v.mensaje).toMatch(/pendiente/i);
+    expect(v.mensaje).toMatch(mensajeDestino);
+    expect(v.mensaje).toContain(pesos(1750));
+    expect(v.seguimiento).toBe('72');
 
-  comprobarLimpieza(v, true);
+    comprobarLimpieza(v, true);
 
-  expect(v.visible('aviso-guardado')).toMatch(
-    /reaparecer|volver a aparecer/i,
-  );
+    expect(v.visible('aviso-guardado')).toMatch(
+      /reaparecer|volver a aparecer/i,
+    );
 
-  expect(v.mensaje).not.toMatch(
-    /rechaz|duplicarlo|no pudimos/i,
-  );
-});
+    expect(v.mensaje).not.toMatch(
+      /rechaz|duplicarlo|no pudimos/i,
+    );
+  },
+);
 
 // CA-19: Respuestas inciertas o inválidas.
 
