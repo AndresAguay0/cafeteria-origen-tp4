@@ -1,3 +1,4 @@
+import type { DependenciasPedidos } from './dependenciasPedidos';
 import { z } from 'zod';
 
 import * as catalogo from '../../services/catalogo.service';
@@ -73,32 +74,37 @@ function estadoPedido(estado: string): EstadoPedido {
   }
 }
 
-export const Query = {
-  async pedido(_: unknown, { id }: QueryPedidoArgs): Promise<Pedido | null> {
-    if (!/^[0-9]+$/.test(id)) return null;
-    const numero = Number(id);
-    if (numero < 1 || numero > ID_SERIAL_MAXIMO) return null;
+export function crearResolversQuery({ obtenerDetalle }: DependenciasPedidos) {
+  return {
+    ...otrasConsultas,
+    async pedido(_: unknown, { id }: QueryPedidoArgs): Promise<Pedido | null> {
+      if (!/^[0-9]+$/.test(id)) return null;
+      const numero = Number(id);
+      if (numero < 1 || numero > ID_SERIAL_MAXIMO) return null;
 
-    const detalle = await obtenerDetalle(numero);
-    if (!detalle) return null;
+      const detalle = await obtenerDetalle(numero);
+      if (!detalle) return null;
 
-    const { pedido, items } = detalle;
-    return {
-      id: String(pedido.id),
-      estado: estadoPedido(pedido.estado),
-      creadoEn: pedido.creado_en.toISOString(),
-      // Igual que crearPedido, el detalle no precarga el historial de la mesa.
-      mesa: pedido.mesa === null ? null : { numero: Number(pedido.mesa), pedidos: [] },
-      cliente: pedido.cliente,
-      total: Number(pedido.total),
-      items: items.map(({ producto, cantidad, subtotal }) => ({
-        producto: productoGuardadoAGraphQL(producto),
-        cantidad,
-        subtotal,
-      })),
-    };
-  },
+      const { pedido, items } = detalle;
+      return {
+        id: String(pedido.id),
+        estado: estadoPedido(pedido.estado),
+        creadoEn: pedido.creado_en.toISOString(),
+        // Igual que crearPedido, el detalle no precarga el historial de la mesa.
+        mesa: pedido.mesa === null ? null : { numero: Number(pedido.mesa), pedidos: [] },
+        cliente: pedido.cliente,
+        total: Number(pedido.total),
+        items: items.map(({ producto, cantidad, subtotal }) => ({
+          producto: productoGuardadoAGraphQL(producto),
+          cantidad,
+          subtotal,
+        })),
+      };
+    },
+  };
+}
 
+const otrasConsultas = {
   async productos(_: unknown, args: QueryProductosArgs): Promise<Producto[]> {
     const { limit } = validar(esquemaLimite, args);
     const { filtro } = args;
@@ -191,3 +197,5 @@ export const Query = {
     return Math.round(Number(promedio));
   },
 };
+
+export const Query = crearResolversQuery({ obtenerDetalle });

@@ -8,7 +8,7 @@ Requerir aprobación manual antes de implementar cada cambio. Seguir el orden de
 
 ## 2. Autorización previa al listado
 
-- [ ] 2.1 RED para CA-1, CA-2, CA-3 y CA-4. Incluir las pruebas en npm test. Con un doble del listado y una mesa de prueba aislada comprobar ambas rutas, roles, alias, fragmentos, listas vacías y propagación de null. Citar autorizacion-rol CA-1 a CA-5 y CA-17 a CA-19.
+- [x] 2.1 RED para CA-1, CA-2, CA-3 y CA-4. Incluir las pruebas en npm test. Con un doble del listado y una mesa de prueba aislada comprobar ambas rutas, roles, alias, fragmentos, listas vacías y propagación de null. Citar autorizacion-rol CA-1 a CA-5 y CA-17 a CA-19.
 - [ ] 2.2 GREEN para CA-1, CA-2, CA-3 y CA-4. Integrar requerirRol en ambos campos antes de delegar y mantener la protección de Pedido.cliente. Verificar que el doble solo recibe llamadas autorizadas y que Mesa.pedidos toma la mesa del padre.
 
 ## 3. Listado real compartido
