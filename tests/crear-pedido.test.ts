@@ -4,7 +4,8 @@ import { before, test } from 'node:test';
 import request from 'supertest';
 import { pool, query } from '../src/db';
 import type { Pedido } from '../src/tipos';
-import { app, prepararBase } from './helpers';
+import { cerrarSesionesDe } from '../src/middleware/sesion';
+import { app, cookieCruda, crearUsuarioDePrueba, prepararBase } from './helpers';
 
 before(prepararBase);
 
@@ -253,4 +254,95 @@ test('CA-12: rechaza mesas fuera de rango sin guardar cabecera ni ítems', async
       assert.deepEqual(await contarFilas(), antes);
     });
   }
+});
+
+async function prepararPedidoConCliente(t: import('node:test').TestContext) {
+  const db = await pool.connect();
+  t.after(async () => {
+    try {
+      await db.query('ROLLBACK');
+    } finally {
+      db.release();
+    }
+  });
+  await db.query('BEGIN');
+  // El usuario temporal y el pedido quedan dentro de la misma transacción.
+  t.mock.method(pool, 'query', db.query.bind(db));
+  const { rows: [producto] } = await query<{ id: number }>(
+    'SELECT id FROM productos WHERE activo ORDER BY id LIMIT 1'
+  );
+  assert.ok(producto, 'Se necesita un producto activo');
+  const items = [{ productoId: String(producto.id), cantidad: 1 }];
+  return (datos: { cliente: string | null; mesaId?: number | null }) =>
+    request(app).post('/graphql').send({
+      query: `mutation ($input: NuevoPedidoInput!) {
+        crearPedido(input: $input) { id mesa { numero } cliente }
+      }`,
+      variables: { input: { ...datos, items } },
+    });
+}
+
+async function verificarRetiro(id: string, cliente: string | null) {
+  const { rows } = await query<Pick<Pedido, 'mesa' | 'cliente'>>(
+    'SELECT mesa, cliente FROM pedidos WHERE id = $1', [id]
+  );
+  assert.deepEqual(rows, [{ mesa: null, cliente }]);
+}
+
+test('CA-3: ADMIN puede leer el cliente de 100 caracteres sin indicar mesa', async t => {
+  const enviar = await prepararPedidoConCliente(t);
+  const admin = await crearUsuarioDePrueba(`ca3_${randomUUID()}`, randomUUID(), 'admin');
+  const id = admin.id;
+  assert.ok(id);
+  t.after(() => cerrarSesionesDe(id));
+  assert.equal(admin.res.status, 200);
+  const cookie = cookieCruda(admin.res).split(';')[0];
+  assert.ok(cookie.startsWith('sid='));
+
+  const cliente = 'A'.repeat(100);
+  const res = await enviar({ cliente }).set('Cookie', cookie);
+  assert.equal(res.status, 200, res.text);
+  assert.equal(res.body.errors, undefined, res.text);
+  const pedido = res.body.data.crearPedido;
+  assert.equal(pedido.mesa, null);
+  assert.equal(pedido.cliente, cliente);
+  await verificarRetiro(pedido.id, cliente);
+});
+
+test('CA-4: admite mesaId y cliente explícitamente nulos sin sesión', async t => {
+  const enviar = await prepararPedidoConCliente(t);
+  const res = await enviar({ mesaId: null, cliente: null });
+  assert.equal(res.status, 200, res.text);
+  assert.equal(res.body.errors, undefined, res.text);
+  const pedido = res.body.data.crearPedido;
+  assert.equal(pedido.mesa, null);
+  assert.equal(pedido.cliente, null);
+  await verificarRetiro(pedido.id, null);
+});
+
+async function verificarClienteRechazado(t: import('node:test').TestContext, cliente: string) {
+  const enviar = await prepararPedidoConCliente(t);
+  async function contarFilas() {
+    const { rows } = await query<{ pedidos: string; items: string }>(
+      `SELECT (SELECT count(*) FROM pedidos) AS pedidos,
+              (SELECT count(*) FROM pedido_items) AS items`
+    );
+    return rows[0];
+  }
+  const antes = await contarFilas();
+  const res = await enviar({ cliente });
+  assert.deepEqual(res.body.errors, [{
+    message: 'Los datos enviados no son válidos.',
+    extensions: { code: 'BAD_USER_INPUT' },
+  }], res.text);
+  assert.deepEqual(await contarFilas(), antes);
+}
+
+test('CA-13: rechaza un cliente vacío o en blanco sin guardar el pedido', async t => {
+  await t.test('vacío', caso => verificarClienteRechazado(caso, ''));
+  await t.test('solo espacios', caso => verificarClienteRechazado(caso, '   '));
+});
+
+test('CA-14: rechaza un cliente de 101 caracteres sin guardar el pedido', async t => {
+  await verificarClienteRechazado(t, 'A'.repeat(101));
 });
