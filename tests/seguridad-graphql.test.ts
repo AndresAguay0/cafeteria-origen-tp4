@@ -4,6 +4,7 @@ import request from 'supertest';
 import { GraphQLError, buildSchema, parse, validate } from 'graphql';
 
 import app, { crearApp } from '../src/app';
+import { Query } from '../src/graphql/resolvers/query';
 import { formatError } from '../src/graphql/seguridad';
 
 /**
@@ -82,6 +83,17 @@ function codigoDelPrimerError(cuerpo: unknown): string | undefined {
 function consultaConAlias(cantidad: number): string {
   const campos = Array.from({ length: cantidad }, (_, i) => `a${i + 1}: __typename`);
   return `{ ${campos.join(' ')} }`;
+}
+
+const LIMITE_JSON = 102_400;
+
+/** Los espacios posteriores al objeto son JSON válido. Supertest recibe la cadena ya medida. */
+function enviarYo(bytes: number, aplicacion = app, marca = '') {
+  const query = '{ yo { id } }' + (marca ? ` # ${marca}` : '');
+  const json = JSON.stringify({ query });
+  const cuerpo = json + ' '.repeat(bytes - Buffer.byteLength(json, 'utf8'));
+  assert.equal(Buffer.byteLength(cuerpo, 'utf8'), bytes);
+  return request(aplicacion).post('/graphql').type('json').send(cuerpo);
 }
 
 describe('Seguridad · GraphQL', () => {
@@ -298,5 +310,80 @@ describe('Seguridad · GraphQL', () => {
 
     assert.equal(codigoDelPrimerError(res.body), 'BAD_USER_INPUT');
     assert.equal(contadorMarcar, antes, 'no se ejecuta ninguna operación');
+  });
+
+  // ---------- Tamaño del cuerpo JSON (falla 32) ----------
+
+  test('CA-18: acepta un cuerpo inferior al límite', async () => {
+    const res = await enviarYo(LIMITE_JSON - 1);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { data: { yo: null } });
+  });
+
+  test('CA-19: acepta exactamente 102 400 bytes', async () => {
+    const res = await enviarYo(LIMITE_JSON);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { data: { yo: null } });
+  });
+
+  test('CA-20: rechaza un byte de exceso', async () => {
+    const res = await enviarYo(LIMITE_JSON + 1);
+    assert.equal(res.body.data, undefined);
+    assert.equal(errores(res.body).length, 1);
+    assert.equal(codigoDelPrimerError(res.body), 'BAD_USER_INPUT');
+  });
+
+  test('CA-21: devuelve HTTP 413 y BAD_USER_INPUT en JSON', async () => {
+    const res = await enviarYo(LIMITE_JSON + 1);
+    assert.equal(res.status, 413);
+    assert.equal(res.type, 'application/json');
+    assert.equal(codigoDelPrimerError(res.body), 'BAD_USER_INPUT');
+    assert.equal(errores(res.body).length, 1);
+  });
+
+  test('CA-22: devuelve solo el mensaje fijo y el código permitido', async () => {
+    assert.equal(process.env.NODE_ENV, 'development');
+    const marca = 'Café-CA-22';
+    const res = await enviarYo(LIMITE_JSON + 1, app, marca);
+    assert.ok(!res.text.includes(marca));
+    assert.deepEqual(res.body, {
+      errors: [{ message: MENSAJE_BAD_USER_INPUT, extensions: { code: 'BAD_USER_INPUT' } }],
+    });
+  });
+
+  test('CA-23: evita ejecutar resolvers al superar el límite', async (t) => {
+    const yo = t.mock.method(Query, 'yo');
+    try {
+      const aplicacion = crearApp();
+      const control = await enviarYo(LIMITE_JSON, aplicacion);
+      assert.equal(control.status, 200);
+      assert.deepEqual(control.body, { data: { yo: null } });
+      assert.equal(yo.mock.callCount(), 1, 'el control ejecuta Query.yo');
+
+      const res = await enviarYo(LIMITE_JSON + 1, aplicacion);
+      assert.equal(res.status, 413);
+      assert.equal(yo.mock.callCount(), 1, 'el rechazo no ejecuta Query.yo');
+      assert.equal(codigoDelPrimerError(res.body), 'BAD_USER_INPUT');
+    } finally {
+      yo.mock.restore();
+    }
+  });
+
+  test('CA-24: conserva el comportamiento de las rutas REST', async () => {
+    const ruta = '/api/inexistente-ca-24';
+    const control = await request(app).post(ruta).send({});
+    assert.equal(control.status, 404);
+    assert.deepEqual(control.body, { error: 'Ruta no encontrada.' });
+
+    const cuerpo = '{}' + ' '.repeat(LIMITE_JSON - 1);
+    assert.equal(Buffer.byteLength(cuerpo, 'utf8'), LIMITE_JSON + 1);
+    const grande = await request(app).post(ruta).type('json').send(cuerpo);
+    assert.equal(grande.status, 404);
+    assert.deepEqual(grande.body, control.body);
+
+    const salud = await request(app).get('/api/salud');
+    assert.equal(salud.status, 200);
+    assert.equal(salud.body.ok, true);
+    assert.equal(salud.body.servicio, 'cafeteria-origen');
   });
 });

@@ -110,7 +110,7 @@ function esCodigoEsperado(codigo: unknown): codigo is CodigoEsperado {
  * ni otras extensiones, así que nunca lleva stacktrace, SQL ni datos de la
  * entrada (design.md, secciones 4 y 5).
  */
-function errorConMensajeFijo(codigo: keyof typeof MENSAJES): GraphQLFormattedError {
+export function errorConMensajeFijo(codigo: keyof typeof MENSAJES): GraphQLFormattedError {
   return { message: MENSAJES[codigo], extensions: { code: codigo } };
 }
 
