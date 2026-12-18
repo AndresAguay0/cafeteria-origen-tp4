@@ -148,11 +148,11 @@ En `crearProducto` y `actualizarProducto`, el `nombre` recortado MUST NOT ser ig
 - **WHEN** ejecuta `actualizarProducto` con un `input` válido y `eliminarProducto`, con un `id` mal formado: `abc`, `0`, `-1`, `1.5`, `1e1`, vacío y `2147483648`
 - **THEN** cada respuesta tiene un error con `extensions.code` `BAD_USER_INPUT` y no trae datos
 
-#### Scenario: CA-21 un pedido con un producto dado de baja se sigue consultando
+#### Scenario: CA-21 un pedido con un producto dado de baja se sigue consultando por GET /api/pedidos/:id
 - **GIVEN** un pedido con un ítem de un producto, y un ADMIN con sesión
 - **WHEN** el ADMIN ejecuta `eliminarProducto` sobre ese producto
-- **AND** se consulta `pedido(id)` con un rol que puede verlo
-- **THEN** el pedido devuelve el ítem con su producto, su cantidad y su total sin cambios
+- **AND** se consulta `GET /api/pedidos/:id` de ese pedido, sin sesión
+- **THEN** la respuesta es 200 y devuelve el ítem con su producto, su cantidad y su total sin cambios
 
 ### Requirement: Reglas, conflicto y edición parcial en el REST
 Mientras exista el REST, `POST /api/admin/productos` y `PUT /api/admin/productos/:id` SHALL aplicar las mismas reglas de datos, porque usan el mismo service (dec. 55). Además, `tipo` MUST ser `espresso`, `filtrado` o `pasteleria`. El `PUT` MUST guardar solo los campos presentes en el cuerpo: deja de pisar los omitidos, `activo` incluido. Un nombre repetido, también si solo cambian las mayúsculas, MUST responder 409. Cualquier otro rechazo MUST responder 400. Ningún rechazo cambia datos.
