@@ -76,18 +76,20 @@ export async function listar(
   }));
 }
 
-/** Obtiene un producto por id. */
-export async function obtener(id: Id): Promise<ProductoConPrecio | null> {
+/** Por defecto incluye inactivos para conservar el comportamiento REST. */
+export async function obtener(
+  id: Id,
+  { soloActivos = false }: { soloActivos?: boolean } = {}
+): Promise<ProductoConPrecio | null> {
   const idNumero = Number(id);
 
   if (!Number.isSafeInteger(idNumero) || idNumero <= 0) {
     return null;
   }
 
-  const { rows } = await db.query<Producto>(
-    'SELECT * FROM productos WHERE id = $1',
-    [idNumero]
-  );
+  let sql = 'SELECT * FROM productos WHERE id = $1';
+  if (soloActivos) sql += ' AND activo = true';
+  const { rows } = await db.query<Producto>(sql, [idNumero]);
 
   if (!rows[0]) return null;
 

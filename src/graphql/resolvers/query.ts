@@ -6,7 +6,7 @@ import * as reportes from '../../services/reportes.service';
 import * as usuarios from '../../services/usuarios.service';
 import type { Comentario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
 import type { Contexto } from '../contexto';
-import type { Producto, QueryProductosArgs } from '../generated/types';
+import type { Producto, QueryProductoArgs, QueryProductosArgs } from '../generated/types';
 import { productoAGraphQL, tipoCatalogo } from './producto';
 import { requerirRol } from '../seguridad';
 import { validar } from '../validacion';
@@ -15,6 +15,9 @@ import type { FilaCantidadPorTipo } from './reporte';
 /** Límite de las colecciones (dec. 9). */
 const LIMITE_POR_DEFECTO = 50;
 const LIMITE_MAXIMO = 100;
+
+/** Máximo de la columna productos.id (SERIAL de PostgreSQL). */
+const ID_PRODUCTO_MAXIMO = 2_147_483_647;
 
 /**
  * El valor por defecto del esquema GraphQL cubre solo el argumento omitido. Un `null`
@@ -71,6 +74,16 @@ export const Query = {
       { precioMax: filtro?.precioMax ?? undefined, limit }
     );
     return filas.map(productoAGraphQL);
+  },
+
+  async producto(_: unknown, { id }: QueryProductoArgs): Promise<Producto | null> {
+    const idNumero = Number(id);
+    if (!Number.isInteger(idNumero) || idNumero < 1 || idNumero > ID_PRODUCTO_MAXIMO) {
+      return null;
+    }
+
+    const fila = await catalogo.obtener(idNumero, { soloActivos: true });
+    return fila ? productoAGraphQL(fila) : null;
   },
 
   /** Usuario de la sesión, o `null` si no hay sesión, venció o no existe (dec. 6). */
