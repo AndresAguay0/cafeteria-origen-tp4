@@ -25,10 +25,10 @@ Cada criterio requiere al menos una prueba cuyo nombre cite su CA-N. Reutilizar 
 
 ## 3. Validación previa
 
-- [ ] 3.1 Rojo — CA-7, CA-8, CA-9, CA-10, CA-11. Forzar envío sin pasar por controles visuales. Cubrir rango de líneas, cantidades, IDs de tipos inesperados y formatos ambiguos, mesa y nombre opcionales. Comprobar las llamadas evitadas.
+- [x] 3.1 Rojo — CA-7, CA-8, CA-9, CA-10, CA-11. Forzar envío sin pasar por controles visuales. Cubrir rango de líneas, cantidades, IDs de tipos inesperados y formatos ambiguos, mesa y nombre opcionales. Comprobar las llamadas evitadas.
   - RED `91dd6ac`. Se agregaron 51 pruebas DOM con envío directo en `frontend-carrito-pedidos-validacion.dom.vitest.test.ts`. Pasaron las 358 anteriores y 32 nuevas, incluidas las ocho de CA-7 y las 22 compatibles de CA-8. Fallaron 19 por validación de mesa (11), nombre (6) y retiro (2). TypeScript sin errores.
   - Para completar CA-8, tras la aprobación del [PR documental #83](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/83) y al sustituir el POST, verificar el rechazo desde 2147483648 y el envío de IDs textuales. En ese RED adaptar también los dobles y expectativas REST de este archivo para comprobar las variables y los opcionales omitidos sin perder los casos de validación.
-- [ ] 3.2 Verde — CA-7, CA-8, CA-9, CA-10, CA-11. Validar el conjunto completo, normalizar solo valores admitidos y omitir opcionales vacíos. Verificar límites inclusivos y conservación del carrito y formulario.
+- [x] 3.2 Verde — CA-7, CA-8, CA-9, CA-10, CA-11. Validar el conjunto completo, normalizar solo valores admitidos y omitir opcionales vacíos. Verificar límites inclusivos y conservación del carrito y formulario.
   - GREEN de la validación local de CA-7, CA-9, CA-10 y CA-11 y de la parte de CA-8 compatible con REST. Se revalida el carrito completo, se prepara mesaId numérico de 1 a 20 y se recorta el nombre antes de limitarlo a 100 caracteres. Se omiten los campos vacíos y se informa el retiro por barra. Los fallos locales conservan carrito y formulario.
   - El servicio REST exige mesa y cliente no vacíos. Mientras siga activo, se envía mesa como texto y productoId como entero seguro positivo. Si falta un opcional se explica la limitación sin emitir un POST inválido. La creación efectiva sin ambos datos o con solo uno, la verificación de variables GraphQL y el límite SERIAL quedan pendientes del cambio de transporte.
   - GREEN `54b4acb`. Vitest aprobó 409/409 pruebas en 29 archivos. TypeScript, OpenSpec estricto y `git diff --check` sin errores.
@@ -36,16 +36,16 @@ Cada criterio requiere al menos una prueba cuyo nombre cite su CA-N. Reutilizar 
 
 ## 4. Creación y concurrencia
 
-- [ ] 4.1 Rojo — CA-12, CA-13, CA-14, CA-15. Con la transición SDD aprobada, verificar ante el cliente simulado la operación, selección, variables mínimas y las cuatro combinaciones públicas. Registrar el fallo real del nuevo transporte y de envíos concurrentes. Justificar la sustitución de la expectativa REST en el PR.
-- [ ] 4.2 Verde — CA-12, CA-13, CA-14, CA-15. Usar CrearPedido y bloquear intentos y ediciones simultáneas. Verificar una única llamada, ausencia del POST anterior y restauración de controles.
+- [x] 4.1 Rojo — CA-12, CA-13, CA-14, CA-15. Con la transición SDD aprobada, verificar ante el cliente simulado la operación, selección, variables mínimas y las cuatro combinaciones públicas. Registrar el fallo real del nuevo transporte y de envíos concurrentes. Justificar la sustitución de la expectativa REST en el PR.
+- [x] 4.2 Verde — CA-12, CA-13, CA-14, CA-15. Usar CrearPedido y bloquear intentos y ediciones simultáneas. Verificar una única llamada, ausencia del POST anterior y restauración de controles.
 
 ## 5. Confirmaciones y errores
 
-- [ ] 5.1 Rojo — CA-16, CA-17, CA-18, CA-19, CA-20. Variar por separado ID, estado, total y mesa ausentes o inválidos. Probar ambos éxitos, rechazos con código, incertidumbre, marcado en texto y fallo de limpieza de `localStorage` tras confirmar, por separado para mesa y retiro. Registrar los resultados.
+- [x] 5.1 Rojo — CA-16, CA-17, CA-18, CA-19, CA-20. Variar por separado ID, estado, total y mesa ausentes o inválidos. Probar ambos éxitos, rechazos con código, incertidumbre, marcado en texto y fallo de limpieza de `localStorage` tras confirmar, por separado para mesa y retiro. Registrar los resultados.
   - RED `e8e1b18`. Se incorporaron 19 pruebas DOM de confirmación y errores compatibles con el contrato REST vigente, correspondientes a CA-16, CA-19 y CA-20.
   - Vitest registró 489 aprobadas y 17 fallos reales por confirmaciones incompletas, pérdida del carrito y ausencia de advertencias. TypeScript sin errores.
   - Queda pendiente completar la cobertura del contrato GraphQL, incluyendo CA-17 y CA-18, los opcionales, las confirmaciones estrictas y los errores propios del nuevo transporte.
-- [ ] 5.2 Verde — CA-16, CA-17, CA-18, CA-19, CA-20. Aplicar limpieza idéntica tras éxitos válidos, conservar el ID y verificar la advertencia de duplicación sin reintentos. Comprobar texto seguro y conservación de los datos al fallar. Para mesa y retiro con limpieza persistente fallida, comprobar confirmación visible, carrito en memoria vacío, formulario y resumen restablecidos y advertencia de posible reaparición sin rechazo ni reenvío.
+- [x] 5.2 Verde — CA-16, CA-17, CA-18, CA-19, CA-20. Aplicar limpieza idéntica tras éxitos válidos, conservar el ID y verificar la advertencia de duplicación sin reintentos. Comprobar texto seguro y conservación de los datos al fallar. Para mesa y retiro con limpieza persistente fallida, comprobar confirmación visible, carrito en memoria vacío, formulario y resumen restablecidos y advertencia de posible reaparición sin rechazo ni reenvío.
   - GREEN `4bee6a0`. Se implementó la validación de confirmaciones REST, la conservación del carrito y formulario ante errores, los mensajes mediante `textContent`, la advertencia de posible duplicación y el aviso ante fallos de limpieza del almacenamiento.
   - Vitest aprobó 506/506 pruebas en 31 archivos. OpenSpec estricto aprobado.
   - La regresión acumulada dentro de Docker aprobó `npm test`, las 120 pruebas de seguridad y los 37 controles críticos del checklist.
@@ -67,3 +67,18 @@ Cada criterio requiere al menos una prueba cuyo nombre cite su CA-N. Reutilizar 
   - Las pruebas dependientes de PostgreSQL se ejecutaron dentro de Docker utilizando `DB_NAME=origen_test` para preservar los datos de desarrollo.
   - Pendientes: integración del recorrido público con la API GraphQL real, coordinación con E, verificación de privacidad y prevención de duplicados, y documentación final en el PR.
   - Los controles recomendados AUTH-13, AUTH-15 y CFG-05 quedan para revisión del equipo fuera del alcance de este cambio. AUTH-15 requiere verificar si corresponde a un falso positivo del analizador estático.
+
+## Evidencia de cierre de la transición GraphQL
+
+- Aprobación SDD: [PR #83](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/83), integrado en f8cdeba.
+- RED a811c68: 442 pruebas aprobadas y 92 fallos esperados sobre 534 pruebas.
+- Recuperación de cobertura CA-8: 533b178.
+- GREEN 2e79edc: implementación de CrearPedido, identificadores SERIAL textuales, opcionales, concurrencia, confirmaciones estrictas y errores públicos.
+- Recuperación de cobertura CA-18: 6410449. Verifica mesa y retiro por barra ante fallos de limpieza persistente.
+- Se conservaron las regresiones de catálogo, persistencia, sesión y seguimiento público.
+- npm test en Docker con DB_NAME=origen_test: código de salida 0 y 536/536 pruebas Vitest en 31 archivos.
+- TypeScript, OpenSpec estricto y revisión del diff aprobados durante el ciclo.
+- Seguridad: 134/134 pruebas aprobadas y 37/37 controles críticos cubiertos.
+- Los controles recomendados AUTH-13, AUTH-15 y CFG-05 son preexistentes y quedan fuera del alcance.
+- Esta evidencia actualiza los pendientes históricos de las tareas 3.1 a 5.2.
+- Pendientes: coordinación externa, documentación del PR e integración con los resolvers reales. No se considera aprobada la integración real mediante mocks.
