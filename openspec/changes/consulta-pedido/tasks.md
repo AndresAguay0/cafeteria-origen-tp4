@@ -4,7 +4,7 @@ Requerir aprobación manual antes de implementar cada cambio. Seguir AGENTS.md c
 
 ## 1. Preparación
 
-- [ ] 1.1 Confirmar aprobación en el PR y disponibilidad de Apollo, tipos generados, contexto y controles de rol. Registrar el resultado inicial de los comandos del grupo 5. Usar datos aislados y restaurarlos sin vaciar tablas compartidas.
+- [x] 1.1 Confirmar aprobación en el PR y disponibilidad de Apollo, tipos generados, contexto y controles de rol. Registrar el resultado inicial de los comandos del grupo 5. Usar datos aislados y restaurarlos sin vaciar tablas compartidas.
 
 ## 2. Privacidad antes de la consulta pública
 
