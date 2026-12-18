@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
-import { parse, print, visit } from 'graphql';
+import { getOperationAST, parse, print, visit } from 'graphql';
 import { expect, test, vi } from 'vitest';
 
 type Identidad = { id: string; usuario: string; nombre: string | null; rol: string };
@@ -20,9 +20,16 @@ const leer = (nombre: string) => readFileSync(ruta(nombre), 'utf8');
 function preparar(pagina: 'index' | 'admin' = 'admin') {
   const dom = new DOMParser().parseFromString(leer(pagina + '.html'), 'text/html');
   const consultar = vi.fn<(operacion: string, variables?: object) => Promise<unknown>>();
-  // Las cargas ajenas a sesión quedan pendientes, sin tráfico ni datos reales.
+  // Las cargas REST quedan pendientes, sin tráfico ni datos reales.
   const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise<Response>(() => {}));
-  const contexto = createContext({ document: dom, consultar, fetch, localStorage, location, URLSearchParams });
+  function cliente(...args: Parameters<typeof consultar>) {
+    const operacion = getOperationAST(parse(args[0]));
+    if (pagina === 'index' && operacion?.operation === 'query' && operacion.name?.value === 'ObtenerCatalogo') {
+      return Promise.resolve({ productos: [] });
+    }
+    return consultar(...args);
+  }
+  const contexto = createContext({ document: dom, consultar: cliente, fetch, localStorage, location, URLSearchParams });
   runInContext('globalThis.window = globalThis', contexto);
 
   function cargar(pantalla = false) {
@@ -42,6 +49,7 @@ function preparar(pagina: 'index' | 'admin' = 'admin') {
       if (dom.readyState === 'loading') dom.dispatchEvent(new Event('DOMContentLoaded'));
       // La pantalla debe iniciar la recuperación antes de agregar el observador de prueba.
       expect(consultar).toHaveBeenCalledTimes(1);
+      expect(getOperationAST(parse(consultar.mock.calls[0][0]))?.name?.value).toBe('ConsultarSesion');
       expect(fetch.mock.calls.some(([url]) => String(url).includes('/api/auth/'))).toBe(false);
     }
     return sesion;

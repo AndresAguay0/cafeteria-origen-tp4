@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { createContext, runInContext } from 'node:vm';
+import { getOperationAST, parse } from 'graphql';
 import { expect, test, vi } from 'vitest';
 
 const cuenta = { id: '7', usuario: 'luna', nombre: 'Lucía', rol: 'ADMIN' };
@@ -46,15 +47,22 @@ async function abrir(pagina: 'admin' | 'index', yo: typeof cuenta | null) {
   const location = { search: '', reload: vi.fn() };
   const fetch = vi.fn<typeof globalThis.fetch>(async url => {
     if (pagina === 'index') {
-      if (String(url).startsWith('/api/productos')) {
-        return Response.json({ productos: [{ id: 3, nombre: 'Cortado', tipo: 'espresso', precio: 500 }], total: 1 });
-      }
       if (String(url) === '/api/pedidos') return Response.json({ id: 42, total: 500, mesa: '4' });
       if (String(url) === '/api/comentarios') return Response.json({ comentarios: [] });
     }
     return new Promise<Response>(() => {});
   });
-  const contexto = createContext({ document: dom, location, localStorage, URLSearchParams, consultar, fetch });
+  function cliente(...args: Parameters<typeof consultar>) {
+    const operacion = getOperationAST(parse(args[0]));
+    if (pagina === 'index' && operacion?.operation === 'query' && operacion.name?.value === 'ObtenerCatalogo') {
+      return Promise.resolve({ productos: [{
+        id: '3', nombre: 'Cortado', tipo: 'EXPRESO', precio: 500,
+        tamanio: null, variedad: null, descripcion: null,
+      }] });
+    }
+    return consultar(...args);
+  }
+  const contexto = createContext({ document: dom, location, localStorage, URLSearchParams, consultar: cliente, fetch });
   runInContext('globalThis.window = globalThis', contexto);
   for (const archivo of ['sesion', pagina === 'admin' ? 'admin' : 'app']) {
     runInContext(leer('js/' + archivo + '.js'), contexto, { filename: archivo });
