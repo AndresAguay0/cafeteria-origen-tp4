@@ -33,7 +33,8 @@ type Id = number | string;
 
 /** Lista productos aplicando los filtros del menú. */
 export async function listar(
-  filtros: FiltrosCatalogo = {}
+  filtros: FiltrosCatalogo = {},
+  { precioMax, limit }: { precioMax?: number; limit?: number } = {}
 ): Promise<ProductoConPrecio[]> {
   const { tipo, variedad, q } = filtros;
 
@@ -55,7 +56,17 @@ export async function listar(
     sql += ` AND (nombre ILIKE $${parametros.length} OR descripcion ILIKE $${parametros.length})`;
   }
 
+  if (precioMax !== undefined) {
+    parametros.push(precioMax);
+    sql += ` AND COALESCE(gramos, 0) * precio_por_gramo + precio_base <= $${parametros.length}`;
+  }
+
   sql += ' ORDER BY tipo, variedad NULLS FIRST, id';
+
+  if (limit !== undefined) {
+    parametros.push(limit);
+    sql += ` LIMIT $${parametros.length}`;
+  }
 
   const { rows } = await db.query<Producto>(sql, parametros);
 
@@ -65,18 +76,20 @@ export async function listar(
   }));
 }
 
-/** Obtiene un producto por id. */
-export async function obtener(id: Id): Promise<ProductoConPrecio | null> {
+/** Por defecto incluye inactivos para conservar el comportamiento REST. */
+export async function obtener(
+  id: Id,
+  { soloActivos = false }: { soloActivos?: boolean } = {}
+): Promise<ProductoConPrecio | null> {
   const idNumero = Number(id);
 
   if (!Number.isSafeInteger(idNumero) || idNumero <= 0) {
     return null;
   }
 
-  const { rows } = await db.query<Producto>(
-    'SELECT * FROM productos WHERE id = $1',
-    [idNumero]
-  );
+  let sql = 'SELECT * FROM productos WHERE id = $1';
+  if (soloActivos) sql += ' AND activo = true';
+  const { rows } = await db.query<Producto>(sql, [idNumero]);
 
   if (!rows[0]) return null;
 
