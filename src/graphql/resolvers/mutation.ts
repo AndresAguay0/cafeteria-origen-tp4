@@ -4,10 +4,13 @@ import { z } from 'zod';
 import { claveIntentos } from '../../middleware/limiteLogin';
 import * as comentarios from '../../services/comentarios.service';
 import * as conexion from '../../services/conexion.service';
+import * as pedidos from '../../services/pedidos.service';
 import * as sesion from '../../services/sesion.service';
 import * as usuarios from '../../services/usuarios.service';
 import type { Comentario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
 import type { Contexto } from '../contexto';
+import type { MutationCrearPedidoArgs, Pedido } from '../generated/types';
+import { productoAGraphQL } from './producto';
 import { normalizarRol, requerirRol, requerirSesion } from '../seguridad';
 import { validar } from '../validacion';
 
@@ -45,6 +48,15 @@ const esquemaId = z
 
 const esquemaEliminarResena = z.object({ id: esquemaId });
 
+const esquemaRetiro = z.object({
+  mesaId: z.null().optional(),
+  cliente: z.null().optional(),
+  items: z.tuple([z.object({
+    productoId: esquemaId,
+    cantidad: z.number().int().min(1).max(20),
+  })]),
+});
+
 const esquemaCambiarRol = z.object({
   usuarioId: esquemaId,
   rol: z.enum(['ADMIN', 'BARISTA', 'MOZO', 'CLIENTE']),
@@ -54,6 +66,28 @@ const esquemaCambiarRol = z.object({
 const esquemaProbarConexion = z.object({ host: z.enum(conexion.SERVIDORES_PERMITIDOS) });
 
 export const Mutation = {
+  async crearPedido(_: unknown, { input }: MutationCrearPedidoArgs): Promise<Pedido> {
+    const { items } = validar(esquemaRetiro, input);
+    const resultado = await pedidos.crearParaRetirar(items[0]);
+    if (!resultado) {
+      throw new GraphQLError('Producto no disponible.', {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    }
+    const { pedido, producto, cantidad } = resultado;
+    if (pedido.estado !== 'abierto') throw new Error('Estado inicial inesperado.');
+    const total = Number(pedido.total);
+    return {
+      id: String(pedido.id),
+      creadoEn: pedido.creado_en.toISOString(),
+      estado: 'PENDIENTE',
+      mesa: null,
+      cliente: pedido.cliente,
+      total,
+      items: [{ producto: productoAGraphQL(producto), cantidad, subtotal: total }],
+    };
+  },
+
   /**
    * Inicia sesión (design de `sesion`, sección 2). El intento se cuenta antes de validar:
    * la entrada vacía suma uno (dec. 35), y una IP bloqueada no entra ni con credenciales

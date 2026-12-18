@@ -1,5 +1,6 @@
 import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
+import * as catalogo from './catalogo.service';
 import type {
   Pedido,
   PedidoConItems,
@@ -108,11 +109,7 @@ export async function crear({
     }
   }
 
-  const filas: {
-    productoId: number;
-    cantidad: number;
-    precioUnitario: number;
-  }[] = [];
+  const filas: ItemConPrecio[] = [];
 
   for (const item of items) {
     const producto = await buscarProducto(item.productoId);
@@ -132,6 +129,30 @@ export async function crear({
     });
   }
 
+  const pedido = await guardarPedido(mesa, cliente, filas);
+  return obtenerConItems(pedido.id);
+}
+
+/** Retiro público por GraphQL. La entrada REST conserva sus propias reglas. */
+export async function crearParaRetirar(item: ItemPedido) {
+  const producto = await catalogo.obtener(item.productoId, { soloActivos: true });
+  if (!producto) return null;
+
+  const pedido = await guardarPedido(null, null, [
+    { ...item, precioUnitario: producto.precio },
+  ]);
+  return { pedido, producto, cantidad: item.cantidad };
+}
+
+interface ItemConPrecio extends ItemPedido {
+  precioUnitario: number;
+}
+
+async function guardarPedido(
+  mesa: string | null,
+  cliente: string | null,
+  filas: ItemConPrecio[]
+): Promise<Pedido> {
   const total = filas.reduce(
     (acc, f) => acc + f.precioUnitario * f.cantidad,
     0
@@ -160,7 +181,7 @@ export async function crear({
     );
   }
 
-  return obtenerConItems(pedido.id);
+  return pedido;
 }
 
 

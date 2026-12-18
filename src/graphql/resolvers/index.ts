@@ -1,5 +1,6 @@
 import type { ResolversGraphQL } from '../servidor';
 import { Mutation } from './mutation';
+import { Pedido } from './pedido';
 import { Query } from './query';
 import { CantidadPorTipo, Facturacion, ProductoMasVendido } from './reporte';
 import { Resena } from './resena';
@@ -9,6 +10,7 @@ import { Usuario } from './usuario';
 export const resolvers: ResolversGraphQL = {
   Query,
   Mutation,
+  Pedido,
   Resena,
   Usuario,
   Facturacion,
