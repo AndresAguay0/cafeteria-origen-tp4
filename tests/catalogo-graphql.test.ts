@@ -122,3 +122,93 @@ test('CA-23: filtro y campos nulos equivalen a omitirlos y conservan el tipo vá
   assert.ok(expresos.every(p => p.tipo === 'EXPRESO'));
   assert.deepEqual(await listar({ ...nulos, tipo: 'EXPRESO' }, 50), expresos);
 });
+
+// Solo id para que el control de costo (dec. 49) no oculte la validación de limit.
+async function consultarIds(limit?: number | null, filtro?: FiltroProductos) {
+  const documento = limit === undefined
+    ? '{ productos { id } }'
+    : `query ($limit: Int, $filtro: FiltroProductos) {
+        productos(limit: $limit, filtro: $filtro) { id }
+      }`;
+  const res = await request(app).post('/graphql')
+    .send({ query: documento, variables: { limit, filtro } });
+  assert.equal(res.status, 200, res.text);
+  return res.body as {
+    data: { productos: { id: string }[] } | null;
+    errors?: { extensions: { code: string }; message: string }[];
+  };
+}
+
+async function verificarPrimeros(
+  t: import('node:test').TestContext,
+  limit: number | null | undefined,
+  cantidad: number
+) {
+  const sql = 'SELECT id FROM productos WHERE activo ORDER BY tipo, variedad NULLS FIRST, id';
+  const inicial = await query<{ id: number }>(sql);
+  assert.equal(inicial.rows.length, 20);
+  const cliente = await pool.connect();
+  try {
+    await cliente.query('BEGIN');
+    // IDs explícitos para no consumir la secuencia SERIAL aunque se haga ROLLBACK.
+    await cliente.query(
+      `INSERT INTO productos (id, nombre, tipo, precio_base, activo)
+       SELECT -n, 'Temporal límites ' || n, 'pasteleria', 1000, true
+       FROM generate_series(1, 81) AS serie(n)`
+    );
+    const { rows } = await cliente.query<{ id: number }>(sql);
+    assert.equal(rows.length, 101);
+
+    // La petición usa la misma conexión y ejecuta el SQL real sin publicar los datos.
+    const espia = t.mock.method(pool, 'query', cliente.query.bind(cliente));
+    try {
+      const resultado = await consultarIds(limit);
+      assert.equal(resultado.errors, undefined);
+      const productos = resultado.data?.productos;
+      assert.equal(productos?.length, cantidad);
+      assert.deepEqual(productos.map(p => p.id), rows.slice(0, cantidad).map(p => String(p.id)));
+    } finally {
+      espia.mock.restore();
+    }
+  } finally {
+    try {
+      await cliente.query('ROLLBACK');
+    } finally {
+      cliente.release();
+    }
+    assert.deepEqual((await query<{ id: number }>(sql)).rows, inicial.rows);
+  }
+}
+
+test('CA-9: omitir limit devuelve los primeros 50 de 101 activos', t =>
+  verificarPrimeros(t, undefined, 50));
+
+test('CA-10: limit null devuelve los primeros 50 de 101 activos', t =>
+  verificarPrimeros(t, null, 50));
+
+test('CA-11: limit 1 devuelve el primer producto tras filtrar por pastelería', async () => {
+  const { rows } = await query<{ id: number }>(
+    'SELECT id FROM productos WHERE activo AND tipo = $1 ORDER BY variedad NULLS FIRST, id',
+    ['pasteleria']
+  );
+  assert.equal(rows.length, 2);
+  const resultado = await consultarIds(1, { tipo: 'PASTELERIA' });
+  assert.equal(resultado.errors, undefined);
+  assert.deepEqual(resultado.data?.productos, [{ id: String(rows[0].id) }]);
+});
+
+test('CA-12: limit 100 devuelve los primeros 100 de 101 activos', t =>
+  verificarPrimeros(t, 100, 100));
+
+async function verificarLimiteInvalido(limit: number) {
+  const resultado = await consultarIds(limit);
+  assert.deepEqual(
+    resultado.errors?.map(error => ({ code: error.extensions.code, message: error.message })),
+    [{ code: 'BAD_USER_INPUT', message: 'Los datos enviados no son válidos.' }],
+    JSON.stringify(resultado)
+  );
+}
+
+test('CA-13: rechaza limit 0 con BAD_USER_INPUT', () => verificarLimiteInvalido(0));
+test('CA-14: rechaza limit -1 con BAD_USER_INPUT', () => verificarLimiteInvalido(-1));
+test('CA-15: rechaza limit 101 con BAD_USER_INPUT', () => verificarLimiteInvalido(101));
