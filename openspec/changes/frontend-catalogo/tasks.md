@@ -10,8 +10,12 @@ Si un test está mal, corregir primero la especificación en un commit propio. N
 
 ## 2. Consulta y filtros
 
-- [ ] 2.1 Rojo — CA-1, CA-2, CA-3, CA-4, CA-5 y CA-6. Simular el cliente, aislar las solicitudes ajenas al menú y registrar en Vitest los fallos de carga inicial, selección de campos, variables y limpieza de filtros.
+- [x] 2.1 Rojo — CA-1, CA-2, CA-3, CA-4, CA-5 y CA-6. Simular el cliente, aislar las solicitudes ajenas al menú y registrar en Vitest los fallos de carga inicial, selección de campos, variables y limpieza de filtros.
+  - En `e7db055d7a367a2d943934e3f025093281417c0f` pasaron las 238 pruebas anteriores y fallaron las 10 nuevas. El menú seguía consultando `/api/productos` y no invocaba `ObtenerCatalogo`. TypeScript pasó sin errores.
 - [ ] 2.2 Verde — CA-1, CA-2, CA-3, CA-4, CA-5 y CA-6. Unificar las cargas con `ObtenerCatalogo` y traducir filtros. Verificar en Vitest una llamada inicial, campos mínimos y ausencia de REST del catálogo.
+  - La carga inicial y los filtros usan la misma consulta con variables separadas. Las pruebas verifican los campos mínimos sin imponer orden, la traducción de tipos, los orígenes, la búsqueda literal y la omisión de filtros vacíos.
+  - En `de440f47134713d519f75c00348faeb699c1579a` se aislaron las llamadas del catálogo en cuatro archivos de sesión y se sustituyó el doble REST del menú. Se conservaron las comprobaciones de sesión, permisos, privacidad, concurrencia y carrito.
+  - Con el GREEN y los mocks adaptados pasaron 248/248 pruebas de Vitest en 22 archivos, TypeScript sin errores y OpenSpec en modo estricto. El cierre de 2.2 queda pendiente de `npm test`. Siguen abiertas 1.1 y 6.1 para la coordinación externa y las verificaciones integrales con el resolver real, navegador y Docker.
 
 ## 3. Presentación
 
