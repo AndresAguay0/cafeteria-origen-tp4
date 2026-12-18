@@ -136,6 +136,9 @@ export async function crear({
 /** Retiro público por GraphQL. La entrada REST conserva sus propias reglas. */
 export async function crearParaRetirar(items: ItemPedido[]) {
   if (items.length < 1 || items.length > 20) return null;
+  if (items.some(({ cantidad }) =>
+    !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 20
+  )) return null;
 
   const filas = [];
   for (const item of items) {
