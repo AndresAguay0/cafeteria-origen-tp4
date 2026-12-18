@@ -734,6 +734,8 @@ para el entorno de práctica**. Control **AUTH-13** (recomendado).
 
 ### VUL-28 · IDOR: pedidos y datos de otros clientes
 
+**Pendiente de revisión del equipo.** Durante la migración, el detalle y el listado REST siguen exponiendo el nombre del cliente sin sesión. El control de permisos de `Pedido.cliente` solo protege GraphQL. El equipo debe acordar la corrección o el retiro de estas rutas.
+
 **Dónde:** `src/routes/pedidos.routes.ts:36` y `:48`
 
 `GET /api/pedidos` y `GET /api/pedidos/:id` **no verifican que el pedido

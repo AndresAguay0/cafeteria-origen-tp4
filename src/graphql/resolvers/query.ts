@@ -2,11 +2,12 @@ import { z } from 'zod';
 
 import * as catalogo from '../../services/catalogo.service';
 import * as comentarios from '../../services/comentarios.service';
+import { obtenerConItems } from '../../services/pedidos.service';
 import * as reportes from '../../services/reportes.service';
 import * as usuarios from '../../services/usuarios.service';
 import type { Comentario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
 import type { Contexto } from '../contexto';
-import type { Producto, QueryProductoArgs, QueryProductosArgs } from '../generated/types';
+import type { EstadoPedido, Pedido, Producto, QueryPedidoArgs, QueryProductoArgs, QueryProductosArgs } from '../generated/types';
 import { productoAGraphQL, tipoCatalogo } from './producto';
 import { requerirRol } from '../seguridad';
 import { validar } from '../validacion';
@@ -16,8 +17,8 @@ import type { FilaCantidadPorTipo } from './reporte';
 const LIMITE_POR_DEFECTO = 50;
 const LIMITE_MAXIMO = 100;
 
-/** Máximo de la columna productos.id (SERIAL de PostgreSQL). */
-const ID_PRODUCTO_MAXIMO = 2_147_483_647;
+/** Máximo de un ID SERIAL de PostgreSQL. */
+const ID_SERIAL_MAXIMO = 2_147_483_647;
 
 /**
  * El valor por defecto del esquema GraphQL cubre solo el argumento omitido. Un `null`
@@ -61,7 +62,30 @@ const esquemaReportePorOrigen = z
   })
   .refine(periodoOrdenado);
 
+function estadoPedido(estado: string): EstadoPedido {
+  switch (estado) {
+    case 'abierto': return 'PENDIENTE';
+    case 'preparando': return 'EN_PREPARACION';
+    case 'listo': return 'LISTO';
+    case 'entregado': return 'ENTREGADO';
+    case 'cancelado': return 'CANCELADO';
+    default: throw new Error('Estado de pedido desconocido.');
+  }
+}
+
 export const Query = {
+  async pedido(_: unknown, { id }: QueryPedidoArgs): Promise<Pick<Pedido, 'id' | 'estado' | 'cliente'> | null> {
+    if (!/^[0-9]+$/.test(id)) return null;
+    const numero = Number(id);
+    if (numero < 1 || numero > ID_SERIAL_MAXIMO) return null;
+
+    const pedido = await obtenerConItems(numero);
+    if (!pedido) return null;
+
+    // Pedido.cliente controla el acceso al nombre en cada selección del campo.
+    return { id: String(pedido.id), estado: estadoPedido(pedido.estado), cliente: pedido.cliente };
+  },
+
   async productos(_: unknown, args: QueryProductosArgs): Promise<Producto[]> {
     const { limit } = validar(esquemaLimite, args);
     const { filtro } = args;
@@ -78,7 +102,7 @@ export const Query = {
 
   async producto(_: unknown, { id }: QueryProductoArgs): Promise<Producto | null> {
     const idNumero = Number(id);
-    if (!Number.isInteger(idNumero) || idNumero < 1 || idNumero > ID_PRODUCTO_MAXIMO) {
+    if (!Number.isInteger(idNumero) || idNumero < 1 || idNumero > ID_SERIAL_MAXIMO) {
       return null;
     }
 
