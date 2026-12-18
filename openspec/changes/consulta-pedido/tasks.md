@@ -15,7 +15,7 @@ Requerir aprobación manual antes de implementar cada cambio. Seguir AGENTS.md c
 
 - [x] 3.1 RED para CA-4, CA-5, CA-6, CA-8 y CA-18. Probar ausencia, coerción, fallo simulado y REST. Para CA-5 observar únicamente SQL de cabecera, ítems y productos del pedido. Excluir consultas de infraestructura ajenas al pedido. Preparar la comprobación por HTTP de CA-12, CA-13 y CA-14 con un pedido existente.
 - [x] 3.2 GREEN para CA-4, CA-5, CA-6, CA-8 y CA-18. Conectar Query.pedido con el control de cliente ya registrado, validar antes de obtenerConItems, conservar null ante ausencia y aplicar formatError. Verificar CA-12, CA-13 y CA-14 desde la primera respuesta pública y comprobar REST. Registrar la exposición REST de cliente para revisión del equipo.
-- [ ] 3.3 RED para CA-1, CA-2, CA-3, CA-7, CA-9, CA-10 y CA-11. Consultar por HTTP, comparar importes tras modificar y desactivar productos y observar los parámetros y el número de lecturas para líneas distintas y repetidas.
+- [x] 3.3 RED para CA-1, CA-2, CA-3, CA-7, CA-9, CA-10 y CA-11. Consultar por HTTP, comparar importes tras modificar y desactivar productos y observar los parámetros y el número de lecturas para líneas distintas y repetidas.
 - [ ] 3.4 GREEN para CA-1, CA-2, CA-3, CA-7, CA-9, CA-10 y CA-11. Mapear estados, mesa y fecha, cargar productos por lote parametrizado incluyendo inactivos y usar importes guardados. Verificar que no haya consultas por ítem y repetir las pruebas de privacidad y REST. Reservar DataLoader, su caché por solicitud y sus pruebas específicas para la funcionalidad 10.
 
 ## 4. Acceso anidado y dependencia de gestión de pedidos
