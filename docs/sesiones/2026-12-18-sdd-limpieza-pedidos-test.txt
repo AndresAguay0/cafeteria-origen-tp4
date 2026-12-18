@@ -1,0 +1,928 @@
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   ~/…/Programacion_4/TPFinal/cafeteria-origen-tp4
+
+
+❯ Trabajo en el TP final de Cafetería Origen (GraphQL, Programación IV). Repo   
+  en el directorio actual. Seguí SDD con OpenSpec: primero la especificación,   
+  después la implementación, con aprobación mía en cada cambio.                 
+                                                                                
+  Change nuevo: limpieza-pedidos-test. Problema: tests/pedidos.test.ts y        
+  tests/reportes.test.ts crean pedidos y no los borran, así que la base acumula 
+  pedidos de prueba.                                                            
+                                                                                
+  Antes de hacer nada, leé AGENTS.md, decisiones.md y openspec/config.yaml.     
+  Después proponé el proposal.md y la spec (con escenarios CA) y mostrámelos    
+  antes de escribir. No hagas commits.                                          
+
+  Searched for 1 pattern, listed 2 directories, ran 2 shell commands (ctrl+o to expand)
+
+● Ya leí los archivos y analicé los dos tests. Abajo van el proposal y la spec.
+  Todavía no escribí nada.
+
+  Lo que encontré
+
+  - tests/pedidos.test.ts: 4 de sus tests crean pedidos sin borrarlos (Ana,
+    Beto, Caro, Dani). CA-19 y CA-20 ya se limpian solos con t.after.
+  - tests/reportes.test.ts: un test crea un pedido (cliente: 'Test') y no lo
+    borra.
+  - El test GET /api/pedidos lista… necesita length >= 2, y se cumple gracias a
+    los pedidos que crean los tests anteriores. Por eso no se puede borrar
+    después de cada test: la limpieza tiene que ir en un after del describe.
+  - Los datos iniciales no traen pedidos, y pedido_items tiene ON DELETE 
+    CASCADE.
+  - Borrar por nombre de cliente no sirve, porque nombres como "Ana" o "Test"
+    pueden coincidir con pedidos reales. Lo seguro es anotar el id que devuelve
+    la API.
+
+  ---
+
+  Propuesta: openspec/changes/limpieza-pedidos-test/proposal.md
+
+  # Proposal
+
+  ## Why
+
+  `tests/pedidos.test.ts` y `tests/reportes.test.ts` crean pedidos por `POST
+  /api/pedidos` y no los borran: cuatro en `Pedidos` y uno en `Reportes` por
+  corrida (CA-19 y CA-20 ya se limpian). La base acumula pedidos de prueba con
+  cada `npm test`: inflan los reportes y los listados del panel, y la barra
+  muestra pedidos que nadie hizo.
+
+  ## What Changes
+
+  - Cada suite anota el `id` de cada pedido que crea, en cuanto la API lo
+  devuelve y antes de cualquier aserción.
+  - Un `after` del `describe` borra esos pedidos con una consulta parametrizada
+  (`DELETE FROM pedidos WHERE id = ANY($1::int[])`). Los ítems se borran por `ON
+  DELETE CASCADE`.
+  - La limpieza va al final de la suite, no después de cada test, porque `GET
+  /api/pedidos lista los pedidos de todas las mesas` depende de los pedidos que
+  crean los tests anteriores.
+  - La limpieza corre aunque falle un test: `node:test` ejecuta los `after`
+  igual.
+  - No cambia ninguna aserción ni ningún dato que envían los tests.
+  - Los criterios de aceptación son CA-1 a CA-4 en
+  `specs/limpieza-pedidos-test/spec.md`.
+
+  Fuera de alcance:
+  - Borrar los pedidos de prueba que ya se acumularon en la base. Para eso está
+  `docker compose down -v` o el reset de `base-testing` (dec. 56).
+  - Otras suites que crean pedidos, como `crear-pedido.test.ts` o la batería de
+  seguridad.
+  - Cambiar código de `src/`, el esquema, la base o las dependencias.
+
+  ## Capabilities
+
+  ### New Capabilities
+  - `limpieza-pedidos-test`: las suites funcionales de pedidos y reportes dejan
+  la tabla de pedidos como la encontraron.
+
+  ### Modified Capabilities
+  Ninguna.
+
+  ## Impact
+
+  - Tests: `tests/pedidos.test.ts` y `tests/reportes.test.ts`, solo para agregar
+  el registro de ids y el `after`. Las aserciones no cambian.
+  - Test nuevo: `tests/limpieza-pedidos-test.test.ts`, en `test:node`. Corre
+  cada suite en un proceso aparte y compara las filas antes y después.
+  - Referencia de suites: se agrega a
+  `tests/vitest/fixtures/approved-node-selections.json` en el mismo PR
+  (`functional` y `root` suben en 1).
+  - No toca validación, permisos ni errores de la API.
+
+  Spec: 
+  openspec/changes/limpieza-pedidos-test/specs/limpieza-pedidos-test/spec.md
+
+  # Spec Delta
+
+  ## Purpose
+
+  Define que las suites funcionales de pedidos y reportes borren los pedidos que
+  crean, sin tocar los que no crearon.
+
+  ## ADDED Requirements
+
+  ### Requirement: Las suites dejan la base como la encontraron
+  Al terminar, `tests/pedidos.test.ts` y `tests/reportes.test.ts` SHALL dejar
+  `pedidos` y `pedido_items` con las mismas filas que al empezar. La limpieza
+  MUST usar SQL parametrizado y MUST NOT depender del nombre del cliente ni de
+  la mesa.
+
+  #### Scenario: CA-1 pedidos.test.ts no deja pedidos nuevos
+  - **GIVEN** la base con un conjunto de pedidos e ítems
+  - **WHEN** se ejecuta `tests/pedidos.test.ts` completo
+  - **THEN** la suite termina en verde
+  - **AND** `pedidos` y `pedido_items` tienen exactamente los mismos ids que
+  antes de ejecutarla
+
+  #### Scenario: CA-2 reportes.test.ts no deja pedidos nuevos
+  - **GIVEN** la base con un conjunto de pedidos e ítems
+  - **WHEN** se ejecuta `tests/reportes.test.ts` completo
+  - **THEN** la suite termina en verde
+  - **AND** `pedidos` y `pedido_items` tienen exactamente los mismos ids que
+  antes de ejecutarla
+
+  ### Requirement: La limpieza solo borra lo que creó la suite
+  La limpieza MUST borrar solo los pedidos cuyo id devolvió `POST /api/pedidos`
+  durante la suite. Un pedido que ya existía MUST quedar sin cambios, aunque
+  tenga el mismo cliente y la misma mesa que uno de los de prueba.
+
+  #### Scenario: CA-3 conserva un pedido previo con los mismos datos que uno de
+  prueba
+  - **GIVEN** un pedido previo con `cliente` `Ana` y `mesa` `3`, y otro con
+  `cliente` `Test` y `mesa` `9`, con sus ítems
+  - **WHEN** se ejecutan `tests/pedidos.test.ts` y `tests/reportes.test.ts`
+  - **THEN** los dos pedidos previos y sus ítems siguen en la base, sin cambios
+  - **AND** al terminar el test se borran esos dos pedidos previos
+
+  ### Requirement: La limpieza corre aunque falle un test
+  El id de cada pedido creado MUST anotarse antes de cualquier aserción sobre la
+  respuesta, y el borrado MUST ir en un `after` de la suite, de modo que corra
+  aunque falle un test.
+
+  #### Scenario: CA-4 borra los pedidos aunque falle una aserción
+  - **GIVEN** una suite de prueba (fixture) que crea un pedido con el mismo
+  mecanismo de registro y `after`, y después falla a propósito
+  - **WHEN** se ejecuta en un proceso aparte
+  - **THEN** el proceso termina con fallo
+  - **AND** el pedido que creó ya no está en la base
+
+  ---
+
+  Para que revises
+
+  1. Se tocan tests existentes. AGENTS.md dice "nunca modificar un test para que
+     pase". Acá no se cambia ninguna aserción, solo se agrega la limpieza.
+     Igual quiero que lo confirmes, porque es justo lo que pide el change.
+  2. CA-4 necesita una fixture que falle a propósito, así que el mecanismo de
+     registro tendría que salir a un helper compartido (por ejemplo
+     registrarPedidoDePrueba en tests/helpers.ts). Si te parece demasiado, lo
+     saco como CA y queda como regla del design.md, revisada a mano.
+  3. ¿Agrego design.md y tasks.md? El tasks.md iría con el orden spec → test
+     (rojo) → feat (verde) que pide config.yaml.
+  4. Solo cubre las dos suites que nombraste. crear-pedido.test.ts y la batería
+     de seguridad quedan afuera. ¿Querés sumarlas al alcance?
+
+  No hice commits ni creé archivos. Cuando lo apruebes, o me digas qué cambiar,
+  escribo los artefactos.
+
+✻ Cooked for 51s · done 4:47 PM
+
+❯ Aprobado con cambios:                                                         
+  1. Modificar tests existentes: sí. Dejá escrito en design.md que solo se      
+  agregan el registro de ids y el after; ninguna aserción cambia.               
+  2. Saco CA-4 y el fixture que falla a propósito. El comportamiento de after   
+  lo cubre node:test; va como regla en design.md, revisada a mano.              
+  3. Escribí design.md y tasks.md. Orden: spec, test en rojo, feat en verde.    
+  4. El alcance queda como está: solo pedidos.test.ts y reportes.test.ts.       
+  crear-pedido y la batería de seguridad quedan fuera.                          
+                                                                                
+  Actualizá proposal.md y la spec (CA-1 a CA-3). Mostrame los cuatro archivos   
+  antes de escribirlos y esperá mi OK. No hagas commits.                        
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Ya tengo los cuatro borradores. Tomé el formato de administracion-productos,
+  que ya está archivado. Todavía no escribí ningún archivo.
+
+  ---
+
+  1. openspec/changes/limpieza-pedidos-test/proposal.md
+
+  # Proposal
+
+  ## Why
+
+  `tests/pedidos.test.ts` y `tests/reportes.test.ts` crean pedidos con `POST
+  /api/pedidos` y no los borran. En cada corrida quedan cuatro de `Pedidos` y
+  uno de `Reportes`; CA-19 y CA-20 ya se limpian solos. Con cada `npm test` la
+  base suma pedidos de prueba: inflan los reportes y los listados del panel, y
+  la barra muestra pedidos que nadie hizo.
+
+  ## What Changes
+
+  - Cada suite anota el `id` de cada pedido que crea, en cuanto la API lo
+  devuelve y antes de cualquier aserción.
+  - Un `after` del `describe` borra esos pedidos con una consulta parametrizada
+  (`DELETE FROM pedidos WHERE id = ANY($1::int[])`). Los ítems se borran por `ON
+  DELETE CASCADE`.
+  - La limpieza va al final de la suite y no después de cada test, porque `GET
+  /api/pedidos lista los pedidos de todas las mesas` depende de los pedidos que
+  crean los tests anteriores.
+  - En los tests existentes solo se agregan el registro de ids y el `after`. No
+  cambia ninguna aserción ni ningún dato enviado.
+  - Los criterios de aceptación son CA-1 a CA-3 en
+  `specs/limpieza-pedidos-test/spec.md`.
+
+  Fuera de alcance:
+  - Borrar los pedidos de prueba que ya se acumularon en la base. Para eso están
+  `docker compose down -v` o el reset de `base-testing` (dec. 56).
+  - Otras suites que crean pedidos: `crear-pedido.test.ts` y la batería de
+  seguridad.
+  - Cambiar código de `src/`, el esquema, la base o las dependencias.
+
+  ## Capabilities
+
+  ### New Capabilities
+  - `limpieza-pedidos-test`: las suites funcionales de pedidos y reportes dejan
+  las tablas de pedidos como las encontraron.
+
+  ### Modified Capabilities
+
+  Ninguna.
+
+  ## Impact
+
+  - Tests existentes: `tests/pedidos.test.ts` y `tests/reportes.test.ts`. Solo
+  se agregan el registro de ids y el `after` (ver `design.md`, punto 1).
+  - Test nuevo: `tests/limpieza-pedidos-test.test.ts`, en `test:node`. Corre
+  cada suite en un proceso aparte y compara las filas de antes y de después.
+  - Referencia de suites: el test nuevo se agrega a
+  `tests/vitest/fixtures/approved-node-selections.json` en el mismo PR.
+  `functional` pasa de 14 a 15 y `root` de 30 a 31; `security` no cambia.
+  - No toca validación, permisos ni errores de la API.
+
+  2. openspec/changes/limpieza-pedidos-test/specs/limpieza-pedidos-test/spec.md
+
+  # Spec Delta
+
+  ## Purpose
+
+  Define que las suites funcionales de pedidos y reportes borren los pedidos que
+  crean, sin tocar los que no crearon.
+
+  ## ADDED Requirements
+
+  ### Requirement: Las suites dejan la base como la encontraron
+  Al terminar, `tests/pedidos.test.ts` y `tests/reportes.test.ts` SHALL dejar
+  `pedidos` y `pedido_items` con las mismas filas que al empezar. La limpieza
+  MUST usar SQL parametrizado.
+
+  #### Scenario: CA-1 pedidos.test.ts no deja pedidos nuevos
+  - **GIVEN** la base con un conjunto de pedidos e ítems
+  - **WHEN** se ejecuta `tests/pedidos.test.ts` completo
+  - **THEN** la suite termina en verde
+  - **AND** `pedidos` y `pedido_items` tienen exactamente los mismos ids que
+  antes de ejecutarla
+
+  #### Scenario: CA-2 reportes.test.ts no deja pedidos nuevos
+  - **GIVEN** la base con un conjunto de pedidos e ítems
+  - **WHEN** se ejecuta `tests/reportes.test.ts` completo
+  - **THEN** la suite termina en verde
+  - **AND** `pedidos` y `pedido_items` tienen exactamente los mismos ids que
+  antes de ejecutarla
+
+  ### Requirement: La limpieza solo borra lo que creó la suite
+  La limpieza MUST borrar solo los pedidos cuyo id devolvió `POST /api/pedidos`
+  durante la suite, y MUST NOT elegir qué borrar por el cliente ni por la mesa.
+  Un pedido que ya existía MUST quedar sin cambios, aunque tenga el mismo
+  cliente y la misma mesa que uno de prueba.
+
+  #### Scenario: CA-3 conserva un pedido previo con los mismos datos que uno de
+  prueba
+  - **GIVEN** un pedido previo con `cliente` `Ana` y `mesa` `3`, y otro con
+  `cliente` `Test` y `mesa` `9`, cada uno con un ítem
+  - **WHEN** se ejecutan `tests/pedidos.test.ts` y `tests/reportes.test.ts`
+  - **THEN** los dos pedidos previos y sus ítems siguen en la base, sin cambios
+  - **AND** al terminar, el test borra esos dos pedidos previos
+
+  3. openspec/changes/limpieza-pedidos-test/design.md
+
+  # Design
+
+  ## Context
+
+  Ver `proposal.md` (Why) y `specs/limpieza-pedidos-test/spec.md` (requisitos
+  CA-1 a CA-3).
+
+  Estado actual (`master`, `769a5ef`):
+  - `tests/pedidos.test.ts`, `describe('Pedidos')`: crean pedidos sin borrarlos
+  `POST /api/pedidos calcula el total del pedido` (Ana, mesa 3), `el total es la
+  suma de calcularPrecio() por cantidad` (Beto, 1), `GET /api/pedidos/:id
+  devuelve el pedido con sus items` (Caro, 7) y `el estado de un pedido se puede
+  actualizar` (Dani, 2). CA-19 y CA-20 ya se limpian con `t.after`.
+  - `GET /api/pedidos lista los pedidos de todas las mesas` exige `length >= 2`.
+  Se cumple por los pedidos de los dos tests anteriores.
+  - `tests/reportes.test.ts`, `describe('Reportes')`: `la facturación crece al
+  crear un pedido` crea un pedido (Test, mesa 9) sin borrarlo.
+  - La carga inicial (`src/inicializar.ts`) no inserta pedidos.
+  - `pedido_items.pedido_id` referencia a `pedidos(id)` con `ON DELETE CASCADE`.
+  - `tests/helpers.ts` registra un `after` en la raíz del archivo que cierra el
+  pool (`db.pool.end()`).
+  - `test:node` corre con `--test-concurrency=1`: los archivos no se ejecutan en
+  paralelo.
+
+  ## Goals / Non-Goals
+
+  **Goals:**
+  - Que las dos suites dejen `pedidos` y `pedido_items` como las encontraron.
+  - Borrar solo lo que crearon, identificado por id.
+
+  **Non-Goals:**
+  - Limpiar pedidos ya acumulados.
+  - Tocar `crear-pedido.test.ts`, la batería de seguridad, `src/`, el esquema o
+  las dependencias.
+  - Cambiar aserciones o datos de los tests existentes.
+
+  ## Decisions
+
+  ### 1. Alcance de la modificación de los tests existentes
+
+  En `tests/pedidos.test.ts` y `tests/reportes.test.ts` solo se agregan:
+  - los imports que hagan falta (`after` de `node:test` y `* as db from
+  '../src/db'` en `reportes.test.ts`);
+  - un arreglo `pedidosCreados: number[]` por `describe`;
+  - una línea después de cada `POST /api/pedidos` que no se limpia hoy, que
+  anota el id;
+  - un `after` del `describe` que los borra.
+
+  Ninguna aserción cambia, ni se agrega ni se quita ninguna. Los datos que
+  envían los tests tampoco cambian. No es modificar un test para que pase
+  (AGENTS.md): la limpieza es justamente lo que pide el change, y las aserciones
+  quedan iguales. Se revisa en el diff del PR.
+
+  ### 2. Registro del id antes de cualquier aserción (regla revisada a mano)
+
+  El id se anota en la línea inmediatamente posterior al `POST`, antes de
+  cualquier `assert`, y solo si es un entero:
+
+      const id = Number(res.body?.id);
+      if (Number.isInteger(id)) pedidosCreados.push(id);
+
+  El borrado va en un `after` del `describe`, no en el cuerpo del test.
+  `node:test` ejecuta los `after` aunque falle un test, así que, si una aserción
+  falla después de crear el pedido, el pedido igual se borra.
+
+  No hay un test automático para esta regla: lo garantiza `node:test` y se
+  revisa en el diff. Hay que comprobar que ningún `assert` quede entre el `POST`
+  y el registro del id.
+
+  ### 3. Borrado por id, parametrizado
+
+      after(async () => {
+        if (pedidosCreados.length === 0) return;
+        await db.query('DELETE FROM pedidos WHERE id = ANY($1::int[])',
+  [pedidosCreados]);
+      });
+
+  - Se borra por id y no por cliente o mesa, porque "Ana" o "Test" pueden
+  coincidir con pedidos reales (CA-3).
+  - Los ítems caen por `ON DELETE CASCADE`. No hace falta un `DELETE` aparte.
+  - El `after` del `describe` corre antes que el `after` de raíz de
+  `helpers.ts`, que cierra el pool, así que la conexión todavía está abierta.
+
+  ### 4. Ubicación del registro
+
+  El arreglo y el `after` van dentro de cada archivo, sin helper compartido. Son
+  dos archivos y unas pocas líneas, y así no se toca `tests/helpers.ts`, que
+  usan todas las suites.
+
+  ### 5. Test de verificación: `tests/limpieza-pedidos-test.test.ts`
+
+  Cada criterio es un test con el nombre del CA:
+  - `CA-1: pedidos.test.ts no deja pedidos nuevos`
+  - `CA-2: reportes.test.ts no deja pedidos nuevos`
+  - `CA-3: conserva un pedido previo con los mismos datos que uno de prueba`
+
+  Mecánica:
+  - Antes y después se toma una foto de los ids: `SELECT id FROM pedidos ORDER
+  BY id` y `SELECT id FROM pedido_items ORDER BY id`.
+  - La suite se ejecuta en un proceso hijo con `execFile(process.execPath,
+  ['--import', 'tsx', '--test', <archivo>])` (`node:child_process`, sin
+  dependencias nuevas), con el `cwd` del repo, el entorno heredado y un tiempo
+  máximo de 120 s.
+  - Se comprueba que el proceso termine con código 0 y que las fotos sean
+  iguales.
+  - CA-3 inserta los dos pedidos previos y sus ítems con SQL parametrizado,
+  ejecuta las dos suites y verifica que esos pedidos y sus ítems sigan iguales.
+  En un `t.after` los borra por id.
+  - `prepararBase()` se llama en un `before`, igual que en las demás suites.
+
+  Al correr dentro de `test:node`, con `--test-concurrency=1`, ningún otro
+  archivo escribe pedidos mientras tanto. Si alguien usa la app sobre la misma
+  base durante la corrida, CA-1 y CA-2 pueden fallar por un pedido ajeno. Se
+  acepta ese riesgo.
+
+  ### 6. Rojo esperado
+
+  - CA-1 y CA-2 fallan hoy porque las fotos difieren: quedan cuatro pedidos
+  nuevos en un caso y uno en el otro, con sus ítems.
+  - CA-3 pasa desde el principio, porque hoy no se borra nada. Es una guarda
+  contra una limpieza por cliente o mesa, y se acepta que esté en verde en el
+  commit de tests. Se deja escrito en el PR.
+
+  ## Risks / Trade-offs
+
+  - [El test corre suites completas en procesos hijos] → Suma unos segundos a
+  `npm test`. Se acepta.
+  - [La regla del punto 2 no tiene test automático] → Revisión manual del diff;
+  lo cubre el comportamiento de `after` de `node:test`.
+  - [Los pedidos ya acumulados no se limpian] → Fuera de alcance; `docker
+  compose down -v` o el reset de `base-testing`.
+
+  4. openspec/changes/limpieza-pedidos-test/tasks.md
+
+  # Tasks
+
+  No empezar el grupo 1 hasta que el PR con `proposal.md`, la spec, `design.md`
+  y este archivo esté aprobado e integrado.
+
+  ## 1. Tests en rojo
+
+  - [ ] 1.1 Registrar la línea de base: correr `docker compose exec app npm
+  test`, `docker compose exec app npm run test:seguridad`, `docker compose exec
+  app npm run check:security` y `docker compose exec app npm run typecheck`, y
+  guardar los nombres de los tests por suite en el scratchpad. Esperado: todo en
+  verde. Si algo falla, informarlo y no seguir.
+  - [ ] 1.2 Crear `tests/limpieza-pedidos-test.test.ts`. Agregarlo a `test:node`
+  en `package.json`, y a `functional` y `root` en
+  `tests/vitest/fixtures/approved-node-selections.json`, en orden alfabético.
+  Antes, verificar que el fixture siga con 14, 14 y 30. Reconstruir con `docker
+  compose up -d --build --wait`, verificar que el sha256 de `package.json` sea
+  igual en el repo y en el contenedor, y que CA-2 de `infra-testing` siga en
+  verde.
+
+  Se verifica corriendo el archivo directamente:
+  - `docker compose exec app node --import tsx --test
+  tests/limpieza-pedidos-test.test.ts`
+
+  No vale un rojo por un error de carga, de tipos o de conexión a la base.
+
+  - [ ] 1.3 Test (rojo): `CA-1: pedidos.test.ts no deja pedidos nuevos`.
+  Verificar que falle porque quedan pedidos nuevos.
+  - [ ] 1.4 Test (rojo): `CA-2: reportes.test.ts no deja pedidos nuevos`.
+  Verificar que falle porque queda un pedido nuevo.
+  - [ ] 1.5 Test: `CA-3: conserva un pedido previo con los mismos datos que uno
+  de prueba`. Esperado: verde desde el principio (`design.md`, punto 6).
+  - [ ] 1.6 Borrar los pedidos que dejaron las corridas de 1.3 y 1.4, por id,
+  comparando con la foto de 1.1. Pedir confirmación antes de borrar.
+
+  ## 2. Implementación
+
+  - [ ] 2.1 En `tests/pedidos.test.ts`, agregar `after`, el arreglo
+  `pedidosCreados`, el registro del id después de los cuatro `POST` que no se
+  limpian hoy y el `after` del `describe` (`design.md`, puntos 1 a 3). Verificar
+  que CA-1 pase.
+  - [ ] 2.2 En `tests/reportes.test.ts`, lo mismo para el `POST` de `la
+  facturación crece al crear un pedido`. Verificar que CA-2 pase.
+  - [ ] 2.3 Revisión manual (`design.md`, puntos 1 y 2): en el diff de los dos
+  archivos no cambia ninguna aserción ni ningún dato enviado, y ningún `assert`
+  queda entre un `POST` y el registro de su id.
+
+  ## 3. Verificación final
+
+  - [ ] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que
+  no haya errores ni `any` en los archivos nuevos o modificados.
+  - [ ] 3.2 Correr `docker compose exec app npm test`. Esperado: los tests de
+  1.1 más los 3 de este change, en verde, incluido CA-2 de `infra-testing`.
+  - [ ] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado:
+  igual que en 1.1, comparando por nombre.
+  - [ ] 3.4 Correr `docker compose exec app npm run check:security` y verificar
+  que termine en ✔.
+  - [ ] 3.5 Contar las filas de `pedidos` y `pedido_items` antes y después de un
+  `npm test` completo. Esperado: las de `pedidos.test.ts` y `reportes.test.ts`
+  no suman. Si quedan pedidos de otras suites, informarlo (fuera de alcance) y
+  no borrarlos sin confirmación.
+
+  ## Workflow follow-up
+
+  - Commits en este orden (AGENTS.md):
+    1. `spec: limpieza-pedidos-test`: proposal, spec, design y tareas.
+    2. `test: limpieza-pedidos-test (rojo)`: el test nuevo, `package.json` y
+  `approved-node-selections.json`.
+    3. `feat: limpieza-pedidos-test (verde)`: grupo 2.
+  - En el PR, indicar que se modifican dos tests existentes solo para agregar la
+  limpieza, sin cambiar aserciones, y que CA-3 está en verde desde el commit de
+  tests. Indicar también que se actualizó la referencia de suites de
+  `infra-testing`.
+  - No toca validación, permisos ni errores.
+
+  ## Criterios → tareas
+
+  | CA | Test | Verde |
+  |---|---|---|
+  | CA-1 | 1.3 | 2.1 |
+  | CA-2 | 1.4 | 2.2 |
+  | CA-3 | 1.5 | 2.1 y 2.2 (sigue en verde) |
+
+  ---
+
+  Dos puntos para que decidas:
+
+  1. CA-3 va a estar en verde desde el commit de tests. Hoy no se borra nada,
+     así que no tiene cómo fallar. Lo dejé como guarda contra una limpieza que
+     borre por cliente o por mesa, y quedó justificado en design.md, punto 6. Si
+     preferís que todo CA arranque en rojo, puedo sumar a CA-3 la condición de
+     que no queden pedidos nuevos. Pero así repite lo de CA-1 y CA-2.
+  2. La tarea 1.6 borra los pedidos que dejan las corridas en rojo, y está
+     escrita para pedir confirmación antes. Si no la querés, la saco.
+
+  Cuando me des el OK, escribo los cuatro archivos sin hacer commits.
+
+✻ Worked for 1m 5s · done 4:49 PM
+
+❯ Aprobado con dos puntos:                                                      
+  1. CA-3 queda en verde desde el commit de tests. Se explica en el PR, como    
+  dice design.md, punto 6.                                                      
+  2. Se mantiene la tarea 1.6 con la confirmación antes de borrar.              
+                                                                                
+  Antes de escribir, verificá en tests/helpers.ts qué hace prepararBase(): si   
+  vacía, trunca o reinicia pedidos o pedido_items, o si solo inserta lo que     
+  falta. Si toca esas tablas, la foto de CA-1 y CA-2 no sirve, y hay que        
+  ajustar design.md antes de seguir. Mostrame el resultado.                     
+                                                                                
+  Después escribí los cuatro archivos tal como están en el borrador, con esa    
+  corrección si hace falta. Mostrame cada uno antes de escribirlo y esperá mi   
+  OK. No hagas commits.                                                         
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+● Qué hace prepararBase()
+
+  prepararBase() (tests/helpers.ts) solo llama a inicializarBase()
+  (src/inicializar.ts), que hace dos cosas:
+
+  - Usuarios: INSERT INTO usuarios … ON CONFLICT (username) DO NOTHING, para los
+    5 usuarios iniciales.
+  - Productos: INSERT INTO productos … ON CONFLICT (nombre) DO NOTHING, para el
+    catálogo.
+
+  No vacía, no trunca y no reinicia pedidos ni pedido_items: no las toca.
+  También busqué TRUNCATE, DELETE FROM pedido y DROP en src/ y docker/, y no
+  aparecen. La foto de ids que toman CA-1 y CA-2 sirve, así que design.md no
+  necesita corrección. Solo le agrego una línea en el Context para dejarlo
+  anotado:
+
+  - `prepararBase()` llama a `inicializarBase()`, que solo inserta usuarios y
+  productos con `ON CONFLICT DO NOTHING`. No toca `pedidos` ni `pedido_items`,
+  así que la foto de ids de CA-1 y CA-2 no depende de ella.
+
+  Va después de la línea "La carga inicial (src/inicializar.ts) no inserta
+  pedidos.".
+
+  ---
+
+  Archivo 1 de 4: openspec/changes/limpieza-pedidos-test/proposal.md
+
+  Es igual al borrador que aprobaste:
+
+  # Proposal
+
+  ## Why
+
+  `tests/pedidos.test.ts` y `tests/reportes.test.ts` crean pedidos con `POST
+  /api/pedidos` y no los borran. En cada corrida quedan cuatro de `Pedidos` y
+  uno de `Reportes`; CA-19 y CA-20 ya se limpian solos. Con cada `npm test` la
+  base suma pedidos de prueba: inflan los reportes y los listados del panel, y
+  la barra muestra pedidos que nadie hizo.
+
+  ## What Changes
+
+  - Cada suite anota el `id` de cada pedido que crea, en cuanto la API lo
+  devuelve y antes de cualquier aserción.
+  - Un `after` del `describe` borra esos pedidos con una consulta parametrizada
+  (`DELETE FROM pedidos WHERE id = ANY($1::int[])`). Los ítems se borran por `ON
+  DELETE CASCADE`.
+  - La limpieza va al final de la suite y no después de cada test, porque `GET
+  /api/pedidos lista los pedidos de todas las mesas` depende de los pedidos que
+  crean los tests anteriores.
+  - En los tests existentes solo se agregan el registro de ids y el `after`. No
+  cambia ninguna aserción ni ningún dato enviado.
+  - Los criterios de aceptación son CA-1 a CA-3 en
+  `specs/limpieza-pedidos-test/spec.md`.
+
+  Fuera de alcance:
+  - Borrar los pedidos de prueba que ya se acumularon en la base. Para eso están
+  `docker compose down -v` o el reset de `base-testing` (dec. 56).
+  - Otras suites que crean pedidos: `crear-pedido.test.ts` y la batería de
+  seguridad.
+  - Cambiar código de `src/`, el esquema, la base o las dependencias.
+
+  ## Capabilities
+
+  ### New Capabilities
+  - `limpieza-pedidos-test`: las suites funcionales de pedidos y reportes dejan
+  las tablas de pedidos como las encontraron.
+
+  ### Modified Capabilities
+
+  Ninguna.
+
+  ## Impact
+
+  - Tests existentes: `tests/pedidos.test.ts` y `tests/reportes.test.ts`. Solo
+  se agregan el registro de ids y el `after` (ver `design.md`, punto 1).
+  - Test nuevo: `tests/limpieza-pedidos-test.test.ts`, en `test:node`. Corre
+  cada suite en un proceso aparte y compara las filas de antes y de después.
+  - Referencia de suites: el test nuevo se agrega a
+  `tests/vitest/fixtures/approved-node-selections.json` en el mismo PR.
+  `functional` pasa de 14 a 15 y `root` de 30 a 31; `security` no cambia.
+  - No toca validación, permisos ni errores de la API.
+
+  ¿Me das el OK para escribirlo? Después te muestro la spec.
+
+✻ Cogitated for 15s · done 4:51 PM
+
+❯ OK para escribir proposal.md tal como está en el borrador, y para la línea    
+  nueva de design.md en Context, después de "La carga inicial                   
+  (src/inicializar.ts) no inserta pedidos.".                                    
+                                                                                
+  Escribí los dos archivos y mostrame git diff --stat y la línea agregada en    
+  design.md. Después seguimos con spec.md: mostrámelo completo antes de         
+  escribirlo. No hagas commits.                                                 
+
+● Write(openspec/changes/limpieza-pedidos-test/proposal.md)
+  ⎿  Wrote 34 lines to openspec/changes/limpieza-pedidos-test/proposal.md
+       1 # Proposal
+       2 
+       3 ## Why
+       4 
+       5 `tests/pedidos.test.ts` y `tests/reportes.test.ts` crean pedidos
+          con `POST /api/pedidos` y no los borran. En cada corrida quedan
+          cuatro de `Pedidos` y uno de `Reportes`; CA-19 y CA-20 ya se li
+         mpian solos. Con cada `npm test` la base suma pedidos de prueba:
+          inflan los reportes y los listados del panel, y la barra muestr
+         a pedidos que nadie hizo.
+     … +29 lines (ctrl+o to expand)
+
+● Write(openspec/changes/limpieza-pedidos-test/design.md)
+  ⎿  Wrote 91 lines to openspec/changes/limpieza-pedidos-test/design.md
+       1 # Design
+       2 
+       3 ## Context
+       4 
+       5 Ver `proposal.md` (Why) y `specs/limpieza-pedidos-test/spec.md`
+         (requisitos CA-1 a CA-3).
+       6 
+       7 Estado actual (`master`, `769a5ef`):
+       8 - `tests/pedidos.test.ts`, `describe('Pedidos')`: crean pedidos
+         sin borrarlos `POST /api/pedidos calcula el total del pedido` (A
+     … +84 lines (~6 KB) (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Escribí los dos archivos: proposal.md igual al borrador, y design.md con el
+  borrador aprobado más la línea nueva. No hice commits.
+
+  git diff --stat no muestra nada, porque la carpeta es nueva y git todavía no
+  la sigue (git status: ?? openspec/changes/limpieza-pedidos-test/). Para ver el
+  tamaño, comparé cada archivo contra un archivo vacío, sin agregarlos al
+  índice:
+
+   .../changes/limpieza-pedidos-test/design.md   | 91 ++++++++++
+   .../changes/limpieza-pedidos-test/proposal.md | 34 ++++++
+
+  Línea agregada en design.md (línea 12, después de la 11):
+
+  11 - La carga inicial (`src/inicializar.ts`) no inserta pedidos.
+  12 - `prepararBase()` llama a `inicializarBase()`, que solo inserta usuarios y
+  productos con `ON CONFLICT DO NOTHING`. No toca `pedidos` ni `pedido_items`, 
+  así que la foto de ids de CA-1 y CA-2 no depende de ella.
+
+  ---
+
+  Archivo 3 de 4: 
+  openspec/changes/limpieza-pedidos-test/specs/limpieza-pedidos-test/spec.md
+
+  Es igual al borrador aprobado:
+
+  # Spec Delta
+
+  ## Purpose
+
+  Define que las suites funcionales de pedidos y reportes borren los pedidos que
+  crean, sin tocar los que no crearon.
+
+  ## ADDED Requirements
+
+  ### Requirement: Las suites dejan la base como la encontraron
+  Al terminar, `tests/pedidos.test.ts` y `tests/reportes.test.ts` SHALL dejar
+  `pedidos` y `pedido_items` con las mismas filas que al empezar. La limpieza
+  MUST usar SQL parametrizado.
+
+  #### Scenario: CA-1 pedidos.test.ts no deja pedidos nuevos
+  - **GIVEN** la base con un conjunto de pedidos e ítems
+  - **WHEN** se ejecuta `tests/pedidos.test.ts` completo
+  - **THEN** la suite termina en verde
+  - **AND** `pedidos` y `pedido_items` tienen exactamente los mismos ids que
+  antes de ejecutarla
+
+  #### Scenario: CA-2 reportes.test.ts no deja pedidos nuevos
+  - **GIVEN** la base con un conjunto de pedidos e ítems
+  - **WHEN** se ejecuta `tests/reportes.test.ts` completo
+  - **THEN** la suite termina en verde
+  - **AND** `pedidos` y `pedido_items` tienen exactamente los mismos ids que
+  antes de ejecutarla
+
+  ### Requirement: La limpieza solo borra lo que creó la suite
+  La limpieza MUST borrar solo los pedidos cuyo id devolvió `POST /api/pedidos`
+  durante la suite, y MUST NOT elegir qué borrar por el cliente ni por la mesa.
+  Un pedido que ya existía MUST quedar sin cambios, aunque tenga el mismo
+  cliente y la misma mesa que uno de prueba.
+
+  #### Scenario: CA-3 conserva un pedido previo con los mismos datos que uno de
+  prueba
+  - **GIVEN** un pedido previo con `cliente` `Ana` y `mesa` `3`, y otro con
+  `cliente` `Test` y `mesa` `9`, cada uno con un ítem
+  - **WHEN** se ejecutan `tests/pedidos.test.ts` y `tests/reportes.test.ts`
+  - **THEN** los dos pedidos previos y sus ítems siguen en la base, sin cambios
+  - **AND** al terminar, el test borra esos dos pedidos previos
+
+  ¿Me das el OK para escribirlo? Después te muestro tasks.md.
+
+✻ Crunched for 35s · done 4:52 PM
+
+❯ OK para escribir specs/limpieza-pedidos-test/spec.md tal como está en el      
+  borrador.                                                                     
+                                                                                
+  Después, mostrame tasks.md completo antes de escribirlo, con el orden spec,   
+  test rojo y feat verde, y los cambios de los puntos que acordamos (CA-3 en    
+  verde desde el commit de tests y la confirmación en 1.6). No hagas commits.   
+
+● Write(openspec/changes/limpieza-pedidos-test/specs/limpieza-pedidos-test/spec.
+       md)
+  ⎿  Wrote 31 lines to openspec/changes/limpieza-pedidos-test/specs/limpiez
+     a-pedidos-test/spec.md
+       1 # Spec Delta
+       2 
+       3 ## Purpose
+       4 
+       5 Define que las suites funcionales de pedidos y reportes borren l
+         os pedidos que crean, sin tocar los que no crearon.
+       6 
+       7 ## ADDED Requirements
+       8 
+       9 ### Requirement: Las suites dejan la base como la encontraron
+     … +22 lines (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Escribí specs/limpieza-pedidos-test/spec.md igual al borrador. openspec 
+  validate limpieza-pedidos-test da Change 'limpieza-pedidos-test' is valid. No
+  hice commits.
+
+  ---
+
+  Archivo 4 de 4: openspec/changes/limpieza-pedidos-test/tasks.md
+
+  Sigue el orden spec → test en rojo → feat en verde. Incluye lo que acordamos:
+  CA-3 está en verde desde el commit de tests (1.5 y el PR), y la tarea 1.6 pide
+  confirmación antes de borrar.
+
+  # Tasks
+
+  No empezar el grupo 1 hasta que el PR con `proposal.md`, la spec, `design.md`
+  y este archivo esté aprobado e integrado.
+
+  ## 1. Tests en rojo
+
+  - [ ] 1.1 Registrar la línea de base: correr `docker compose exec app npm
+  test`, `docker compose exec app npm run test:seguridad`, `docker compose exec
+  app npm run check:security` y `docker compose exec app npm run typecheck`, y
+  guardar los nombres de los tests por suite en el scratchpad. Esperado: todo en
+  verde. Si algo falla, informarlo y no seguir. Guardar también la foto de ids
+  de `pedidos` y `pedido_items` (`SELECT id FROM pedidos ORDER BY id` y `SELECT
+  id FROM pedido_items ORDER BY id`), que se usa en 1.6 y 3.5.
+  - [ ] 1.2 Crear `tests/limpieza-pedidos-test.test.ts`. Agregarlo a `test:node`
+  en `package.json`, y a `functional` y `root` en
+  `tests/vitest/fixtures/approved-node-selections.json`, en orden alfabético.
+  Antes, verificar que el fixture siga con 14, 14 y 30. Reconstruir con `docker
+  compose up -d --build --wait`, verificar que el sha256 de `package.json` sea
+  igual en el repo y en el contenedor, y que CA-2 de `infra-testing` siga en
+  verde.
+
+  Se verifica corriendo el archivo directamente:
+  - `docker compose exec app node --import tsx --test
+  tests/limpieza-pedidos-test.test.ts`
+
+  No vale un rojo por un error de carga, de tipos o de conexión a la base.
+
+  - [ ] 1.3 Test (rojo): `CA-1: pedidos.test.ts no deja pedidos nuevos`.
+  Verificar que falle porque quedan pedidos nuevos.
+  - [ ] 1.4 Test (rojo): `CA-2: reportes.test.ts no deja pedidos nuevos`.
+  Verificar que falle porque queda un pedido nuevo.
+  - [ ] 1.5 Test: `CA-3: conserva un pedido previo con los mismos datos que uno
+  de prueba`. Esperado: en verde desde el commit de tests, porque hoy no se
+  borra nada (`design.md`, punto 6). Es una guarda contra una limpieza por
+  cliente o mesa. Se explica en el PR.
+  - [ ] 1.6 Listar los pedidos que dejaron las corridas de 1.3 y 1.4 comparando
+  con la foto de 1.1, y mostrar sus ids, clientes y mesas. Pedir confirmación
+  antes de borrar. Con la confirmación, borrarlos por id con una consulta
+  parametrizada (`DELETE FROM pedidos WHERE id = ANY($1::int[])`). Sin ella, no
+  borrar nada y dejarlo anotado.
+
+  ## 2. Implementación
+
+  - [ ] 2.1 En `tests/pedidos.test.ts`, agregar `after`, el arreglo
+  `pedidosCreados`, el registro del id después de los cuatro `POST` que no se
+  limpian hoy y el `after` del `describe` (`design.md`, puntos 1 a 3). Verificar
+  que CA-1 pase.
+  - [ ] 2.2 En `tests/reportes.test.ts`, lo mismo para el `POST` de `la
+  facturación crece al crear un pedido`. Verificar que CA-2 pase.
+  - [ ] 2.3 Revisión manual (`design.md`, puntos 1 y 2): en el diff de los dos
+  archivos no cambia ninguna aserción ni ningún dato enviado, y ningún `assert`
+  queda entre un `POST` y el registro de su id.
+
+  ## 3. Verificación final
+
+  - [ ] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que
+  no haya errores ni `any` en los archivos nuevos o modificados.
+  - [ ] 3.2 Correr `docker compose exec app npm test`. Esperado: los tests de
+  1.1 más los 3 de este change, en verde, incluido CA-2 de `infra-testing`.
+  - [ ] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado:
+  igual que en 1.1, comparando por nombre.
+  - [ ] 3.4 Correr `docker compose exec app npm run check:security` y verificar
+  que termine en ✔.
+  - [ ] 3.5 Tomar la foto de ids de `pedidos` y `pedido_items` antes y después
+  de un `npm test` completo. Esperado: `pedidos.test.ts`, `reportes.test.ts` y
+  `limpieza-pedidos-test.test.ts` no suman filas. Si quedan pedidos de otras
+  suites, informarlo (fuera de alcance) y no borrarlos sin confirmación.
+
+  ## Workflow follow-up
+
+  - Commits en este orden (AGENTS.md):
+    1. `spec: limpieza-pedidos-test`: proposal, spec, design y tareas.
+    2. `test: limpieza-pedidos-test (rojo)`: el test nuevo, `package.json` y
+  `approved-node-selections.json`.
+    3. `feat: limpieza-pedidos-test (verde)`: grupo 2.
+  - En el PR, indicar:
+    - que se modifican dos tests existentes solo para agregar el registro de ids
+  y el `after`, sin cambiar aserciones;
+    - que CA-3 está en verde desde el commit de tests, y por qué (`design.md`,
+  punto 6);
+    - que se actualizó la referencia de suites de `infra-testing`.
+  - No toca validación, permisos ni errores.
+
+  ## Criterios → tareas
+
+  | CA | Test | Verde |
+  |---|---|---|
+  | CA-1 | 1.3 | 2.1 |
+  | CA-2 | 1.4 | 2.2 |
+  | CA-3 | 1.5 | Desde 1.5; se mantiene con 2.1 y 2.2 |
+
+  Respecto del borrador anterior cambiaron cuatro cosas:
+
+  - 1.1: suma guardar la foto de ids, porque la usan 1.6 y 3.5.
+  - 1.5: explica que CA-3 está en verde desde el commit de tests.
+  - 1.6: detalla la confirmación: primero lista los pedidos que quedaron,
+    después pide el OK, y sin el OK no borra nada.
+  - 3.5: suma el test nuevo a las suites que no tienen que sumar filas. El PR
+    detalla sus tres puntos, y la tabla muestra a CA-3 en verde desde 1.5.
+
+  ¿Me das el OK para escribirlo?
+
+✻ Cooked for 26s · done 4:54 PM
+
+❯ OK para escribir tasks.md tal como está en el borrador.                       
+                                                                                
+  Después, verificá con openspec validate limpieza-pedidos-test --strict, y     
+  mostrame el resultado y git status --short -uall. No hagas commits.           
+
+● Write(openspec/changes/limpieza-pedidos-test/tasks.md)
+  ⎿  Wrote 52 lines to openspec/changes/limpieza-pedidos-test/tasks.md
+      1 # Tasks
+      2 
+      3 No empezar el grupo 1 hasta que el PR con `proposal.md`, la spec,
+         `design.md` y este archivo esté aprobado e integrado.
+      4 
+      5 ## 1. Tests en rojo
+      6 
+      7 - [ ] 1.1 Registrar la línea de base: correr `docker compose exec
+         app npm test`, `docker compose exec app npm run test:seguridad`,
+         `docker compose exec app npm run check:security` y `docker compo
+     … +46 lines (~4 KB) (ctrl+o to expand)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Escribí tasks.md tal como estaba en el borrador, así que ya están los cuatro
+  archivos del change. La validación estricta pasa y no hice commits.
+
+  openspec validate limpieza-pedidos-test --strict
+  Change 'limpieza-pedidos-test' is valid
+  exit=0
+
+  git status --short -uall
+  ?? openspec/changes/limpieza-pedidos-test/design.md
+  ?? openspec/changes/limpieza-pedidos-test/proposal.md
+  ?? openspec/changes/limpieza-pedidos-test/specs/limpieza-pedidos-test/spec.md
+  ?? openspec/changes/limpieza-pedidos-test/tasks.md
+
+  Son los cuatro archivos nuevos y no hay cambios en ningún otro archivo del
+  repo.
+
+  Estás en la rama docs/archivar-administracion-productos, la del archivado
+  anterior. Para el commit spec: limpieza-pedidos-test conviene crear una rama
+  propia, salvo que el grupo trabaje de otra forma.
+
+  Este change no toca validación, permisos ni errores de la API. Sí modifica dos
+  tests existentes, tests/pedidos.test.ts y tests/reportes.test.ts, pero solo
+  para agregarles la limpieza; eso está explicado en el punto 1 de design.md.
+  Según tasks.md, la implementación empieza cuando el PR de la spec esté
+  aprobado e integrado.
+
+✻ Churned for 20s · done 4:55 PM
+
+※ recap: Estamos especificando el change limpieza-pedidos-test, para que pedidos.test.ts y reportes.test.ts borren los pedidos que crean. Los cuatro archivos están escritos y pasan la validación estricta, sin commits. Lo próximo es crear una rama propia y hacer el commit spec: limpieza-pedidos-test. (turn off recaps in /config)
