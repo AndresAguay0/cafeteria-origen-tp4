@@ -79,6 +79,14 @@ a  { color: var(--terracota); }
 .nav { display: flex; align-items: center; gap: 1.4rem; }
 .nav a { text-decoration: none; color: var(--tinta-suave); font-size: .92rem; font-weight: 500; }
 .nav a:hover { color: var(--terracota); }
+.acceso-sesion {
+  background: transparent; color: var(--tinta); border: 0; padding: .45rem 0;
+  font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer;
+}
+#vista-login { scroll-margin-top: 6rem; }
+.nav { flex-wrap: wrap; justify-content: flex-end; }
+.nav #estado-sesion { overflow-wrap: anywhere; }
+.nav #estado-sesion:empty { display: none; }
 .nav-admin {
   padding: .42rem .9rem; border: 1px solid var(--borde);
   border-radius: 999px; background: var(--papel);

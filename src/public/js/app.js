@@ -374,32 +374,100 @@
     });
   }
 
-  function enviarReseña(evento) {
+  // Hasta integrar frontend-resenas, solo se edita el borrador.
+  function bloquearPublicacion(evento) {
     evento.preventDefault();
-    var feedback = $('#resena-feedback');
-    feedback.className = 'form-feedback';
-    feedback.textContent = 'Publicando…';
-
-    postJSON('/comentarios', {
-      autor: $('#resena-autor').value,
-      texto: $('#resena-texto').value,
-      calificacion: Number($('#resena-calificacion').value),
-    }).then(function (resp) {
-      if (!resp.ok) {
-        feedback.className = 'form-feedback is-error';
-        feedback.textContent = 'No se pudo publicar: ' + (resp.data.error || 'error desconocido');
-        return;
-      }
-      feedback.className = 'form-feedback is-ok';
-      feedback.textContent = '¡Gracias por tu reseña!';
-      $('#form-resena').reset();
-      cargarReseñas();
-    });
   }
 
   /* ------------------------------------------------------------- listeners */
+  function abrirLogin() {
+    const vista = $('#vista-login');
+    vista.hidden = false;
+    vista.scrollIntoView?.({ block: 'start' });
+    $('#login-usuario').focus();
+  }
+
+  function iniciarSesion(evento) {
+    evento.preventDefault();
+    globalThis.sesion.iniciar($('#login-usuario').value, $('#login-password').value);
+  }
+
+  // Sin propietario, el borrador anónimo vive en el formulario hasta el primer login.
+  let borrador = null;
+
+  function protegerBorrador(aviso) {
+    if (borrador && aviso.generacion < borrador.generacion) return;
+    const texto = $('#resena-texto');
+    const calificacion = $('#resena-calificacion');
+    const id = aviso.estado === 'autenticada' ? aviso.identidad.id : null;
+    const salida = aviso.motivo === 'cierre' || aviso.motivo === 'ausencia-tras-cierre';
+    if (salida || (id !== null && borrador && borrador.id !== id)) {
+      borrador = null;
+      $('#form-resena').reset();
+    }
+    if (!borrador) {
+      if (id === null) return;
+      borrador = { id, protegido: false };
+    }
+
+    // Un formulario protegido contiene valores iniciales, no las últimas ediciones.
+    if (!borrador.protegido) {
+      borrador.texto = texto.value;
+      borrador.calificacion = calificacion.value;
+    }
+    borrador.generacion = aviso.generacion;
+    borrador.protegido = id === null;
+    if (borrador.protegido) {
+      $('#form-resena').reset();
+    } else {
+      texto.value = borrador.texto;
+      calificacion.value = borrador.calificacion;
+    }
+  }
+
+  function mostrarSesion(aviso) {
+    protegerBorrador(aviso);
+    const mutando = aviso.operacion === 'iniciar' || aviso.operacion === 'cerrar';
+    $('#btn-logout').hidden = aviso.estado !== 'autenticada';
+    $('#btn-logout').disabled = aviso.estado !== 'autenticada' || mutando;
+    const identidad = aviso.identidad;
+    const anonima = aviso.estado === 'anonima';
+    $('#estado-sesion').textContent = mutando || aviso.motivo === 'FORBIDDEN' ? aviso.mensaje : identidad
+      ? (identidad.nombre?.trim() || identidad.usuario)
+      : anonima ? '' : aviso.mensaje;
+    $('#resena-feedback').textContent = aviso.estado === 'autenticada'
+      ? 'Tu cuenta permite publicar reseñas. La publicación está temporalmente deshabilitada.'
+      : 'Podés escribir un borrador. La publicación está temporalmente deshabilitada.';
+    $('#reintentar-sesion').hidden = aviso.estado !== 'no-verificada';
+    document.querySelectorAll('.acceso-sesion').forEach(function (boton) {
+      boton.hidden = !anonima;
+      boton.disabled = mutando;
+    });
+    if (!anonima) $('#vista-login').hidden = true;
+    for (const control of $('#form-login').elements) {
+      control.disabled = !anonima || aviso.operacion === 'iniciar';
+    }
+    if (aviso.operacion === 'iniciar') $('#login-password').value = '';
+    if (identidad) $('#form-login').reset();
+    $('#login-feedback').textContent = anonima && !mutando ? aviso.mensaje : '';
+  }
+
   function init() {
     window.__productos = {};
+    document.querySelectorAll('.acceso-sesion').forEach(function (boton) {
+      boton.addEventListener('click', abrirLogin);
+    });
+    $('#form-login').addEventListener('submit', iniciarSesion);
+    $('#btn-logout').addEventListener('click', globalThis.sesion.cerrar);
+    $('#reintentar-sesion').addEventListener('click', globalThis.sesion.verificar);
+    // Registrar solo campos editados distingue un borrado voluntario del reset del formulario.
+    $('#resena-texto').addEventListener('input', function (evento) {
+      if (borrador) borrador.texto = evento.target.value;
+    });
+    $('#resena-calificacion').addEventListener('change', function (evento) {
+      if (borrador) borrador.calificacion = evento.target.value;
+    });
+    globalThis.sesion.suscribir(mostrarSesion);
 
     // Filtros
     document.querySelectorAll('.chip').forEach(function (chip) {
@@ -441,7 +509,7 @@
     });
 
     $('#form-pedido').addEventListener('submit', enviarPedido);
-    $('#form-resena').addEventListener('submit', enviarReseña);
+    $('#form-resena').addEventListener('submit', bloquearPublicacion);
 
     // Carga inicial
     api(urlCatalogo()).then(function (resp) {

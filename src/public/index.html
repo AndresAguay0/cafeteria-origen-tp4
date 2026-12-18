@@ -20,15 +20,34 @@
       </span>
     </a>
     <nav class="nav">
+      <span id="estado-sesion" role="status"></span>
+      <button type="button" id="btn-logout" hidden>Cerrar sesión</button>
+      <button type="button" id="reintentar-sesion" hidden>Volver a verificar</button>
       <a href="#cafe">Café</a>
       <a href="#origenes">Orígenes</a>
       <a href="#resenas">Reseñas</a>
+      <button type="button" class="acceso-sesion" aria-controls="vista-login" hidden>Iniciar sesión</button>
       <a href="/admin.html" class="nav-admin">Panel</a>
     </nav>
   </div>
 </header>
 
 <main>
+  <section class="wrap card login-card" id="vista-login" aria-labelledby="titulo-login" hidden>
+    <h2 id="titulo-login">Iniciar sesión</h2>
+    <form id="form-login" method="post" novalidate>
+      <label class="field">
+        <span>Usuario</span>
+        <input type="text" id="login-usuario" required disabled autocomplete="username">
+      </label>
+      <label class="field">
+        <span>Contraseña</span>
+        <input type="password" id="login-password" required disabled autocomplete="current-password">
+      </label>
+      <button type="submit" class="btn btn-primary btn-block" disabled>Entrar</button>
+      <p class="form-feedback is-error" id="login-feedback" role="alert"></p>
+    </form>
+  </section>
 
   <!-- ===================== HERO ===================== -->
   <section class="hero">
@@ -207,15 +226,12 @@
       <header class="section-head">
         <p class="eyebrow">Comunidad</p>
         <h2>Qué dicen nuestros clientes</h2>
+        <button type="button" class="acceso-sesion" aria-controls="vista-login" hidden>Iniciar sesión</button>
       </header>
 
       <div class="reviews-layout">
         <form class="card form-card" id="form-resena">
           <h3>Dejá tu reseña</h3>
-          <label class="field">
-            <span>Tu nombre</span>
-            <input type="text" id="resena-autor" name="autor" required minlength="2" maxlength="40" placeholder="¿Cómo te llamás?">
-          </label>
           <label class="field">
             <span>Puntuación</span>
             <select id="resena-calificacion" name="calificacion" required>
@@ -230,8 +246,8 @@
             <span>Tu opinión</span>
             <textarea id="resena-texto" name="texto" rows="4" required minlength="3" maxlength="280" placeholder="¿Qué te gustó?"></textarea>
           </label>
-          <button type="submit" class="btn btn-primary btn-block">Publicar reseña</button>
-          <p class="form-feedback" id="resena-feedback"></p>
+          <button type="submit" class="btn btn-primary btn-block" disabled>Publicar reseña</button>
+          <p class="form-feedback" id="resena-feedback" role="status">Podés escribir un borrador. La publicación está temporalmente deshabilitada.</p>
         </form>
 
         <div class="reviews-list" id="lista-resenas">
@@ -256,6 +272,8 @@
   </div>
 </footer>
 
+<script src="/js/graphql.js"></script>
+<script src="/js/sesion.js"></script>
 <script src="/js/app.js"></script>
 </body>
 </html>
