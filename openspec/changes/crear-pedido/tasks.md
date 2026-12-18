@@ -27,7 +27,7 @@ En cada ciclo ejecutar primero los tests y completar el verde antes de avanzar. 
 
 ## 4. Mesa y cliente
 
-- [ ] 4.1 Test (rojo) CA-2, CA-5 y CA-12. Probar mesas 1 y 20, privacidad de cliente y rechazo de 0 y 21. Verificar el fallo del comportamiento pendiente con npm test.
+- [x] 4.1 Test (rojo) CA-2, CA-5 y CA-12. Probar mesas 1 y 20, privacidad de cliente y rechazo de 0 y 21. Verificar el fallo del comportamiento pendiente con npm test.
 - [ ] 4.2 Implementar (verde) CA-2, CA-5 y CA-12. Validar el rango, guardar mesa como texto y resolver numero y cliente con los permisos vigentes. Confirmar que pasen los casos anteriores y los del ciclo.
 - [ ] 4.3 Test (rojo) CA-3, CA-4, CA-13 y CA-14. Probar cliente de 100 caracteres con ADMIN, opcionales nulos y nombres vacíos, en blanco o de 101 caracteres. Verificar el fallo del comportamiento pendiente con npm test.
 - [ ] 4.4 Implementar (verde) CA-3, CA-4, CA-13 y CA-14. Aceptar opcionales independientes, validar cliente y conservar la lectura autorizada. Confirmar que pasen los casos anteriores y los del ciclo.

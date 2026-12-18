@@ -178,3 +178,79 @@ test('CA-15: rechaza identificadores inválidos antes de acceder a PostgreSQL', 
     });
   }
 });
+
+async function aislarPedidoDeMesa(t: import('node:test').TestContext) {
+  const db = await pool.connect();
+  t.after(async () => {
+    try {
+      await db.query('ROLLBACK');
+    } finally {
+      db.release();
+    }
+  });
+  await db.query('BEGIN');
+  // La petición y las consultas de control comparten la transacción del caso.
+  t.mock.method(pool, 'query', db.query.bind(db));
+  const { rows: [producto] } = await query<{ id: number }>(
+    'SELECT id FROM productos WHERE activo ORDER BY id LIMIT 1'
+  );
+  assert.ok(producto, 'Se necesita un producto activo');
+  const items = [{ productoId: String(producto.id), cantidad: 1 }];
+  return (mesaId: number, cliente?: string) => request(app).post('/graphql').send({
+    query: `mutation ($input: NuevoPedidoInput!) {
+      crearPedido(input: $input) { id mesa { numero } cliente }
+    }`,
+    variables: { input: { mesaId, cliente, items } },
+  });
+}
+
+async function verificarMesaPublica(
+  t: import('node:test').TestContext,
+  mesaId: number,
+  cliente?: string
+) {
+  const enviar = await aislarPedidoDeMesa(t);
+  const res = await enviar(mesaId, cliente);
+  assert.equal(res.status, 200, res.text);
+  assert.equal(res.body.errors, undefined, res.text);
+  const pedido = res.body.data.crearPedido;
+  assert.equal(pedido.mesa.numero, mesaId);
+  assert.equal(pedido.cliente, null);
+  const { rows } = await query<Pick<Pedido, 'mesa' | 'cliente'>>(
+    'SELECT mesa, cliente FROM pedidos WHERE id = $1', [pedido.id]
+  );
+  assert.deepEqual(rows, [{ mesa: String(mesaId), cliente: cliente ?? null }]);
+}
+
+test('CA-2: crea un pedido en la mesa 1 sin cliente', async t => {
+  await verificarMesaPublica(t, 1);
+});
+
+test('CA-5: guarda a Ana sin exponer su nombre en la respuesta pública', async t => {
+  for (const mesaId of [20, 1]) {
+    await t.test(`mesa ${mesaId}`, caso => verificarMesaPublica(caso, mesaId, 'Ana'));
+  }
+});
+
+test('CA-12: rechaza mesas fuera de rango sin guardar cabecera ni ítems', async t => {
+  async function contarFilas() {
+    const { rows } = await query<{ pedidos: string; items: string }>(
+      `SELECT (SELECT count(*) FROM pedidos) AS pedidos,
+              (SELECT count(*) FROM pedido_items) AS items`
+    );
+    return rows[0];
+  }
+
+  for (const mesaId of [0, 21]) {
+    await t.test(`mesa ${mesaId}`, async caso => {
+      const enviar = await aislarPedidoDeMesa(caso);
+      const antes = await contarFilas();
+      const res = await enviar(mesaId);
+      assert.deepEqual(res.body.errors, [{
+        message: 'Los datos enviados no son válidos.',
+        extensions: { code: 'BAD_USER_INPUT' },
+      }], res.text);
+      assert.deepEqual(await contarFilas(), antes);
+    });
+  }
+});
