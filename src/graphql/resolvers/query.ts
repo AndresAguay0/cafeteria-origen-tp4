@@ -7,6 +7,7 @@ import type { Comentario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
 import type { Contexto } from '../contexto';
 import { requerirRol } from '../seguridad';
 import { validar } from '../validacion';
+import type { FilaCantidadPorTipo } from './reporte';
 
 /** Límite de las colecciones (dec. 9). */
 const LIMITE_POR_DEFECTO = 50;
@@ -32,14 +33,27 @@ const esquemaResenas = z.object({
  */
 const esquemaFecha = z.iso.date().refine((fecha) => fecha >= '0001-01-01');
 
+/** Extremos del período de los reportes (dec. 46 y 53). Uno omitido o `null` no limita. */
+const camposPeriodo = {
+  desde: esquemaFecha.nullish(),
+  hasta: esquemaFecha.nullish(),
+};
+
+/** Con los dos extremos, `desde` no puede ser posterior a `hasta`. */
+function periodoOrdenado({ desde, hasta }: reportes.Periodo): boolean {
+  return !desde || !hasta || desde <= hasta;
+}
+
+/** Período de `facturacion`, `cantidadVendidaPorTipo`, `masVendido` y `ticketPromedio`. */
+const esquemaPeriodo = z.object(camposPeriodo).refine(periodoOrdenado);
+
 /** Filtros de `reportePorOrigen` (dec. 10 y 46). Uno omitido o `null` no limita. */
 const esquemaReportePorOrigen = z
   .object({
     origen: z.enum(['Brasil', 'Colombia', 'Etiopía']).nullish(),
-    desde: esquemaFecha.nullish(),
-    hasta: esquemaFecha.nullish(),
+    ...camposPeriodo,
   })
-  .refine(({ desde, hasta }) => !desde || !hasta || desde <= hasta);
+  .refine(periodoOrdenado);
 
 export const Query = {
   /** Usuario de la sesión, o `null` si no hay sesión, venció o no existe (dec. 6). */
@@ -66,5 +80,47 @@ export const Query = {
     requerirRol(ctx, 'ADMIN');
     const filtros = validar(esquemaReportePorOrigen, args);
     return reportes.reportePorOrigen(filtros);
+  },
+
+  /** Facturación y cantidad de pedidos del período (dec. 53). Solo ADMIN. */
+  facturacion: async (
+    _padre: unknown,
+    args: unknown,
+    ctx: Contexto
+  ): Promise<reportes.Facturacion> => {
+    requerirRol(ctx, 'ADMIN');
+    const periodo = validar(esquemaPeriodo, args);
+    return reportes.facturacion(periodo);
+  },
+
+  /** Unidades vendidas por tipo, en el orden del service. Solo ADMIN. */
+  cantidadVendidaPorTipo: async (
+    _padre: unknown,
+    args: unknown,
+    ctx: Contexto
+  ): Promise<FilaCantidadPorTipo[]> => {
+    requerirRol(ctx, 'ADMIN');
+    const periodo = validar(esquemaPeriodo, args);
+    const porTipo = await reportes.cantidadVendidaPorTipo(periodo);
+    return Object.entries(porTipo).map(([tipo, unidades]) => ({ tipo, unidades }));
+  },
+
+  /** Producto con más unidades vendidas, o `null` si no hay ventas. Solo ADMIN. */
+  masVendido: async (
+    _padre: unknown,
+    args: unknown,
+    ctx: Contexto
+  ): Promise<reportes.ProductoMasVendido | null> => {
+    requerirRol(ctx, 'ADMIN');
+    const periodo = validar(esquemaPeriodo, args);
+    return reportes.masVendido(periodo);
+  },
+
+  /** Promedio por pedido, redondeado al entero más cercano (dec. 53). Solo ADMIN. */
+  ticketPromedio: async (_padre: unknown, args: unknown, ctx: Contexto): Promise<number> => {
+    requerirRol(ctx, 'ADMIN');
+    const periodo = validar(esquemaPeriodo, args);
+    const { promedio } = await reportes.ticketPromedio(periodo);
+    return Math.round(Number(promedio));
   },
 };
