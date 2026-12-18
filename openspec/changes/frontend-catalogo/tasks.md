@@ -27,8 +27,10 @@ Si un test está mal, corregir primero la especificación en un commit propio. N
 
 ## 4. Seguridad y recuperación
 
-- [ ] 4.1 Rojo — CA-11, CA-12 y CA-13. Probar texto con marcado, rechazos iniciales y posteriores, errores locales, datos parciales rechazados y recuperación. Registrar qué aserciones fallan sin alterar los criterios.
+- [x] 4.1 Rojo — CA-11, CA-12 y CA-13. Probar texto con marcado, rechazos iniciales y posteriores, errores locales, datos parciales rechazados y recuperación. Registrar qué aserciones fallan sin alterar los criterios.
+  - RED `64663d8`. Vitest registró 256 pruebas aprobadas y cinco fallos. CA-11 ya pasaba. En los dos casos de CA-12 y los tres de CA-13 el aviso aparecía dentro de la grilla. En CA-13 también desaparecían las tarjetas y el botón Agregar.
 - [ ] 4.2 Verde — CA-11, CA-12 y CA-13. Mostrar texto seguro y separar el aviso de la grilla. Verificar que los rechazos conservan el estado y que el éxito siguiente retira el aviso. Mantener en verde las protecciones existentes del TP4.
+  - GREEN. El aviso se muestra con `textContent` fuera de la grilla y se retira al recuperar los resultados. Se conservaron las tarjetas, Agregar, el resumen, los filtros y el carrito. Vitest pasó 261/261 pruebas en 24 archivos, TypeScript terminó sin errores y OpenSpec estricto validó el cambio. El cierre de 4.2 queda pendiente de `npm test`. Siguen pendientes las verificaciones integrales.
 
 ## 5. Interacciones y carrito
 

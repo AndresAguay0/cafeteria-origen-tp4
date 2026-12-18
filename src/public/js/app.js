@@ -113,6 +113,9 @@
   }
 
   function renderProductos(productos) {
+    const aviso = $('#aviso-catalogo');
+    aviso.hidden = true;
+    aviso.textContent = '';
     var grid = $('#productos-grid');
     grid.replaceChildren();
 
@@ -204,15 +207,9 @@
   }
 
   function renderErrorProductos(mensaje) {
-    var grid = $('#productos-grid');
-    grid.replaceChildren();
-
-    var error = document.createElement('p');
-    error.className = 'empty';
-    error.textContent =
-      'No se pudo cargar el menú: ' + (mensaje || 'error desconocido');
-
-    grid.appendChild(error);
+    const aviso = $('#aviso-catalogo');
+    aviso.textContent = mensaje || 'No se pudo cargar el menú.';
+    aviso.hidden = false;
   }
 
   /* --------------------------------------------------------------- carrito */
