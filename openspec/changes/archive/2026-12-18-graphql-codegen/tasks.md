@@ -62,9 +62,9 @@
 - [x] 5.1 Documentar comandos de generación y verificación.
 - [x] 5.2 Documentar ubicación y uso de los tipos.
 - [x] 5.3 Registrar el uso de IA y la revisión humana.
-- [ ] 5.4 Abrir PR de implementación con evidencia.
-- [ ] 5.5 Obtener aprobación e integrar en dev.
-- [ ] 5.6 Comunicar al equipo la disponibilidad de los tipos.
+- [x] 5.4 Abrir PR de implementación con evidencia.
+- [x] 5.5 Obtener aprobación e integrar en dev.
+- [x] 5.6 Comunicar al equipo la disponibilidad de los tipos.
 
 ## Fuera de alcance
 
