@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+// @vitest-environment jsdom
 
+import { createContext, runInContext } from 'node:vm';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 describe('Frontend barra — Inicialización y permisos', () => {
   it('CA-1: dispone de una pantalla independiente para la barra', () => {
@@ -27,4 +29,92 @@ describe('Frontend barra — Inicialización y permisos', () => {
       dom.querySelector('link[rel="stylesheet"][href="css/styles.css"]')
     ).not.toBeNull();
   });
+
+    it('CA-2: una sesión anónima permite iniciar sesión sin cargar la cola', () => {
+    const html = readFileSync(
+        resolve('src/public/barra.html'),
+        'utf8'
+    );
+
+    const dom = new DOMParser().parseFromString(
+        html,
+        'text/html'
+    );
+
+    const consultar = vi.fn();
+    const iniciar = vi.fn().mockResolvedValue(undefined);
+
+    const aviso = {
+        estado: 'anonima',
+        identidad: null,
+        generacion: 1,
+        motivo: 'sin-sesion',
+        mensaje: '',
+        operacion: null,
+    };
+
+    const suscribir = vi.fn(
+        (receptor: (estado: typeof aviso) => void) => {
+        receptor(aviso);
+        return () => undefined;
+        }
+    );
+
+    const sesion = {
+        suscribir,
+        iniciar,
+        verificar: vi.fn(),
+        cerrar: vi.fn(),
+        informarError: vi.fn(),
+    };
+
+    const temporizador = vi.fn();
+
+    const contexto = createContext({
+        document: dom,
+        sesion,
+        consultar,
+        setInterval: temporizador,
+        clearInterval: vi.fn(),
+    });
+
+    runInContext('globalThis.window = globalThis', contexto);
+
+    runInContext(
+        readFileSync(resolve('src/public/js/barra.js'), 'utf8'),
+        contexto
+    );
+
+    dom.dispatchEvent(new Event('DOMContentLoaded'));
+
+    expect(suscribir).toHaveBeenCalledTimes(1);
+
+    expect(dom.getElementById('barra-cola')?.hidden).toBe(true);
+
+    const usuario = dom.querySelector<HTMLInputElement>('#barra-usuario')!;
+    const contrasena = dom.querySelector<HTMLInputElement>('#barra-contrasena')!;
+    const formulario = dom.querySelector<HTMLFormElement>('#barra-login')!;
+
+    expect(usuario.disabled).toBe(false);
+    expect(contrasena.disabled).toBe(false);
+
+    usuario.value = 'usuario-prueba';
+    contrasena.value = 'clave-prueba';
+
+    const envio = new Event('submit', {
+        bubbles: true,
+        cancelable: true,
+    });
+
+    formulario.dispatchEvent(envio);
+
+    expect(envio.defaultPrevented).toBe(true);
+    expect(iniciar).toHaveBeenCalledWith(
+        'usuario-prueba',
+        'clave-prueba'
+    );
+
+    expect(consultar).not.toHaveBeenCalled();
+    expect(temporizador).not.toHaveBeenCalled();
+    });
 });
