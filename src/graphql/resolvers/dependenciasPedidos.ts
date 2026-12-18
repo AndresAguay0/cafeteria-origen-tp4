@@ -1,9 +1,7 @@
-import type { listarPedidos, obtenerDetalle } from '../../services/pedidos.service';
+import type { FiltrosListadoPedidos, PedidoConDetalle, listarPedidos, obtenerDetalle } from '../../services/pedidos.service';
 
-export type PedidoConDetalle = NonNullable<Awaited<ReturnType<typeof obtenerDetalle>>>;
-
-export type { FiltrosListadoPedidos } from '../../services/pedidos.service';
-export type ListarPedidos = typeof listarPedidos;
+export type { FiltrosListadoPedidos, PedidoConDetalle };
+export type ListarPedidos = (filtros: FiltrosListadoPedidos) => Promise<PedidoConDetalle[]>;
 
 export interface DependenciasPedidos {
   obtenerDetalle: typeof obtenerDetalle;

@@ -59,8 +59,8 @@ export async function delegarListado(listarPedidos: ListarPedidos, args: QueryPe
   const filtros: FiltrosListadoPedidos = { limit };
   if (mesaId != null) filtros.mesaId = mesaId;
   if (estado != null) filtros.estado = estados[estado];
-  const filas = await listarPedidos(filtros);
-  return filas.map(({ pedido }) => cabeceraAGraphQL(pedido));
+  const pedidos = await listarPedidos(filtros);
+  return pedidos.map(pedidoAGraphQL);
 }
 
 export const Pedido = {
