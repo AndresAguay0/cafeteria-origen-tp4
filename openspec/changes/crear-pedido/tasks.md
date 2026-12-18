@@ -18,7 +18,7 @@ En cada ciclo ejecutar primero los tests y completar el verde antes de avanzar. 
 
 ## 3. Límites de la entrada
 
-- [ ] 3.1 Test (rojo) CA-7 y CA-8. Enviar cero y 21 renglones. Verificar el fallo del comportamiento pendiente con npm test.
+- [x] 3.1 Test (rojo) CA-7 y CA-8. Enviar cero y 21 renglones. Verificar el fallo del comportamiento pendiente con npm test.
 - [ ] 3.2 Implementar (verde) CA-7 y CA-8. Validar de 1 a 20 ítems. Confirmar que pasen los casos anteriores y los del ciclo.
 - [ ] 3.3 Test (rojo) CA-9 y CA-10. Enviar cantidades negativas, 0 y 21. Verificar el fallo del comportamiento pendiente con npm test.
 - [ ] 3.4 Implementar (verde) CA-9 y CA-10. Validar enteros de 1 a 20 por ítem. Confirmar que pasen los casos anteriores y los del ciclo.

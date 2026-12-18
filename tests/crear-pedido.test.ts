@@ -85,3 +85,44 @@ test('CA-11: rechaza cantidades decimales o de texto en variables sin guardar el
     });
   }
 });
+
+async function verificarListaRechazada(items: { productoId: string; cantidad: number }[]) {
+  async function contarFilas() {
+    const { rows } = await query<{ pedidos: string; items: string }>(
+      `SELECT (SELECT count(*) FROM pedidos) AS pedidos,
+              (SELECT count(*) FROM pedido_items) AS items`
+    );
+    return rows[0];
+  }
+
+  const antes = await contarFilas();
+  const res = await request(app).post('/graphql').send({
+    query: `mutation ($input: NuevoPedidoInput!) {
+      crearPedido(input: $input) { id }
+    }`,
+    variables: { input: { items } },
+  });
+
+  assert.deepEqual(res.body.errors, [{
+    message: 'Los datos enviados no son válidos.',
+    extensions: { code: 'BAD_USER_INPUT' },
+  }], res.text);
+  assert.deepEqual(await contarFilas(), antes);
+}
+
+test('CA-7: rechaza una lista vacía sin guardar el pedido', async () => {
+  await verificarListaRechazada([]);
+});
+
+test('CA-8: rechaza 21 ítems válidos sin guardar el pedido', async () => {
+  const { rows: [producto] } = await query<{ id: number }>(
+    'SELECT id FROM productos WHERE activo ORDER BY id LIMIT 1'
+  );
+  assert.ok(producto, 'Se necesita un producto activo');
+  // Se permiten productos repetidos. El límite se aplica a los renglones.
+  const items = Array.from({ length: 21 }, () => ({
+    productoId: String(producto.id),
+    cantidad: 1,
+  }));
+  await verificarListaRechazada(items);
+});
