@@ -1,6 +1,5 @@
 import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
-import * as catalogo from './catalogo.service';
 import type {
   Pedido,
   PedidoConItems,
@@ -147,9 +146,18 @@ export async function crearDesdeGraphQL({ items, mesaId, cliente }: {
     !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 20
   )) return null;
 
+  const ids = [...new Set(items.map(item => item.productoId))];
+  const { rows } = await db.query<Producto>(
+    'SELECT * FROM productos WHERE activo = true AND id = ANY($1::int[])',
+    [ids]
+  );
+  if (rows.length !== ids.length) return null;
+
+  const productos = new Map(rows.map(p => [p.id, { ...p, precio: calcularPrecio(p) }]));
+  // Solo la lectura deduplica IDs. Cada renglón conserva su posición y cantidad.
   const filas = [];
   for (const item of items) {
-    const producto = await catalogo.obtener(item.productoId, { soloActivos: true });
+    const producto = productos.get(item.productoId);
     if (!producto) return null;
     filas.push({
       ...item,
