@@ -34,7 +34,7 @@ En cada ciclo ejecutar primero los tests y completar el verde antes de avanzar. 
 
 ## 5. Productos e importes
 
-- [ ] 5.1 Test (rojo) CA-16 y CA-17. Solicitar un producto ausente junto a uno válido y un inactivo en otro pedido. Verificar el fallo del comportamiento pendiente con npm test.
+- [x] 5.1 Test (rojo) CA-16 y CA-17. Solicitar un producto ausente junto a uno válido y un inactivo en otro pedido. Verificar el fallo del comportamiento pendiente con npm test.
 - [ ] 5.2 Implementar (verde) CA-16 y CA-17. Buscar los productos activos en bloque con SQL parametrizado y rechazar el pedido completo ante faltantes. Confirmar que pasen los casos anteriores y los del ciclo.
 - [ ] 5.3 Test (rojo) CA-21. Pedir dos cafés y un muffin y comprobar la persistencia desde otra conexión. Verificar el fallo del comportamiento pendiente con npm test.
 - [ ] 5.4 Implementar (verde) CA-21. Reutilizar calcularPrecio por producto, guardar precios unitarios y verificar subtotales 10040 y 2500 y total 12540. Confirmar que pasen los casos anteriores y los del ciclo.

@@ -346,3 +346,42 @@ test('CA-13: rechaza un cliente vacío o en blanco sin guardar el pedido', async
 test('CA-14: rechaza un cliente de 101 caracteres sin guardar el pedido', async t => {
   await verificarClienteRechazado(t, 'A'.repeat(101));
 });
+
+async function aislarProductoActivo(t: import('node:test').TestContext) {
+  const db = await pool.connect();
+  t.after(async () => {
+    try {
+      await db.query('ROLLBACK');
+    } finally {
+      db.release();
+    }
+  });
+  await db.query('BEGIN');
+  // El catálogo, la mutación y los recuentos ven los mismos datos del caso.
+  t.mock.method(pool, 'query', db.query.bind(db));
+  const { rows: [producto] } = await query<{ id: number }>(
+    'SELECT id FROM productos WHERE activo ORDER BY id LIMIT 1'
+  );
+  assert.ok(producto, 'Se necesita un producto activo');
+  return String(producto.id);
+}
+
+test('CA-16: rechaza el pedido completo si al producto activo le sigue uno inexistente', async t => {
+  const activo = await aislarProductoActivo(t);
+  const ausente = '2147483647';
+  const { rows } = await query('SELECT id FROM productos WHERE id = $1', [ausente]);
+  assert.equal(rows.length, 0, 'El ID debe ser válido y no existir en el catálogo');
+
+  await verificarListaRechazada([
+    { productoId: activo, cantidad: 1 },
+    { productoId: ausente, cantidad: 1 },
+  ]);
+});
+
+test('CA-17: rechaza una unidad de un producto inactivo sin guardar el pedido', async t => {
+  const productoId = await aislarProductoActivo(t);
+  const cambio = await query('UPDATE productos SET activo = false WHERE id = $1', [productoId]);
+  assert.equal(cambio.rowCount, 1);
+
+  await verificarListaRechazada([{ productoId, cantidad: 1 }]);
+});
