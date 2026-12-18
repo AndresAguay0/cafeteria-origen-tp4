@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
 import type {
@@ -128,7 +129,7 @@ export async function crear({
     });
   }
 
-  const pedido = await guardarPedido(mesa, cliente, filas);
+  const pedido = await guardarPedido(db.pool, mesa, cliente, filas);
   return obtenerConItems(pedido.id);
 }
 
@@ -146,8 +147,38 @@ export async function crearDesdeGraphQL({ items, mesaId, cliente }: {
     !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 20
   )) return null;
 
+  const mesa = mesaId == null ? null : String(mesaId);
+  const conexion = await db.pool.connect();
+  let descartar = false;
+  try {
+    await conexion.query('BEGIN');
+    let confirmado = false;
+    try {
+      const resultado = await crearEnTransaccion(conexion, items, mesa, cliente ?? null);
+      if (!resultado) return null;
+      await conexion.query('COMMIT');
+      confirmado = true;
+      return resultado;
+    } finally {
+      // También se revierte el rechazo por un producto ausente o inactivo.
+      if (!confirmado) await conexion.query('ROLLBACK');
+    }
+  } catch (error) {
+    descartar = true;
+    throw error;
+  } finally {
+    conexion.release(descartar);
+  }
+}
+
+async function crearEnTransaccion(
+  conexion: PoolClient,
+  items: ItemPedido[],
+  mesa: string | null,
+  cliente: string | null
+) {
   const ids = [...new Set(items.map(item => item.productoId))];
-  const { rows } = await db.query<Producto>(
+  const { rows } = await conexion.query<Producto>(
     'SELECT * FROM productos WHERE activo = true AND id = ANY($1::int[])',
     [ids]
   );
@@ -167,8 +198,7 @@ export async function crearDesdeGraphQL({ items, mesaId, cliente }: {
     });
   }
 
-  const mesa = mesaId == null ? null : String(mesaId);
-  const pedido = await guardarPedido(mesa, cliente ?? null, filas);
+  const pedido = await guardarPedido(conexion, mesa, cliente, filas);
   return { pedido, items: filas };
 }
 
@@ -177,6 +207,7 @@ interface ItemConPrecio extends ItemPedido {
 }
 
 async function guardarPedido(
+  conexion: Pick<PoolClient, 'query'>,
   mesa: string | null,
   cliente: string | null,
   filas: ItemConPrecio[]
@@ -186,7 +217,7 @@ async function guardarPedido(
     0
   );
 
-  const { rows } = await db.query<Pedido>(
+  const { rows } = await conexion.query<Pedido>(
     `INSERT INTO pedidos (mesa, cliente, estado, total)
      VALUES ($1, $2, 'abierto', $3)
      RETURNING *`,
@@ -196,7 +227,7 @@ async function guardarPedido(
   const pedido = rows[0];
 
   for (const fila of filas) {
-    await db.query(
+    await conexion.query(
       `INSERT INTO pedido_items
        (pedido_id, producto_id, cantidad, precio_unitario)
        VALUES ($1, $2, $3, $4)`,

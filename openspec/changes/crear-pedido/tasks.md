@@ -44,7 +44,7 @@ En cada ciclo ejecutar primero los tests y completar el verde antes de avanzar. 
 ## 6. Atomicidad
 
 - [x] 6.1 Test (rojo) CA-22. Simular un fallo al insertar el segundo ítem y comprobar desde otra conexión si quedan filas parciales. Restaurar la simulación al terminar. Verificar el fallo del comportamiento pendiente con npm test.
-- [ ] 6.2 Implementar (verde) CA-22. Usar una conexión para lectura y escrituras, con COMMIT o ROLLBACK y liberación garantizada. Comprobar cero filas nuevas, INTERNAL_SERVER_ERROR sin detalles internos y repetir CA-21. Confirmar que pasen los casos anteriores y los del ciclo.
+- [x] 6.2 Implementar (verde) CA-22. Usar una conexión para lectura y escrituras, con COMMIT o ROLLBACK y liberación garantizada. Comprobar cero filas nuevas, INTERNAL_SERVER_ERROR sin detalles internos y repetir CA-21. Confirmar que pasen los casos anteriores y los del ciclo.
 
 ## 7. Verificación final
 

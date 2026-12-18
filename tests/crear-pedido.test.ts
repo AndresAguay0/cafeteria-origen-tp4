@@ -182,22 +182,8 @@ test('CA-15: rechaza identificadores inválidos antes de acceder a PostgreSQL', 
 });
 
 async function aislarPedidoDeMesa(t: import('node:test').TestContext) {
-  const db = await pool.connect();
-  t.after(async () => {
-    try {
-      await db.query('ROLLBACK');
-    } finally {
-      db.release();
-    }
-  });
-  await db.query('BEGIN');
-  // La petición y las consultas de control comparten la transacción del caso.
-  t.mock.method(pool, 'query', db.query.bind(db));
-  const { rows: [producto] } = await query<{ id: number }>(
-    'SELECT id FROM productos WHERE activo ORDER BY id LIMIT 1'
-  );
-  assert.ok(producto, 'Se necesita un producto activo');
-  const items = [{ productoId: String(producto.id), cantidad: 1 }];
+  const productoId = await aislarProductoActivo(t);
+  const items = [{ productoId, cantidad: 1 }];
   return (mesaId: number, cliente?: string) => request(app).post('/graphql').send({
     query: `mutation ($input: NuevoPedidoInput!) {
       crearPedido(input: $input) { id mesa { numero } cliente }
@@ -258,22 +244,23 @@ test('CA-12: rechaza mesas fuera de rango sin guardar cabecera ni ítems', async
 });
 
 async function prepararPedidoConCliente(t: import('node:test').TestContext) {
-  const db = await pool.connect();
+  const productoId = await aislarProductoActivo(t);
+  // CA-3 genera el username fuera del fixture. Observar sin redirigir las consultas.
+  const consultas = t.mock.method(pool, 'query');
   t.after(async () => {
-    try {
-      await db.query('ROLLBACK');
-    } finally {
-      db.release();
+    consultas.mock.restore();
+    for (const llamada of consultas.mock.calls) {
+      const [sql, parametros] = llamada.arguments;
+      if (typeof sql !== 'string' || !/^\s*INSERT INTO usuarios\b/i.test(sql)) continue;
+      const username: unknown = Array.isArray(parametros) ? parametros[0] : undefined;
+      if (typeof username !== 'string' || !username.startsWith('ca3_')) continue;
+      const { rows } = await query<{ id: number }>(
+        'DELETE FROM usuarios WHERE username = $1 RETURNING id', [username]
+      );
+      for (const usuario of rows) cerrarSesionesDe(usuario.id);
     }
   });
-  await db.query('BEGIN');
-  // El usuario temporal y el pedido quedan dentro de la misma transacción.
-  t.mock.method(pool, 'query', db.query.bind(db));
-  const { rows: [producto] } = await query<{ id: number }>(
-    'SELECT id FROM productos WHERE activo ORDER BY id LIMIT 1'
-  );
-  assert.ok(producto, 'Se necesita un producto activo');
-  const items = [{ productoId: String(producto.id), cantidad: 1 }];
+  const items = [{ productoId, cantidad: 1 }];
   return (datos: { cliente: string | null; mesaId?: number | null }) =>
     request(app).post('/graphql').send({
       query: `mutation ($input: NuevoPedidoInput!) {
@@ -349,21 +336,21 @@ test('CA-14: rechaza un cliente de 101 caracteres sin guardar el pedido', async 
 });
 
 async function aislarProductoActivo(t: import('node:test').TestContext) {
-  const db = await pool.connect();
-  t.after(async () => {
-    try {
-      await db.query('ROLLBACK');
-    } finally {
-      db.release();
-    }
-  });
-  await db.query('BEGIN');
-  // El catálogo, la mutación y los recuentos ven los mismos datos del caso.
-  t.mock.method(pool, 'query', db.query.bind(db));
+  // El producto se confirma antes del POST para que lo vea la conexión de escritura.
   const { rows: [producto] } = await query<{ id: number }>(
-    'SELECT id FROM productos WHERE activo ORDER BY id LIMIT 1'
+    `INSERT INTO productos (nombre, tipo, precio_base, precio_por_gramo, activo)
+     VALUES ($1, 'pasteleria', 2500, 0, true) RETURNING id`,
+    [`Producto temporal crear-pedido ${randomUUID()}`]
   );
   assert.ok(producto, 'Se necesita un producto activo');
+  t.after(async () => {
+    // La FK elimina los ítems del pedido aunque la respuesta no haya devuelto su ID.
+    await query(
+      'DELETE FROM pedidos WHERE id IN (SELECT pedido_id FROM pedido_items WHERE producto_id = $1)',
+      [producto.id]
+    );
+    await query('DELETE FROM productos WHERE id = $1', [producto.id]);
+  });
   return String(producto.id);
 }
 
