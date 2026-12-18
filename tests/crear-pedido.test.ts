@@ -447,3 +447,81 @@ test('CA-21: otra conexión ve el pedido confirmado con dos cafés y un muffin',
     }
   }
 });
+
+type RenglonEsperado = {
+  producto: { id: string; precio: number };
+  cantidad: number;
+  subtotal: number;
+};
+
+async function verificarRenglones(
+  esperados: RenglonEsperado[],
+  unidades: number,
+  total: number
+) {
+  const cliente = `Renglones-${randomUUID()}`;
+  const items = esperados.map(({ producto, cantidad }) => ({ productoId: producto.id, cantidad }));
+  try {
+    const res = await request(app).post('/graphql').send({
+      query: `mutation ($input: NuevoPedidoInput!) {
+        crearPedido(input: $input) {
+          id total items { producto { id precio } cantidad subtotal }
+        }
+      }`,
+      variables: { input: { cliente, items } },
+    });
+    assert.equal(res.status, 200, res.text);
+    assert.equal(res.body.errors, undefined, res.text);
+    const pedido = res.body.data.crearPedido;
+    assert.equal(pedido.total, total);
+    assert.deepEqual(pedido.items, esperados);
+
+    const cabecera = await query<Pick<Pedido, 'id' | 'total'>>(
+      'SELECT id, total FROM pedidos WHERE cliente = $1', [cliente]
+    );
+    assert.equal(cabecera.rows.length, 1);
+    const [guardado] = cabecera.rows;
+    assert.equal(String(guardado.id), pedido.id);
+    assert.equal(Number(guardado.total), total);
+
+    const { rows } = await query<{
+      producto_id: number; cantidad: number; precio_unitario: string;
+    }>(
+      `SELECT producto_id, cantidad, precio_unitario FROM pedido_items
+       WHERE pedido_id = $1 ORDER BY id`,
+      [guardado.id]
+    );
+    assert.equal(rows.length, esperados.length);
+    assert.equal(rows.reduce((suma, fila) => suma + fila.cantidad, 0), unidades);
+    assert.deepEqual(rows.map(fila => ({
+      producto: { id: String(fila.producto_id), precio: Number(fila.precio_unitario) },
+      cantidad: fila.cantidad,
+      subtotal: Number(fila.precio_unitario) * fila.cantidad,
+    })), esperados);
+  } finally {
+    // La FK elimina los ítems asociados incluso si falla una aserción.
+    await query('DELETE FROM pedidos WHERE cliente = $1', [cliente]);
+  }
+}
+
+test('CA-18: conserva dos renglones del mismo muffin con cantidades 20 y 1', async () => {
+  const muffin = await productoPorNombre('Muffin de chocolate');
+  const producto = { id: String(muffin.id), precio: 2500 };
+  await verificarRenglones([
+    { producto, cantidad: 20, subtotal: 50000 },
+    { producto, cantidad: 1, subtotal: 2500 },
+  ], 21, 52500);
+});
+
+test('CA-6: guarda 20 renglones de 20 unidades con 20 productos activos', async () => {
+  const { rows } = await query<{ id: string; precio: number }>(
+    `SELECT id::text AS id, (precio_base + COALESCE(gramos, 0) * precio_por_gramo)::int AS precio
+     FROM productos WHERE activo ORDER BY productos.id LIMIT 20`
+  );
+  assert.equal(rows.length, 20);
+  const esperados = rows.map(producto => ({
+    producto, cantidad: 20, subtotal: producto.precio * 20,
+  }));
+  const total = esperados.reduce((suma, fila) => suma + fila.subtotal, 0);
+  await verificarRenglones(esperados, 400, total);
+});
