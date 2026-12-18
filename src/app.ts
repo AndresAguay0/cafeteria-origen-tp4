@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import express from 'express';
-import type { Express } from 'express';
+import type { ErrorRequestHandler, Express } from 'express';
 import helmet from 'helmet';
 import { expressMiddleware } from '@apollo/server/express4';
 
@@ -16,6 +16,7 @@ import adminRoutes from './routes/admin.routes';
 import debugRoutes from './routes/debug.routes';
 import { crearContexto } from './graphql/contexto';
 import { resolvers } from './graphql/resolvers';
+import { errorConMensajeFijo } from './graphql/seguridad';
 import { crearServidor } from './graphql/servidor';
 import type { ResolversGraphQL } from './graphql/servidor';
 
@@ -30,6 +31,20 @@ export interface OpcionesGraphQL {
 
 /** Esquema real. La ruta es relativa a este archivo, no al directorio de trabajo. */
 const RUTA_ESQUEMA = path.join(__dirname, 'graphql', 'schema.graphql');
+
+// Montado en /graphql, donde la ruta relativa del endpoint es "/".
+const manejarExcesoGraphQL: ErrorRequestHandler = (err: unknown, req, res, next) => {
+  if (
+    req.method === 'POST' && req.path === '/' &&
+    typeof err === 'object' && err !== null &&
+    'type' in err && err.type === 'entity.too.large' &&
+    'status' in err && err.status === 413
+  ) {
+    res.status(413).json({ errors: [errorConMensajeFijo('BAD_USER_INPUT')] });
+    return;
+  }
+  next(err);
+};
 
 /**
  * Crea la app de Express con /graphql y las rutas REST (design, sección 1).
@@ -75,6 +90,7 @@ export function crearApp(opciones: OpcionesGraphQL = {}): Express {
   app.use(
     '/graphql',
     express.json({ limit: '100kb' }),
+    manejarExcesoGraphQL,
     expressMiddleware(servidor, { context: crearContexto })
   );
 
