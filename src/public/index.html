@@ -178,14 +178,10 @@
           <p class="eyebrow">Tu pedido</p>
           <h2>Armá tu pedido</h2>
           <p class="section-lead">
-            Elegí del menú. Sin mesa, el pedido es para retirar por barra.
-            La mesa y el nombre son opcionales.
+            Elegí del menú y decinos en qué mesa lo servimos.
           </p>
         </header>
 
-        <p id="aviso-guardado" role="alert" hidden></p>
-        <button id="descartar-carrito" class="btn btn-ghost" type="button" hidden>Descartar carrito ilegible</button>
-        <p id="aviso-carrito" role="status" hidden></p>
         <div class="cart" id="carrito">
           <p class="empty">El carrito está vacío.</p>
         </div>
@@ -194,21 +190,17 @@
           <h3>Datos del pedido</h3>
           <div class="grid-2">
             <label class="field">
-              <span>Mesa (opcional, 1 a 20)</span>
-              <input type="text" id="pedido-mesa" name="mesa" inputmode="numeric" placeholder="Ej: 4">
+              <span>Mesa</span>
+              <input type="text" id="pedido-mesa" name="mesa" required minlength="1" maxlength="10" placeholder="Ej: 4">
             </label>
             <label class="field">
-              <span>Tu nombre (opcional, hasta 100 caracteres)</span>
-              <input type="text" id="pedido-cliente" name="cliente" placeholder="Ej: Ana">
+              <span>Tu nombre</span>
+              <input type="text" id="pedido-cliente" name="cliente" required minlength="2" maxlength="40" placeholder="Ej: Ana">
             </label>
           </div>
           <button type="submit" class="btn btn-primary btn-block">Enviar pedido a la barra</button>
+          <p class="form-feedback" id="pedido-feedback"></p>
         </form>
-        <div id="pedido-feedback" role="status">
-          <p class="form-feedback is-error" id="pedido-validacion" hidden></p>
-          <p class="form-feedback is-error" id="pedido-datos" hidden></p>
-          <p class="form-feedback" id="pedido-respuesta"></p>
-        </div>
       </div>
 
       <aside class="order-col order-summary-col">
@@ -224,28 +216,6 @@
         </div>
       </aside>
 
-    </div>
-  </section>
-
-  <section class="wrap card tracking" id="seguimiento" aria-labelledby="titulo-seguimiento">
-    <div class="tracking-intro">
-      <p class="eyebrow">Seguimiento</p>
-      <h2 id="titulo-seguimiento">¿Cómo va tu pedido?</h2>
-      <p class="muted">Ingresá el número de tu pedido. Volvé a consultar para actualizar el estado.</p>
-    </div>
-    <div class="tracking-body">
-      <form id="form-seguimiento" novalidate>
-        <label class="field">
-          <span>Número de pedido</span>
-          <input id="seguimiento-id" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej: 42">
-        </label>
-        <button type="submit" class="btn btn-primary">Consultar pedido</button>
-      </form>
-      <div role="status">
-        <p id="seguimiento-carga" class="form-feedback" hidden>Consultando pedido…</p>
-        <p id="seguimiento-aviso" class="form-feedback is-error" hidden></p>
-        <div id="seguimiento-detalle" hidden></div>
-      </div>
     </div>
   </section>
 
