@@ -79,8 +79,10 @@
     usuario = aviso.identidad;
     const fallo = aviso.estado === 'no-verificada';
     const denegado = aviso.motivo === 'FORBIDDEN';
-    $('#verificacion-sesion').hidden = !fallo && !denegado && aviso.estado !== 'verificando';
-    $('#estado-sesion').textContent = fallo || denegado || aviso.operacion === 'cerrar'
+    const mutando = aviso.operacion === 'iniciar' || aviso.operacion === 'cerrar';
+    $('#btn-logout').disabled = aviso.estado !== 'autenticada' || mutando;
+    $('#verificacion-sesion').hidden = !fallo && !denegado && !mutando && aviso.estado !== 'verificando';
+    $('#estado-sesion').textContent = fallo || denegado || mutando
       ? aviso.mensaje : 'Verificando sesión…';
     $('#reintentar-sesion').hidden = !fallo;
     $('#vista-login').hidden = aviso.estado !== 'anonima';
@@ -91,7 +93,7 @@
     const mensaje = aviso.motivo === 'UNAUTHENTICATED'
       ? 'No pudimos iniciar sesión: ' + aviso.mensaje
       : aviso.mensaje;
-    feedback($('#login-feedback'), aviso.estado === 'anonima' ? mensaje : '', false);
+    feedback($('#login-feedback'), aviso.estado === 'anonima' && !mutando ? mensaje : '', false);
     if (aviso.estado === 'autenticada') {
       $('#form-login').reset();
       mostrarPanel();
@@ -136,7 +138,7 @@
     const inicio = generacion;
     const identidad = usuario;
     return function (resultado) {
-      if (inicio !== generacion || !identidad || usuario !== identidad || $('#vista-panel').hidden) return;
+      if (inicio !== generacion || identidad?.rol !== 'ADMIN' || usuario !== identidad || $('#vista-panel').hidden) return;
       aplicar(resultado);
     };
   }

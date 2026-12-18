@@ -29,17 +29,23 @@
       operacion: motivo === 'cerrando' ? 'cerrar' : estado === 'verificando' ? 'verificar'
         : motivo === 'iniciando' ? 'iniciar' : null,
     });
-    for (const receptor of receptores) receptor(actual);
+    const aviso = actual;
+    for (const receptor of receptores) {
+      if (actual !== aviso) break;
+      receptor(aviso);
+    }
   }
 
-  async function recuperar(denegacion) {
+  async function recuperar(denegacion, origen) {
     let datos;
     try {
       datos = await globalThis.consultar(consulta);
     } catch {
+      if (origen !== generacion) return;
       publicar('no-verificada', 'error', null, 'No se pudo verificar la sesión.');
       return;
     }
+    if (origen !== generacion) return;
     if (datos?.yo === null) {
       const motivo = cierreIncierto ? 'ausencia-tras-cierre' : 'sin-sesion';
       cierreIncierto = false;
@@ -56,19 +62,23 @@
   }
 
   function comprobar(denegacion = '') {
+    if (actual?.operacion === 'iniciar' || actual?.operacion === 'cerrar') return Promise.resolve();
     if (pendiente) return pendiente;
     // Un receptor puede volver a verificar durante el aviso síncrono.
     const { promise, resolve, reject } = Promise.withResolvers();
-    pendiente = promise.finally(() => { pendiente = null; });
-    generacion++;
+    const enCurso = promise.finally(() => {
+      if (pendiente === enCurso) pendiente = null;
+    });
+    pendiente = enCurso;
+    const origen = ++generacion;
     try {
       if (denegacion) publicar('verificando', 'FORBIDDEN', actual.identidad, denegacion);
       else publicar('verificando', 'consulta');
-      resolve(recuperar(denegacion));
+      resolve(recuperar(denegacion, origen));
     } catch (error) {
       reject(error);
     }
-    return pendiente;
+    return enCurso;
   }
 
   function verificar() {
@@ -78,6 +88,7 @@
   function informarError(origen, error) {
     if (origen !== generacion || actual?.estado !== 'autenticada') return;
     if (error?.extensions?.code === 'UNAUTHENTICATED') {
+      pendiente = null;
       generacion++;
       publicar('anonima', 'expirada', null, error.message);
       return;
@@ -86,18 +97,26 @@
     return comprobar(error.message);
   }
 
+  // El aviso reserva la operación antes de notificar a cualquier consumidor.
+  function comenzarMutacion(estado, motivo, mensaje) {
+    pendiente = null;
+    const origen = ++generacion;
+    publicar(estado, motivo, null, mensaje);
+    return origen;
+  }
+
   async function iniciar(usuario, contrasena) {
     if (actual?.estado !== 'anonima' || actual.operacion) return;
     if (!usuario || !contrasena) {
       publicar('anonima', 'incompleto', null, 'Completá el usuario y la contraseña.');
       return;
     }
-    generacion++;
-    publicar('anonima', 'iniciando');
+    const origen = comenzarMutacion('anonima', 'iniciando', 'Iniciando sesión…');
     let datos;
     try {
       datos = await globalThis.consultar(iniciarSesion, { usuario, contrasena });
     } catch (error) {
+      if (origen !== generacion) return;
       const codigo = error.extensions?.code;
       if (['UNAUTHENTICATED', 'BAD_USER_INPUT', 'TOO_MANY_REQUESTS'].includes(codigo)) {
         publicar('anonima', codigo, null, error.message);
@@ -106,21 +125,22 @@
       }
       return;
     }
+    if (origen !== generacion) return;
     const identidad = identidadValida(datos?.login);
     if (identidad) publicar('autenticada', 'inicio', identidad);
     else publicar('no-verificada', 'identidad-invalida', null, 'No se pudo verificar la sesión.');
   }
 
   async function cerrar() {
-    if (actual?.estado !== 'autenticada') return;
-    generacion++;
-    publicar('verificando', 'cerrando', null, 'Cerrando sesión…');
+    if (actual?.estado !== 'autenticada' || actual.operacion) return;
+    const origen = comenzarMutacion('verificando', 'cerrando', 'Cerrando sesión…');
     let datos;
     try {
       datos = await globalThis.consultar(cerrarSesion);
     } catch {
       // El servidor pudo completar la mutación aunque no llegara la respuesta.
     }
+    if (origen !== generacion) return;
     if (datos?.logout === true) {
       publicar('anonima', 'cierre');
       return;

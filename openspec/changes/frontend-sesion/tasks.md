@@ -43,7 +43,12 @@ Cada prueba cita su CA-N. Mantener las regresiones correctas del TP4 aunque pase
 ## 6. Seguridad y concurrencia
 
 - [ ] 6.1 Rojo — CA-23, CA-24, CA-25, CA-26. Probar marcado, continuidad pública, borrador anónimo, expiración, fallo, salida y cambio de cuenta. Forzar clics, Enter y llamadas cruzadas. Resolver éxitos y errores antiguos tras cierre, cambio de cuenta, pérdida de permisos y nuevo login del mismo ID.
+  - En 1e69434 pasaron 204 pruebas y fallaron 10 de CA-25 y CA-26. Los fallos reprodujeron controles sin bloquear, falta de indicación de inicio, consultas yo durante mutaciones y respuestas tardías que alteraban la sesión.
+  - En dec3ac1 pasaron 214 pruebas y fallaron 5 de CA-24 por pérdida o exposición de ediciones durante la reverificación. En 90d65b6 pasaron 223 y fallaron 10 por ediciones entre reintentos, expiración, cambio de cuenta y cierre incierto. En bbfe31a se limitó la comprobación de publicación automática al envío de reseñas, con los mismos resultados. TypeScript pasó en cada etapa.
 - [ ] 6.2 Verde — CA-23, CA-24, CA-25, CA-26. Usar texto seguro, aplicar la política del borrador y preservar el carrito. Excluir login y logout lógica y visualmente y verificar generación y permisos antes de cada actualización privada.
+  - CA-23 y CA-24 verifican el marcado como texto y la continuidad del carrito, filtros y pedido. El borrador en memoria conserva por campo la última edición, incluido el vaciado voluntario. Solo se recupera para la misma cuenta tras un fallo o expiración y se elimina al cambiar de cuenta o confirmar la salida.
+  - CA-25 y CA-26 verifican el bloqueo compartido y la indicación de la mutación en curso, sin encolar operaciones ni consultar yo. Se descartan respuestas, errores y finalizaciones obsoletas incluso al volver a ingresar con el mismo ID.
+  - Vitest pasó 233 de 233 pruebas en 20 archivos. TypeScript terminó sin errores. Quedan pendientes las integraciones con barra, reseñas y sesión real, y las verificaciones integrales de la sección 7.
 
 ## 7. Integración
 

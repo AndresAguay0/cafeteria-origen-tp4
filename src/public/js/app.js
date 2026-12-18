@@ -392,40 +392,47 @@
     globalThis.sesion.iniciar($('#login-usuario').value, $('#login-password').value);
   }
 
-  let cuentaDelBorrador = null;
-  let borradorReservado = null;
+  // Sin propietario, el borrador anónimo vive en el formulario hasta el primer login.
+  let borrador = null;
 
   function protegerBorrador(aviso) {
+    if (borrador && aviso.generacion < borrador.generacion) return;
     const texto = $('#resena-texto');
     const calificacion = $('#resena-calificacion');
-    if (aviso.motivo === 'cierre' || aviso.motivo === 'ausencia-tras-cierre') {
-      cuentaDelBorrador = null;
-      borradorReservado = null;
+    const id = aviso.estado === 'autenticada' ? aviso.identidad.id : null;
+    const salida = aviso.motivo === 'cierre' || aviso.motivo === 'ausencia-tras-cierre';
+    if (salida || (id !== null && borrador && borrador.id !== id)) {
+      borrador = null;
       $('#form-resena').reset();
-      return;
     }
-    if (aviso.estado !== 'autenticada') {
-      if (cuentaDelBorrador !== null) {
-        borradorReservado = { id: cuentaDelBorrador, texto: texto.value, calificacion: calificacion.value };
-        cuentaDelBorrador = null;
-        $('#form-resena').reset();
-      }
-      return;
+    if (!borrador) {
+      if (id === null) return;
+      borrador = { id, protegido: false };
     }
-    cuentaDelBorrador = aviso.identidad.id;
-    if (borradorReservado?.id === cuentaDelBorrador) {
-      texto.value = borradorReservado.texto;
-      calificacion.value = borradorReservado.calificacion;
+
+    // Un formulario protegido contiene valores iniciales, no las últimas ediciones.
+    if (!borrador.protegido) {
+      borrador.texto = texto.value;
+      borrador.calificacion = calificacion.value;
     }
-    borradorReservado = null;
+    borrador.generacion = aviso.generacion;
+    borrador.protegido = id === null;
+    if (borrador.protegido) {
+      $('#form-resena').reset();
+    } else {
+      texto.value = borrador.texto;
+      calificacion.value = borrador.calificacion;
+    }
   }
 
   function mostrarSesion(aviso) {
     protegerBorrador(aviso);
+    const mutando = aviso.operacion === 'iniciar' || aviso.operacion === 'cerrar';
     $('#btn-logout').hidden = aviso.estado !== 'autenticada';
+    $('#btn-logout').disabled = aviso.estado !== 'autenticada' || mutando;
     const identidad = aviso.identidad;
     const anonima = aviso.estado === 'anonima';
-    $('#estado-sesion').textContent = aviso.motivo === 'FORBIDDEN' ? aviso.mensaje : identidad
+    $('#estado-sesion').textContent = mutando || aviso.motivo === 'FORBIDDEN' ? aviso.mensaje : identidad
       ? (identidad.nombre?.trim() || identidad.usuario)
       : anonima ? '' : aviso.mensaje;
     $('#resena-feedback').textContent = aviso.estado === 'autenticada'
@@ -434,6 +441,7 @@
     $('#reintentar-sesion').hidden = aviso.estado !== 'no-verificada';
     document.querySelectorAll('.acceso-sesion').forEach(function (boton) {
       boton.hidden = !anonima;
+      boton.disabled = mutando;
     });
     if (!anonima) $('#vista-login').hidden = true;
     for (const control of $('#form-login').elements) {
@@ -441,7 +449,7 @@
     }
     if (aviso.operacion === 'iniciar') $('#login-password').value = '';
     if (identidad) $('#form-login').reset();
-    $('#login-feedback').textContent = anonima ? aviso.mensaje : '';
+    $('#login-feedback').textContent = anonima && !mutando ? aviso.mensaje : '';
   }
 
   function init() {
@@ -452,6 +460,13 @@
     $('#form-login').addEventListener('submit', iniciarSesion);
     $('#btn-logout').addEventListener('click', globalThis.sesion.cerrar);
     $('#reintentar-sesion').addEventListener('click', globalThis.sesion.verificar);
+    // Registrar solo campos editados distingue un borrado voluntario del reset del formulario.
+    $('#resena-texto').addEventListener('input', function (evento) {
+      if (borrador) borrador.texto = evento.target.value;
+    });
+    $('#resena-calificacion').addEventListener('change', function (evento) {
+      if (borrador) borrador.calificacion = evento.target.value;
+    });
     globalThis.sesion.suscribir(mostrarSesion);
 
     // Filtros
