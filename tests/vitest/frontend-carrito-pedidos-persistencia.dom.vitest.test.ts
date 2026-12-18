@@ -49,9 +49,21 @@ async function abrir(storage: ReturnType<typeof almacen>, id: number | string = 
   const dom = new DOMParser().parseFromString(leer('index.html'), 'text/html');
   const envios: string[] = [];
   const pedidos: unknown[] = [];
-  async function consultar(documento: string) {
+  async function consultar(documento: string, variables?: unknown) {
     const op = getOperationAST(parse(documento));
-    if (op?.operation === 'mutation') envios.push(documento);
+
+    if (op?.operation === 'mutation') {
+      envios.push(op.name?.value ?? documento);
+
+      if (op.name?.value === 'CrearPedido') {
+        pedidos.push(structuredClone(variables));
+
+        throw Object.assign(
+          new Error('Pedido interceptado'),
+          { extensions: { code: 'BAD_USER_INPUT' } },
+        );
+      }
+    }
     if (op?.name?.value === 'ConsultarSesion') return { yo: null };
     if (op?.name?.value === 'ObtenerCatalogo') {
       const producto = { id, nombre: cafe.nombre, precio: cafe.precio, tipo: 'EXPRESO',
@@ -66,9 +78,6 @@ async function abrir(storage: ReturnType<typeof almacen>, id: number | string = 
   async function fetch(url: string, opciones?: RequestInit) {
     if (opciones?.method && opciones.method.toUpperCase() !== 'GET') {
       envios.push(url);
-      if (url === '/api/pedidos' && opciones.method.toUpperCase() === 'POST') {
-        pedidos.push(JSON.parse(String(opciones.body)));
-      }
       return Response.json({ error: 'Env√≠o interceptado' }, { status: 400 });
     }
     return Response.json({ comentarios: [] });
@@ -320,12 +329,19 @@ test.each([19, 20, 21])('CA-6: duplicados 5 y "5" que suman %i se corrigen expl√
   const previos = v.pedidos.length;
   await v.enviar();
   const nuevos = v.pedidos.slice(previos);
+
   expect(nuevos).toHaveLength(1);
-  expect(nuevos[0]).toMatchObject({ items: expect.arrayContaining([
-    { productoId: otro.id, cantidad: otro.cantidad },
-    { productoId: 5, cantidad: segunda.cantidad },
-  ]) });
-  expect(nuevos[0]).toHaveProperty('items.length', 2);
+  expect(nuevos[0]).toStrictEqual({
+    input: {
+      mesaId: 4,
+      cliente: 'Ana',
+      items: [
+        { productoId: String(otro.id), cantidad: otro.cantidad },
+        { productoId: '5', cantidad: segunda.cantidad },
+      ],
+    },
+  });
+
   const recarga = await abrir(s);
   expect(recarga.filas()).toHaveLength(2);
   comprobarLinea(recarga, cafe.nombre, segunda.cantidad, segunda.cantidad * cafe.precio);

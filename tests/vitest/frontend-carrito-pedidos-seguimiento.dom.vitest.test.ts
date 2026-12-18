@@ -68,22 +68,53 @@ async function abrir() {
     removeItem: (k: string) => datos.delete(k), clear: () => datos.clear(),
   };
   const llamadas: string[] = [];
+
   const solicitudes: ReturnType<typeof solicitud>[] = [];
+
   function consultar(documento: string, variables?: unknown) {
     const op = getOperationAST(parse(documento));
-    llamadas.push(op?.name?.value ?? documento);
-    if (op?.name?.value === 'ConsultarSesion') return Promise.resolve({ yo: null });
-    if (op?.name?.value === 'ObtenerCatalogo') return Promise.resolve({ productos: [] });
+    const nombre = op?.name?.value;
+
+    llamadas.push(nombre ?? documento);
+
+    if (nombre === 'ConsultarSesion') {
+      return Promise.resolve({ yo: null });
+    }
+
+    if (nombre === 'ObtenerCatalogo') {
+      return Promise.resolve({ productos: [] });
+    }
+
+    if (nombre === 'CrearPedido') {
+      return Promise.resolve({
+        crearPedido: {
+          id: '81',
+          estado: 'PENDIENTE',
+          mesa: { numero: 4 },
+          total: 2250,
+        },
+      });
+    }
+
     const consulta = solicitud(documento, variables);
+
     solicitudes.push(consulta);
+
     return consulta.promesa;
   }
+
   async function fetch(url: string, opciones?: RequestInit) {
-    llamadas.push((opciones?.method ?? 'GET') + ' ' + url);
-    // Únicamente la creación existente sigue usando el POST de CA-16 del catálogo.
-    if (url === '/api/pedidos' && opciones?.method === 'POST') {
-      return Response.json({ id: 81, mesa: '4', total: 2250 }, { status: 201 });
+    const metodo = opciones?.method?.toUpperCase() ?? 'GET';
+
+    llamadas.push(metodo + ' ' + url);
+
+    if (metodo !== 'GET') {
+      return Response.json(
+        { error: 'Transporte inesperado' },
+        { status: 400 },
+      );
     }
+
     return Response.json({ comentarios: [] });
   }
   const contexto = createContext({
@@ -122,11 +153,30 @@ async function abrir() {
     return solicitudes[indice]!;
   }
   async function crear() {
-    dom.querySelector<HTMLInputElement>('#pedido-mesa')!.value = '4';
-    dom.querySelector<HTMLInputElement>('#pedido-cliente')!.value = 'Ana';
-    dom.querySelector<HTMLFormElement>('#form-pedido')!.requestSubmit();
+    const inicio = llamadas.length;
+    const consultasPrevias = solicitudes.length;
+
+    dom.querySelector<HTMLInputElement>(
+      '#pedido-mesa',
+    )!.value = '4';
+
+    dom.querySelector<HTMLInputElement>(
+      '#pedido-cliente',
+    )!.value = 'Ana';
+
+    dom.querySelector<HTMLFormElement>(
+      '#form-pedido',
+    )!.requestSubmit();
+
     await setImmediate();
-    expect(texto(dom.getElementById('pedido-feedback')!)).toContain('#81');
+
+    expect(llamadas.slice(inicio)).toEqual(['CrearPedido']);
+
+    expect(solicitudes).toHaveLength(consultasPrevias);
+
+    expect(
+      texto(dom.getElementById('pedido-feedback')!),
+    ).toContain('#81');
   }
   function comprobarCarrito() {
     expect(JSON.parse(datos.get(clave)!)).toStrictEqual(carrito);

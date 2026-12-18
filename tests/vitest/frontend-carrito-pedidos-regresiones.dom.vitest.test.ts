@@ -24,8 +24,13 @@ async function abrir(lineas: unknown[]) {
   const envios: string[] = [];
   async function consultar(documento: string) {
     const op = getOperationAST(parse(documento));
-    if (op?.operation === 'mutation') envios.push(documento);
+    if (op?.operation === 'mutation') envios.push(op.name?.value ?? documento);
     if (op?.name?.value === 'ConsultarSesion') return { yo: null };
+    if (op?.name?.value === 'CrearPedido') {
+      throw Object.assign(new Error('Pedido interceptado'), {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    }
     return { productos: [] };
   }
   async function fetch(url: string, opciones?: RequestInit) {
@@ -81,7 +86,7 @@ test('CA-6: al editar persiste solo id, nombre, precio y cantidad en todas las l
 
 const errorCarrito = /inválid|revis|correg|duplic|repet|incorrect/i;
 
-test('CA-6: quitar el duplicado retira el aviso antes del siguiente envío y permite el POST', async () => {
+test('CA-6: quitar el duplicado retira el aviso antes del siguiente envío y permite CrearPedido', async () => {
   const v = await abrir([cafe, repetido, otro]);
   await v.enviar();
   expect(v.envios).toEqual([]);
@@ -91,7 +96,7 @@ test('CA-6: quitar el duplicado retira el aviso antes del siguiente envío y per
   // El propio envío reemplaza el mensaje, por eso se inspecciona antes de reintentar.
   expect.soft(v.aviso()).not.toMatch(errorCarrito);
   await v.enviar();
-  expect(v.envios).toEqual(['POST /api/pedidos']);
+  expect(v.envios).toEqual(['CrearPedido']);
 });
 
 test('CA-6: quitar el duplicado mantiene aviso y bloqueo si otra línea tiene precio inválido', async () => {
