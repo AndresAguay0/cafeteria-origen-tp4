@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { before, test } from 'node:test';
+import { Client } from 'pg';
 import request from 'supertest';
 import { pool, query } from '../src/db';
 import type { Pedido } from '../src/tipos';
@@ -524,4 +525,69 @@ test('CA-6: guarda 20 renglones de 20 unidades con 20 productos activos', async 
   }));
   const total = esperados.reduce((suma, fila) => suma + fila.subtotal, 0);
   await verificarRenglones(esperados, 400, total);
+});
+
+test('CA-22: revierte cabecera e ítems si falla la segunda inserción', async t => {
+  const cafe = await productoPorNombre('Espresso Pocillo Brasil');
+  const muffin = await productoPorNombre('Muffin de chocolate');
+  const cliente = `CA-22-${randomUUID()}`;
+  const items = [
+    { productoId: String(cafe.id), cantidad: 1 },
+    { productoId: String(muffin.id), cantidad: 1 },
+  ];
+
+  // Reservada antes del POST y fuera de cualquier transacción de escritura.
+  const lectura = await pool.connect();
+  try {
+    let inserciones = 0;
+    let pedidoId: number | undefined;
+    let falloInyectado = false;
+    const original = Client.prototype.query;
+    // Interceptar el cliente real cubre tanto pool.query como un cliente de pool.connect.
+    const espia = t.mock.method(Client.prototype, 'query', function (this: Client, ...args: unknown[]) {
+      const [sql, valores] = args;
+      if (typeof sql === 'string' && /^\s*INSERT\s+INTO\s+pedido_items\b/i.test(sql)
+          && Array.isArray(valores)) {
+        inserciones++;
+        if (inserciones === 1) pedidoId = valores[0];
+        if (inserciones === 2 && valores[0] === pedidoId) {
+          // PostgreSQL rechaza el segundo renglón por la restricción NOT NULL.
+          args[1] = [null, ...valores.slice(1)];
+          falloInyectado = true;
+        }
+      }
+      return Reflect.apply(original, this, args);
+    });
+
+    const res = await request(app).post('/graphql').send({
+      query: `mutation ($input: NuevoPedidoInput!) {
+        crearPedido(input: $input) { id }
+      }`,
+      variables: { input: { cliente, items } },
+    });
+    espia.mock.restore();
+
+    assert.equal(inserciones, 2);
+    assert.ok(falloInyectado);
+    assert.ok(pedidoId);
+    assert.deepEqual(res.body, {
+      data: null,
+      errors: [{ message: 'Error interno.', extensions: { code: 'INTERNAL_SERVER_ERROR' } }],
+    });
+
+    const { rows } = await lectura.query<{ cabeceras: number; items: number }>(
+      `SELECT (SELECT count(*)::int FROM pedidos WHERE cliente = $1) AS cabeceras,
+              (SELECT count(*)::int FROM pedido_items WHERE pedido_id = $2) AS items`,
+      [cliente, pedidoId]
+    );
+    assert.deepEqual(rows[0], { cabeceras: 0, items: 0 });
+  } finally {
+    t.mock.restoreAll();
+    try {
+      // ON DELETE CASCADE limpia también el primer ítem si quedó confirmado.
+      await lectura.query('DELETE FROM pedidos WHERE cliente = $1', [cliente]);
+    } finally {
+      lectura.release();
+    }
+  }
 });
