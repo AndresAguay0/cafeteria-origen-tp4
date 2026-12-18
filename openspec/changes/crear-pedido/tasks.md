@@ -12,7 +12,7 @@ En cada ciclo ejecutar primero los tests y completar el verde antes de avanzar. 
 
 ## 2. Creación mínima y coerción
 
-- [ ] 2.1 Test (rojo) CA-1. Con un producto activo, verificar que falle la creación para retirar sin sesión por falta de comportamiento de la mutación. Descartar fallos de infraestructura.
+- [x] 2.1 Test (rojo) CA-1. Con un producto activo, verificar que falle la creación para retirar sin sesión por falta de comportamiento de la mutación. Descartar fallos de infraestructura.
 - [ ] 2.2 Implementar (verde) CA-1. Conectar la mutación tipada con Zod y el servicio para un ítem, guardar opcionales ausentes como NULL y mapear abierto a PENDIENTE. Verificar ID, fecha, estado y ausencia de errores. Repetir CA-19 y CA-20.
 - [ ] 2.3 Verificación de integración CA-11. Enviar 1.5 y "2" mediante variables y comprobar BAD_USER_INPUT, mensaje fijo y cero escrituras. Conservar el resultado verde. Si falla antes del resolver, revisar el registro de formatError en servidor-graphql y documentar el bloqueo sin modificar otra funcionalidad.
 

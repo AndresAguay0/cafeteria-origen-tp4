@@ -10,7 +10,8 @@
     "tests/resenas.test.ts",
     "tests/administracion.test.ts",
     "tests/reportes-graphql.test.ts",
-    "tests/catalogo-graphql.test.ts"
+    "tests/catalogo-graphql.test.ts",
+    "tests/crear-pedido.test.ts"
   ],
   "security": [
     "tests/seguridad.test.ts",
@@ -32,6 +33,7 @@
     "tests/autorizacion.test.ts",
     "tests/catalogo-graphql.test.ts",
     "tests/catalogo-seguridad.test.ts",
+    "tests/crear-pedido.test.ts",
     "tests/pedidos.test.ts",
     "tests/productos.test.ts",
     "tests/reportes-graphql.test.ts",
