@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { createContext, runInContext } from 'node:vm';
+import { getOperationAST, parse } from 'graphql';
 import { expect, test, vi } from 'vitest';
 
 // Distribución propuesta en el punto 11 del diseño, pendiente de acuerdo del equipo.
@@ -58,7 +59,14 @@ function preparar(pagina: 'admin' | 'index') {
     }
     return new Promise<Response>(() => {});
   });
-  const contexto = createContext({ document: dom, location, localStorage, URLSearchParams, consultar, fetch });
+  function cliente(...args: Parameters<typeof consultar>) {
+    const operacion = getOperationAST(parse(args[0]));
+    if (pagina === 'index' && operacion?.operation === 'query' && operacion.name?.value === 'ObtenerCatalogo') {
+      return Promise.resolve({ productos: [] });
+    }
+    return consultar(...args);
+  }
+  const contexto = createContext({ document: dom, location, localStorage, URLSearchParams, consultar: cliente, fetch });
   runInContext('globalThis.window = globalThis', contexto);
   runInContext(leer('js/sesion.js'), contexto, { filename: 'sesion.js' });
   const sesion: Sesion = contexto.sesion;

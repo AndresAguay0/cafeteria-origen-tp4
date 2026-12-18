@@ -10,23 +10,35 @@ Si un test está mal, corregir primero la especificación en un commit propio. N
 
 ## 2. Consulta y filtros
 
-- [ ] 2.1 Rojo — CA-1, CA-2, CA-3, CA-4, CA-5 y CA-6. Simular el cliente, aislar las solicitudes ajenas al menú y registrar en Vitest los fallos de carga inicial, selección de campos, variables y limpieza de filtros.
+- [x] 2.1 Rojo — CA-1, CA-2, CA-3, CA-4, CA-5 y CA-6. Simular el cliente, aislar las solicitudes ajenas al menú y registrar en Vitest los fallos de carga inicial, selección de campos, variables y limpieza de filtros.
+  - En `e7db055d7a367a2d943934e3f025093281417c0f` pasaron las 238 pruebas anteriores y fallaron las 10 nuevas. El menú seguía consultando `/api/productos` y no invocaba `ObtenerCatalogo`. TypeScript pasó sin errores.
 - [ ] 2.2 Verde — CA-1, CA-2, CA-3, CA-4, CA-5 y CA-6. Unificar las cargas con `ObtenerCatalogo` y traducir filtros. Verificar en Vitest una llamada inicial, campos mínimos y ausencia de REST del catálogo.
+  - La carga inicial y los filtros usan la misma consulta con variables separadas. Las pruebas verifican los campos mínimos sin imponer orden, la traducción de tipos, los orígenes, la búsqueda literal y la omisión de filtros vacíos.
+  - En `de440f47134713d519f75c00348faeb699c1579a` se aislaron las llamadas del catálogo en cuatro archivos de sesión y se sustituyó el doble REST del menú. Se conservaron las comprobaciones de sesión, permisos, privacidad, concurrencia y carrito.
+  - Con el GREEN y los mocks adaptados pasaron 248/248 pruebas de Vitest en 22 archivos, TypeScript sin errores y OpenSpec en modo estricto. El cierre de 2.2 queda pendiente de `npm test`. Siguen abiertas 1.1 y 6.1 para la coordinación externa y las verificaciones integrales con el resolver real, navegador y Docker.
 
 ## 3. Presentación
 
-- [ ] 3.1 Rojo — CA-7, CA-8, CA-9 y CA-10. Probar tamaño, origen y descripción presentes y cada uno nulo por separado, además de pastelería, una lista de 50 resultados y otra vacía. Registrar diferencias en tarjetas, precios y resumen.
+- [x] 3.1 Rojo — CA-7, CA-8, CA-9 y CA-10. Probar tamaño, origen y descripción presentes y cada uno nulo por separado, además de pastelería, una lista de 50 resultados y otra vacía. Registrar diferencias en tarjetas, precios y resumen.
+  - En `ec10b88` pasaron las 248 pruebas anteriores y 6 de las 7 nuevas. El único fallo de CA-7 fue el párrafo vacío generado para una descripción nula. TypeScript pasó sin errores.
 - [ ] 3.2 Verde — CA-7, CA-8, CA-9 y CA-10. Mostrar cada campo disponible y omitir solo los nulos, presentar el precio en pesos y contar resultados visibles. Comprobar los cuatro criterios en Vitest.
+  - El renderizado omite el párrafo cuando falta la descripción. Se verificaron la omisión independiente de los opcionales, el orden de las tarjetas, el botón Agregar, el precio final en ARS, el resumen de 50 resultados visibles sin inferir un total y la lista vacía sin errores.
+  - Vitest pasó 255/255 pruebas en 23 archivos y TypeScript terminó sin errores. En jsdom se comprobó que el marcado se muestra como texto y que el menú y el carrito funcionan con la sesión pendiente. El cierre formal de 3.2 queda pendiente de `npm test` y siguen abiertas las verificaciones integrales.
 
 ## 4. Seguridad y recuperación
 
-- [ ] 4.1 Rojo — CA-11, CA-12 y CA-13. Probar texto con marcado, rechazos iniciales y posteriores, errores locales, datos parciales rechazados y recuperación. Registrar qué aserciones fallan sin alterar los criterios.
+- [x] 4.1 Rojo — CA-11, CA-12 y CA-13. Probar texto con marcado, rechazos iniciales y posteriores, errores locales, datos parciales rechazados y recuperación. Registrar qué aserciones fallan sin alterar los criterios.
+  - RED `64663d8`. Vitest registró 256 pruebas aprobadas y cinco fallos. CA-11 ya pasaba. En los dos casos de CA-12 y los tres de CA-13 el aviso aparecía dentro de la grilla. En CA-13 también desaparecían las tarjetas y el botón Agregar.
 - [ ] 4.2 Verde — CA-11, CA-12 y CA-13. Mostrar texto seguro y separar el aviso de la grilla. Verificar que los rechazos conservan el estado y que el éxito siguiente retira el aviso. Mantener en verde las protecciones existentes del TP4.
+  - GREEN. El aviso se muestra con `textContent` fuera de la grilla y se retira al recuperar los resultados. Se conservaron las tarjetas, Agregar, el resumen, los filtros y el carrito. Vitest pasó 261/261 pruebas en 24 archivos, TypeScript terminó sin errores y OpenSpec estricto validó el cambio. El cierre de 4.2 queda pendiente de `npm test`. Siguen pendientes las verificaciones integrales.
 
 ## 5. Interacciones y carrito
 
-- [ ] 5.1 Rojo — CA-14, CA-15 y CA-16. Simular el reloj a 249 y 250 ms y cambiar tipo u origen durante la espera en casos separados. Contar llamadas inmediatas y posteriores al vencimiento y revisar los filtros. Controlar respuestas tardías. Con almacenamiento aislado, agregar y recargar con IDs numéricos y de texto, inspeccionar el POST REST simulado y comprobar que un ID inválido impide enviarlo. Registrar regresiones verdes y fallos reales.
+- [x] 5.1 Rojo — CA-14, CA-15 y CA-16. Simular el reloj a 249 y 250 ms y cambiar tipo u origen durante la espera en casos separados. Contar llamadas inmediatas y posteriores al vencimiento y revisar los filtros. Controlar respuestas tardías. Con almacenamiento aislado, agregar y recargar con IDs numéricos y de texto, inspeccionar el POST REST simulado y comprobar que un ID inválido impide enviarlo. Registrar regresiones verdes y fallos reales.
+  - RED `8fc3bfb`. De las 39 pruebas nuevas pasaron tres y fallaron 36. Hubo dos consultas duplicadas al cambiar filtros, 12 casos de respuestas obsoletas y 22 fallos de conversión o validación de IDs. Vitest registró 264 aprobadas en total y TypeScript terminó sin errores.
 - [ ] 5.2 Verde — CA-14, CA-15 y CA-16. Verificar en Vitest la cancelación del temporizador, una única consulta inmediata con todos los filtros y el descarte de respuestas obsoletas. Comprobar persistencia sin duplicados ni consultas extra, cantidades y demás ítems intactos y `productoId` numérico seguro y positivo en el POST existente. Verificar que un ID inválido conserva el carrito y muestra un aviso seguro. No migrar la creación de pedidos.
+  - GREEN. CA-14 a CA-16 implementados. La escritura espera 250 ms y cambiar tipo u origen cancela la espera. Cada cambio invalida las respuestas anteriores. El pedido REST convierte los IDs al enviar y conserva el carrito ante IDs inválidos. Los 16 criterios del catálogo están implementados.
+  - Vitest pasó 300/300 pruebas en 25 archivos. TypeScript, OpenSpec estricto y `git diff --check` pasaron sin errores. Seis comprobaciones adicionales en memoria verificaron el descarte de éxitos y errores obsoletos de la carga inicial, durante la espera y con la siguiente consulta ya en curso. El cierre de 5.2 queda pendiente de `npm test`. Siguen abiertas la integración real y las verificaciones de 6.1.
 
 ## 6. Integración y revisión
 

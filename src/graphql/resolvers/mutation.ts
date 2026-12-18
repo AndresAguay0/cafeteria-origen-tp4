@@ -7,12 +7,12 @@ import * as conexion from '../../services/conexion.service';
 import * as pedidos from '../../services/pedidos.service';
 import * as sesion from '../../services/sesion.service';
 import * as usuarios from '../../services/usuarios.service';
-import type { Comentario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
+import type { Comentario, Usuario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
 import type { Contexto } from '../contexto';
 import type { MutationCrearPedidoArgs, Pedido } from '../generated/types';
 import { productoAGraphQL } from './producto';
 import { normalizarRol, requerirRol, requerirSesion } from '../seguridad';
-import { validar } from '../validacion';
+import { traducirDatosInvalidos, validar } from '../validacion';
 
 const esquemaLogin = z.object({
   usuario: z.string().min(1),
@@ -60,6 +60,28 @@ const esquemaRetiro = z.object({
 const esquemaCambiarRol = z.object({
   usuarioId: esquemaId,
   rol: z.enum(['ADMIN', 'BARISTA', 'MOZO', 'CLIENTE']),
+});
+
+/** La regla de contraseña (dec. 54) la aplica el service; acá solo se exige texto. */
+const esquemaCambiarMiContrasena = z.object({ nueva: z.string() });
+
+/**
+ * Edición de un usuario (design de `administracion-usuarios`, sección 1). Un campo omitido
+ * no cambia; `usuario` y `contrasena` en `null` son entrada inválida; `nombre` admite `null`.
+ * Tiene que venir al menos un campo. Las reglas de contenido las aplica el service.
+ */
+const esquemaActualizarUsuario = z.object({
+  id: esquemaId,
+  input: z
+    .object({
+      usuario: z.string().optional(),
+      nombre: z.string().nullable().optional(),
+      contrasena: z.string().optional(),
+    })
+    .refine(
+      (input) =>
+        input.usuario !== undefined || input.nombre !== undefined || input.contrasena !== undefined
+    ),
 });
 
 /** Comparación exacta con la lista blanca, sin recortar ni pasar a minúsculas (dec. 43). */
@@ -121,6 +143,31 @@ export const Mutation = {
   },
 
   /**
+   * Cambia la contraseña del usuario de la sesión, con cualquier rol (dec. 29). La sesión se
+   * controla antes de validar. El service aplica la regla (dec. 54) y, después de guardar,
+   * cierra todas las sesiones del usuario, incluida la de esta petición: la respuesta llega
+   * igual. Si el usuario de la sesión ya no existe en la base, responde UNAUTHENTICATED.
+   */
+  cambiarMiContrasena: async (
+    _padre: unknown,
+    args: unknown,
+    ctx: Contexto
+  ): Promise<UsuarioSinClave> => {
+    const usuario = requerirSesion(ctx);
+    const { nueva } = validar(esquemaCambiarMiContrasena, args);
+
+    const actualizado = await traducirDatosInvalidos(() =>
+      usuarios.cambiarPassword(usuario.id, nueva)
+    );
+    if (!actualizado) {
+      throw new GraphQLError('Sesión no válida.', {
+        extensions: { code: 'UNAUTHENTICATED' },
+      });
+    }
+    return actualizado;
+  },
+
+  /**
    * Publica una reseña a nombre del usuario de la sesión, con cualquier rol (dec. 21). La
    * sesión se controla antes de validar: sin sesión, responde UNAUTHENTICATED también con
    * datos inválidos.
@@ -164,6 +211,35 @@ export const Mutation = {
     }
 
     const usuario = await usuarios.cambiarRol(usuarioId, normalizarRol(rol));
+    if (!usuario) {
+      throw new GraphQLError('Usuario no encontrado.', {
+        extensions: { code: 'NOT_FOUND' },
+      });
+    }
+    return usuario;
+  },
+
+  /**
+   * Edita `usuario`, `nombre` o `contrasena` de un usuario (design de
+   * `administracion-usuarios`, sección 1). Solo ADMIN, también sobre sí mismo. El rol se
+   * controla antes de validar. El rol del usuario no cambia por acá: lo rechaza el esquema.
+   * El service aplica las reglas y cierra las sesiones del usuario después de guardar.
+   */
+  actualizarUsuario: async (
+    _padre: unknown,
+    args: unknown,
+    ctx: Contexto
+  ): Promise<UsuarioSinClave> => {
+    requerirRol(ctx, 'ADMIN');
+    const { id, input } = validar(esquemaActualizarUsuario, args);
+
+    // Nombres del esquema → columnas del service, solo para los campos presentes.
+    const cambios: Partial<Usuario> = {};
+    if (input.usuario !== undefined) cambios.username = input.usuario;
+    if (input.nombre !== undefined) cambios.nombre = input.nombre;
+    if (input.contrasena !== undefined) cambios.password = input.contrasena;
+
+    const usuario = await traducirDatosInvalidos(() => usuarios.actualizar(id, cambios));
     if (!usuario) {
       throw new GraphQLError('Usuario no encontrado.', {
         extensions: { code: 'NOT_FOUND' },

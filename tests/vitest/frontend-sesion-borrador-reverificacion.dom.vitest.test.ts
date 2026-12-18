@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { createContext, runInContext } from 'node:vm';
+import { getOperationAST, parse } from 'graphql';
 import { expect, test, vi } from 'vitest';
 
 const cuenta = { id: '7', usuario: 'luna', nombre: null, rol: 'CLIENTE' };
@@ -30,7 +31,14 @@ async function reverificar() {
     .mockResolvedValueOnce({ yo: cuenta })
     .mockReturnValueOnce(pendiente);
   const fetch = () => new Promise<Response>(() => {});
-  const contexto = createContext({ document: dom, location, localStorage, URLSearchParams, consultar, fetch });
+  function cliente(...args: Parameters<typeof consultar>) {
+    const operacion = getOperationAST(parse(args[0]));
+    if (operacion?.operation === 'query' && operacion.name?.value === 'ObtenerCatalogo') {
+      return Promise.resolve({ productos: [] });
+    }
+    return consultar(...args);
+  }
+  const contexto = createContext({ document: dom, location, localStorage, URLSearchParams, consultar: cliente, fetch });
   runInContext('globalThis.window = globalThis', contexto);
   for (const archivo of ['js/sesion.js', 'js/app.js']) {
     runInContext(leer(archivo), contexto, { filename: archivo });
