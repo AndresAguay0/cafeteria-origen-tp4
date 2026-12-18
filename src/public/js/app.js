@@ -444,7 +444,40 @@
     aviso.hidden = !mensaje;
   }
 
-  function enviarPedido(evento) {
+  const pedidoIncierto = 'No pudimos confirmar el pedido. Si volvés a enviarlo, podrías duplicarlo.';
+
+  function informarFalloPedido(mensaje) {
+    const feedback = $('#pedido-respuesta');
+    feedback.className = 'form-feedback is-error';
+    feedback.textContent = mensaje;
+  }
+
+  // El servicio REST usa un ID numérico, mesa textual y total de tipo Numerico.
+  function confirmacionRestValida(pedido, mesa) {
+    if (!Number.isInteger(pedido?.id) || !idSeguimientoValido(String(pedido.id))) return false;
+    if (pedido.mesa !== mesa || (pedido.estado !== undefined && pedido.estado !== 'abierto')) return false;
+    const total = pedido.total;
+    if (typeof total === 'number') return Number.isFinite(total) && total >= 0;
+    return typeof total === 'string' && /^[0-9]+(?:\.[0-9]+)?$/.test(total) && Number.isFinite(Number(total));
+  }
+
+  function confirmarPedido(pedido) {
+    const feedback = $('#pedido-respuesta');
+    const estadoActual = pedido.estado === 'abierto' ? 'Pendiente. ' : '';
+    feedback.className = 'form-feedback is-ok';
+    feedback.textContent = '¡Pedido #' + pedido.id + ' recibido! ' + estadoActual +
+      'Mesa ' + pedido.mesa + '. Total ' + money(pedido.total) + '.';
+    completarSeguimiento(pedido.id);
+    estado.carrito = [];
+    guardarCarrito();
+    if (avisoGuardado) {
+      avisoGuardado = 'No se pudo limpiar el carrito guardado. Los productos anteriores podrían reaparecer al recargar.';
+    }
+    renderCarrito();
+    $('#form-pedido').reset();
+  }
+
+  async function enviarPedido(evento) {
     evento.preventDefault();
     var feedback = $('#pedido-respuesta');
     const lineas = revisarCarrito();
@@ -464,29 +497,22 @@
     feedback.className = 'form-feedback';
     feedback.textContent = 'Enviando…';
 
-    postJSON('/pedidos', {
-      mesa: String(datos.mesaId),
-      cliente: datos.cliente,
-      items,
-    }).then(function (resp) {
-      if (!resp.ok) {
-        // FALLA (XSS reflejado): el mensaje del servidor se pinta con innerHTML.
-        feedback.className = 'form-feedback is-error';
-        feedback.textContent = 'No pudimos enviar el pedido: ' + (resp.data.error || 'error desconocido');
-        return;
+    const mesa = String(datos.mesaId);
+    let resp;
+    try {
+      resp = await postJSON('/pedidos', { mesa, cliente: datos.cliente, items });
+    } catch {
+      return informarFalloPedido(pedidoIncierto);
+    }
+    if (!resp.ok) {
+      const mensaje = resp.data?.error;
+      if (resp.status >= 500 || typeof mensaje !== 'string' || !mensaje.trim()) {
+        return informarFalloPedido(pedidoIncierto);
       }
-      feedback.className = 'form-feedback is-ok';
-      feedback.textContent = '¡Pedido #' + resp.data.id + ' recibido! Total ' + money(resp.data.total) +
-        '. Te atendemos en la mesa ' + resp.data.mesa + '.';
-      completarSeguimiento(resp.data.id);
-      estado.carrito = [];
-      guardarCarrito();
-      renderCarrito();
-      $('#form-pedido').reset();
-    }).catch(function () {
-      feedback.className = 'form-feedback is-error';
-      feedback.textContent = 'Error de conexión con el servidor.';
-    });
+      return informarFalloPedido('No pudimos enviar el pedido: ' + mensaje);
+    }
+    if (!confirmacionRestValida(resp.data, mesa)) return informarFalloPedido(pedidoIncierto);
+    confirmarPedido(resp.data);
   }
 
   /* ---------------------------------------------------- seguimiento público */
