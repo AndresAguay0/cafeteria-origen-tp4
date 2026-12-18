@@ -79,6 +79,7 @@ Mensajes del REST, fijos y sin repetir la entrada:
 - "Los gramos no son válidos."
 - "El tipo no es válido."
 - "La variedad no es válida."
+- "El estado del producto no es válido.": `activo`, si viene, tiene que ser booleano. Por el REST, un `activo` `null` o que no es booleano llegaría a la base y daría 500.
 - "No hay cambios para guardar."
 - "Ya existe un producto con ese nombre." (409)
 
@@ -126,6 +127,7 @@ La referencia `approved-node-selections.json` pasa de 13 a 14 en `functional`, d
 - **Carrera con mayúsculas:** la base solo impide el mismo nombre exacto. Dos altas simultáneas con el mismo nombre en distintas mayúsculas podrían pasar las dos. Se acepta: son operaciones de administración, poco frecuentes, y cambiar el índice está fuera de alcance.
 - **Panel actual:** envía `precio_base` 0 cuando el campo está vacío y acepta decimales. Esos casos pasan a 400, con el mensaje del REST.
 - **Productos guardados:** los que ya están en la base y no cumplen la regla no se corrigen. La regla rige solo para lo que se escribe. Si dos nombres ya guardados difieren solo en mayúsculas, editar uno sin cambiar el nombre no los compara.
+- **Reactivar desde el panel:** el panel no puede reactivar un producto; hace falta un campo en el formulario, a coordinar con frontend-admin.
 - **Archivos compartidos:** `mutation.ts`, `validacion.ts`, `errores.ts`, `package.json` y el fixture los modifican otros changes. Quien integre segundo tiene que conservar las dos partes.
 
 ## Open Questions

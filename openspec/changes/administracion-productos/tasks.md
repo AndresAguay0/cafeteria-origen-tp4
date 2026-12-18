@@ -45,20 +45,20 @@ Cada test de GraphQL tiene que fallar porque la mutación no tiene resolver y re
 
 ## 2. Implementación
 
-- [ ] 2.1 En `src/services/errores.ts`, agregar `ErrorConflicto` (`status` 409), y en `src/graphql/validacion.ts`, que `traducirDatosInvalidos` también lo traduzca a `BAD_USER_INPUT`. Verificar con `typecheck` y que la suite de `administracion-usuarios` siga en verde.
-- [ ] 2.2 En `src/services/catalogo.service.ts`, agregar la función interna con las reglas de la dec. 55 y el control del nombre repetido, y aplicarlos en `crear`, que además guarda `activo`. Verificar con `typecheck`.
-- [ ] 2.3 En `actualizar`, aplicar la lista fija de columnas, la edición parcial, las reglas, "sin cambios", el control del nombre repetido sin contar el propio id y la traducción del `23505`. Verificar que CA-22 a CA-24 pasen.
-- [ ] 2.4 En `src/graphql/resolvers/producto.ts`, agregar el helper que agrega `precio` y llama a `productoAGraphQL`.
-- [ ] 2.5 En `src/graphql/resolvers/mutation.ts`, agregar los tres resolvers. Verificar que CA-1 a CA-24 pasen, y que las suites de `catalogo-graphql`, `administracion`, `administracion-usuarios`, `autorizacion` y `crear-pedido` sigan en verde.
+- [x] 2.1 En `src/services/errores.ts`, agregar `ErrorConflicto` (`status` 409), y en `src/graphql/validacion.ts`, que `traducirDatosInvalidos` también lo traduzca a `BAD_USER_INPUT`. Verificar con `typecheck` y que la suite de `administracion-usuarios` siga en verde.
+- [x] 2.2 En `src/services/catalogo.service.ts`, agregar la función interna con las reglas de la dec. 55 y el control del nombre repetido, y aplicarlos en `crear`, que además guarda `activo`. Verificar con `typecheck`.
+- [x] 2.3 En `actualizar`, aplicar la lista fija de columnas, la edición parcial, las reglas, "sin cambios", el control del nombre repetido sin contar el propio id y la traducción del `23505`. Verificar que CA-22 a CA-24 pasen.
+- [x] 2.4 En `src/graphql/resolvers/producto.ts`, agregar el helper que agrega `precio` y llama a `productoAGraphQL`.
+- [x] 2.5 En `src/graphql/resolvers/mutation.ts`, agregar los tres resolvers. Verificar que CA-1 a CA-24 pasen, y que las suites de `catalogo-graphql`, `administracion`, `administracion-usuarios`, `autorizacion` y `crear-pedido` sigan en verde.
 
 ## 3. Verificación final
 
-- [ ] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores. Verificar que no haya `any` en los archivos nuevos o modificados.
-- [ ] 3.2 Correr `docker compose exec app npm test`. Esperado: los tests de 1.1 más los 9 de este change, en verde, incluido CA-2 de `infra-testing`.
-- [ ] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: los tests de 1.1 más los 15 de este change, en verde. Comparar por nombre con la lista de 1.1: no se pierde ni cambia de estado ninguno.
-- [ ] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
-- [ ] 3.5 Reiniciar con `docker compose restart app` y verificar en el servidor real, sin sesión, que las tres mutaciones respondan `UNAUTHENTICATED` por GraphQL, sin cambiar ningún producto.
-- [ ] 3.6 Verificar que no queden productos `sec_prod_*`, usuarios `sec_usr_*`, pedidos de prueba ni sesiones de prueba. Si quedan, informarlo y no borrarlos sin confirmación.
+- [x] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores. Verificar que no haya `any` en los archivos nuevos o modificados.
+- [x] 3.2 Correr `docker compose exec app npm test`. Esperado: los tests de 1.1 más los 9 de este change, en verde, incluido CA-2 de `infra-testing`.
+- [x] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: los tests de 1.1 más los 15 de este change, en verde. Comparar por nombre con la lista de 1.1: no se pierde ni cambia de estado ninguno.
+- [x] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
+- [x] 3.5 Reiniciar con `docker compose restart app` y verificar en el servidor real, sin sesión, que las tres mutaciones respondan `UNAUTHENTICATED` por GraphQL, sin cambiar ningún producto.
+- [x] 3.6 Verificar que no queden productos `sec_prod_*`, usuarios `sec_usr_*`, pedidos de prueba ni sesiones de prueba. Si quedan, informarlo y no borrarlos sin confirmación.
 
 ## Workflow follow-up
 
