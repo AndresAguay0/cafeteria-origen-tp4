@@ -1,5 +1,6 @@
 {
   "functional": [
+    "tests/administracion-productos.test.ts",
     "tests/administracion-usuarios.test.ts",
     "tests/administracion.test.ts",
     "tests/auth.test.ts",
@@ -16,6 +17,7 @@
   ],
   "security": [
     "tests/seguridad-administracion-graphql.test.ts",
+    "tests/seguridad-administracion-productos.test.ts",
     "tests/seguridad-administracion-usuarios.test.ts",
     "tests/seguridad-fuerza-bruta.test.ts",
     "tests/seguridad-graphql.test.ts",
@@ -30,6 +32,7 @@
     "tests/seguridad.test.ts"
   ],
   "root": [
+    "tests/administracion-productos.test.ts",
     "tests/administracion-usuarios.test.ts",
     "tests/administracion.test.ts",
     "tests/auth.test.ts",
@@ -43,6 +46,7 @@
     "tests/reportes.test.ts",
     "tests/resenas.test.ts",
     "tests/seguridad-administracion-graphql.test.ts",
+    "tests/seguridad-administracion-productos.test.ts",
     "tests/seguridad-administracion-usuarios.test.ts",
     "tests/seguridad-fuerza-bruta.test.ts",
     "tests/seguridad-graphql.test.ts",

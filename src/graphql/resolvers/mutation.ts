@@ -2,6 +2,8 @@ import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 
 import { claveIntentos } from '../../middleware/limiteLogin';
+import * as catalogo from '../../services/catalogo.service';
+import type { DatosProductoEntrada } from '../../services/catalogo.service';
 import * as comentarios from '../../services/comentarios.service';
 import * as conexion from '../../services/conexion.service';
 import * as pedidos from '../../services/pedidos.service';
@@ -9,8 +11,8 @@ import * as sesion from '../../services/sesion.service';
 import * as usuarios from '../../services/usuarios.service';
 import type { Comentario, Usuario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
 import type { Contexto } from '../contexto';
-import type { MutationCrearPedidoArgs, Pedido } from '../generated/types';
-import { productoAGraphQL } from './producto';
+import type { MutationCrearPedidoArgs, Pedido, Producto } from '../generated/types';
+import { productoAGraphQL, productoGuardadoAGraphQL, tipoCatalogo } from './producto';
 import { normalizarRol, requerirRol, requerirSesion } from '../seguridad';
 import { traducirDatosInvalidos, validar } from '../validacion';
 
@@ -87,6 +89,82 @@ const esquemaActualizarUsuario = z.object({
         input.usuario !== undefined || input.nombre !== undefined || input.contrasena !== undefined
     ),
 });
+
+const esquemaTipoProducto = z.enum(['EXPRESO', 'FILTRADO', 'PASTELERIA']);
+
+/**
+ * Alta de producto (design de `administracion-productos`, sección 1). Zod valida la forma; las
+ * reglas de contenido de la dec. 55 las aplica el service. `activo` en `null` cuenta como
+ * omitido: el producto queda activo.
+ */
+const esquemaCrearProducto = z.object({
+  input: z.object({
+    tipo: esquemaTipoProducto,
+    nombre: z.string(),
+    tamanio: z.string().nullish(),
+    gramosCafe: z.number().int().nullish(),
+    variedad: z.string().nullish(),
+    precioBase: z.number().int(),
+    precioPorGramo: z.number().int(),
+    descripcion: z.string().nullish(),
+    activo: z.boolean().nullish(),
+  }),
+});
+
+/**
+ * Edición parcial de un producto (design de `administracion-productos`, sección 1). Un campo
+ * omitido no cambia. `tipo`, `nombre`, `precioBase`, `precioPorGramo` y `activo` en `null` son
+ * entrada inválida; los demás admiten `null`. Tiene que venir al menos un campo.
+ */
+const esquemaActualizarProducto = z.object({
+  id: esquemaId,
+  input: z
+    .object({
+      tipo: esquemaTipoProducto.optional(),
+      nombre: z.string().optional(),
+      tamanio: z.string().nullable().optional(),
+      gramosCafe: z.number().int().nullable().optional(),
+      variedad: z.string().nullable().optional(),
+      precioBase: z.number().int().optional(),
+      precioPorGramo: z.number().int().optional(),
+      descripcion: z.string().nullable().optional(),
+      activo: z.boolean().optional(),
+    })
+    .refine((input) => Object.values(input).some((valor) => valor !== undefined)),
+});
+
+const esquemaEliminarProducto = z.object({ id: esquemaId });
+
+/** Campos de producto ya validados por Zod, con los nombres del esquema GraphQL. */
+interface EntradaProducto {
+  tipo?: z.infer<typeof esquemaTipoProducto>;
+  nombre?: string;
+  tamanio?: string | null;
+  gramosCafe?: number | null;
+  variedad?: string | null;
+  precioBase?: number;
+  precioPorGramo?: number;
+  descripcion?: string | null;
+  activo?: boolean | null;
+}
+
+/**
+ * Nombres del esquema → columnas del service, solo para los campos presentes. `tipo` se traduce
+ * con `tipoCatalogo` (dec. 11). `activo` en `null` se descarta.
+ */
+function aDatosProducto(input: EntradaProducto): DatosProductoEntrada {
+  const datos: DatosProductoEntrada = {};
+  if (input.tipo !== undefined) datos.tipo = tipoCatalogo[input.tipo];
+  if (input.nombre !== undefined) datos.nombre = input.nombre;
+  if (input.tamanio !== undefined) datos.tamano = input.tamanio;
+  if (input.gramosCafe !== undefined) datos.gramos = input.gramosCafe;
+  if (input.variedad !== undefined) datos.variedad = input.variedad;
+  if (input.precioBase !== undefined) datos.precio_base = input.precioBase;
+  if (input.precioPorGramo !== undefined) datos.precio_por_gramo = input.precioPorGramo;
+  if (input.descripcion !== undefined) datos.descripcion = input.descripcion;
+  if (input.activo !== undefined && input.activo !== null) datos.activo = input.activo;
+  return datos;
+}
 
 /** Comparación exacta con la lista blanca, sin recortar ni pasar a minúsculas (dec. 43). */
 const esquemaProbarConexion = z.object({ host: z.enum(conexion.SERVIDORES_PERMITIDOS) });
@@ -254,6 +332,55 @@ export const Mutation = {
       });
     }
     return usuario;
+  },
+
+  /**
+   * Crea un producto. Solo ADMIN; el rol se controla antes de validar. El service aplica las
+   * reglas de la dec. 55 y el nombre único; sus rechazos llegan como BAD_USER_INPUT.
+   */
+  crearProducto: async (_padre: unknown, args: unknown, ctx: Contexto): Promise<Producto> => {
+    requerirRol(ctx, 'ADMIN');
+    const { input } = validar(esquemaCrearProducto, args);
+
+    const producto = await traducirDatosInvalidos(() => catalogo.crear(aDatosProducto(input)));
+    return productoGuardadoAGraphQL(producto);
+  },
+
+  /**
+   * Edita solo los campos enviados de un producto. Solo ADMIN; el rol se controla antes de
+   * validar. Un id inexistente responde NOT_FOUND.
+   */
+  actualizarProducto: async (_padre: unknown, args: unknown, ctx: Contexto): Promise<Producto> => {
+    requerirRol(ctx, 'ADMIN');
+    const { id, input } = validar(esquemaActualizarProducto, args);
+
+    const producto = await traducirDatosInvalidos(() =>
+      catalogo.actualizar(id, aDatosProducto(input))
+    );
+    if (!producto) {
+      throw new GraphQLError('Producto no encontrado.', {
+        extensions: { code: 'NOT_FOUND' },
+      });
+    }
+    return productoGuardadoAGraphQL(producto);
+  },
+
+  /**
+   * Da de baja un producto (baja lógica). Solo ADMIN; el rol se controla antes de validar. Sobre
+   * un producto inactivo devuelve `true` sin cambiar nada (CA-18). Un id inexistente responde
+   * NOT_FOUND.
+   */
+  eliminarProducto: async (_padre: unknown, args: unknown, ctx: Contexto): Promise<boolean> => {
+    requerirRol(ctx, 'ADMIN');
+    const { id } = validar(esquemaEliminarProducto, args);
+
+    const producto = await catalogo.eliminar(id);
+    if (!producto) {
+      throw new GraphQLError('Producto no encontrado.', {
+        extensions: { code: 'NOT_FOUND' },
+      });
+    }
+    return true;
   },
 
   /**

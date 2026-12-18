@@ -20,3 +20,25 @@ export class ErrorDatosInvalidos extends Error implements ErrorHttp {
     this.name = 'ErrorDatosInvalidos';
   }
 }
+
+/**
+ * Conflicto con un dato que ya existe: por ejemplo, un producto con el mismo nombre que otro,
+ * sin distinguir mayúsculas (dec. 55).
+ *
+ * Lleva `status` 409, así que llega distinto por cada camino:
+ * - REST: `manejadorErrores` responde 409 con este mensaje.
+ * - GraphQL: `traducirDatosInvalidos` (src/graphql/validacion.ts) lo convierte en
+ *   BAD_USER_INPUT, igual que `ErrorDatosInvalidos`, y `formatError` reemplaza el mensaje por el
+ *   fijo del código (dec. 30).
+ *
+ * Como en `ErrorDatosInvalidos`, el mensaje es siempre un texto fijo y nunca incluye la entrada
+ * del usuario.
+ */
+export class ErrorConflicto extends Error implements ErrorHttp {
+  readonly status = 409;
+
+  constructor(mensaje: string) {
+    super(mensaje);
+    this.name = 'ErrorConflicto';
+  }
+}
