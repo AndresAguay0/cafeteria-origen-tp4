@@ -1,10 +1,10 @@
-# Spec Delta
+# catalogo-productos Specification
 
 ## Purpose
 
 Permitir que cualquier visitante consulte el menú activo, encuentre productos por sus características y conozca su precio final.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Listado público de productos
 
@@ -140,9 +140,9 @@ El sistema SHALL devolver solo productos activos por ID y usar calcularPrecio en
 
 #### Scenario: CA-22 ID inválido sin acceso a la base
 
-- **GIVEN** un registro de las llamadas a la base y un ID admitido por GraphQL que al convertirlo a número no es un entero seguro positivo, por ejemplo `"abc"`, `"0"`, `"-1"`, `"1.5"` o `"9007199254740992"`
+- **GIVEN** un registro de las llamadas a la base y un ID admitido por GraphQL que, tras convertirlo mediante `Number(id)`, no sea un entero comprendido entre 1 y 2147483647 inclusive, por ejemplo `"abc"`, `"0"`, `"-1"`, `"1.5"`, `"2147483648"`, `"9007199254740991"` o `"9007199254740992"`
 - **WHEN** se consulta `producto(id)` con ese valor
-- **THEN** `data.producto` es `null` sin errores y `obtener(id)` no ejecuta ninguna consulta a la base.
+- **THEN** `data.producto` es `null` sin errores y no se ejecuta ninguna consulta SQL.
 
 ### Requirement: Parametrización del catálogo
 
