@@ -2,7 +2,7 @@
 
 ## Context
 
-El esquema declara dos consultas públicas. En `src/services/catalogo.service.ts`, `listar` ya filtra activos y parametriza tipo, variedad y búsqueda. `obtener` permite inactivos. Conservar su validación previa al acceso a la base (CA-22). Si `Number(id)` no es un entero seguro positivo, devolver `null` sin errores ni consultas. Ambos calculan el precio. Las pruebas REST en `tests/productos.test.ts` usan 20 productos y esperan 404 para un ID ausente. `tests/catalogo-seguridad.test.ts` cubre entradas maliciosas en tipo e ID.
+El esquema declara dos consultas públicas. En `src/services/catalogo.service.ts`, `listar` ya filtra activos y parametriza tipo, variedad y búsqueda. `obtener` permite inactivos y actualmente valida que `Number(id)` sea un entero seguro positivo antes de consultar la base. Para la consulta pública GraphQL, ampliar la validación al rango de 1 a 2147483647 inclusive (CA-22), correspondiente a los identificadores positivos representables por la columna `productos.id` de PostgreSQL. Ambos calculan el precio. Las pruebas REST en `tests/productos.test.ts` usan 20 productos y esperan 404 para un ID ausente. `tests/catalogo-seguridad.test.ts` cubre entradas maliciosas en tipo e ID.
 
 ## Goals / Non-Goals
 
@@ -18,6 +18,8 @@ Aceptar enteros de 1 a 100 inclusive. Aplicar 50 tanto por omisión como ante `n
 
 Agregar a `obtener` una opción explícita para exigir `activo = true` en SQL al resolver `producto(id)`. Conservar el comportamiento previo al omitir esa opción. Así se evita cambiar otros consumidores y se obtiene la misma respuesta pública para inactivos e inexistentes, `null` sin errores. Filtrar solo en el listado permitiría acceder por ID a productos retirados.
 
+Para `Query.producto`, validar el identificador tras su conversión mediante `Number(id)` antes de ejecutar cualquier consulta SQL. Aceptar únicamente enteros entre 1 y 2147483647 inclusive. Ante un valor inválido, devolver `null` sin errores ni acceso a la base (CA-22). La validación ampliada se aplicará al recorrido público GraphQL, conservando el comportamiento existente de los consumidores REST de `obtener`.
+
 ### 3. Filtros y orden
 
 Traducir EXPRESO, FILTRADO y PASTELERIA a espresso, filtrado y pasteleria (decisión 11). Mapear origen a variedad exacta y texto a la búsqueda parcial existente con ILIKE sobre nombre o descripción. Tratar `filtro: null` y cada campo nulo como omitidos, conservando los demás filtros (CA-23). Combinar con AND, agrupando el OR de texto.
@@ -30,6 +32,7 @@ Reutilizar el precio de `calcularPrecio` del servicio en ambas respuestas. Un ad
 
 ## Risks / Trade-offs
 
+- Diferencia entre el rango de enteros seguros de JavaScript y la columna `SERIAL` de PostgreSQL → validar el rango antes de consultar la base para evitar errores SQLSTATE `22003` y respuestas `INTERNAL_SERVER_ERROR` ante identificadores fuera de rango.
 - Divergencia entre SQL y precio mostrado → probar el máximo exacto y un peso menos, con y sin gramos.
 - El catálogo inicial oculta errores de límite → usar más de 100 activos en datos aislados y restaurarlos al terminar.
 - Dependencia de servidor-graphql → verificar la integración antes del ciclo TDD. Una falla de arranque no demuestra un criterio en rojo.

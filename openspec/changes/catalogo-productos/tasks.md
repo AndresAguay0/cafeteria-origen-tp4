@@ -19,8 +19,8 @@ Requerir aprobación manual del cambio antes de implementar. Seguir el orden de 
 
 ## 4. Detalle y precio compartido
 
-- [ ] 4.1 Tests en rojo para CA-16, CA-17, CA-18, CA-19, CA-21 y CA-22. Comprobar que los IDs inválidos devuelvan null sin errores ni llamadas a la base. Comparar lista y detalle, verificar null sin errores y observar la parametrización del ID. Confirmar los fallos de la consulta pública con npm test.
-- [ ] 4.2 Implementar en verde Query.producto con la opción de solo activos en obtener. Reutilizar el adaptador y el resultado de calcularPrecio. Para CA-22, preservar la validación de obtener antes de consultar la base. Verificar los seis criterios de 4.1 y el comportamiento REST previo.
+- [ ] 4.1 Tests en rojo para CA-16, CA-17, CA-18, CA-19, CA-21 y CA-22. Comparar lista y detalle, verificar null sin errores para productos ausentes o inactivos y observar la parametrización del ID. Para CA-22, comprobar que los identificadores que, tras su conversión numérica, no sean enteros entre 1 y 2147483647 inclusive devuelvan null sin errores ni consultas SQL. Conservar los casos existentes e incluir los valores fuera del rango de PostgreSQL. Confirmar con npm test los fallos por comportamiento pendiente y conservar como regresión los casos que ya pasen.
+- [ ] 4.2 Implementar en verde Query.producto con la opción de solo activos en obtener. Reutilizar el adaptador y el resultado de calcularPrecio. Para CA-22, validar antes de cualquier consulta SQL que el identificador convertido mediante Number(id) sea un entero entre 1 y 2147483647 inclusive. Devolver null sin errores ni consultas SQL ante valores inválidos. Verificar los seis criterios de 4.1 y el comportamiento REST previo.
 
 ## 5. Verificación final
 
