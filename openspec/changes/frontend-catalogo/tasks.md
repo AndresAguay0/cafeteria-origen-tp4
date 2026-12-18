@@ -34,8 +34,11 @@ Si un test está mal, corregir primero la especificación en un commit propio. N
 
 ## 5. Interacciones y carrito
 
-- [ ] 5.1 Rojo — CA-14, CA-15 y CA-16. Simular el reloj a 249 y 250 ms y cambiar tipo u origen durante la espera en casos separados. Contar llamadas inmediatas y posteriores al vencimiento y revisar los filtros. Controlar respuestas tardías. Con almacenamiento aislado, agregar y recargar con IDs numéricos y de texto, inspeccionar el POST REST simulado y comprobar que un ID inválido impide enviarlo. Registrar regresiones verdes y fallos reales.
+- [x] 5.1 Rojo — CA-14, CA-15 y CA-16. Simular el reloj a 249 y 250 ms y cambiar tipo u origen durante la espera en casos separados. Contar llamadas inmediatas y posteriores al vencimiento y revisar los filtros. Controlar respuestas tardías. Con almacenamiento aislado, agregar y recargar con IDs numéricos y de texto, inspeccionar el POST REST simulado y comprobar que un ID inválido impide enviarlo. Registrar regresiones verdes y fallos reales.
+  - RED `8fc3bfb`. De las 39 pruebas nuevas pasaron tres y fallaron 36. Hubo dos consultas duplicadas al cambiar filtros, 12 casos de respuestas obsoletas y 22 fallos de conversión o validación de IDs. Vitest registró 264 aprobadas en total y TypeScript terminó sin errores.
 - [ ] 5.2 Verde — CA-14, CA-15 y CA-16. Verificar en Vitest la cancelación del temporizador, una única consulta inmediata con todos los filtros y el descarte de respuestas obsoletas. Comprobar persistencia sin duplicados ni consultas extra, cantidades y demás ítems intactos y `productoId` numérico seguro y positivo en el POST existente. Verificar que un ID inválido conserva el carrito y muestra un aviso seguro. No migrar la creación de pedidos.
+  - GREEN. CA-14 a CA-16 implementados. La escritura espera 250 ms y cambiar tipo u origen cancela la espera. Cada cambio invalida las respuestas anteriores. El pedido REST convierte los IDs al enviar y conserva el carrito ante IDs inválidos. Los 16 criterios del catálogo están implementados.
+  - Vitest pasó 300/300 pruebas en 25 archivos. TypeScript, OpenSpec estricto y `git diff --check` pasaron sin errores. Seis comprobaciones adicionales en memoria verificaron el descarte de éxitos y errores obsoletos de la carga inicial, durante la espera y con la siguiente consulta ya en curso. El cierre de 5.2 queda pendiente de `npm test`. Siguen abiertas la integración real y las verificaciones de 6.1.
 
 ## 6. Integración y revisión
 

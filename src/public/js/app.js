@@ -84,8 +84,19 @@
     }
   }`;
   const tiposCatalogo = { espresso: 'EXPRESO', filtrado: 'FILTRADO', pasteleria: 'PASTELERIA' };
+  let versionCatalogo = 0;
+  let temporizadorCatalogo;
+
+  function actualizarCatalogo(diferir = false) {
+    // Invalidar la consulta anterior también durante la espera de escritura.
+    versionCatalogo++;
+    clearTimeout(temporizadorCatalogo);
+    if (diferir) temporizadorCatalogo = setTimeout(cargarProductos, 250);
+    else cargarProductos();
+  }
 
   async function cargarProductos() {
+    const version = versionCatalogo;
     const filtro = {};
     if (estado.tipo) filtro.tipo = tiposCatalogo[estado.tipo];
     if (estado.variedad) filtro.origen = estado.variedad;
@@ -95,9 +106,11 @@
     try {
       datos = await globalThis.consultar(obtenerCatalogo, variables);
     } catch (error) {
+      if (version !== versionCatalogo) return;
       renderErrorProductos(error.message);
       return;
     }
+    if (version !== versionCatalogo) return;
     if (!Array.isArray(datos?.productos)) {
       renderErrorProductos('Respuesta inválida del servidor.');
       return;
@@ -311,15 +324,23 @@
   function enviarPedido(evento) {
     evento.preventDefault();
     var feedback = $('#pedido-feedback');
+    const items = [];
+    for (const { id, cantidad } of estado.carrito) {
+      const productoId = typeof id === 'string' && /^[1-9][0-9]*$/.test(id) ? Number(id) : id;
+      if (!Number.isSafeInteger(productoId) || productoId <= 0) {
+        feedback.className = 'form-feedback is-error';
+        feedback.textContent = 'Hay un producto inválido en el carrito. Revisá el pedido antes de enviarlo.';
+        return;
+      }
+      items.push({ productoId, cantidad });
+    }
     feedback.className = 'form-feedback';
     feedback.textContent = 'Enviando…';
 
     postJSON('/pedidos', {
       mesa: $('#pedido-mesa').value,
       cliente: $('#pedido-cliente').value,
-      items: estado.carrito.map(function (item) {
-        return { productoId: item.id, cantidad: item.cantidad };
-      }),
+      items,
     }).then(function (resp) {
       if (!resp.ok) {
         // FALLA (XSS reflejado): el mensaje del servidor se pinta con innerHTML.
@@ -488,20 +509,18 @@
         document.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('is-active'); });
         chip.classList.add('is-active');
         estado.tipo = chip.getAttribute('data-tipo');
-        cargarProductos();
+        actualizarCatalogo();
       });
     });
 
     $('#filtro-variedad').addEventListener('change', function (e) {
       estado.variedad = e.target.value;
-      cargarProductos();
+      actualizarCatalogo();
     });
 
-    var temporizador = null;
     $('#filtro-busqueda').addEventListener('input', function (e) {
       estado.q = e.target.value;
-      clearTimeout(temporizador);
-      temporizador = setTimeout(cargarProductos, 250);
+      actualizarCatalogo(true);
     });
 
     // Carrito (delegación de eventos)
