@@ -1,10 +1,13 @@
 import { z } from 'zod';
 
+import * as catalogo from '../../services/catalogo.service';
 import * as comentarios from '../../services/comentarios.service';
 import * as reportes from '../../services/reportes.service';
 import * as usuarios from '../../services/usuarios.service';
 import type { Comentario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
 import type { Contexto } from '../contexto';
+import type { Producto, QueryProductosArgs } from '../generated/types';
+import { productoAGraphQL, tipoCatalogo } from './producto';
 import { requerirRol } from '../seguridad';
 import { validar } from '../validacion';
 import type { FilaCantidadPorTipo } from './reporte';
@@ -56,6 +59,18 @@ const esquemaReportePorOrigen = z
   .refine(periodoOrdenado);
 
 export const Query = {
+  async productos(_: unknown, { filtro, limit }: QueryProductosArgs): Promise<Producto[]> {
+    const filas = await catalogo.listar(
+      {
+        tipo: filtro?.tipo == null ? undefined : tipoCatalogo[filtro.tipo],
+        variedad: filtro?.origen ?? undefined,
+        q: filtro?.texto ?? undefined,
+      },
+      { precioMax: filtro?.precioMax ?? undefined, limit: limit ?? undefined }
+    );
+    return filas.map(productoAGraphQL);
+  },
+
   /** Usuario de la sesión, o `null` si no hay sesión, venció o no existe (dec. 6). */
   yo: (_padre: unknown, _args: unknown, ctx: Contexto): UsuarioSesion | null => ctx.usuario,
 

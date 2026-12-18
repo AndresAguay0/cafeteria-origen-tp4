@@ -10,7 +10,7 @@ Requerir aprobación manual del cambio antes de implementar. Seguir el orden de 
 ## 2. Listado y filtros
 
 - [x] 2.1 Tests en rojo para CA-1, CA-2, CA-3, CA-4, CA-5, CA-6, CA-7, CA-8, CA-20 y CA-23. Comparar el filtro y los campos nulos con su omisión, también al combinar campos nulos con un tipo válido. Incluir las pruebas GraphQL del catálogo en npm test y observar los parámetros de la consulta al combinar los filtros con un límite explícito. Verificar los fallos por comportamiento pendiente.
-- [ ] 2.2 Implementar en verde Query.productos, el adaptador de Producto y los filtros de listar con orden y LIMIT parametrizado para valores válidos. Para CA-23, tratar el filtro nulo y sus campos nulos como omitidos sin descartar valores como precioMax 0. Comprobar que pasen los diez tests de 2.1 y se conserve el listado REST.
+- [x] 2.2 Implementar en verde Query.productos, el adaptador de Producto y los filtros de listar con orden y LIMIT parametrizado para valores válidos. Para CA-23, tratar el filtro nulo y sus campos nulos como omitidos sin descartar valores como precioMax 0. Comprobar que pasen los diez tests de 2.1 y se conserve el listado REST.
 
 ## 3. Límites
 

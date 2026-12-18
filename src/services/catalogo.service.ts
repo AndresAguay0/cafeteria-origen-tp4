@@ -33,7 +33,8 @@ type Id = number | string;
 
 /** Lista productos aplicando los filtros del menú. */
 export async function listar(
-  filtros: FiltrosCatalogo = {}
+  filtros: FiltrosCatalogo = {},
+  { precioMax, limit }: { precioMax?: number; limit?: number } = {}
 ): Promise<ProductoConPrecio[]> {
   const { tipo, variedad, q } = filtros;
 
@@ -55,7 +56,17 @@ export async function listar(
     sql += ` AND (nombre ILIKE $${parametros.length} OR descripcion ILIKE $${parametros.length})`;
   }
 
+  if (precioMax !== undefined) {
+    parametros.push(precioMax);
+    sql += ` AND COALESCE(gramos, 0) * precio_por_gramo + precio_base <= $${parametros.length}`;
+  }
+
   sql += ' ORDER BY tipo, variedad NULLS FIRST, id';
+
+  if (limit !== undefined) {
+    parametros.push(limit);
+    sql += ` LIMIT $${parametros.length}`;
+  }
 
   const { rows } = await db.query<Producto>(sql, parametros);
 
