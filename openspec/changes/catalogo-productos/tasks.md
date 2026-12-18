@@ -15,7 +15,7 @@ Requerir aprobación manual del cambio antes de implementar. Seguir el orden de 
 ## 3. Límites
 
 - [x] 3.1 Tests en rojo para CA-9, CA-10, CA-11, CA-12, CA-13, CA-14 y CA-15. Aislar los 101 activos, restaurar los datos y comprobar en npm test los fallos de normalización y rango. Conservar los casos que el valor por defecto del esquema ya cubra.
-- [ ] 3.2 Implementar en verde el valor 50 ante omisión o null y el control de 1 a 100 previo al servicio. Verificar los siete criterios de 3.1, incluido el código BAD_USER_INPUT y su mensaje fijo.
+- [x] 3.2 Implementar en verde el valor 50 ante omisión o null y el control de 1 a 100 previo al servicio. Verificar los siete criterios de 3.1, incluido el código BAD_USER_INPUT y su mensaje fijo.
 
 ## 4. Detalle y precio compartido
 

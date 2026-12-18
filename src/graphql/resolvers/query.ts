@@ -20,7 +20,7 @@ const LIMITE_MAXIMO = 100;
  * El valor por defecto del esquema GraphQL cubre solo el argumento omitido. Un `null`
  * explícito llega al resolver, y acá se trata igual que la omisión.
  */
-const esquemaResenas = z.object({
+const esquemaLimite = z.object({
   limit: z
     .number()
     .int()
@@ -59,14 +59,16 @@ const esquemaReportePorOrigen = z
   .refine(periodoOrdenado);
 
 export const Query = {
-  async productos(_: unknown, { filtro, limit }: QueryProductosArgs): Promise<Producto[]> {
+  async productos(_: unknown, args: QueryProductosArgs): Promise<Producto[]> {
+    const { limit } = validar(esquemaLimite, args);
+    const { filtro } = args;
     const filas = await catalogo.listar(
       {
         tipo: filtro?.tipo == null ? undefined : tipoCatalogo[filtro.tipo],
         variedad: filtro?.origen ?? undefined,
         q: filtro?.texto ?? undefined,
       },
-      { precioMax: filtro?.precioMax ?? undefined, limit: limit ?? undefined }
+      { precioMax: filtro?.precioMax ?? undefined, limit }
     );
     return filas.map(productoAGraphQL);
   },
@@ -76,7 +78,7 @@ export const Query = {
 
   /** Reseñas de la más nueva a la más vieja. Es pública: no controla la sesión. */
   resenas: async (_padre: unknown, args: unknown): Promise<Comentario[]> => {
-    const { limit } = validar(esquemaResenas, args);
+    const { limit } = validar(esquemaLimite, args);
     return comentarios.listarRecientes(limit);
   },
 
