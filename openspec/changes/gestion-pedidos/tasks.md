@@ -4,7 +4,7 @@ Requerir aprobación manual antes de implementar cada cambio. Seguir el orden de
 
 ## 1. Preparación
 
-- [ ] 1.1 Confirmar aprobación y acordar los contratos del listado y del adaptador de Pedido. Acordar el orden descendente de referencia (decisión 50). La incorporación de `orden` y el soporte de `ASC` corresponden a `cola-barra` y no condicionan el inicio del TDD ni el cierre independiente de gestión. Identificar qué componentes están disponibles y comenzar TDD con dobles de prueba para los faltantes sin esperar a que termine consulta-pedido. Registrar la línea de base de los comandos del grupo 6 y la estrategia para aislar y restaurar datos sin vaciar tablas compartidas.
+- [x] 1.1 Confirmar aprobación y acordar los contratos del listado y del adaptador de Pedido. Acordar el orden descendente de referencia (decisión 50). La incorporación de `orden` y el soporte de `ASC` corresponden a `cola-barra` y no condicionan el inicio del TDD ni el cierre independiente de gestión. Identificar qué componentes están disponibles y comenzar TDD con dobles de prueba para los faltantes sin esperar a que termine consulta-pedido. Registrar la línea de base de los comandos del grupo 6 y la estrategia para aislar y restaurar datos sin vaciar tablas compartidas.
 
 ## 2. Autorización previa al listado
 
