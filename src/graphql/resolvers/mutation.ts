@@ -48,9 +48,13 @@ const esquemaId = z
 
 const esquemaEliminarResena = z.object({ id: esquemaId });
 
-const esquemaRetiro = z.object({
-  mesaId: z.null().optional(),
-  cliente: z.null().optional(),
+const MESA_MAXIMA = 20;
+
+const esquemaPedido = z.object({
+  mesaId: z.number().int().min(1).max(MESA_MAXIMA).nullish(),
+  cliente: z.string().max(100)
+    .refine(nombre => nombre.trim().length > 0 && !nombre.includes('\u0000'))
+    .nullish(),
   items: z.array(z.object({
     productoId: esquemaId,
     cantidad: z.number().int().min(1).max(20),
@@ -89,8 +93,8 @@ const esquemaProbarConexion = z.object({ host: z.enum(conexion.SERVIDORES_PERMIT
 
 export const Mutation = {
   async crearPedido(_: unknown, { input }: MutationCrearPedidoArgs): Promise<Pedido> {
-    const { items } = validar(esquemaRetiro, input);
-    const resultado = await pedidos.crearParaRetirar(items);
+    const datos = validar(esquemaPedido, input);
+    const resultado = await pedidos.crearDesdeGraphQL(datos);
     if (!resultado) {
       throw new GraphQLError('Pedido inválido.', {
         extensions: { code: 'BAD_USER_INPUT' },
@@ -103,7 +107,7 @@ export const Mutation = {
       id: String(pedido.id),
       creadoEn: pedido.creado_en.toISOString(),
       estado: 'PENDIENTE',
-      mesa: null,
+      mesa: pedido.mesa === null ? null : { numero: Number(pedido.mesa), pedidos: [] },
       cliente: pedido.cliente,
       total,
       items: resultado.items.map(({ producto, cantidad, subtotal }) => ({

@@ -135,8 +135,12 @@ export async function crear({
 
 const ID_MAXIMO_POSTGRES = 2_147_483_647;
 
-/** Retiro público por GraphQL. La entrada REST conserva sus propias reglas. */
-export async function crearParaRetirar(items: ItemPedido[]) {
+/** Creación pública por GraphQL. La entrada REST conserva sus propias reglas. */
+export async function crearDesdeGraphQL({ items, mesaId, cliente }: {
+  items: ItemPedido[];
+  mesaId?: number | null;
+  cliente?: string | null;
+}) {
   if (items.length < 1 || items.length > 20) return null;
   if (items.some(({ productoId, cantidad }) =>
     !Number.isInteger(productoId) || productoId < 1 || productoId > ID_MAXIMO_POSTGRES ||
@@ -155,7 +159,8 @@ export async function crearParaRetirar(items: ItemPedido[]) {
     });
   }
 
-  const pedido = await guardarPedido(null, null, filas);
+  const mesa = mesaId == null ? null : String(mesaId);
+  const pedido = await guardarPedido(mesa, cliente ?? null, filas);
   return { pedido, items: filas };
 }
 
