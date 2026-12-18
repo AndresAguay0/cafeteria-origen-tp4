@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { before, test } from 'node:test';
 import request from 'supertest';
-import { query } from '../src/db';
+import { pool, query } from '../src/db';
 import type { Pedido } from '../src/tipos';
 import { app, prepararBase } from './helpers';
 
@@ -143,4 +143,38 @@ test('CA-9: rechaza cantidades negativas o cero sin guardar el pedido', async (t
 
 test('CA-10: rechaza 21 unidades de un producto sin guardar el pedido', async () => {
   await verificarCantidadRechazada(21);
+});
+
+test('CA-15: rechaza identificadores inválidos antes de acceder a PostgreSQL', async (t) => {
+  async function contarFilas() {
+    const { rows } = await query<{ pedidos: string; items: string }>(
+      `SELECT (SELECT count(*) FROM pedidos) AS pedidos,
+              (SELECT count(*) FROM pedido_items) AS items`
+    );
+    return rows[0];
+  }
+
+  for (const productoId of ['abc', '0', '-1', '1.5', '2147483648', '-2147483649']) {
+    await t.test(`productoId "${productoId}"`, async (caso) => {
+      const antes = await contarFilas();
+      const consultas = caso.mock.method(pool, 'query');
+      const conexiones = caso.mock.method(pool, 'connect');
+      const res = await request(app).post('/graphql').send({
+        query: `mutation ($input: NuevoPedidoInput!) {
+          crearPedido(input: $input) { id }
+        }`,
+        variables: { input: { items: [{ productoId, cantidad: 1 }] } },
+      });
+      // Excluir del registro las consultas de control del propio test.
+      caso.mock.restoreAll();
+
+      assert.deepEqual(res.body.errors, [{
+        message: 'Los datos enviados no son válidos.',
+        extensions: { code: 'BAD_USER_INPUT' },
+      }], res.text);
+      assert.equal(consultas.mock.callCount(), 0);
+      assert.equal(conexiones.mock.callCount(), 0);
+      assert.deepEqual(await contarFilas(), antes);
+    });
+  }
 });
