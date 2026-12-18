@@ -20,7 +20,12 @@ Cada criterio requiere al menos una prueba cuyo nombre cite su CA-N. Reutilizar 
 ## 3. Validación previa
 
 - [ ] 3.1 Rojo — CA-7, CA-8, CA-9, CA-10, CA-11. Forzar envío sin pasar por controles visuales. Cubrir rango de líneas, cantidades, IDs de tipos inesperados y formatos ambiguos, mesa y nombre opcionales. Comprobar las llamadas evitadas.
+  - RED `91dd6ac`. Se agregaron 51 pruebas DOM con envío directo en `frontend-carrito-pedidos-validacion.dom.vitest.test.ts`. Pasaron las 358 anteriores y 32 nuevas, incluidas las ocho de CA-7 y las 22 compatibles de CA-8. Fallaron 19 por validación de mesa (11), nombre (6) y retiro (2). TypeScript sin errores.
+  - Para completar CA-8, tras la aprobación del [PR documental #83](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/83) y al sustituir el POST, verificar el rechazo desde 2147483648 y el envío de IDs textuales. En ese RED adaptar también los dobles y expectativas REST de este archivo para comprobar las variables y los opcionales omitidos sin perder los casos de validación.
 - [ ] 3.2 Verde — CA-7, CA-8, CA-9, CA-10, CA-11. Validar el conjunto completo, normalizar solo valores admitidos y omitir opcionales vacíos. Verificar límites inclusivos y conservación del carrito y formulario.
+  - GREEN de la validación local de CA-7, CA-9, CA-10 y CA-11 y de la parte de CA-8 compatible con REST. Se revalida el carrito completo, se prepara mesaId numérico de 1 a 20 y se recorta el nombre antes de limitarlo a 100 caracteres. Se omiten los campos vacíos y se informa el retiro por barra. Los fallos locales conservan carrito y formulario.
+  - El servicio REST exige mesa y cliente no vacíos. Mientras siga activo, se envía mesa como texto y productoId como entero seguro positivo. Si falta un opcional se explica la limitación sin emitir un POST inválido. La creación efectiva sin ambos datos o con solo uno, la verificación de variables GraphQL y el límite SERIAL quedan pendientes del cambio de transporte.
+  - Vitest aprobó 409/409 pruebas en 29 archivos. TypeScript, OpenSpec estricto y `git diff --check` sin errores. Las tareas 3.1 y 3.2 siguen abiertas por la cobertura pendiente. El cierre integral requiere `npm test` con base aislada. Docker, seguridad, checklist e integración real continúan pendientes.
 
 ## 4. Creación y concurrencia
 

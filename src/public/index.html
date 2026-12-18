@@ -178,7 +178,8 @@
           <p class="eyebrow">Tu pedido</p>
           <h2>Armá tu pedido</h2>
           <p class="section-lead">
-            Elegí del menú y decinos en qué mesa lo servimos.
+            Elegí del menú. Sin mesa, el pedido es para retirar por barra.
+            Por ahora el envío en línea solo está disponible con mesa y nombre.
           </p>
         </header>
 
@@ -193,17 +194,18 @@
           <h3>Datos del pedido</h3>
           <div class="grid-2">
             <label class="field">
-              <span>Mesa</span>
-              <input type="text" id="pedido-mesa" name="mesa" required minlength="1" maxlength="10" placeholder="Ej: 4">
+              <span>Mesa (1 a 20)</span>
+              <input type="text" id="pedido-mesa" name="mesa" inputmode="numeric" placeholder="Ej: 4">
             </label>
             <label class="field">
-              <span>Tu nombre</span>
-              <input type="text" id="pedido-cliente" name="cliente" required minlength="2" maxlength="40" placeholder="Ej: Ana">
+              <span>Tu nombre (hasta 100 caracteres)</span>
+              <input type="text" id="pedido-cliente" name="cliente" placeholder="Ej: Ana">
             </label>
           </div>
           <button type="submit" class="btn btn-primary btn-block">Enviar pedido a la barra</button>
           <div id="pedido-feedback" role="status">
             <p class="form-feedback is-error" id="pedido-validacion" hidden></p>
+            <p class="form-feedback is-error" id="pedido-datos" hidden></p>
             <p class="form-feedback" id="pedido-respuesta"></p>
           </div>
         </form>

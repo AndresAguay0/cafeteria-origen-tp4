@@ -422,18 +422,51 @@
   }
 
   /* ---------------------------------------------------------------- pedidos */
+  function datosPedido() {
+    const mesa = $('#pedido-mesa').value;
+    const cliente = $('#pedido-cliente').value.trim();
+    const datos = {};
+    if (mesa !== '') {
+      const numero = Number(mesa);
+      if (!/^[0-9]+$/.test(mesa) || numero < 1 || numero > 20) {
+        return { error: 'Ingresá una mesa del 1 al 20, sin espacios ni decimales.' };
+      }
+      datos.mesaId = numero;
+    }
+    if (cliente.length > 100) return { error: 'El nombre admite hasta 100 caracteres.' };
+    if (cliente) datos.cliente = cliente;
+    return datos;
+  }
+
+  function avisarDatosPedido(mensaje) {
+    const aviso = $('#pedido-datos');
+    aviso.textContent = mensaje;
+    aviso.hidden = !mensaje;
+  }
+
   function enviarPedido(evento) {
     evento.preventDefault();
     var feedback = $('#pedido-respuesta');
     const lineas = revisarCarrito();
-    if (!actualizarValidacionCarrito(lineas)) return;
+    const carritoValido = actualizarValidacionCarrito(lineas);
+    const datos = datosPedido();
+    avisarDatosPedido(datos.error || '');
+    if (!carritoValido || datos.error) return;
+
+    // El POST vigente exige ambos campos. No inventar una mesa ni un nombre.
+    if (datos.mesaId === undefined) {
+      return avisarDatosPedido('El pedido es para retirar por barra. Esta opción aún no está disponible en línea.');
+    }
+    if (datos.cliente === undefined) {
+      return avisarDatosPedido('Por ahora, el envío en línea requiere un nombre.');
+    }
     const items = lineas.map(({ productoId, cantidad }) => ({ productoId, cantidad }));
     feedback.className = 'form-feedback';
     feedback.textContent = 'Enviando…';
 
     postJSON('/pedidos', {
-      mesa: $('#pedido-mesa').value,
-      cliente: $('#pedido-cliente').value,
+      mesa: String(datos.mesaId),
+      cliente: datos.cliente,
       items,
     }).then(function (resp) {
       if (!resp.ok) {
@@ -640,6 +673,7 @@
       else if (accion === 'quitar') quitarDelCarrito(i);
     });
 
+    $('#form-pedido').addEventListener('input', function () { avisarDatosPedido(''); });
     $('#form-pedido').addEventListener('submit', enviarPedido);
     $('#form-resena').addEventListener('submit', bloquearPublicacion);
 
