@@ -212,3 +212,103 @@ async function verificarLimiteInvalido(limit: number) {
 test('CA-13: rechaza limit 0 con BAD_USER_INPUT', () => verificarLimiteInvalido(0));
 test('CA-14: rechaza limit -1 con BAD_USER_INPUT', () => verificarLimiteInvalido(-1));
 test('CA-15: rechaza limit 101 con BAD_USER_INPUT', () => verificarLimiteInvalido(101));
+
+async function productoActivo(nombre: string) {
+  const { rows } = await query<{ id: number; descripcion: string }>(
+    'SELECT id, descripcion FROM productos WHERE nombre = $1 AND activo', [nombre]
+  );
+  assert.equal(rows.length, 1);
+  return rows[0];
+}
+
+async function consultarDetalle(id: string, seleccion = 'id') {
+  const res = await request(app).post('/graphql').send({
+    query: `query ($id: ID!) { producto(id: $id) { ${seleccion} } }`,
+    variables: { id },
+  });
+  assert.equal(res.status, 200, res.text);
+  assert.equal(res.body.errors, undefined, res.text);
+  return res.body.data.producto as Partial<Producto> | null;
+}
+
+test('CA-16: lista y detalle coinciden en los datos y el precio del espresso', async () => {
+  const fila = await productoActivo(espresso);
+  const id = String(fila.id);
+  const seleccion = `id nombre descripcion tipo tamanio gramosCafe precioBase precioPorGramo
+    precio variedad { nombre descripcion }`;
+  const res = await request(app).post('/graphql').send({
+    query: `{ productos(filtro: { tipo: EXPRESO, origen: "Brasil" }) { ${seleccion} } }`,
+  });
+  assert.equal(res.status, 200, res.text);
+  assert.equal(res.body.errors, undefined, res.text);
+  const lista: Producto[] = res.body.data.productos;
+  const enLista = lista.find(p => p.id === id);
+  assert.deepEqual(enLista, {
+    id, nombre: espresso, descripcion: fila.descripcion, tipo: 'EXPRESO',
+    tamanio: 'Pocillo', gramosCafe: 18, precioBase: 2500, precioPorGramo: 140,
+    precio: 5020,
+    variedad: { nombre: 'Brasil', descripcion: 'Acidez baja, cuerpo denso, notas de avellana.' },
+  });
+  assert.deepEqual(await consultarDetalle(id, seleccion), enLista);
+});
+
+test('CA-17: el muffin cuesta 2500 y no tiene variedad, tamaño ni gramos', async () => {
+  const id = String((await productoActivo(muffin)).id);
+  const detalle = await consultarDetalle(id, 'id precio variedad { nombre } tamanio gramosCafe');
+  assert.deepEqual(detalle, { id, precio: 2500, variedad: null, tamanio: null, gramosCafe: null });
+});
+
+test('CA-18: un ID válido inexistente devuelve null sin errores', async () => {
+  const id = '2147483647';
+  const ausente = await query('SELECT id FROM productos WHERE id = $1', [id]);
+  assert.equal(ausente.rows.length, 0);
+  assert.equal(await consultarDetalle(id), null);
+});
+
+test('CA-19: un producto retirado devuelve null sin errores', async t => {
+  const { id } = await productoActivo(espresso);
+  const cliente = await pool.connect();
+  try {
+    await cliente.query('BEGIN');
+    const cambio = await cliente.query('UPDATE productos SET activo = false WHERE id = $1', [id]);
+    assert.equal(cambio.rowCount, 1);
+    const espia = t.mock.method(pool, 'query', cliente.query.bind(cliente));
+    try {
+      assert.equal(await consultarDetalle(String(id)), null);
+    } finally {
+      espia.mock.restore();
+    }
+  } finally {
+    try {
+      await cliente.query('ROLLBACK');
+    } finally {
+      cliente.release();
+    }
+  }
+  assert.equal((await productoActivo(espresso)).id, id);
+});
+
+test('CA-21: el detalle vincula el ID como parámetro y exige activo en SQL', async t => {
+  const { id } = await productoActivo(espresso);
+  const espia = t.mock.method(pool, 'query');
+  const detalle = await consultarDetalle(String(id));
+  const llamada = espia.mock.calls.find(({ arguments: [sql] }) =>
+    typeof sql === 'string' && /\bFROM\s+productos\b/i.test(sql)
+  );
+  assert.ok(llamada, 'Falta la consulta SQL de detalle');
+  const [sql, valores]: unknown[] = llamada.arguments;
+  assert.ok(typeof sql === 'string' && Array.isArray(valores));
+  const parametro = /\bid\s*=\s*\$(\d+)\b/i.exec(sql);
+  assert.ok(parametro, 'El ID debe compararse con un marcador posicional');
+  assert.equal(String(valores[Number(parametro[1]) - 1]), String(id));
+  assert.match(sql, /\b(?:WHERE|AND)\s+(?:\w+\.)?activo\b(?:\s*(?:=|IS)\s*true\b)?(?=\s*(?:AND\b|LIMIT\b|;|$))/i);
+  assert.deepEqual(detalle, { id: String(id) });
+});
+
+test('CA-22: IDs inválidos o fuera del rango de PostgreSQL devuelven null sin SQL', async t => {
+  const espia = t.mock.method(pool, 'query');
+  for (const id of ['abc', '0', '-1', '1.5', '2147483648', '9007199254740991', '9007199254740992']) {
+    assert.equal(await consultarDetalle(id), null, `Se esperaba null para ${id}`);
+    assert.equal(espia.mock.callCount(), 0, `Se ejecutó SQL para ${id}`);
+  }
+});
