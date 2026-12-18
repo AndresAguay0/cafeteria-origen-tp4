@@ -167,10 +167,12 @@
 
       tarjeta.appendChild(etiquetas);
 
-      var descripcion = document.createElement('p');
-      descripcion.className = 'product-desc';
-      descripcion.textContent = p.descripcion;
-      tarjeta.appendChild(descripcion);
+      if (p.descripcion) {
+        var descripcion = document.createElement('p');
+        descripcion.className = 'product-desc';
+        descripcion.textContent = p.descripcion;
+        tarjeta.appendChild(descripcion);
+      }
 
       var boton = document.createElement('button');
       boton.className = 'btn btn-ghost btn-agregar';

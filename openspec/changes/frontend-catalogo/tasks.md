@@ -19,8 +19,11 @@ Si un test está mal, corregir primero la especificación en un commit propio. N
 
 ## 3. Presentación
 
-- [ ] 3.1 Rojo — CA-7, CA-8, CA-9 y CA-10. Probar tamaño, origen y descripción presentes y cada uno nulo por separado, además de pastelería, una lista de 50 resultados y otra vacía. Registrar diferencias en tarjetas, precios y resumen.
+- [x] 3.1 Rojo — CA-7, CA-8, CA-9 y CA-10. Probar tamaño, origen y descripción presentes y cada uno nulo por separado, además de pastelería, una lista de 50 resultados y otra vacía. Registrar diferencias en tarjetas, precios y resumen.
+  - En `ec10b88` pasaron las 248 pruebas anteriores y 6 de las 7 nuevas. El único fallo de CA-7 fue el párrafo vacío generado para una descripción nula. TypeScript pasó sin errores.
 - [ ] 3.2 Verde — CA-7, CA-8, CA-9 y CA-10. Mostrar cada campo disponible y omitir solo los nulos, presentar el precio en pesos y contar resultados visibles. Comprobar los cuatro criterios en Vitest.
+  - El renderizado omite el párrafo cuando falta la descripción. Se verificaron la omisión independiente de los opcionales, el orden de las tarjetas, el botón Agregar, el precio final en ARS, el resumen de 50 resultados visibles sin inferir un total y la lista vacía sin errores.
+  - Vitest pasó 255/255 pruebas en 23 archivos y TypeScript terminó sin errores. En jsdom se comprobó que el marcado se muestra como texto y que el menú y el carrito funcionan con la sesión pendiente. El cierre formal de 3.2 queda pendiente de `npm test` y siguen abiertas las verificaciones integrales.
 
 ## 4. Seguridad y recuperación
 
