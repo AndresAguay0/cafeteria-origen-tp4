@@ -134,14 +134,23 @@ export async function crear({
 }
 
 /** Retiro público por GraphQL. La entrada REST conserva sus propias reglas. */
-export async function crearParaRetirar(item: ItemPedido) {
-  const producto = await catalogo.obtener(item.productoId, { soloActivos: true });
-  if (!producto) return null;
+export async function crearParaRetirar(items: ItemPedido[]) {
+  if (items.length < 1 || items.length > 20) return null;
 
-  const pedido = await guardarPedido(null, null, [
-    { ...item, precioUnitario: producto.precio },
-  ]);
-  return { pedido, producto, cantidad: item.cantidad };
+  const filas = [];
+  for (const item of items) {
+    const producto = await catalogo.obtener(item.productoId, { soloActivos: true });
+    if (!producto) return null;
+    filas.push({
+      ...item,
+      producto,
+      precioUnitario: producto.precio,
+      subtotal: producto.precio * item.cantidad,
+    });
+  }
+
+  const pedido = await guardarPedido(null, null, filas);
+  return { pedido, items: filas };
 }
 
 interface ItemConPrecio extends ItemPedido {

@@ -51,10 +51,10 @@ const esquemaEliminarResena = z.object({ id: esquemaId });
 const esquemaRetiro = z.object({
   mesaId: z.null().optional(),
   cliente: z.null().optional(),
-  items: z.tuple([z.object({
+  items: z.array(z.object({
     productoId: esquemaId,
     cantidad: z.number().int().min(1).max(20),
-  })]),
+  })).min(1).max(20),
 });
 
 const esquemaCambiarRol = z.object({
@@ -90,13 +90,13 @@ const esquemaProbarConexion = z.object({ host: z.enum(conexion.SERVIDORES_PERMIT
 export const Mutation = {
   async crearPedido(_: unknown, { input }: MutationCrearPedidoArgs): Promise<Pedido> {
     const { items } = validar(esquemaRetiro, input);
-    const resultado = await pedidos.crearParaRetirar(items[0]);
+    const resultado = await pedidos.crearParaRetirar(items);
     if (!resultado) {
-      throw new GraphQLError('Producto no disponible.', {
+      throw new GraphQLError('Pedido inválido.', {
         extensions: { code: 'BAD_USER_INPUT' },
       });
     }
-    const { pedido, producto, cantidad } = resultado;
+    const { pedido } = resultado;
     if (pedido.estado !== 'abierto') throw new Error('Estado inicial inesperado.');
     const total = Number(pedido.total);
     return {
@@ -106,7 +106,11 @@ export const Mutation = {
       mesa: null,
       cliente: pedido.cliente,
       total,
-      items: [{ producto: productoAGraphQL(producto), cantidad, subtotal: total }],
+      items: resultado.items.map(({ producto, cantidad, subtotal }) => ({
+        producto: productoAGraphQL(producto),
+        cantidad,
+        subtotal,
+      })),
     };
   },
 
