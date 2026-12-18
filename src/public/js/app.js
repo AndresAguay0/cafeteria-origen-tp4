@@ -78,27 +78,57 @@
 }
 
   /* ------------------------------------------------------------- catálogo */
-  function urlCatalogo() {
-    var params = new URLSearchParams();
-    if (estado.tipo) params.set('tipo', estado.tipo);
-    if (estado.variedad) params.set('variedad', estado.variedad);
-    if (estado.q) params.set('q', estado.q);
-    var s = params.toString();
-    return '/productos' + (s ? '?' + s : '');
+  const obtenerCatalogo = `query ObtenerCatalogo($filtro: FiltroProductos) {
+    productos(filtro: $filtro) {
+      id nombre tipo tamanio variedad { nombre } descripcion precio
+    }
+  }`;
+  const tiposCatalogo = { espresso: 'EXPRESO', filtrado: 'FILTRADO', pasteleria: 'PASTELERIA' };
+  let versionCatalogo = 0;
+  let temporizadorCatalogo;
+
+  function actualizarCatalogo(diferir = false) {
+    // Invalidar la consulta anterior también durante la espera de escritura.
+    versionCatalogo++;
+    clearTimeout(temporizadorCatalogo);
+    if (diferir) temporizadorCatalogo = setTimeout(cargarProductos, 250);
+    else cargarProductos();
   }
 
-  function cargarProductos() {
-    return api(urlCatalogo()).then(function (resp) {
-      if (!resp.ok) {
-        renderErrorProductos(resp.data && resp.data.error);
-        return;
-      }
-      renderProductos(resp.data.productos);
-      renderResultado(resp.data.filtros, resp.data.total);
-    });
+  async function cargarProductos() {
+    const version = versionCatalogo;
+    const filtro = {};
+    if (estado.tipo) filtro.tipo = tiposCatalogo[estado.tipo];
+    if (estado.variedad) filtro.origen = estado.variedad;
+    if (estado.q) filtro.texto = estado.q;
+    const variables = Object.keys(filtro).length ? { filtro } : {};
+    let datos;
+    try {
+      datos = await globalThis.consultar(obtenerCatalogo, variables);
+    } catch (error) {
+      if (version !== versionCatalogo) return;
+      renderErrorProductos(error.message);
+      return;
+    }
+    if (version !== versionCatalogo) return;
+    if (!Array.isArray(datos?.productos)) {
+      renderErrorProductos('Respuesta inválida del servidor.');
+      return;
+    }
+    // Adaptar el resultado al formato que consume la grilla actual.
+    renderProductos(datos.productos.map(p => ({
+      ...p,
+      tipo: Object.keys(tiposCatalogo).find(tipo => tiposCatalogo[tipo] === p.tipo),
+      tamano: p.tamanio,
+      variedad: p.variedad?.nombre,
+    })));
+    renderResultado({ q: filtro.texto }, datos.productos.length);
   }
 
   function renderProductos(productos) {
+    const aviso = $('#aviso-catalogo');
+    aviso.hidden = true;
+    aviso.textContent = '';
     var grid = $('#productos-grid');
     grid.replaceChildren();
 
@@ -153,10 +183,12 @@
 
       tarjeta.appendChild(etiquetas);
 
-      var descripcion = document.createElement('p');
-      descripcion.className = 'product-desc';
-      descripcion.textContent = p.descripcion;
-      tarjeta.appendChild(descripcion);
+      if (p.descripcion) {
+        var descripcion = document.createElement('p');
+        descripcion.className = 'product-desc';
+        descripcion.textContent = p.descripcion;
+        tarjeta.appendChild(descripcion);
+      }
 
       var boton = document.createElement('button');
       boton.className = 'btn btn-ghost btn-agregar';
@@ -188,15 +220,9 @@
   }
 
   function renderErrorProductos(mensaje) {
-    var grid = $('#productos-grid');
-    grid.replaceChildren();
-
-    var error = document.createElement('p');
-    error.className = 'empty';
-    error.textContent =
-      'No se pudo cargar el menú: ' + (mensaje || 'error desconocido');
-
-    grid.appendChild(error);
+    const aviso = $('#aviso-catalogo');
+    aviso.textContent = mensaje || 'No se pudo cargar el menú.';
+    aviso.hidden = false;
   }
 
   /* --------------------------------------------------------------- carrito */
@@ -298,15 +324,23 @@
   function enviarPedido(evento) {
     evento.preventDefault();
     var feedback = $('#pedido-feedback');
+    const items = [];
+    for (const { id, cantidad } of estado.carrito) {
+      const productoId = typeof id === 'string' && /^[1-9][0-9]*$/.test(id) ? Number(id) : id;
+      if (!Number.isSafeInteger(productoId) || productoId <= 0) {
+        feedback.className = 'form-feedback is-error';
+        feedback.textContent = 'Hay un producto inválido en el carrito. Revisá el pedido antes de enviarlo.';
+        return;
+      }
+      items.push({ productoId, cantidad });
+    }
     feedback.className = 'form-feedback';
     feedback.textContent = 'Enviando…';
 
     postJSON('/pedidos', {
       mesa: $('#pedido-mesa').value,
       cliente: $('#pedido-cliente').value,
-      items: estado.carrito.map(function (item) {
-        return { productoId: item.id, cantidad: item.cantidad };
-      }),
+      items,
     }).then(function (resp) {
       if (!resp.ok) {
         // FALLA (XSS reflejado): el mensaje del servidor se pinta con innerHTML.
@@ -475,20 +509,18 @@
         document.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('is-active'); });
         chip.classList.add('is-active');
         estado.tipo = chip.getAttribute('data-tipo');
-        cargarProductos();
+        actualizarCatalogo();
       });
     });
 
     $('#filtro-variedad').addEventListener('change', function (e) {
       estado.variedad = e.target.value;
-      cargarProductos();
+      actualizarCatalogo();
     });
 
-    var temporizador = null;
     $('#filtro-busqueda').addEventListener('input', function (e) {
       estado.q = e.target.value;
-      clearTimeout(temporizador);
-      temporizador = setTimeout(cargarProductos, 250);
+      actualizarCatalogo(true);
     });
 
     // Carrito (delegación de eventos)
@@ -512,15 +544,7 @@
     $('#form-resena').addEventListener('submit', bloquearPublicacion);
 
     // Carga inicial
-    api(urlCatalogo()).then(function (resp) {
-      if (resp.ok) {
-        (resp.data.productos || []).forEach(function (p) { window.__productos[p.id] = p; });
-        renderProductos(resp.data.productos);
-        renderResultado(resp.data.filtros, resp.data.total);
-      } else {
-        renderErrorProductos(resp.data.error);
-      }
-    });
+    cargarProductos();
     cargarReseñas();
     renderCarrito();
   }
