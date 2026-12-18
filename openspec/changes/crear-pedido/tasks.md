@@ -39,7 +39,7 @@ En cada ciclo ejecutar primero los tests y completar el verde antes de avanzar. 
 - [x] 5.3 Test (rojo) CA-21. Pedir dos cafés y un muffin y comprobar la persistencia desde otra conexión. Verificar el fallo del comportamiento pendiente con npm test.
 - [x] 5.4 Implementar (verde) CA-21. Reutilizar calcularPrecio por producto, guardar precios unitarios y verificar subtotales 10040 y 2500 y total 12540. Confirmar que pasen los casos anteriores y los del ciclo.
 - [x] 5.5 Test (rojo) CA-18 y CA-6. Probar el mismo producto con cantidades 20 y 1 y el máximo de 20 renglones de 20 unidades. Verificar el fallo del comportamiento pendiente con npm test.
-- [ ] 5.6 Implementar (verde) CA-18 y CA-6. Conservar cada renglón al reconstruir desde la lectura en bloque. Verificar las dos filas repetidas, el total 52500 y el caso máximo. Confirmar que pasen los casos anteriores y los del ciclo.
+- [x] 5.6 Implementar (verde) CA-18 y CA-6. Conservar cada renglón al reconstruir desde la lectura en bloque. Verificar las dos filas repetidas, el total 52500 y el caso máximo. Confirmar que pasen los casos anteriores y los del ciclo.
 
 ## 6. Atomicidad
 
