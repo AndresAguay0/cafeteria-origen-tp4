@@ -48,7 +48,7 @@ En cada ciclo ejecutar primero los tests y completar el verde antes de avanzar. 
 
 ## 7. Verificación final
 
-- [ ] 7.1 Ejecutar `docker compose exec app npm test` y confirmar los 22 criterios y la suite funcional en verde.
-- [ ] 7.2 Ejecutar `docker compose exec app npm run test:seguridad` y verificar que pase toda la batería.
-- [ ] 7.3 Ejecutar `docker compose exec app npm run check:security` y confirmar el ✔ final.
-- [ ] 7.4 Ejecutar `docker compose exec app npm run typecheck` sin errores. Resumir en el PR validación, permisos, errores, atomicidad y compatibilidad REST.
+- [x] 7.1 Ejecutar `docker compose exec app npm test` y confirmar los 22 criterios y la suite funcional en verde.
+- [x] 7.2 Ejecutar `docker compose exec app npm run test:seguridad` y verificar que pase toda la batería.
+- [x] 7.3 Ejecutar `docker compose exec app npm run check:security` y confirmar el ✔ final.
+- [x] 7.4 Ejecutar `docker compose exec app npm run typecheck` sin errores. Resumir en el PR validación, permisos, errores, atomicidad y compatibilidad REST.
