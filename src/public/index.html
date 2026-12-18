@@ -182,6 +182,9 @@
           </p>
         </header>
 
+        <p id="aviso-guardado" role="alert" hidden></p>
+        <button id="descartar-carrito" class="btn btn-ghost" type="button" hidden>Descartar carrito ilegible</button>
+        <p id="aviso-carrito" role="status" hidden></p>
         <div class="cart" id="carrito">
           <p class="empty">El carrito está vacío.</p>
         </div>
@@ -199,7 +202,10 @@
             </label>
           </div>
           <button type="submit" class="btn btn-primary btn-block">Enviar pedido a la barra</button>
-          <p class="form-feedback" id="pedido-feedback"></p>
+          <div id="pedido-feedback" role="status">
+            <p class="form-feedback is-error" id="pedido-validacion" hidden></p>
+            <p class="form-feedback" id="pedido-respuesta"></p>
+          </div>
         </form>
       </div>
 

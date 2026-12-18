@@ -9,8 +9,13 @@ Cada criterio requiere al menos una prueba cuyo nombre cite su CA-N. Reutilizar 
 
 ## 2. Carrito y persistencia
 
-- [ ] 2.1 Rojo — CA-1, CA-2, CA-3, CA-4, CA-5, CA-6. Recargar almacenamiento válido, mixto, ilegible e inaccesible. Probar IDs equivalentes, límites, edición, eliminación y descarte explícito. Registrar fallos y regresiones existentes. Incluir duplicados con IDs numéricos y textuales que sumen hasta 20 y más de 20, precios cero, negativos, no finitos o textuales y fallo de escritura en `localStorage`.
+- [x] 2.1 Rojo — CA-1, CA-2, CA-3, CA-4, CA-5, CA-6. Recargar almacenamiento válido, mixto, ilegible e inaccesible. Probar IDs equivalentes, límites, edición, eliminación y descarte explícito. Registrar fallos y regresiones existentes. Incluir duplicados con IDs numéricos y textuales que sumen hasta 20 y más de 20, precios cero, negativos, no finitos o textuales y fallo de escritura en `localStorage`.
+  - RED `1d218f6`. De 36 pruebas nuevas, siete pasaron desde el inicio. Vitest registró 307 aprobadas y 29 fallos por límites, recuperación del almacenamiento y bloqueo de envíos inválidos.
+  - RED `caad893`. Tres pruebas adicionales de CA-6 con el GREEN en curso. Pasaron 337 y fallaron dos por persistir campos privados y mantener un aviso de validación después de resolver los duplicados.
+  - RED `25cf599`. Otras 19 pruebas de CA-6 con el GREEN en curso. Pasaron 346 y fallaron 12 por datos anidados que se volvían a guardar (9) y avisos del servidor que se borraban al editar (3).
 - [ ] 2.2 Verde — CA-1, CA-2, CA-3, CA-4, CA-5, CA-6. Preservar datos recuperables, permitir corregir o quitar entradas y bloquear envíos inválidos. Verificar persistencia, límites y estimaciones tras recargar. Comprobar la resolución explícita de duplicados sin pérdida silenciosa, el bloqueo hasta corregirlos, la exclusión de precios inválidos y el aviso con conservación de la edición en memoria si falla el guardado.
+  - GREEN de CA-1 a CA-6. Se verificaron la persistencia de los campos permitidos, la recuperación de líneas dañadas, los límites, la resolución de duplicados y la independencia de los avisos de validación, almacenamiento y servidor. Se mantuvo el contrato REST vigente.
+  - El ciclo incorporó 58 pruebas. Vitest aprobó 358/358 en 28 archivos. TypeScript, OpenSpec estricto y `git diff --check` pasaron sin errores. El cierre de 2.2 queda pendiente de `npm test`. Siguen pendientes la integración real y las verificaciones con Docker, seguridad y checklist.
 
 ## 3. Validación previa
 

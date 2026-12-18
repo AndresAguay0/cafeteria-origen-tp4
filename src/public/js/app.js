@@ -6,6 +6,11 @@
 
   var API = '/api';
   var CARRITO_KEY = 'origen.carrito';
+  const maxUnidades = 20;
+  const maxLineas = 20;
+  let ilegible = false;
+  let sinLectura = false;
+  let avisoGuardado = '';
 
   var estado = {
     tipo: '',
@@ -54,18 +59,51 @@
     });
   }
 
+  function lineaParaGuardar(item) {
+    // Mantener la línea para que se pueda quitar, sin copiar estructuras anidadas.
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    const { id, nombre, precio, cantidad } = item;
+    return {
+      id: idProducto(id) !== null ? id : null,
+      nombre: typeof nombre === 'string' ? nombre : null,
+      precio: Number.isFinite(precio) ? precio : null,
+      cantidad: Number.isFinite(cantidad) ? cantidad : null,
+    };
+  }
+
   function guardarCarrito() {
+    if (ilegible) return;
     try {
-      localStorage.setItem(CARRITO_KEY, JSON.stringify(estado.carrito));
-    } catch (e) { /* almacenamiento no disponible */ }
+      // No sobrescribir datos que no pudimos leer al iniciar.
+      if (sinLectura && localStorage.getItem(CARRITO_KEY) !== null) return;
+      const contenido = JSON.stringify(estado.carrito.map(lineaParaGuardar));
+      localStorage.setItem(CARRITO_KEY, contenido);
+      sinLectura = false;
+      avisoGuardado = '';
+    } catch {
+      avisoGuardado = 'No se pudo guardar el carrito. Los cambios siguen en memoria.';
+    }
   }
 
   function cargarCarrito() {
+    let contenido;
     try {
-      return JSON.parse(localStorage.getItem(CARRITO_KEY)) || [];
-    } catch (e) {
+      contenido = localStorage.getItem(CARRITO_KEY);
+    } catch {
+      sinLectura = true;
+      avisoGuardado = 'No se pudo leer el carrito guardado. Usaremos la memoria de esta página.';
       return [];
     }
+    if (contenido === null) return [];
+    try {
+      const lineas = JSON.parse(contenido);
+      if (Array.isArray(lineas)) return lineas;
+    } catch {
+      // El JSON ilegible y una raíz incorrecta requieren el mismo descarte explícito.
+    }
+    ilegible = true;
+    avisoGuardado = 'No se pudo recuperar el carrito. Descartá los datos ilegibles para comenzar otro.';
+    return [];
   }
 
   function escaparHtml(texto) {
@@ -226,30 +264,65 @@
   }
 
   /* --------------------------------------------------------------- carrito */
+  function idProducto(id) {
+    const numero = typeof id === 'string' && /^[1-9][0-9]*$/.test(id) ? Number(id) : id;
+    return Number.isSafeInteger(numero) && numero > 0 ? numero : null;
+  }
+
+  function revisarCarrito() {
+    const frecuencias = new Map();
+    const lineas = estado.carrito.map(item => {
+      const productoId = idProducto(item?.id);
+      if (productoId !== null) frecuencias.set(productoId, (frecuencias.get(productoId) || 0) + 1);
+      const nombre = typeof item?.nombre === 'string' && item.nombre.trim() ? item.nombre : null;
+      const precio = Number.isFinite(item?.precio) && item.precio >= 0 ? item.precio : null;
+      return { productoId, nombre, precio, cantidad: item?.cantidad, error: '' };
+    });
+    for (const linea of lineas) {
+      const { productoId, nombre, precio, cantidad } = linea;
+      const errores = [];
+      if (frecuencias.get(productoId) > 1) errores.push('Producto duplicado. Quitá las líneas repetidas.');
+      if (!productoId || !nombre || precio === null) errores.push('Producto inválido. Quitalo y volvé a elegirlo.');
+      if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > maxUnidades) {
+        errores.push('Cantidad inválida. Debe ser un entero entre 1 y ' + maxUnidades + '.');
+      }
+      linea.error = errores.join(' ');
+    }
+    return lineas;
+  }
+
+  function avisarCarrito(mensaje) {
+    const aviso = $('#aviso-carrito');
+    aviso.textContent = mensaje;
+    aviso.hidden = !mensaje;
+  }
+
   function agregarAlCarrito(productoId) {
-    var existente = null;
-    for (var i = 0; i < estado.carrito.length; i++) {
-      if (String(estado.carrito[i].id) === String(productoId)) existente = estado.carrito[i];
+    if (ilegible) return;
+    const id = idProducto(productoId);
+    const producto = window.__productos[productoId];
+    if (!id || !producto) return avisarCarrito('Producto inválido.');
+    const lineas = revisarCarrito();
+    const indice = lineas.findIndex(linea => linea.productoId === id);
+    if (indice !== -1) {
+      if (lineas[indice].error) return avisarCarrito('Revisá el producto en el carrito antes de agregar más.');
+      return cambiarCantidad(indice, 1);
     }
-    if (existente) {
-      existente.cantidad += 1;
-    } else {
-      estado.carrito.push({
-        id: productoId,
-        nombre: window.__productos[productoId] ? window.__productos[productoId].nombre : 'Producto',
-        precio: window.__productos[productoId] ? window.__productos[productoId].precio : 0,
-        cantidad: 1,
-      });
-    }
+    if (lineas.length >= maxLineas) return avisarCarrito('El carrito admite hasta ' + maxLineas + ' productos.');
+    estado.carrito.push({ id: productoId, nombre: producto.nombre, precio: producto.precio, cantidad: 1 });
     guardarCarrito();
     renderCarrito();
   }
 
   function cambiarCantidad(indice, delta) {
     var item = estado.carrito[indice];
-    if (!item) return;
+    if (!Number.isInteger(item?.cantidad)) return;
+    if (delta > 0 && item.cantidad >= maxUnidades) {
+      return avisarCarrito('El máximo por producto es de ' + maxUnidades + ' unidades.');
+    }
+    if (delta < 0 && item.cantidad <= 0) return;
     item.cantidad += delta;
-    if (item.cantidad <= 0) estado.carrito.splice(indice, 1);
+    if (item.cantidad === 0 && delta < 0) return quitarDelCarrito(indice);
     guardarCarrito();
     renderCarrito();
   }
@@ -260,10 +333,30 @@
     renderCarrito();
   }
 
+  function actualizarValidacionCarrito(lineas) {
+    const feedback = $('#pedido-validacion');
+    let mensaje = '';
+    if (ilegible || lineas.length > maxLineas || lineas.some(linea => linea.error)) {
+      mensaje = 'Carrito inválido. Revisá los productos antes de enviar.';
+    } else if (!lineas.length) {
+      mensaje = 'El carrito está vacío.';
+    }
+    feedback.textContent = mensaje;
+    feedback.hidden = !mensaje;
+    return !mensaje;
+  }
+
   function renderCarrito() {
     var cont = $('#carrito');
     var lista = $('#resumen-carrito');
     var total = 0;
+    const lineas = revisarCarrito();
+    if (!$('#pedido-validacion').hidden) actualizarValidacionCarrito(lineas);
+    const guardado = $('#aviso-guardado');
+    guardado.textContent = avisoGuardado;
+    guardado.hidden = !avisoGuardado;
+    $('#descartar-carrito').hidden = !ilegible;
+    avisarCarrito(lineas.length > maxLineas ? 'Hay más de ' + maxLineas + ' líneas. Quitá las sobrantes.' : '');
 
     cont.replaceChildren();
     lista.replaceChildren();
@@ -275,15 +368,20 @@
     }
 
     // FALLA 7: crear elementos seguros sin usar innerHTML.
-    estado.carrito.forEach(function (item, i) {
-      var subtotal = item.precio * item.cantidad;
-      total += subtotal;
+    lineas.forEach(function (item, i) {
+      const nombre = item.nombre || 'Producto sin nombre';
+      const editable = Number.isInteger(item.cantidad);
+      const subtotal = item.precio !== null && editable && item.cantidad > 0
+        ? item.precio * item.cantidad : null;
+      total = total !== null && Number.isFinite(subtotal) && Number.isFinite(total + subtotal)
+        ? total + subtotal : null;
 
       var fila = crearElemento('div', 'cart-item');
       var info = crearElemento('div');
 
-      info.appendChild(crearElemento('div', 'cart-item-name', item.nombre));
-      info.appendChild(crearElemento('div', 'cart-item-meta', money(item.precio) + ' c/u'));
+      info.appendChild(crearElemento('div', 'cart-item-name', nombre));
+      if (item.precio !== null) info.appendChild(crearElemento('div', 'cart-item-meta', money(item.precio) + ' c/u'));
+      if (item.error) info.appendChild(crearElemento('div', 'form-feedback is-error', item.error));
       fila.appendChild(info);
 
       var controles = crearElemento('div', 'qty-control');
@@ -293,16 +391,19 @@
         b.type = 'button';
         b.dataset.acc = accion;
         b.dataset.i = String(i);
+        if (accion !== 'quitar') {
+          b.disabled = !editable || (accion === 'menos' && item.cantidad <= 0);
+        }
         return b;
       }
 
       controles.appendChild(boton('−', 'menos'));
-      controles.appendChild(crearElemento('span', '', item.cantidad));
+      controles.appendChild(crearElemento('span', '', editable ? item.cantidad : '—'));
       controles.appendChild(boton('+', 'mas'));
       fila.appendChild(controles);
 
       var acciones = crearElemento('div');
-      acciones.appendChild(crearElemento('div', 'cart-item-price', money(subtotal)));
+      if (Number.isFinite(subtotal)) acciones.appendChild(crearElemento('div', 'cart-item-price', money(subtotal)));
 
       var quitar = boton('Quitar', 'quitar');
       quitar.className = 'link-danger';
@@ -312,28 +413,21 @@
       cont.appendChild(fila);
 
       var li = crearElemento('li');
-      li.appendChild(crearElemento('span', '', item.nombre + ' × ' + item.cantidad));
-      li.appendChild(crearElemento('span', '', money(subtotal)));
+      li.appendChild(crearElemento('span', '', nombre + (editable ? ' × ' + item.cantidad : '')));
+      if (Number.isFinite(subtotal)) li.appendChild(crearElemento('span', '', money(subtotal)));
       lista.appendChild(li);
     });
 
-    $('#resumen-total').textContent = money(total);
+    $('#resumen-total').textContent = total === null ? '—' : money(total);
   }
 
   /* ---------------------------------------------------------------- pedidos */
   function enviarPedido(evento) {
     evento.preventDefault();
-    var feedback = $('#pedido-feedback');
-    const items = [];
-    for (const { id, cantidad } of estado.carrito) {
-      const productoId = typeof id === 'string' && /^[1-9][0-9]*$/.test(id) ? Number(id) : id;
-      if (!Number.isSafeInteger(productoId) || productoId <= 0) {
-        feedback.className = 'form-feedback is-error';
-        feedback.textContent = 'Hay un producto inválido en el carrito. Revisá el pedido antes de enviarlo.';
-        return;
-      }
-      items.push({ productoId, cantidad });
-    }
+    var feedback = $('#pedido-respuesta');
+    const lineas = revisarCarrito();
+    if (!actualizarValidacionCarrito(lineas)) return;
+    const items = lineas.map(({ productoId, cantidad }) => ({ productoId, cantidad }));
     feedback.className = 'form-feedback';
     feedback.textContent = 'Enviando…';
 
@@ -524,6 +618,12 @@
     });
 
     // Carrito (delegación de eventos)
+    $('#descartar-carrito').addEventListener('click', function () {
+      if (!ilegible) return;
+      ilegible = false;
+      guardarCarrito();
+      renderCarrito();
+    });
     $('#productos-grid').addEventListener('click', function (e) {
       var btn = e.target.closest('.btn-agregar');
       if (!btn) return;
