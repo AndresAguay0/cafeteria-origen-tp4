@@ -274,6 +274,25 @@ export async function listar(mesa?: string): Promise<Pedido[]> {
   return rows;
 }
 
+/** Los productos pueden haberse desactivado o cambiado de precio desde la compra. */
+export async function obtenerDetalle(id: number) {
+  const pedido = await obtenerConItems(id);
+  if (!pedido) return null;
+
+  const ids = [...new Set(pedido.items.map(item => item.producto_id))];
+  const { rows } = await db.query<Producto>(
+    'SELECT * FROM productos WHERE id = ANY($1::int[])',
+    [ids]
+  );
+  const productos = new Map(rows.map(p => [p.id, p]));
+  const items = pedido.items.map(({ producto_id, cantidad, precio_unitario }) => {
+    const producto = productos.get(producto_id);
+    if (!producto) throw new Error('Falta el producto de un ítem del pedido.');
+    return { producto, cantidad, subtotal: Number(precio_unitario) * cantidad };
+  });
+  return { pedido, items };
+}
+
 /** Devuelve un pedido con sus items. */
 export async function obtenerConItems(id: Id): Promise<PedidoConItems | null> {
   const { rows: pedidos } = await db.query<Pedido>(
@@ -287,7 +306,8 @@ export async function obtenerConItems(id: Id): Promise<PedidoConItems | null> {
     `SELECT pi.*, pr.nombre AS producto_nombre
        FROM pedido_items pi
        JOIN productos pr ON pr.id = pi.producto_id
-      WHERE pi.pedido_id = $1`,
+      WHERE pi.pedido_id = $1
+      ORDER BY pi.id`,
     [id]
   );
 

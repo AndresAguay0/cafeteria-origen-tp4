@@ -2,13 +2,13 @@ import { z } from 'zod';
 
 import * as catalogo from '../../services/catalogo.service';
 import * as comentarios from '../../services/comentarios.service';
-import { obtenerConItems } from '../../services/pedidos.service';
+import { obtenerDetalle } from '../../services/pedidos.service';
 import * as reportes from '../../services/reportes.service';
 import * as usuarios from '../../services/usuarios.service';
 import type { Comentario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
 import type { Contexto } from '../contexto';
 import type { EstadoPedido, Pedido, Producto, QueryPedidoArgs, QueryProductoArgs, QueryProductosArgs } from '../generated/types';
-import { productoAGraphQL, tipoCatalogo } from './producto';
+import { productoAGraphQL, productoGuardadoAGraphQL, tipoCatalogo } from './producto';
 import { requerirRol } from '../seguridad';
 import { validar } from '../validacion';
 import type { FilaCantidadPorTipo } from './reporte';
@@ -74,16 +74,29 @@ function estadoPedido(estado: string): EstadoPedido {
 }
 
 export const Query = {
-  async pedido(_: unknown, { id }: QueryPedidoArgs): Promise<Pick<Pedido, 'id' | 'estado' | 'cliente'> | null> {
+  async pedido(_: unknown, { id }: QueryPedidoArgs): Promise<Pedido | null> {
     if (!/^[0-9]+$/.test(id)) return null;
     const numero = Number(id);
     if (numero < 1 || numero > ID_SERIAL_MAXIMO) return null;
 
-    const pedido = await obtenerConItems(numero);
-    if (!pedido) return null;
+    const detalle = await obtenerDetalle(numero);
+    if (!detalle) return null;
 
-    // Pedido.cliente controla el acceso al nombre en cada selección del campo.
-    return { id: String(pedido.id), estado: estadoPedido(pedido.estado), cliente: pedido.cliente };
+    const { pedido, items } = detalle;
+    return {
+      id: String(pedido.id),
+      estado: estadoPedido(pedido.estado),
+      creadoEn: pedido.creado_en.toISOString(),
+      // Igual que crearPedido, el detalle no precarga el historial de la mesa.
+      mesa: pedido.mesa === null ? null : { numero: Number(pedido.mesa), pedidos: [] },
+      cliente: pedido.cliente,
+      total: Number(pedido.total),
+      items: items.map(({ producto, cantidad, subtotal }) => ({
+        producto: productoGuardadoAGraphQL(producto),
+        cantidad,
+        subtotal,
+      })),
+    };
   },
 
   async productos(_: unknown, args: QueryProductosArgs): Promise<Producto[]> {
