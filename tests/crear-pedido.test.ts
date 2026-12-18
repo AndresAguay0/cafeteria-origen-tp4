@@ -52,3 +52,36 @@ test('CA-1: crea un pedido para retirar sin sesión, mesa ni cliente', async () 
     await query('DELETE FROM productos WHERE id = $1', [producto.id]);
   }
 });
+
+test('CA-11: rechaza cantidades decimales o de texto en variables sin guardar el pedido', async (t) => {
+  const { rows: [producto] } = await query<{ id: number }>(
+    'SELECT id FROM productos WHERE activo ORDER BY id LIMIT 1'
+  );
+  assert.ok(producto, 'Se necesita un producto activo');
+
+  async function contarFilas() {
+    const { rows } = await query<{ pedidos: string; items: string }>(
+      `SELECT (SELECT count(*) FROM pedidos) AS pedidos,
+              (SELECT count(*) FROM pedido_items) AS items`
+    );
+    return rows[0];
+  }
+
+  for (const cantidad of [1.5, '2']) {
+    await t.test(`cantidad ${JSON.stringify(cantidad)}`, async () => {
+      const antes = await contarFilas();
+      const res = await request(app).post('/graphql').send({
+        query: `mutation ($input: NuevoPedidoInput!) {
+          crearPedido(input: $input) { id }
+        }`,
+        variables: { input: { items: [{ productoId: String(producto.id), cantidad }] } },
+      });
+
+      assert.deepEqual(res.body.errors, [{
+        message: 'Los datos enviados no son válidos.',
+        extensions: { code: 'BAD_USER_INPUT' },
+      }], res.text);
+      assert.deepEqual(await contarFilas(), antes);
+    });
+  }
+});
