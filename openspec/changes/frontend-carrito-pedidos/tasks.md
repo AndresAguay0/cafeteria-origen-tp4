@@ -82,3 +82,4 @@ Cada criterio requiere al menos una prueba cuyo nombre cite su CA-N. Reutilizar 
 - Los controles recomendados AUTH-13, AUTH-15 y CFG-05 son preexistentes y quedan fuera del alcance.
 - Esta evidencia actualiza los pendientes históricos de las tareas 3.1 a 5.2.
 - Pendientes: coordinación externa, documentación del PR e integración con los resolvers reales. No se considera aprobada la integración real mediante mocks.
+- Implementacion documentada en el [PR de implementacion #89](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/89). La integracion real permanece pendiente.

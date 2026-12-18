@@ -47,7 +47,7 @@ Si un test está mal, corregir primero la especificación en un commit propio. N
 - [x] T.3 Mantener las expectativas REST y su rango de IDs hasta sustituir el transporte.
 - [x] T.4 RED — Tras la aprobación, trasladar las expectativas de envío a pedidos y registrar el fallo de la mutación esperada frente al POST vigente.
 - [x] T.5 GREEN — Activar juntos CrearPedido, el rango SERIAL y los IDs textuales. Verificar persistencia, identidad y bloqueo sin pérdida de productos.
-- [ ] T.6 Ejecutar las regresiones de catálogo, carrito y sesión. Documentar la equivalencia y las expectativas retiradas en el PR de implementación.
+- [x] T.6 Ejecutar las regresiones de catálogo, carrito y sesión. Documentar la equivalencia y las expectativas retiradas en el PR de implementación.
 
 ## 6. Integración y revisión
 
@@ -65,5 +65,5 @@ Si un test está mal, corregir primero la especificación en un commit propio. N
 - npm test en Docker con DB_NAME=origen_test: código de salida 0 y 536/536 pruebas Vitest en 31 archivos.
 - Seguridad: 134/134 pruebas aprobadas y 37/37 controles críticos cubiertos.
 - Esta evidencia actualiza los pendientes históricos de npm test de las tareas 2.2, 3.2, 4.2 y 5.2.
-- T.6 permanece abierta hasta documentar la equivalencia en el PR de implementación.
+- T.6 completada. Regresiones y equivalencia documentadas en el [PR de implementacion #89](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/89).
 - La coordinación externa y las verificaciones integrales con la API real permanecen pendientes.
