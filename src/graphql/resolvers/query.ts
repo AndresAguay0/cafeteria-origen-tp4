@@ -8,8 +8,9 @@ import * as reportes from '../../services/reportes.service';
 import * as usuarios from '../../services/usuarios.service';
 import type { Comentario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
 import type { Contexto } from '../contexto';
-import type { EstadoPedido, Pedido, Producto, QueryPedidoArgs, QueryProductoArgs, QueryProductosArgs } from '../generated/types';
-import { productoAGraphQL, productoGuardadoAGraphQL, tipoCatalogo } from './producto';
+import type { Producto, QueryPedidoArgs, QueryPedidosArgs, QueryProductoArgs, QueryProductosArgs } from '../generated/types';
+import { delegarListado, pedidoAGraphQL } from './pedido';
+import { productoAGraphQL, tipoCatalogo } from './producto';
 import { requerirRol } from '../seguridad';
 import { validar } from '../validacion';
 import type { FilaCantidadPorTipo } from './reporte';
@@ -63,43 +64,21 @@ const esquemaReportePorOrigen = z
   })
   .refine(periodoOrdenado);
 
-function estadoPedido(estado: string): EstadoPedido {
-  switch (estado) {
-    case 'abierto': return 'PENDIENTE';
-    case 'preparando': return 'EN_PREPARACION';
-    case 'listo': return 'LISTO';
-    case 'entregado': return 'ENTREGADO';
-    case 'cancelado': return 'CANCELADO';
-    default: throw new Error('Estado de pedido desconocido.');
-  }
-}
-
-export function crearResolversQuery({ obtenerDetalle }: DependenciasPedidos) {
+export function crearResolversQuery({ obtenerDetalle, listarPedidos }: DependenciasPedidos) {
   return {
     ...otrasConsultas,
-    async pedido(_: unknown, { id }: QueryPedidoArgs): Promise<Pedido | null> {
+    pedidos(_: unknown, args: QueryPedidosArgs, ctx: Contexto) {
+      requerirRol(ctx, 'BARISTA', 'MOZO', 'ADMIN');
+      return delegarListado(listarPedidos, args);
+    },
+
+    async pedido(_: unknown, { id }: QueryPedidoArgs) {
       if (!/^[0-9]+$/.test(id)) return null;
       const numero = Number(id);
       if (numero < 1 || numero > ID_SERIAL_MAXIMO) return null;
 
       const detalle = await obtenerDetalle(numero);
-      if (!detalle) return null;
-
-      const { pedido, items } = detalle;
-      return {
-        id: String(pedido.id),
-        estado: estadoPedido(pedido.estado),
-        creadoEn: pedido.creado_en.toISOString(),
-        // Igual que crearPedido, el detalle no precarga el historial de la mesa.
-        mesa: pedido.mesa === null ? null : { numero: Number(pedido.mesa), pedidos: [] },
-        cliente: pedido.cliente,
-        total: Number(pedido.total),
-        items: items.map(({ producto, cantidad, subtotal }) => ({
-          producto: productoGuardadoAGraphQL(producto),
-          cantidad,
-          subtotal,
-        })),
-      };
+      return detalle ? pedidoAGraphQL(detalle) : null;
     },
   };
 }

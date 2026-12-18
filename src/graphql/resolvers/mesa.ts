@@ -1,14 +1,14 @@
-import type { DependenciasPedidos } from './dependenciasPedidos';
 import type { Contexto } from '../contexto';
 import type { Mesa as MesaGraphQL, MesaPedidosArgs } from '../generated/types';
 import { requerirRol } from '../seguridad';
+import type { DependenciasPedidos } from './dependenciasPedidos';
+import { delegarListado } from './pedido';
 
-export function crearResolversMesa(_dependencias: Pick<DependenciasPedidos, 'listarPedidos'>) {
+export function crearResolversMesa({ listarPedidos }: Pick<DependenciasPedidos, 'listarPedidos'>) {
   return {
-    pedidos(mesa: MesaGraphQL, _: MesaPedidosArgs, ctx: Contexto) {
+    pedidos(mesa: Pick<MesaGraphQL, 'numero'>, { estado, limit }: MesaPedidosArgs, ctx: Contexto) {
       requerirRol(ctx, 'BARISTA', 'MOZO', 'ADMIN');
-      // La creación no carga el historial de la mesa.
-      return mesa.pedidos;
+      return delegarListado(listarPedidos, { mesaId: mesa.numero, estado, limit });
     },
   };
 }
