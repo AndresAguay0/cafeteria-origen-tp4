@@ -5,7 +5,7 @@ import request from 'supertest';
 import { pool, query } from '../src/db';
 import type { Pedido } from '../src/tipos';
 import { cerrarSesionesDe } from '../src/middleware/sesion';
-import { app, cookieCruda, crearUsuarioDePrueba, prepararBase } from './helpers';
+import { app, cookieCruda, crearUsuarioDePrueba, prepararBase, productoPorNombre } from './helpers';
 
 before(prepararBase);
 
@@ -384,4 +384,66 @@ test('CA-17: rechaza una unidad de un producto inactivo sin guardar el pedido', 
   assert.equal(cambio.rowCount, 1);
 
   await verificarListaRechazada([{ productoId, cantidad: 1 }]);
+});
+
+test('CA-21: otra conexión ve el pedido confirmado con dos cafés y un muffin', async () => {
+  const cafe = await productoPorNombre('Espresso Pocillo Brasil');
+  const muffin = await productoPorNombre('Muffin de chocolate');
+  const cliente = `CA-21-${randomUUID()}`;
+  const items = [
+    { productoId: String(cafe.id), cantidad: 2 },
+    { productoId: String(muffin.id), cantidad: 1 },
+  ];
+
+  // Reservar antes del POST impide que el pool use esta conexión para escribir.
+  const lectura = await pool.connect();
+  try {
+    const res = await request(app).post('/graphql').send({
+      query: `mutation ($input: NuevoPedidoInput!) {
+        crearPedido(input: $input) {
+          id total items { producto { id precio } cantidad subtotal }
+        }
+      }`,
+      variables: { input: { cliente, items } },
+    });
+    assert.equal(res.status, 200, res.text);
+    assert.equal(res.body.errors, undefined, res.text);
+    const pedido = res.body.data.crearPedido;
+    assert.equal(pedido.total, 12540);
+    assert.deepEqual(pedido.items, [
+      { producto: { id: String(cafe.id), precio: 5020 }, cantidad: 2, subtotal: 10040 },
+      { producto: { id: String(muffin.id), precio: 2500 }, cantidad: 1, subtotal: 2500 },
+    ]);
+
+    const cabeceras = await lectura.query<Pick<Pedido, 'id' | 'total'>>(
+      'SELECT id, total FROM pedidos WHERE cliente = $1', [cliente]
+    );
+    assert.equal(cabeceras.rows.length, 1);
+    const [guardado] = cabeceras.rows;
+    assert.equal(String(guardado.id), pedido.id);
+    assert.equal(Number(guardado.total), 12540);
+
+    const detalle = await lectura.query<{
+      producto_id: number; cantidad: number; precio_unitario: string;
+    }>(
+      `SELECT producto_id, cantidad, precio_unitario FROM pedido_items
+       WHERE pedido_id = $1 ORDER BY id`,
+      [guardado.id]
+    );
+    assert.deepEqual(detalle.rows.map(fila => ({
+      productoId: fila.producto_id,
+      cantidad: fila.cantidad,
+      precio: Number(fila.precio_unitario),
+    })), [
+      { productoId: cafe.id, cantidad: 2, precio: 5020 },
+      { productoId: muffin.id, cantidad: 1, precio: 2500 },
+    ]);
+  } finally {
+    try {
+      // La FK borra los ítems en cascada aunque la respuesta no haya traído el ID.
+      await lectura.query('DELETE FROM pedidos WHERE cliente = $1', [cliente]);
+    } finally {
+      lectura.release();
+    }
+  }
 });
