@@ -89,7 +89,7 @@ La pantalla MUST mostrar datos, búsquedas y mensajes como texto, conservar el �
 
 ### Requirement: Interacciones del menú
 
-El menú SHALL esperar 250 ms al escribir y consultar de inmediato al cambiar el tipo o el origen. MUST aceptar solo resultados vigentes y mantener el carrito compatible con los pedidos REST.
+El menú SHALL esperar 250 ms al escribir y consultar de inmediato al cambiar el tipo o el origen. MUST aceptar solo resultados vigentes y conservar la identidad y persistencia del carrito durante la transición de pedidos.
 
 #### Scenario: CA-14 Escritura rápida y cambio de filtro durante la espera
 - **GIVEN** varias entradas de texto separadas por menos de 250 ms y filtros de tipo y origen activos
@@ -101,7 +101,9 @@ El menú SHALL esperar 250 ms al escribir y consultar de inmediato al cambiar el
 - **WHEN** la solicitud anterior devuelve datos o rechaza con `extensions.code` igual a `BAD_USER_INPUT` durante la espera o después del nuevo resultado
 - **THEN** se ignora la respuesta antigua sin alterar grilla, resumen, aviso ni productos disponibles para agregar
 
-#### Scenario: CA-16 Agregar, persistir y conservar la compatibilidad con pedidos REST
+#### Scenario: CA-16 Agregar productos, conservar su identidad y persistir el carrito
 - **GIVEN** una tarjeta con ID `"5"` tras cargar o filtrar y un carrito en `origen.carrito` con otros ítems y, según el caso, sin ese producto o con su ID como `5` o `"5"`
-- **WHEN** se pulsa Agregar, se recarga la página y se intenta enviar el pedido con mesa y cliente válidos
-- **THEN** Agregar no genera otra consulta. Si el producto es nuevo se guarda su ID, nombre, precio y cantidad 1. Si ya existe se incrementa una sola línea sin duplicarla. Tras recargar se conservan las cantidades y los demás ítems. El POST a `/api/pedidos` mantiene `mesa`, `cliente` e `items` con `productoId` numérico (entero seguro positivo) y `cantidad`. Ante un ID persistido inválido se evita el envío y se conserva el carrito
+- **WHEN** se pulsa Agregar y se recarga la página
+- **THEN** Agregar no genera otra consulta. Si el producto es nuevo se guarda su ID, nombre, precio y cantidad 1. Si ya existe una línea válida equivalente, se incrementa una sola línea sin duplicarla, respetando los límites del carrito. Un ID numérico válido y su representación decimal canónica textual identifican el mismo producto. Al recargar se conservan las cantidades y los demás ítems. Los datos inválidos y los duplicados recuperados requieren resolución explícita conforme a `frontend-carrito-pedidos`.
+
+Mientras siga activo el POST a `/api/pedidos`, se conservan `mesa`, `cliente` e `items` con `productoId` numérico entero seguro positivo y `cantidad`. El límite SERIAL de 2147483647 y el envío de IDs como texto entran en vigor únicamente al sustituir el POST por `CrearPedido` en `frontend-carrito-pedidos`. En ambas etapas, un ID inválido para el contrato vigente bloquea el envío completo y conserva el carrito.
