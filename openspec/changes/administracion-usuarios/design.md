@@ -60,6 +60,7 @@ Los errores de entrada del service se traducen con un ayudante en `src/graphql/v
 - Contraseña que no cumple la regla: "La contraseña nueva no cumple los requisitos." Es uno solo para todas las reglas.
 - `username` `null` o vacío: "El usuario no es válido."
 - `username` repetido: "Ya existe un usuario con ese nombre de usuario."
+- `nombre` que no es texto ni `null`: "El nombre no es válido."
 - Sin cambios: "No hay cambios para guardar."
 
 ### 3. Regla de contraseña (dec. 54)
@@ -85,6 +86,7 @@ Los controles 1 a 3 se hacen antes que el 4, para no gastar un `compare` en una 
   - Sin cambios, lanza `ErrorDatosInvalidos`.
   - `username` `null` o vacío: `ErrorDatosInvalidos`.
   - `nombre` `null` o vacío: se guarda `null`.
+  - `nombre` que no es texto ni `null`: `ErrorDatosInvalidos`.
   - Si viene `password`, lee el usuario (`null` si no existe) y aplica la regla con el `username` que va a quedar guardado.
   - Un `23505` (violación de `UNIQUE`) se traduce a `ErrorDatosInvalidos`.
   - Después de guardar, si cambió `username`, `nombre` o `password`, llama a `cerrarSesionesDe(id)`. Un cambio solo de `rol` no cierra sesiones acá: `cambiarRol` las cierra por su cuenta (dec. 44), y el REST queda como hoy.
