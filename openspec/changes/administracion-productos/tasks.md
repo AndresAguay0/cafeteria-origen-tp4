@@ -40,7 +40,7 @@ Cada test de GraphQL tiene que fallar porque la mutación no tiene resolver y re
 - [ ] 1.22 Test (rojo): `CA-16: actualizarProducto reactiva un producto dado de baja`. Verificar que falle.
 - [ ] 1.23 Test (rojo): `CA-17: eliminarProducto da de baja el producto`. Verificar que falle.
 - [ ] 1.24 Test (rojo): `CA-18: eliminarProducto sobre un producto inactivo devuelve true`. Verificar que falle.
-- [ ] 1.25 Test (rojo): `CA-21: un pedido con un producto dado de baja se sigue consultando`. Verificar que falle.
+- [ ] 1.25 Test (rojo): `CA-21: un pedido con un producto dado de baja se sigue consultando por GET /api/pedidos/:id`. Verificar que falle.
 - [ ] 1.26 Test (rojo): `CA-22: PUT /api/admin/productos/:id no pisa los campos omitidos`. Verificar que falle.
 
 ## 2. Implementación
