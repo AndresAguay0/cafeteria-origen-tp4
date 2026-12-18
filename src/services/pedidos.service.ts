@@ -1,3 +1,4 @@
+import type { PoolClient } from 'pg';
 import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
 import type {
@@ -108,11 +109,7 @@ export async function crear({
     }
   }
 
-  const filas: {
-    productoId: number;
-    cantidad: number;
-    precioUnitario: number;
-  }[] = [];
+  const filas: ItemConPrecio[] = [];
 
   for (const item of items) {
     const producto = await buscarProducto(item.productoId);
@@ -132,12 +129,95 @@ export async function crear({
     });
   }
 
+  const pedido = await guardarPedido(db.pool, mesa, cliente, filas);
+  return obtenerConItems(pedido.id);
+}
+
+const ID_MAXIMO_POSTGRES = 2_147_483_647;
+
+/** Creación pública por GraphQL. La entrada REST conserva sus propias reglas. */
+export async function crearDesdeGraphQL({ items, mesaId, cliente }: {
+  items: ItemPedido[];
+  mesaId?: number | null;
+  cliente?: string | null;
+}) {
+  if (items.length < 1 || items.length > 20) return null;
+  if (items.some(({ productoId, cantidad }) =>
+    !Number.isInteger(productoId) || productoId < 1 || productoId > ID_MAXIMO_POSTGRES ||
+    !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 20
+  )) return null;
+
+  const mesa = mesaId == null ? null : String(mesaId);
+  const conexion = await db.pool.connect();
+  let descartar = false;
+  try {
+    await conexion.query('BEGIN');
+    let confirmado = false;
+    try {
+      const resultado = await crearEnTransaccion(conexion, items, mesa, cliente ?? null);
+      if (!resultado) return null;
+      await conexion.query('COMMIT');
+      confirmado = true;
+      return resultado;
+    } finally {
+      // También se revierte el rechazo por un producto ausente o inactivo.
+      if (!confirmado) await conexion.query('ROLLBACK');
+    }
+  } catch (error) {
+    descartar = true;
+    throw error;
+  } finally {
+    conexion.release(descartar);
+  }
+}
+
+async function crearEnTransaccion(
+  conexion: PoolClient,
+  items: ItemPedido[],
+  mesa: string | null,
+  cliente: string | null
+) {
+  const ids = [...new Set(items.map(item => item.productoId))];
+  const { rows } = await conexion.query<Producto>(
+    'SELECT * FROM productos WHERE activo = true AND id = ANY($1::int[])',
+    [ids]
+  );
+  if (rows.length !== ids.length) return null;
+
+  const productos = new Map(rows.map(p => [p.id, { ...p, precio: calcularPrecio(p) }]));
+  // Solo la lectura deduplica IDs. Cada renglón conserva su posición y cantidad.
+  const filas = [];
+  for (const item of items) {
+    const producto = productos.get(item.productoId);
+    if (!producto) return null;
+    filas.push({
+      ...item,
+      producto,
+      precioUnitario: producto.precio,
+      subtotal: producto.precio * item.cantidad,
+    });
+  }
+
+  const pedido = await guardarPedido(conexion, mesa, cliente, filas);
+  return { pedido, items: filas };
+}
+
+interface ItemConPrecio extends ItemPedido {
+  precioUnitario: number;
+}
+
+async function guardarPedido(
+  conexion: Pick<PoolClient, 'query'>,
+  mesa: string | null,
+  cliente: string | null,
+  filas: ItemConPrecio[]
+): Promise<Pedido> {
   const total = filas.reduce(
     (acc, f) => acc + f.precioUnitario * f.cantidad,
     0
   );
 
-  const { rows } = await db.query<Pedido>(
+  const { rows } = await conexion.query<Pedido>(
     `INSERT INTO pedidos (mesa, cliente, estado, total)
      VALUES ($1, $2, 'abierto', $3)
      RETURNING *`,
@@ -147,7 +227,7 @@ export async function crear({
   const pedido = rows[0];
 
   for (const fila of filas) {
-    await db.query(
+    await conexion.query(
       `INSERT INTO pedido_items
        (pedido_id, producto_id, cantidad, precio_unitario)
        VALUES ($1, $2, $3, $4)`,
@@ -160,7 +240,7 @@ export async function crear({
     );
   }
 
-  return obtenerConItems(pedido.id);
+  return pedido;
 }
 
 

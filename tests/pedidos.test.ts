@@ -1,5 +1,7 @@
 import { test, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import * as db from '../src/db';
 import { agente, prepararBase, postConToken, patchConToken, productoPorNombre } from './helpers';
 
 describe('Pedidos', () => {
@@ -80,5 +82,56 @@ describe('Pedidos', () => {
 
     assert.equal(res.status, 200);
     assert.equal(res.body.estado, 'preparando');
+  });
+
+  test('CA-19: REST acepta 100 unidades y calcula el total', async (t) => {
+    const muffin = await productoPorNombre('Muffin de chocolate');
+    const cliente = 'CA19-' + randomBytes(10).toString('hex');
+    t.after(async () => {
+      await db.query('DELETE FROM pedidos WHERE cliente = $1', [cliente]);
+    });
+
+    const res = await postConToken(agente(), '/api/pedidos', {
+      mesa: '3',
+      cliente,
+      items: [{ productoId: muffin.id, cantidad: 100 }],
+    });
+
+    assert.equal(res.status, 201);
+    assert.equal(res.body.items.length, 1);
+    assert.equal(res.body.items[0].cantidad, 100);
+    assert.equal(Number(res.body.total), 100 * muffin.precio);
+  });
+
+  test('CA-20: REST exige mesa y cliente sin guardar pedidos incompletos', async (t) => {
+    const muffin = await productoPorNombre('Muffin de chocolate');
+    const items = [{ productoId: muffin.id, cantidad: 1 }];
+
+    async function contarFilas() {
+      const { rows } = await db.query<{ pedidos: string; items: string }>(
+        `SELECT (SELECT count(*) FROM pedidos) AS pedidos,
+                (SELECT count(*) FROM pedido_items) AS items`
+      );
+      return rows[0];
+    }
+
+    for (const { omitido, error } of [
+      { omitido: 'mesa', error: 'La mesa no es válida.' },
+      { omitido: 'cliente', error: 'El nombre del cliente no es válido.' },
+    ]) {
+      await t.test(`sin ${omitido}`, async (subcaso) => {
+        const marca = randomBytes(10).toString('hex');
+        const datos = omitido === 'mesa' ? { cliente: marca } : { mesa: marca };
+        subcaso.after(async () => {
+          await db.query('DELETE FROM pedidos WHERE cliente = $1 OR mesa = $1', [marca]);
+        });
+
+        const antes = await contarFilas();
+        const res = await postConToken(agente(), '/api/pedidos', { ...datos, items });
+        assert.equal(res.status, 400);
+        assert.deepEqual(res.body, { error });
+        assert.deepEqual(await contarFilas(), antes);
+      });
+    }
   });
 });
