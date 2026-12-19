@@ -248,3 +248,128 @@ test('CA-12: el formulario no serializa el borrador en un envío convencional', 
 expect(entradas).toEqual([]);
   expect(vista.boton.disabled).toBe(true);
 });
+
+test.each([
+  'CLIENTE',
+  'MOZO',
+  'BARISTA',
+  'ADMIN',
+])('CA-8: permite publicar explícitamente al rol %s', async rol => {
+  const vista = await abrirFormulario('autenticada', rol);
+
+  expect(vista.publicaciones()).toHaveLength(0);
+  expect(vista.boton.disabled).toBe(false);
+
+  vista.texto.value = 'Excelente café';
+  vista.puntaje.value = '4';
+
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(vista.publicaciones()).toHaveLength(1);
+
+  expect(vista.publicaciones()[0][1]).toEqual({
+    texto: 'Excelente café',
+    puntaje: 4,
+  });
+});
+
+test.each([
+  ['1 carácter', 'a'],
+  ['2 caracteres', 'ab'],
+  ['280 caracteres', 'a'.repeat(280)],
+  ['281 caracteres', 'a'.repeat(281)],
+  ['500 caracteres', 'a'.repeat(500)],
+  ['500 puntos de código Unicode', '😀'.repeat(500)],
+  ['espacios exteriores', '  Excelente café  '],
+  ['marcado y comillas', '<b>Café</b> "excelente"'],
+  ['saltos de línea', 'Primera línea\nSegunda línea'],
+])('CA-9: conserva exactamente el texto válido con %s', async (_, texto) => {
+  const vista = await abrirFormulario('autenticada');
+
+  vista.texto.value = texto;
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(vista.publicaciones()).toHaveLength(1);
+
+  expect(vista.publicaciones()[0][1]).toEqual({
+    texto,
+    puntaje: 5,
+  });
+});
+
+test.each([
+  ['vacío', ''],
+  ['501 caracteres', 'a'.repeat(501)],
+  ['501 puntos de código Unicode', '😀'.repeat(501)],
+  ['solo espacios', '   '],
+  ['espacios y saltos', ' \n\t '],
+  ['carácter nulo', 'Café\u0000'],
+  ['espacios que superan el límite', ' ' + 'a'.repeat(500)],
+])('CA-9: rechaza texto inválido %s', async (_, texto) => {
+  const vista = await abrirFormulario('autenticada');
+
+  vista.texto.value = texto;
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(vista.publicaciones()).toHaveLength(0);
+  expect(vista.texto.value).toBe(texto);
+});
+
+test.each(['1', '2', '3', '4', '5'])(
+  'CA-10: convierte el puntaje válido %s a entero',
+  async puntaje => {
+    const vista = await abrirFormulario('autenticada');
+
+    vista.texto.value = 'Buen café';
+    vista.puntaje.value = puntaje;
+    vista.enviar();
+
+    await setImmediate();
+
+    expect(vista.publicaciones()).toHaveLength(1);
+
+    expect(vista.publicaciones()[0][1]).toEqual({
+      texto: 'Buen café',
+      puntaje: Number(puntaje),
+    });
+  }
+);
+
+test.each([
+  '', '0', '6', '-1', '2.5',
+  '1e0', '01', ' 3', '3 ',
+])('CA-10: rechaza el puntaje manipulado "%s"', async puntaje => {
+  const vista = await abrirFormulario('autenticada');
+
+  const opcion = vista.dom.createElement('option');
+  opcion.value = puntaje;
+  vista.puntaje.appendChild(opcion);
+  vista.puntaje.value = puntaje;
+
+  vista.texto.value = 'Buen café';
+
+  expect(vista.puntaje.value).toBe(puntaje);
+
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(vista.publicaciones()).toHaveLength(0);
+});
+
+test('CA-9: los controles HTML no impiden introducir texto Unicode válido', async () => {
+  const vista = await abrirFormulario('autenticada');
+
+  expect(vista.texto.minLength).toBeLessThanOrEqual(1);
+
+  expect(
+    vista.texto.maxLength === -1 ||
+    vista.texto.maxLength >= 1000
+  ).toBe(true);
+});
