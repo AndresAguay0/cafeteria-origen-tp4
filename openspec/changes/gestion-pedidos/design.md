@@ -52,19 +52,19 @@ La dirección corresponde a cada campo. `Mesa.pedidos` mantiene el orden descend
 
 Gestión aporta el listado compartido, sus filtros, límites, orden descendente de referencia, controles de autorización y transiciones atómicas. La incorporación de `orden` al esquema y al resolver, la regeneración de tipos y el soporte de `ASC` corresponden a `cola-barra`. Gestión puede desarrollarse, verificarse y cerrarse de forma independiente con el argumento omitido. `cola-barra` extiende el listado y reutiliza las regresiones de gestión.
 
-Conservar la delegación de [consulta-pedido CA-15 a CA-17](../consulta-pedido/specs/consulta-pedido/spec.md) y la clave de [dataloader-pedidos CA-6 y CA-7](../dataloader-pedidos/specs/dataloader-pedidos/spec.md) por número de mesa, estado y límite efectivos, con orden descendente por mesa.
+Conservar la delegación de [consulta-pedido CA-15 a CA-17](../../specs/consulta-pedido/spec.md) y la clave de [dataloader-pedidos CA-6 y CA-7](../dataloader-pedidos/specs/dataloader-pedidos/spec.md) por número de mesa, estado y límite efectivos, con orden descendente por mesa.
 
 ## Orden de integración con consulta-pedido
 
 1. Ambos cambios pueden comenzar TDD en paralelo. Acordar el contrato del listado y del adaptador de Pedido. Usar dobles únicamente en pruebas para aislar los componentes que aún falten. Ningún cambio necesita que el otro esté terminado.
-2. Gestión aporta el servicio de listado y Query.pedidos. Las tareas 4.1 y 4.2 de [consulta-pedido](../consulta-pedido/tasks.md) permiten probar la autorización y delegación de Mesa.pedidos con un doble. Cuando estén disponibles ese resolver y el servicio, conectar ambos según las tareas 4.3 y 4.4 de consulta-pedido y verificar su CA-17. El listado raíz y las transiciones pueden avanzar de forma independiente.
+2. Gestión aporta el servicio de listado y Query.pedidos. Las tareas 4.1 y 4.2 de [consulta-pedido](../archive/2026-12-19-consulta-pedido/tasks.md) permiten probar la autorización y delegación de Mesa.pedidos con un doble. Cuando estén disponibles ese resolver y el servicio, conectar ambos según las tareas 4.3 y 4.4 de consulta-pedido y verificar su CA-17. El listado raíz y las transiciones pueden avanzar de forma independiente.
 3. Compartir el adaptador de Pedido en cuanto esté disponible. El primer cambio que necesite el mapeo real lo aporta y el segundo reutiliza la misma implementación. Las pruebas integrales requieren componentes reales. No duplicar resolvers, tablas de conversión ni lógica de listado.
 
 ### Estados y detalle histórico compartidos
 
 Usar una única correspondencia bidireccional de la decisión 14 en la capa de resolvers para consulta pública, listados, filtros y respuesta de la mutación. El reconocimiento de estados debe ser común. Ante un valor almacenado desconocido, la lectura produce INTERNAL_SERVER_ERROR saneado. Al modificar, el servicio verifica el origen bajo bloqueo y rechaza con BAD_USER_INPUT antes de escribir. Las reglas de transición pertenecen al servicio.
 
-Para CA-20, construir la respuesta con el estado de la fila devuelta por RETURNING y resolver los campos solicitados con el adaptador compartido. Conservar fecha, mesa y cliente autorizado. Reutilizar la lectura por lote de ítems y productos, incluidos inactivos, sin consultas individuales por pedido o línea. Calcular cada subtotal con cantidad y precio unitario guardado y devolver el total persistido. El SDL no expone el precio unitario en ItemPedido. Comprobarlo en la base y mediante el subtotal. Ver [consulta-pedido CA-3 y CA-9 a CA-11](../consulta-pedido/specs/consulta-pedido/spec.md) y su tarea 3.4.
+Para CA-20, construir la respuesta con el estado de la fila devuelta por RETURNING y resolver los campos solicitados con el adaptador compartido. Conservar fecha, mesa y cliente autorizado. Reutilizar la lectura por lote de ítems y productos, incluidos inactivos, sin consultas individuales por pedido o línea. Calcular cada subtotal con cantidad y precio unitario guardado y devolver el total persistido. El SDL no expone el precio unitario en ItemPedido. Comprobarlo en la base y mediante el subtotal. Ver [consulta-pedido CA-3 y CA-9 a CA-11](../../specs/consulta-pedido/spec.md) y su tarea 3.4.
 
 ## Transiciones y atomicidad
 
