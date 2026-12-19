@@ -22,7 +22,7 @@ Requerir aprobación manual antes de implementar cada cambio. Seguir AGENTS.md c
 
 - [x] 4.1 RED para CA-15, CA-16 y CA-17. Citar CA-17 a CA-19 de autorizacion-rol. Usar fragmentos y un doble del listado compartido. Comprobar códigos, propagación hasta mesa y ausencia de llamadas sin permiso. Verificar la delegación para los tres roles autorizados con dos mesas.
 - [x] 4.2 GREEN para CA-15, CA-16 y CA-17. Aplicar requerirRol antes de delegar la mesa y los argumentos. Verificar con el doble que solo el personal recibe los pedidos de la mesa y se conservan los campos hermanos. Dejar el listado, filtros y límites a gestión de pedidos.
-- [ ] 4.3 RED para CA-17 cuando esté disponible el listado de gestión de pedidos. Repetir el escenario con el servicio real y verificar la integración pendiente para las dos mesas.
+- [x] 4.3 RED para CA-17 cuando esté disponible el listado de gestión de pedidos. Repetir el escenario con el servicio real y verificar la integración pendiente para las dos mesas.
 - [ ] 4.4 GREEN para CA-17 tras disponer de esa dependencia. Conectar el servicio compartido sin duplicar su lógica y comprobar los resultados por mesa y los rechazos de CA-15 y CA-16.
 
 ## 5. Integración
