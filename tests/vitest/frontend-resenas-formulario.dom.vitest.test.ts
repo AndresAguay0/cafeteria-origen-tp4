@@ -27,7 +27,8 @@ type Aviso = {
 
 async function abrirFormulario(
   estado = 'anonima',
-  rol = 'CLIENTE'
+  rol = 'CLIENTE',
+  carritoInicial?: string
 ) {
   const dom = new DOMParser().parseFromString(
     leer('index.html'),
@@ -102,6 +103,10 @@ async function abrirFormulario(
   );
 
   const datos = new Map<string, string>();
+
+  if (carritoInicial !== undefined) {
+    datos.set('origen.carrito', carritoInicial);
+  }
 
   const localStorage = {
     getItem: (clave: string) => datos.get(clave) ?? null,
@@ -892,3 +897,188 @@ test.each([
     expect(vista.publicaciones()).toHaveLength(1);
   }
 );
+
+test('CA-22: cambiar de cuenta no invalida una consulta pública pendiente', async () => {
+  const vista = await abrirFormulario('autenticada');
+
+  let resolver!: (datos: unknown) => void;
+
+  const pendiente = new Promise<unknown>(resolve => {
+    resolver = resolve;
+  });
+
+  vista.consultar.mockReturnValueOnce(pendiente);
+
+  vista.dom.querySelector<HTMLButtonElement>(
+    '#actualizar-resenas'
+  )!.click();
+
+  vista.notificar({
+    estado: 'autenticada',
+    identidad: {
+      id: '8',
+      usuario: 'sol',
+      nombre: 'Sol',
+      rol: 'CLIENTE',
+    },
+    motivo: 'inicio',
+  });
+
+  resolver({
+    resenas: [{
+      autor: 'Lucía',
+      texto: 'Lectura pública vigente',
+      puntaje: 5,
+    }],
+  });
+
+  await setImmediate();
+
+  expect(
+    vista.dom.getElementById('lista-resenas')?.textContent
+  ).toContain('Lectura pública vigente');
+
+  expect(vista.publicaciones()).toHaveLength(0);
+});
+
+test('CA-21: presenta identidad y mensaje público como texto seguro', async () => {
+  const vista = await abrirFormulario('autenticada');
+
+  const marcado = '<img src=x onerror="alert(1)">';
+
+  vista.notificar({
+    estado: 'autenticada',
+    identidad: {
+      id: '7',
+      usuario: 'luna',
+      nombre: marcado,
+      rol: 'CLIENTE',
+    },
+  });
+
+  const identidad = vista.dom.getElementById('estado-sesion')!;
+
+  expect(identidad.textContent).toBe(marcado);
+  expect(identidad.querySelector('img')).toBeNull();
+
+  const error = Object.assign(new Error(marcado), {
+    extensions: { code: 'BAD_USER_INPUT' },
+  });
+
+  vista.consultar.mockRejectedValueOnce(error);
+
+  vista.texto.value = 'Excelente café';
+  vista.enviar();
+
+  await setImmediate();
+
+  const feedback = vista.dom.getElementById('resena-feedback')!;
+
+  expect(feedback.textContent).toBe(marcado);
+  expect(feedback.querySelector('img')).toBeNull();
+});
+
+test('CA-24: las operaciones de reseñas conservan carrito, filtros y formulario de pedido', async () => {
+  const carrito = JSON.stringify([
+    {
+      id: 7,
+      nombre: 'Cortado',
+      precio: 500,
+      cantidad: 2,
+    },
+  ]);
+
+  const vista = await abrirFormulario(
+    'autenticada',
+    'CLIENTE',
+    carrito
+  );
+
+  const contenedorCarrito =
+    vista.dom.getElementById('carrito')!;
+
+  expect(contenedorCarrito.textContent).toContain('Cortado');
+
+  const contenidoCarrito = contenedorCarrito.innerHTML;
+
+  const filtro =
+    vista.dom.querySelector<HTMLSelectElement>(
+      '#filtro-variedad'
+    )!;
+
+  filtro.value = 'Brasil';
+  filtro.dispatchEvent(new Event('change', {
+    bubbles: true,
+  }));
+
+  const busqueda =
+    vista.dom.querySelector<HTMLInputElement>(
+      '#filtro-busqueda'
+    )!;
+
+  busqueda.value = 'Cortado';
+
+  const mesa =
+    vista.dom.querySelector<HTMLInputElement>(
+      '#pedido-mesa'
+    )!;
+
+  const cliente =
+    vista.dom.querySelector<HTMLInputElement>(
+      '#pedido-cliente'
+    )!;
+
+  mesa.value = '4';
+  cliente.value = 'Lucía';
+
+  await setImmediate();
+
+  function comprobarContinuidad() {
+    expect(contenedorCarrito.innerHTML).toBe(contenidoCarrito);
+
+    expect(
+      JSON.parse(vista.datos.get('origen.carrito')!)
+    ).toEqual(JSON.parse(carrito));
+
+    expect(filtro.value).toBe('Brasil');
+    expect(busqueda.value).toBe('Cortado');
+    expect(mesa.value).toBe('4');
+    expect(cliente.value).toBe('Lucía');
+  }
+
+  vista.dom.querySelector<HTMLButtonElement>(
+    '#actualizar-resenas'
+  )!.click();
+
+  await setImmediate();
+
+  comprobarContinuidad();
+
+  vista.texto.value = 'Muy buen café';
+  vista.enviar();
+
+  await setImmediate();
+
+  comprobarContinuidad();
+
+  vista.consultar.mockRejectedValueOnce(
+    new Error('Fallo de conexión')
+  );
+
+  vista.texto.value = 'Otra reseña';
+  vista.enviar();
+
+  await setImmediate();
+
+  comprobarContinuidad();
+
+  vista.notificar({
+    estado: 'anonima',
+    identidad: null,
+    motivo: 'expirada',
+  });
+
+  comprobarContinuidad();
+
+  expect(vista.publicaciones()).toHaveLength(2);
+});
