@@ -86,7 +86,7 @@ No modifiques tests anteriores ni especificaciones. Marcá 2.2 solo si todo pasa
 Sin commits ni avances en 3.1. Informe conciso.
 
 [Contenido omitido por extensión]
-     
+
     +enum OrdenPedido {
     +  ASC
     +  DESC
@@ -97,7 +97,7 @@ Sin commits ni avances en 3.1. Informe conciso.
        # BARISTA, MOZO, ADMIN
     -  pedidos(mesaId: Int, estado: EstadoPedido, limit: Int = 50): [Pedido!]!
     +  pedidos(mesaId: Int, estado: EstadoPedido, limit: Int = 50, orden: OrdenPedido = DESC): [Pedido!]!
-     
+
     @@ -220,2 +225,2 @@
 [Contenido omitido por extensión]
      Container cola_barra_green_a7ab532450-app-1 Started
