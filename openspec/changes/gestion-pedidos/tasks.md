@@ -29,7 +29,7 @@ Requerir aprobación manual antes de implementar cada cambio. Seguir el orden de
 - [x] 5.2 RED para CA-24. Sincronizar dos solicitudes en conexiones distintas contra el mismo pedido pendiente. Confirmar que se solapan sin depender de pausas fijas. Exigir un éxito, un BAD_USER_INPUT y persistencia exclusiva de la transición ganadora.
 - [x] 5.3 RED para CA-25 y CA-26. Inspeccionar los parámetros, provocar un fallo entre escritura y confirmación y comprobar reversión, liberación del bloqueo y mensajes fijos para cada código.
 - [x] 5.4 GREEN para CA-18, CA-20, CA-21, CA-22, CA-23 y CA-24. Implementar en el servicio una transacción con bloqueo de fila, validación del estado vigente, actualización parametrizada y liberación segura. Validar el origen con el reconocimiento común de estados y rechazar los desconocidos sin escribir. Conectar la mutación y resolver CA-20 con la fila actualizada y el adaptador compartido. Verificar cada respuesta completa, la matriz de transiciones y la competencia entre preparación y cancelación.
-- [ ] 5.5 GREEN para CA-25, CA-26 y CA-27. Verificar la reversión con otra conexión, integrar formatError y comprobar que los errores no exponen detalles internos. Repetir GET y PATCH y documentar en el PR el riesgo de elusión de permisos y transiciones.
+- [x] 5.5 GREEN para CA-25, CA-26 y CA-27. Verificar la reversión con otra conexión, integrar formatError y comprobar que los errores no exponen detalles internos. Repetir GET y PATCH y documentar en el PR el riesgo de elusión de permisos y transiciones.
 
 ## 6. Integración con consulta-pedido y verificación integral
 
