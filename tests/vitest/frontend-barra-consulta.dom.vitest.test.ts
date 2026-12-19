@@ -521,3 +521,265 @@ test('CA-30: muestra literalmente el marcado de nombres de productos', async () 
   expect(pendientes.textContent).toContain(marcado);
   expect(pendientes.querySelector('img')).toBeNull();
 });
+
+function buscarAvanceBarra(
+  vista: Awaited<ReturnType<typeof abrirBarra>>,
+  id: string
+) {
+  const tarjeta = Array.from(
+    vista.dom.querySelectorAll('#barra-cola article')
+  ).find(articulo =>
+    articulo.querySelector('h3')?.textContent
+      ?.startsWith(`Pedido #${id} —`)
+  );
+
+  expect(tarjeta).toBeDefined();
+
+  return tarjeta!.querySelector<HTMLButtonElement>('button')!;
+}
+
+function diferidaBarra() {
+  let resolver!: (datos: unknown) => void;
+  let rechazar!: (error: Error) => void;
+
+  const promesa = new Promise<unknown>((resolve, reject) => {
+    resolver = resolve;
+    rechazar = reject;
+  });
+
+  return { promesa, resolver, rechazar };
+}
+
+test('CA-16 y CA-21: impide operaciones simultáneas durante una mutación', async () => {
+  const vista = await abrirBarra('BARISTA');
+  const pendiente = diferidaBarra();
+
+  vista.consultar.mockReturnValueOnce(pendiente.promesa);
+
+  const primero = buscarAvanceBarra(vista, '12');
+  const segundo = buscarAvanceBarra(vista, '2');
+
+  const actualizar = vista.dom.querySelector<HTMLButtonElement>(
+    '#barra-actualizar'
+  )!;
+
+  primero.click();
+
+  expect(vista.consultar).toHaveBeenCalledTimes(2);
+  expect(primero.disabled).toBe(true);
+  expect(segundo.disabled).toBe(true);
+  expect(actualizar.disabled).toBe(true);
+
+  // Eludir la protección visual para comprobar el bloqueo lógico.
+  primero.dispatchEvent(new Event('click'));
+  segundo.dispatchEvent(new Event('click'));
+  actualizar.dispatchEvent(new Event('click'));
+
+  expect(vista.consultar).toHaveBeenCalledTimes(2);
+
+  vista.consultar.mockResolvedValueOnce(datosBarra);
+
+  pendiente.resolver({
+    cambiarEstadoPedido: {
+      id: '12',
+      estado: 'EN_PREPARACION',
+    },
+  });
+
+  await setImmediate();
+
+  expect(vista.consultar).toHaveBeenCalledTimes(3);
+});
+
+test.each([
+  ['12', 'EN_PREPARACION', 'Espresso'],
+  ['15', 'LISTO', 'Filtrado'],
+] as const)(
+  'CA-20 y CA-22: conserva el cambio confirmado del pedido %s si falla la reconciliación',
+  async (id, destino, producto) => {
+    const vista = await abrirBarra('BARISTA');
+    const reconciliacion = diferidaBarra();
+
+    const hora = vista.dom.getElementById(
+      'barra-ultima-actualizacion'
+    )!;
+
+    const horaAnterior = hora.textContent;
+
+    vista.consultar
+      .mockResolvedValueOnce({
+        cambiarEstadoPedido: {
+          id,
+          estado: destino,
+        },
+      })
+      .mockReturnValueOnce(reconciliacion.promesa);
+
+    buscarAvanceBarra(vista, id).click();
+
+    await setImmediate();
+
+    expect(vista.consultar).toHaveBeenCalledTimes(3);
+
+    const pendientes = vista.dom.getElementById(
+      'barra-pendientes'
+    )!;
+
+    const preparacion = vista.dom.getElementById(
+      'barra-preparacion'
+    )!;
+
+    expect(pendientes.textContent).not.toContain(producto);
+
+    if (destino === 'EN_PREPARACION') {
+      expect(preparacion.textContent).toContain(producto);
+    } else {
+      expect(preparacion.textContent).not.toContain(producto);
+    }
+
+    expect(hora.textContent).toBe(horaAnterior);
+
+    const contenidoPendientes = pendientes.textContent;
+    const contenidoPreparacion = preparacion.textContent;
+
+    reconciliacion.rechazar(
+      new Error('Error de conexión')
+    );
+
+    await setImmediate();
+
+    expect(pendientes.textContent).toBe(contenidoPendientes);
+    expect(preparacion.textContent).toBe(contenidoPreparacion);
+    expect(hora.textContent).toBe(horaAnterior);
+
+    const acciones = Array.from(
+      vista.dom.querySelectorAll<HTMLButtonElement>(
+        '.barra-avance'
+      )
+    );
+
+    expect(acciones.every(boton => boton.disabled)).toBe(true);
+
+    expect(vista.consultar).toHaveBeenCalledTimes(3);
+  }
+);
+
+test.each(['BAD_USER_INPUT', 'NOT_FOUND'])(
+  'CA-23: informa %s y reconcilia sin repetir la mutación',
+  async codigo => {
+    const vista = await abrirBarra('BARISTA');
+
+    const error = Object.assign(
+      new Error('No se pudo cambiar el estado del pedido.'),
+      { extensions: { code: codigo } }
+    );
+
+    vista.consultar
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(datosBarra);
+
+    buscarAvanceBarra(vista, '12').click();
+
+    await setImmediate();
+
+    expect(vista.consultar).toHaveBeenCalledTimes(3);
+
+    expect(vista.consultar.mock.calls[2][0])
+      .toContain('ConsultarBarra');
+
+    expect(
+      vista.dom.getElementById('barra-mensaje')?.textContent
+    ).toContain(error.message);
+  }
+);
+
+test.each(['consulta', 'mutacion'] as const)(
+  'CA-24: detiene el reloj ante TOO_MANY_REQUESTS en %s',
+  async operacion => {
+    const vista = await abrirBarra('BARISTA');
+
+    const error = Object.assign(
+      new Error('Demasiadas solicitudes.'),
+      { extensions: { code: 'TOO_MANY_REQUESTS' } }
+    );
+
+    const actualizar = vista.dom.querySelector<HTMLButtonElement>(
+      '#barra-actualizar'
+    )!;
+
+    vista.consultar.mockRejectedValueOnce(error);
+
+    if (operacion === 'consulta') {
+      actualizar.click();
+    } else {
+      buscarAvanceBarra(vista, '12').click();
+    }
+
+    await setImmediate();
+
+    expect(vista.cancelarTemporizador).toHaveBeenCalled();
+
+    expect(vista.consultar).toHaveBeenCalledTimes(2);
+
+    expect(
+      vista.dom.getElementById('barra-mensaje')?.textContent
+    ).toContain(error.message);
+
+    expect(actualizar.disabled).toBe(false);
+
+    const intervalos = vista.temporizador.mock.calls.length;
+
+    vista.consultar.mockResolvedValueOnce(datosBarra);
+
+    actualizar.click();
+
+    await setImmediate();
+
+    expect(vista.consultar).toHaveBeenCalledTimes(3);
+
+    expect(vista.temporizador).toHaveBeenCalledTimes(
+      intervalos + 1
+    );
+  }
+);
+
+test('CA-25: conserva la incertidumbre si el pedido desaparece y la resuelve al reaparecer', async () => {
+  const vista = await abrirBarra('BARISTA');
+
+  vista.consultar
+    .mockRejectedValueOnce(new Error('Error de conexión'))
+    .mockResolvedValueOnce({
+      pendientes: datosBarra.pendientes.filter(
+        pedido => pedido.id !== '12'
+      ),
+      enPreparacion: datosBarra.enPreparacion,
+    });
+
+  buscarAvanceBarra(vista, '12').click();
+
+  await setImmediate();
+
+  const mensaje = vista.dom.getElementById('barra-mensaje')!;
+
+  expect(mensaje.textContent).toMatch(
+    /no se pudo confirmar|no pudo confirmarse/i
+  );
+
+  expect(vista.consultar).toHaveBeenCalledTimes(3);
+
+  vista.consultar.mockResolvedValueOnce(datosBarra);
+
+  vista.dom.querySelector<HTMLButtonElement>(
+    '#barra-actualizar'
+  )!.click();
+
+  await setImmediate();
+
+  expect(vista.consultar).toHaveBeenCalledTimes(4);
+
+  expect(buscarAvanceBarra(vista, '12').disabled).toBe(false);
+
+  expect(mensaje.textContent).not.toMatch(
+    /no se pudo confirmar|no pudo confirmarse/i
+  );
+});
