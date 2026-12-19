@@ -149,3 +149,23 @@
 **Evidencia** — [Documento integrado](SEGURIDAD-GRAPHQL.md) · Commit `44a200b` y PR #103 (`8cb4338`).
 
 **Actualización posterior** — OpenSpec archivó `limite-body-graphql` e `introspeccion-produccion`. Los requisitos de ambas ampliaciones se consolidaron en [servidor-graphql](openspec/specs/servidor-graphql/spec.md) (CA-18 a CA-28).
+
+---
+
+## 2026-12-19 · Integrante D · Implementación TDD de `frontend-resenas`
+
+**Herramienta utilizada** — ChatGPT como asistente conversacional, OpenSpec, Git y Vitest. Implementación y ejecución manual por la integrante D, sin utilizar el agente Codex durante esta etapa.
+
+**Problema detectado** — El formulario utilizaba restricciones HTML incompatibles con el conteo Unicode, conservaba atributos serializables y carecía de publicación GraphQL. Además, se detectaron respuestas públicas obsoletas, dependencias de sesión faltantes y una incompatibilidad entre las pruebas nuevas de privacidad y las regresiones de frontend-sesion.
+
+**Propuesta de la IA** — Migrar progresivamente la consulta y publicación a GraphQL mediante ciclos TDD. Utilizar identificadores independientes de consulta y publicación, un bloqueo lógico de transporte y preservar los borradores en memoria.
+
+**Intervención humana** — La integrante D revisó las propuestas, implementó manualmente los cambios, ejecutó las pruebas, registró commits separados y solicitó la aprobación de las aclaraciones contractuales. Se rechazó una solución que provocaba 13 regresiones de sesión.
+
+**Decisión adoptada** — Mantener separados el borrador protegido y las ediciones pendientes hasta confirmar la misma identidad. La aclaración se aprobó mediante PR #109 antes de adaptar la prueba y aplicar la solución definitiva.
+
+**Resultado verificado** — Se recuperaron las regresiones existentes y se alcanzaron 391/391 pruebas Vitest aprobadas antes del último ciclo de dependencias faltantes. Se mantuvieron las protecciones de validación, privacidad, XSS y concurrencia.
+
+**Pendientes** — Integración real con backend, seguimiento GraphQL de pedidos y ejecución integral en PostgreSQL aislado conforme a la decisión 56.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-frontend-resenas-abreviada.md) · [PR #109](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/109) · Rojo CA-12 `5560faa` · Verde CA-12 `21477d2` · Verde CA-20 `6814d7c` · Verde CA-22 `1e62e92`.
