@@ -1,7 +1,9 @@
 import type { PoolClient } from 'pg';
 import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
+import { esEstadoPedidoPersistido, type EstadoPedidoPersistido } from '../estadosPedido';
 import type { OrdenPedido } from '../graphql/generated/types';
+import { ErrorDatosInvalidos } from './errores';
 import type {
   Pedido,
   PedidoConItems,
@@ -275,9 +277,11 @@ export async function listar(mesa?: string): Promise<Pedido[]> {
   return rows;
 }
 
+export type { EstadoPedidoPersistido } from '../estadosPedido';
+
 export interface FiltrosListadoPedidos {
   mesaId?: number;
-  estado?: 'abierto' | 'preparando' | 'listo' | 'entregado' | 'cancelado';
+  estado?: EstadoPedidoPersistido;
   limit: number;
   orden?: OrdenPedido;
 }
@@ -307,11 +311,13 @@ export async function listarPedidos({ mesaId, estado, limit, orden }: FiltrosLis
   return completarPedidos(rows);
 }
 
-async function completarPedidos(pedidos: Pedido[]): Promise<PedidoConDetalle[]> {
+async function completarPedidos(
+  pedidos: Pedido[], conexion: Pick<typeof db, 'query'> = db
+): Promise<PedidoConDetalle[]> {
   if (pedidos.length === 0) return [];
 
   const idsPedidos = pedidos.map(pedido => pedido.id);
-  const { rows: lineas } = await db.query<PedidoItem>(
+  const { rows: lineas } = await conexion.query<PedidoItem>(
     `SELECT * FROM pedido_items
       WHERE pedido_id = ANY($1::int[])
       ORDER BY pedido_id, id`,
@@ -320,7 +326,7 @@ async function completarPedidos(pedidos: Pedido[]): Promise<PedidoConDetalle[]> 
   const idsProductos = [...new Set(lineas.map(linea => linea.producto_id))];
   const productos = idsProductos.length === 0
     ? []
-    : (await db.query<Producto>(
+    : (await conexion.query<Producto>(
       'SELECT * FROM productos WHERE id = ANY($1::int[])',
       [idsProductos]
     )).rows;
@@ -380,6 +386,51 @@ export async function obtenerConItems(id: Id): Promise<PedidoConItems | null> {
   );
 
   return { ...pedido, items };
+}
+
+const transicionesPermitidas: Record<EstadoPedidoPersistido, readonly EstadoPedidoPersistido[]> = {
+  abierto: ['preparando', 'cancelado'],
+  preparando: ['listo'],
+  listo: ['entregado'],
+  entregado: [],
+  cancelado: [],
+};
+
+export async function cambiarEstadoDesdeGraphQL(
+  id: number,
+  estado: EstadoPedidoPersistido
+): Promise<PedidoConDetalle | null> {
+  const conexion = await db.pool.connect();
+  let reutilizable = false;
+  try {
+    // Al obtener el bloqueo tras una espera, PostgreSQL entrega la versión vigente de la fila.
+    await conexion.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    try {
+      const { rows: [pedido] } = await conexion.query<Pedido>(
+        'SELECT * FROM pedidos WHERE id = $1 FOR UPDATE', [id]
+      );
+      if (!pedido) return null;
+      if (!esEstadoPedidoPersistido(pedido.estado) || !transicionesPermitidas[pedido.estado].includes(estado)) {
+        throw new ErrorDatosInvalidos('La transición de estado no está permitida.');
+      }
+
+      const { rows: [actualizado] } = await conexion.query<Pedido>(
+        'UPDATE pedidos SET estado = $1 WHERE id = $2 RETURNING *', [estado, id]
+      );
+      if (!actualizado) throw new Error('No se pudo actualizar el pedido bloqueado.');
+      const [detalle] = await completarPedidos([actualizado], conexion);
+      await conexion.query('COMMIT');
+      reutilizable = true;
+      return detalle;
+    } finally {
+      if (!reutilizable) {
+        await conexion.query('ROLLBACK');
+        reutilizable = true;
+      }
+    }
+  } finally {
+    conexion.release(!reutilizable);
+  }
 }
 
 /** Cambia el estado de un pedido. */

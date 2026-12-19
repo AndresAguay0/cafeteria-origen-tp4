@@ -200,3 +200,23 @@
 **Resultado verificado** — El test trivial confirmó la hipótesis: con la variable, sin salida TAP y código 0; sin ella, `# tests 1`. En rojo (`f877798`), CA-1 y CA-2 fallaron en `assertMismosIds` por pedidos nuevos. CA-3 pasaba desde el rojo porque hoy no se borra nada. En verde (`34854fa`), tras integrar `dev`, pasaron 221 tests de Node en 14 suites, 300 de Vitest en 25 archivos, 160 de seguridad y 37/37 controles críticos, con `typecheck` sin errores. La foto de ids antes y después de `npm test` dio 392 pedidos y 470 ítems, sin filas nuevas ni faltantes.
 
 **Evidencia** — [Sesión de especificación](docs/sesiones/2026-12-18-sdd-limpieza-pedidos-test.txt) · [Sesión de implementación TDD](docs/sesiones/2026-12-19-implementacion-tdd-limpieza-pedidos-test.txt) (PR #114) · [PR #98 — Especificación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/98) · [PR #113 — Implementación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/113) · Especificación `9264688`, ajuste de diseño `3a66795`, rojo `f877798`, verde `34854fa`.
+
+## 2026-12-19 · Integrante A · Implementación TDD de `gestion-pedidos-transiciones`
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Alcance autorizado** — El integrante A aprobó por separado las tareas 4.1 RED, 4.2 GREEN y las tareas 5.1 a 5.5, además de las verificaciones de integración 6.1 a 6.4. Se respetó el límite de cada aprobación y se detuvo el trabajo para revisión al completar cada tramo.
+
+**Autorización y validación** — `cambiarEstadoPedido` usa los tipos generados, aplica `requerirRol` para BARISTA y ADMIN antes de validar el ID con Zod y delegar, y reutiliza el mapeo bidireccional de estados. Las pruebas de GREEN verificaron la delegación con un doble tipado y un control positivo. No se habilitaron escrituras simuladas en producción.
+
+**Ciclos RED/GREEN de transiciones** — RED probó el pedido ausente, los cuatro cambios permitidos, los 21 pares rechazados, estados de origen desconocidos y la conservación del detalle e importes históricos. GREEN conectó la mutación al servicio real: transacción, `SELECT FOR UPDATE` e identificadores/estados parametrizados, validación antes de escribir, actualización solo del estado, carga del detalle con la misma conexión, `COMMIT` al completar y `ROLLBACK` ante fallos, con liberación segura de la conexión.
+
+**Concurrencia y rollback** — CA-24 lanzó dos solicitudes GraphQL reales, con sesiones y conexiones independientes, sobre el mismo pedido. PostgreSQL observó ambas conexiones esperando simultáneamente por el bloqueo de la fila; hubo exactamente un éxito y un `BAD_USER_INPUT`, y persistió solo el estado ganador. CA-25 y CA-26 verificaron con el servicio real la parametrización, el rollback observado desde otra conexión, liberación del bloqueo y conexión, y errores saneados. En RED se distinguió que el servicio aún no ejecutaba SQL, sin atribuirle un rollback real.
+
+**Diagnóstico del entorno PostgreSQL** — Una corrida falló porque los permisos se habían concedido a `origen_test` en lugar del usuario dedicado existente `origen_test_runner`. El diagnóstico repitió la preparación aislada, comprobó identidad y permisos efectivos antes de las suites y confirmó que el usuario solo accedía a `origen_test`. Con esa preparación, `npm test` aprobó; el problema anterior era de infraestructura de permisos, no una regresión confirmada.
+
+**Resultado verificado** — OpenSpec strict validó el cambio con **18/18 tareas completas**. Las verificaciones finales registraron **298 pruebas Node**, **300 Vitest**, **160 de seguridad** y **37/37 controles críticos**. El typecheck previamente aprobado seguía vigente. No se hicieron commits ni push.
+
+**Riesgo REST pendiente** — GET REST puede exponer datos de clientes y PATCH puede eludir la autorización y las transiciones de GraphQL. El riesgo quedó documentado para revisión y corrección o retiro por separado.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-gestion-pedidos-transiciones-abreviada.md) · [Tareas OpenSpec](openspec/changes/gestion-pedidos/tasks.md)
