@@ -21,7 +21,7 @@ Si un comportamiento ya está cubierto y pasa, registrarlo como regresión en ve
 ## 3. Selección del servicio
 
 - [x] 3.1 RED — CA-3, CA-4 y CA-5. Preparar datos aislados con ID de distinta longitud. Observar el corte por estado y mesa, el orden anidado y las sentencias con sus parámetros. Registrar discrepancias reales al solicitar ASC y conservar como regresión el comportamiento ya cubierto de `Mesa.pedidos`.
-- [ ] 3.2 GREEN — CA-3, CA-4 y CA-5. Seleccionar direcciones SQL fijas después de filtrar y antes de limitar. Revisar que ninguna entrada se interpole. Verificar ambos órdenes, el rechazo del argumento anidado y las regresiones de gestión CA-9 a CA-13 y CA-27.
+- [x] 3.2 GREEN — CA-3, CA-4 y CA-5. Seleccionar direcciones SQL fijas después de filtrar y antes de limitar. Revisar que ninguna entrada se interpole. Verificar ambos órdenes, el rechazo del argumento anidado y las regresiones de gestión CA-9 a CA-13 y CA-27.
 
 ## 4. Integración de la cola
 
