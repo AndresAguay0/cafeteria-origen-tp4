@@ -623,6 +623,9 @@
 
   function iniciarSesion(evento) {
     evento.preventDefault();
+    if (typeof globalThis.sesion?.iniciar !== 'function') {
+      return;
+    }
     globalThis.sesion.iniciar($('#login-usuario').value, $('#login-password').value);
   }
 
@@ -721,8 +724,18 @@
       boton.addEventListener('click', abrirLogin);
     });
     $('#form-login').addEventListener('submit', iniciarSesion);
-    $('#btn-logout').addEventListener('click', globalThis.sesion.cerrar);
-    $('#reintentar-sesion').addEventListener('click', globalThis.sesion.verificar);
+    if (typeof globalThis.sesion?.cerrar === 'function') {
+      $('#btn-logout').addEventListener(
+        'click',
+        globalThis.sesion.cerrar
+      );
+    }
+    if (typeof globalThis.sesion?.verificar === 'function') {
+      $('#reintentar-sesion').addEventListener(
+        'click',
+        globalThis.sesion.verificar
+      );
+    }
     // Registrar solo campos editados distingue un borrado voluntario del reset del formulario.
     $('#resena-texto').addEventListener('input', function (evento) {
     if (!borrador) return;
@@ -745,7 +758,22 @@
       borrador.calificacion = evento.target.value;
     }
   });
-    globalThis.sesion.suscribir(mostrarSesion);
+    if (typeof globalThis.sesion?.suscribir === 'function') {
+      globalThis.sesion.suscribir(mostrarSesion);
+    } else {
+      $('#resena-feedback').textContent =
+        'No se pudo verificar la sesión. La publicación no está disponible.';
+
+      document.querySelectorAll('.acceso-sesion').forEach(function (boton) {
+        boton.disabled = true;
+      });
+
+      for (const control of $('#form-login').elements) {
+        control.disabled = true;
+      }
+
+      actualizarControlesResena();
+    }
 
     // Filtros
     document.querySelectorAll('.chip').forEach(function (chip) {
