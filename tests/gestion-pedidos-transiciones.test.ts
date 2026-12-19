@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, test, type TestContext } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
-import { Client, type PoolClient } from 'pg';
+import { Client, type PoolClient, type QueryResult } from 'pg';
 import request from 'supertest';
 import app from '../src/app';
 import config from '../src/config';
 import { pool, query } from '../src/db';
 import type { EstadoPedido } from '../src/graphql/generated/types';
 import { sesiones } from '../src/middleware/sesion';
-import type { Pedido, PedidoItem, Producto } from '../src/tipos';
+import type { Pedido, PedidoItem, Producto, Rol } from '../src/tipos';
 
 type RolHabilitado = 'barista' | 'admin';
 
@@ -49,22 +49,26 @@ async function crearPedido(t: TestContext, estado: string, total = 0) {
   return pedido;
 }
 
-async function leerPedido(id: number) {
-  const { rows: [pedido] } = await query<Pedido>('SELECT * FROM pedidos WHERE id = $1', [id]);
-  const { rows: items } = await query<Omit<PedidoItem, 'producto_nombre'>>(
+async function leerPedido(id: number, conexion: Pick<Client, 'query'> = pool) {
+  const { rows: [pedido] } = await conexion.query<Pedido>('SELECT * FROM pedidos WHERE id = $1', [id]);
+  const { rows: items } = await conexion.query<Omit<PedidoItem, 'producto_nombre'>>(
     'SELECT * FROM pedido_items WHERE pedido_id = $1 ORDER BY id', [id]
   );
   return { pedido: pedido ?? null, items };
 }
 
-async function mutar(rol: RolHabilitado, id: number, estado: EstadoPedido, campos = 'id estado', plazoMs?: number) {
+async function mutar(rol: Rol | null, id: number | string, estado: EstadoPedido, campos = 'id estado', plazoMs?: number) {
   const sid = randomUUID();
-  sesiones.set(sid, {
-    usuario: { id: 1, username: rol, rol, nombre: null },
-    csrfToken: randomUUID(), creadaEn: Date.now(), expiraEn: null,
-  });
+  const peticion = request(app).post('/graphql');
+  if (rol !== null) {
+    sesiones.set(sid, {
+      usuario: { id: 1, username: rol, rol, nombre: null },
+      csrfToken: randomUUID(), creadaEn: Date.now(), expiraEn: null,
+    });
+    peticion.set('Cookie', `sid=${sid}`);
+  }
   try {
-    const peticion = request(app).post('/graphql').set('Cookie', `sid=${sid}`).send({
+    peticion.send({
       query: `mutation CambiarEstado($id: ID!, $estado: EstadoPedido!) {
         cambiarEstadoPedido(id: $id, estado: $estado) { ${campos} }
       }`,
@@ -83,9 +87,9 @@ async function comprobarRechazo(
   rol: RolHabilitado, id: number, destino: EstadoPedido, code: keyof typeof mensajeRechazo,
   idsObservados = [id]
 ) {
-  const antes = await Promise.all(idsObservados.map(leerPedido));
+  const antes = await Promise.all(idsObservados.map(idObservado => leerPedido(idObservado)));
   const respuesta = await mutar(rol, id, destino);
-  const despues = await Promise.all(idsObservados.map(leerPedido));
+  const despues = await Promise.all(idsObservados.map(idObservado => leerPedido(idObservado)));
   assert.deepEqual(despues, antes, 'El rechazo debe conservar los pedidos y sus ítems');
   assert.deepEqual(respuesta, { status: 200, cuerpo: {
     data: null, errors: [{ message: mensajeRechazo[code], extensions: { code } }],
@@ -324,4 +328,171 @@ test('CA-24: dos transacciones concurrentes producen una sola transición persis
       await observador.end();
     }
   }
+});
+
+const errorInterno = { message: 'Error interno.', extensions: { code: 'INTERNAL_SERVER_ERROR' } };
+
+interface SentenciaObservada {
+  conexion: Client;
+  sql: string;
+  valores: readonly unknown[];
+}
+
+function verificarParametro(sentencia: SentenciaObservada, patron: RegExp, esperado: string | number) {
+  const posicion = patron.exec(sentencia.sql)?.[1];
+  assert.ok(posicion, `Falta el parámetro en ${sentencia.sql}`);
+  assert.equal(String(sentencia.valores[Number(posicion) - 1]), String(esperado));
+  const sinPosiciones = sentencia.sql.replace(/\$\d+/g, '?');
+  assert.doesNotMatch(sinPosiciones, new RegExp(`\\b${esperado}\\b`, 'i'));
+}
+
+test('CA-25: liga ID y estado, revierte tras un fallo previo al COMMIT y libera la fila', { timeout: 20_000 }, async t => {
+  const { pedido } = await prepararCompra(t, 'PENDIENTE');
+  const observador = new Client({
+    ...config.db, connectionTimeoutMillis: 2_500, query_timeout: 2_500, statement_timeout: 2_500,
+  });
+  const detallePrivado = `CA-25 ${randomUUID()} SELECT estado FROM pedidos`;
+  const logs = t.mock.method(console, 'error');
+  const prestadas = new Set<PoolClient>();
+  const devueltas = new Set<PoolClient>();
+  let adquisiciones = 0;
+  const adquirir = (conexion: PoolClient) => { adquisiciones++; prestadas.add(conexion); };
+  const liberar = (_error: Error | undefined, conexion: PoolClient) => {
+    prestadas.delete(conexion);
+    devueltas.add(conexion);
+  };
+
+  try {
+    await observador.connect();
+    const antes = await leerPedido(pedido.id, observador);
+    assert.equal(antes.pedido?.estado, 'abierto');
+
+    const sentencias: SentenciaObservada[] = [];
+    const esUpdate = /^UPDATE\s+(?:public\.)?pedidos\b/i;
+    const original = Client.prototype.query;
+    let commit: SentenciaObservada | undefined;
+    let falloInyectado = false;
+    async function fallarAntesDelCommit(conexion: Client): Promise<never> {
+      const { rows: [fila] }: QueryResult<Pick<Pedido, 'estado'>> = await Reflect.apply(original, conexion, [
+        'SELECT estado FROM pedidos WHERE id = $1', [pedido.id],
+      ]);
+      assert.equal(fila?.estado, 'preparando', 'La escritura debe ser visible en su transacción');
+      assert.deepEqual(await leerPedido(pedido.id, observador), antes,
+        'La escritura todavía no debe ser visible en la otra conexión');
+      try {
+        // PostgreSQL aborta la transacción al intentar convertir este detalle privado a entero.
+        await Reflect.apply(original, conexion, ['SELECT $1::integer', [detallePrivado]]);
+      } catch (error) {
+        assert.ok(error instanceof Error && 'code' in error && error.code === '22P02');
+        assert.ok(error.message.includes(detallePrivado));
+        falloInyectado = true;
+        throw error;
+      }
+      assert.fail('CA-25: PostgreSQL aceptó inesperadamente la conversión usada como fallo');
+    }
+
+    const espia = t.mock.method(Client.prototype, 'query', function (this: Client, ...args: unknown[]) {
+      if (this === observador) return Reflect.apply(original, this, args);
+      const entrada = args[0] as string | { text?: string; values?: unknown[] } | undefined;
+      const texto = typeof entrada === 'string' ? entrada : entrada?.text;
+      if (texto === undefined) return Reflect.apply(original, this, args);
+      const parametros = typeof entrada === 'string' ? args[1] : entrada?.values ?? args[1];
+      const sentencia = {
+        conexion: this, sql: texto.trim().replaceAll('"', ''),
+        valores: Array.isArray(parametros) ? parametros : [],
+      };
+      const escribio = sentencias.some(anterior => anterior.conexion === this && esUpdate.test(anterior.sql));
+      sentencias.push(sentencia);
+      if (escribio && /^COMMIT\b/i.test(sentencia.sql)) {
+        commit = sentencia;
+        return fallarAntesDelCommit(this);
+      }
+      return Reflect.apply(original, this, args);
+    });
+
+    pool.on('acquire', adquirir);
+    pool.on('release', liberar);
+    let respuesta: Awaited<ReturnType<typeof mutar>>;
+    try {
+      respuesta = await mutar('barista', pedido.id, 'EN_PREPARACION', 'id estado', 8_000);
+    } finally {
+      espia.mock.restore();
+    }
+    const despues = await leerPedido(pedido.id, observador);
+    assert.deepEqual(respuesta, { status: 200, cuerpo: { data: null, errors: [errorInterno] } });
+    assert.deepEqual(despues, antes, 'La otra conexión debe conservar la cabecera y los ítems originales');
+    const servicioDeshabilitado = logs.mock.calls.some(({ arguments: [canal, detalle] }) =>
+      canal === '[graphql]' && detalle === 'El cambio de estado por GraphQL todavía no está habilitado.'
+    );
+    if (servicioDeshabilitado && adquisiciones === 0 && sentencias.length === 0) {
+      assert.fail('RED CA-25: el servicio de transición todavía no está habilitado. No ejecutó SQL, no se inyectó el fallo y no hubo rollback de la aplicación.');
+    }
+
+    assert.ok(commit && falloInyectado, 'CA-25: faltó ejecutar el fallo entre la escritura real y el COMMIT');
+    const transaccion = sentencias.filter(({ conexion }) => conexion === commit?.conexion);
+    const inicio = transaccion.findIndex(({ sql }) => /^BEGIN\b/i.test(sql));
+    const lectura = transaccion.findIndex(({ sql }) => /\bFROM\s+(?:public\.)?pedidos\b[\s\S]*\bFOR\s+UPDATE\b/i.test(sql));
+    const escritura = transaccion.findIndex(({ sql }) => esUpdate.test(sql));
+    const confirmacion = transaccion.indexOf(commit);
+    const reversion = transaccion.findIndex(({ sql }) => /^ROLLBACK\b/i.test(sql));
+    assert.ok(inicio >= 0 && inicio < lectura && lectura < escritura && escritura < confirmacion && confirmacion < reversion,
+      'Se esperaba BEGIN, SELECT FOR UPDATE, UPDATE, COMMIT interceptado y ROLLBACK en la misma conexión');
+    const idLigado = /\bid\s*=\s*\$(\d+)\b/i;
+    verificarParametro(transaccion[lectura], idLigado, pedido.id);
+    verificarParametro(transaccion[escritura], idLigado, pedido.id);
+    verificarParametro(transaccion[escritura], /\bSET\s+estado\s*=\s*\$(\d+)\b/i, 'preparando');
+
+    const { rows } = await observador.query<Pedido>('SELECT * FROM pedidos WHERE id = $1 FOR UPDATE NOWAIT', [pedido.id]);
+    assert.deepEqual(rows, [antes.pedido], 'La fila original debe poder bloquearse desde la otra conexión');
+    assert.equal(prestadas.size, 0, 'El servicio debe devolver las conexiones al pool');
+    assert.ok([...devueltas].some(conexion => Object.is(conexion, commit?.conexion)),
+      'Debe devolverse la conexión que ejecutó la escritura y el rollback');
+  } finally {
+    pool.off('acquire', adquirir);
+    pool.off('release', liberar);
+    try {
+      for (const conexion of prestadas) conexion.release(true);
+    } finally {
+      await observador.end();
+    }
+  }
+});
+
+test('CA-26: devuelve únicamente los códigos y mensajes fijos de los errores de pedidos', async t => {
+  const pendiente = await crearPedido(t, 'abierto');
+  const datoPrivado = `entrada privada ${randomUUID()} SELECT estado FROM pedidos`;
+  const desconocido = await crearPedido(t, datoPrivado);
+  const ausente = await crearPedido(t, 'abierto');
+  await query('DELETE FROM pedidos WHERE id = $1', [ausente.id]);
+  assert.deepEqual(await leerPedido(ausente.id), { pedido: null, items: [] });
+
+  const casos: ReadonlyArray<{ nombre: string; rol: Rol | null; id: number | string; estado: EstadoPedido;
+    code: string; message: string }> = [
+    { nombre: 'visitante', rol: null, id: pendiente.id, estado: 'EN_PREPARACION',
+      code: 'UNAUTHENTICATED', message: 'Necesitás iniciar sesión.' },
+    { nombre: 'rol insuficiente', rol: 'mozo', id: pendiente.id, estado: 'EN_PREPARACION',
+      code: 'FORBIDDEN', message: 'No tenés permisos para esta operación.' },
+    { nombre: 'identificador inválido', rol: 'barista', id: datoPrivado, estado: 'EN_PREPARACION',
+      code: 'BAD_USER_INPUT', message: mensajeRechazo.BAD_USER_INPUT },
+    { nombre: 'transición inválida', rol: 'barista', id: pendiente.id, estado: 'ENTREGADO',
+      code: 'BAD_USER_INPUT', message: mensajeRechazo.BAD_USER_INPUT },
+    { nombre: 'origen desconocido al modificar', rol: 'admin', id: desconocido.id, estado: 'EN_PREPARACION',
+      code: 'BAD_USER_INPUT', message: mensajeRechazo.BAD_USER_INPUT },
+    { nombre: 'pedido ausente', rol: 'admin', id: ausente.id, estado: 'EN_PREPARACION',
+      code: 'NOT_FOUND', message: mensajeRechazo.NOT_FOUND },
+  ];
+  for (const { nombre, rol, id, estado, code, message } of casos) {
+    await t.test(nombre, async () => {
+      assert.deepEqual(await mutar(rol, id, estado), { status: 200, cuerpo: {
+        data: null, errors: [{ message, extensions: { code } }],
+      } });
+    });
+  }
+  await t.test('estado desconocido al leer', async () => {
+    const respuesta = await request(app).post('/graphql').send({
+      query: 'query ($id: ID!) { pedido(id: $id) { id estado } }', variables: { id: String(desconocido.id) },
+    });
+    assert.equal(respuesta.status, 200);
+    assert.deepEqual(respuesta.body, { data: { pedido: null }, errors: [errorInterno] });
+  });
 });
