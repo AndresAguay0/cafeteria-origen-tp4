@@ -181,6 +181,10 @@ export type NuevoProductoInput = {
   variedad?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type OrdenPedido =
+  | 'ASC'
+  | 'DESC';
+
 export type Pedido = {
   __typename?: 'Pedido';
   cliente?: Maybe<Scalars['String']['output']>;
@@ -259,6 +263,7 @@ export type QueryPedidosArgs = {
   estado?: InputMaybe<EstadoPedido>;
   limit?: InputMaybe<Scalars['Int']['input']>;
   mesaId?: InputMaybe<Scalars['Int']['input']>;
+  orden?: InputMaybe<OrdenPedido>;
 };
 
 
@@ -427,6 +432,7 @@ export type ResolversTypes = {
   Mutation: ResolverTypeWrapper<Record<PropertyKey, never>>;
   NuevoPedidoInput: NuevoPedidoInput;
   NuevoProductoInput: NuevoProductoInput;
+  OrdenPedido: OrdenPedido;
   Pedido: ResolverTypeWrapper<Pedido>;
   Producto: ResolverTypeWrapper<Producto>;
   ProductoMasVendido: ResolverTypeWrapper<ProductoMasVendido>;
@@ -541,7 +547,7 @@ export type QueryResolvers<ContextType = Contexto, ParentType extends ResolversP
   facturacion?: Resolver<ResolversTypes['Facturacion'], ParentType, ContextType, Partial<QueryFacturacionArgs>>;
   masVendido?: Resolver<Maybe<ResolversTypes['ProductoMasVendido']>, ParentType, ContextType, Partial<QueryMasVendidoArgs>>;
   pedido?: Resolver<Maybe<ResolversTypes['Pedido']>, ParentType, ContextType, RequireFields<QueryPedidoArgs, 'id'>>;
-  pedidos?: Resolver<Array<ResolversTypes['Pedido']>, ParentType, ContextType, RequireFields<QueryPedidosArgs, 'limit'>>;
+  pedidos?: Resolver<Array<ResolversTypes['Pedido']>, ParentType, ContextType, RequireFields<QueryPedidosArgs, 'limit' | 'orden'>>;
   producto?: Resolver<Maybe<ResolversTypes['Producto']>, ParentType, ContextType, RequireFields<QueryProductoArgs, 'id'>>;
   productos?: Resolver<Array<ResolversTypes['Producto']>, ParentType, ContextType, RequireFields<QueryProductosArgs, 'limit'>>;
   reportePorOrigen?: Resolver<Array<ResolversTypes['ReporteOrigen']>, ParentType, ContextType, Partial<QueryReportePorOrigenArgs>>;

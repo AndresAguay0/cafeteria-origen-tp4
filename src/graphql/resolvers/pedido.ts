@@ -52,13 +52,15 @@ const esquemaListado = z.object({
   mesaId: z.number().int().min(1).max(20).nullish(),
   estado: z.enum(nombresEstado).nullish(),
   limit: z.number().int().min(1).max(100).nullish().transform(valor => valor ?? 50),
+  orden: z.enum(['ASC', 'DESC']).optional(),
 });
 
 export async function delegarListado(listarPedidos: ListarPedidos, args: QueryPedidosArgs) {
-  const { mesaId, estado, limit } = validar(esquemaListado, args);
+  const { mesaId, estado, limit, orden } = validar(esquemaListado, args);
   const filtros: FiltrosListadoPedidos = { limit };
   if (mesaId != null) filtros.mesaId = mesaId;
   if (estado != null) filtros.estado = estados[estado];
+  if (orden !== undefined) filtros.orden = orden;
   const pedidos = await listarPedidos(filtros);
   return pedidos.map(pedidoAGraphQL);
 }

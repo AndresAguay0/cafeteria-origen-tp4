@@ -69,7 +69,7 @@ export function crearResolversQuery({ obtenerDetalle, listarPedidos }: Dependenc
     ...otrasConsultas,
     pedidos(_: unknown, args: QueryPedidosArgs, ctx: Contexto) {
       requerirRol(ctx, 'BARISTA', 'MOZO', 'ADMIN');
-      return delegarListado(listarPedidos, args);
+      return delegarListado(listarPedidos, { ...args, orden: args.orden ?? 'DESC' });
     },
 
     async pedido(_: unknown, { id }: QueryPedidoArgs) {

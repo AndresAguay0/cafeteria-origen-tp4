@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
+import type { OrdenPedido } from '../graphql/generated/types';
 import type {
   Pedido,
   PedidoConItems,
@@ -278,6 +279,7 @@ export interface FiltrosListadoPedidos {
   mesaId?: number;
   estado?: 'abierto' | 'preparando' | 'listo' | 'entregado' | 'cancelado';
   limit: number;
+  orden?: OrdenPedido;
 }
 
 export interface PedidoConDetalle {
@@ -289,14 +291,17 @@ export interface PedidoConDetalle {
   }>;
 }
 
+const SQL_LISTADO_PEDIDOS_BASE = `SELECT * FROM pedidos
+  WHERE ($1::text IS NULL OR mesa = $1)
+    AND ($2::text IS NULL OR estado = $2)`;
+const SQL_LISTADO_PEDIDOS_ASC = SQL_LISTADO_PEDIDOS_BASE + ' ORDER BY id ASC LIMIT $3';
+const SQL_LISTADO_PEDIDOS_DESC = SQL_LISTADO_PEDIDOS_BASE + ' ORDER BY id DESC LIMIT $3';
+
 /** Listado común de GraphQL. El listado REST conserva su contrato sin límite. */
-export async function listarPedidos({ mesaId, estado, limit }: FiltrosListadoPedidos) {
+export async function listarPedidos({ mesaId, estado, limit, orden }: FiltrosListadoPedidos) {
+  const sql = orden === 'ASC' ? SQL_LISTADO_PEDIDOS_ASC : SQL_LISTADO_PEDIDOS_DESC;
   const { rows } = await db.query<Pedido>(
-    `SELECT * FROM pedidos
-      WHERE ($1::text IS NULL OR mesa = $1)
-        AND ($2::text IS NULL OR estado = $2)
-      ORDER BY id DESC
-      LIMIT $3`,
+    sql,
     [mesaId?.toString() ?? null, estado ?? null, limit]
   );
   return completarPedidos(rows);
