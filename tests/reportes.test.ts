@@ -1,10 +1,18 @@
-import { test, before, describe } from 'node:test';
+import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import * as db from '../src/db';
 import { agente, prepararBase, postConToken, productoPorNombre } from './helpers';
 
 describe('Reportes', () => {
+  const pedidosCreados: number[] = [];
+
   before(async () => {
     await prepararBase();
+  });
+
+  after(async () => {
+    if (pedidosCreados.length === 0) return;
+    await db.query('DELETE FROM pedidos WHERE id = ANY($1::int[])', [pedidosCreados]);
   });
 
   test('GET /api/reportes/facturacion devuelve el total facturado', async () => {
@@ -23,6 +31,8 @@ describe('Reportes', () => {
       cliente: 'Test',
       items: [{ productoId: brasil.id, cantidad: 2 }],
     });
+    const id = Number(pedido.body?.id);
+    if (Number.isInteger(id)) pedidosCreados.push(id);
 
     assert.equal(pedido.status, 201, `el pedido no se creó (status ${pedido.status})`);
     assert.equal(
