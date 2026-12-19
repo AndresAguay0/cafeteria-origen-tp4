@@ -15,21 +15,21 @@ No vale un rojo por un error de carga, de tipos o de conexión a la base.
 - [x] 1.3 Test (rojo): `CA-1: pedidos.test.ts no deja pedidos nuevos`. Verificar que falle porque quedan pedidos nuevos.
 - [x] 1.4 Test (rojo): `CA-2: reportes.test.ts no deja pedidos nuevos`. Verificar que falle porque queda un pedido nuevo.
 - [x] 1.5 Test: `CA-3: conserva un pedido previo con los mismos datos que uno de prueba`. Esperado: en verde desde el commit de tests, porque hoy no se borra nada (`design.md`, punto 6). Es una guarda contra una limpieza por cliente o mesa. Se explica en el PR.
-- [ ] 1.6 Listar los pedidos que dejaron las corridas de 1.3 y 1.4 comparando con la foto de 1.1, y mostrar sus ids, clientes y mesas. Pedir confirmación antes de borrar. Con la confirmación, borrarlos por id con una consulta parametrizada (`DELETE FROM pedidos WHERE id = ANY($1::int[])`). Sin ella, no borrar nada y dejarlo anotado.
+- [x] 1.6 Listar los pedidos que dejaron las corridas de 1.3 y 1.4 comparando con la foto de 1.1, y mostrar sus ids, clientes y mesas. Pedir confirmación antes de borrar. Con la confirmación, borrarlos por id con una consulta parametrizada (`DELETE FROM pedidos WHERE id = ANY($1::int[])`). Sin ella, no borrar nada y dejarlo anotado.
 
 ## 2. Implementación
 
-- [ ] 2.1 En `tests/pedidos.test.ts`, agregar `after`, el arreglo `pedidosCreados`, el registro del id después de los cuatro `POST` que no se limpian hoy y el `after` del `describe` (`design.md`, puntos 1 a 3). Verificar que CA-1 pase.
-- [ ] 2.2 En `tests/reportes.test.ts`, lo mismo para el `POST` de `la facturación crece al crear un pedido`. Verificar que CA-2 pase.
-- [ ] 2.3 Revisión manual (`design.md`, puntos 1 y 2): en el diff de los dos archivos no cambia ninguna aserción ni ningún dato enviado, y ningún `assert` queda entre un `POST` y el registro de su id.
+- [x] 2.1 En `tests/pedidos.test.ts`, agregar `after`, el arreglo `pedidosCreados`, el registro del id después de los cuatro `POST` que no se limpian hoy y el `after` del `describe` (`design.md`, puntos 1 a 3). Verificar que CA-1 pase.
+- [x] 2.2 En `tests/reportes.test.ts`, lo mismo para el `POST` de `la facturación crece al crear un pedido`. Verificar que CA-2 pase.
+- [x] 2.3 Revisión manual (`design.md`, puntos 1 y 2): en el diff de los dos archivos no cambia ninguna aserción ni ningún dato enviado, y ningún `assert` queda entre un `POST` y el registro de su id.
 
 ## 3. Verificación final
 
-- [ ] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores ni `any` en los archivos nuevos o modificados.
-- [ ] 3.2 Correr `docker compose exec app npm test`. Esperado: los tests de 1.1 más los 3 de este change, en verde, incluido CA-2 de `infra-testing`.
-- [ ] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: igual que en 1.1, comparando por nombre.
-- [ ] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
-- [ ] 3.5 Tomar la foto de ids de `pedidos` y `pedido_items` antes y después de un `npm test` completo. Esperado: `pedidos.test.ts`, `reportes.test.ts` y `limpieza-pedidos-test.test.ts` no suman filas. Si quedan pedidos de otras suites, informarlo (fuera de alcance) y no borrarlos sin confirmación.
+- [x] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores ni `any` en los archivos nuevos o modificados.
+- [x] 3.2 Correr `docker compose exec app npm test`. Esperado: los tests de 1.1 más los 3 de este change, en verde, incluido CA-2 de `infra-testing`.
+- [x] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: igual que en 1.1, comparando por nombre.
+- [x] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
+- [x] 3.5 Tomar la foto de ids de `pedidos` y `pedido_items` antes y después de un `npm test` completo. Esperado: `pedidos.test.ts`, `reportes.test.ts` y `limpieza-pedidos-test.test.ts` no suman filas. Si quedan pedidos de otras suites, informarlo (fuera de alcance) y no borrarlos sin confirmación.
 
 ## Workflow follow-up
 
