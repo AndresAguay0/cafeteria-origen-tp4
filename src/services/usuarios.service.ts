@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import * as db from "../db";
 import { cerrarSesionesDe } from "../middleware/sesion";
 import type { Rol, Usuario, UsuarioSinClave } from "../tipos";
@@ -5,6 +6,14 @@ import { ErrorDatosInvalidos } from "./errores";
 import bcrypt from "bcryptjs";
 
 const SALT_ROUNDS = 10;
+
+/**
+ * Hash contra el que `autenticar` compara cuando el usuario no existe o no tiene contraseña
+ * guardada, para que todo login haga el mismo trabajo (falla 17). Se calcula una sola vez, al
+ * cargar el módulo, sobre un valor aleatorio que no se guarda en ningún lado, y con el mismo
+ * costo que los hashes que guarda la app.
+ */
+const HASH_FICTICIO: string = bcrypt.hashSync(randomBytes(32).toString("hex"), SALT_ROUNDS);
 
 /** Límites de la contraseña en bytes UTF-8: bcrypt usa solo los primeros 72 (dec. 54). */
 const CLAVE_MIN_BYTES = 8;
@@ -60,20 +69,23 @@ export async function buscarPorUsername(
 }
 
 /**
- * Autentica a un usuario comparando usuario y contraseña.
- * Devuelve el usuario o null.
+ * Autentica a un usuario comparando usuario y contraseña. Devuelve el usuario o null.
+ *
+ * Siempre ejecuta exactamente un `bcrypt.compare`, exista o no el usuario (falla 17): si no
+ * existe o su contraseña guardada está vacía, compara contra `HASH_FICTICIO`. Así el tiempo de
+ * respuesta no indica qué usuarios existen. Devuelve el usuario solo si existe, tiene contraseña
+ * guardada y `compare` dio `true`: el rechazo no depende solo del resultado de `compare`.
  */
 export async function autenticar(
   username: string,
   password: string,
 ): Promise<Usuario | null> {
   const usuario = await buscarPorUsername(username);
-  if (!usuario || !usuario.password) {
-    return null;
-  }
+  const tieneClave = usuario !== null && usuario.password !== "";
+  const hash = tieneClave ? usuario.password : HASH_FICTICIO;
 
-  const coincide = await bcrypt.compare(password, usuario.password);
-  if (!coincide) {
+  const coincide = await bcrypt.compare(password, hash);
+  if (!tieneClave || !coincide) {
     return null;
   }
 

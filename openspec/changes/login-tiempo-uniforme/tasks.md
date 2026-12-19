@@ -27,20 +27,21 @@ No vale un rojo por un error de carga, de tipos o de conexión a la base.
 
 ## 2. Implementación
 
-- [ ] 2.1 En `src/services/usuarios.service.ts`, importar `randomBytes` de `node:crypto` y agregar, después de `SALT_ROUNDS`, la constante del hash ficticio con `bcrypt.hashSync(randomBytes(32).toString("hex"), SALT_ROUNDS)` (`design.md`, punto 2).
-- [ ] 2.2 Reescribir `autenticar` con un único `bcrypt.compare` y la condición final de `design.md`, punto 1. Actualizar su comentario. Verificar que CA-1, CA-3, CA-4, CA-5 y CA-6 pasen y que CA-2 siga en verde.
-- [ ] 2.3 Revisión manual del diff de `usuarios.service.ts`:
+- [x] 2.1 En `src/services/usuarios.service.ts`, importar `randomBytes` de `node:crypto` y agregar, después de `SALT_ROUNDS`, la constante del hash ficticio con `bcrypt.hashSync(randomBytes(32).toString("hex"), SALT_ROUNDS)` (`design.md`, punto 2).
+- [x] 2.2 Reescribir `autenticar` con un único `bcrypt.compare` y la condición final de `design.md`, punto 1. Actualizar su comentario. Verificar que CA-1, CA-3, CA-4, CA-5 y CA-6 pasen y que CA-2 siga en verde.
+- [x] 2.3 Revisión manual del diff de `usuarios.service.ts`:
   - `autenticar` tiene una sola llamada a `bcrypt.compare` y ningún `return` antes de ella;
   - no hay literales con forma de hash (`$2a$`, `$2b$`) ni contraseñas;
   - no cambian la consulta de `buscarPorUsername`, la firma de `autenticar` ni el resto del archivo.
 
 ## 3. Verificación final
 
-- [ ] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores ni `any` en los archivos nuevos o modificados.
-- [ ] 3.2 Correr `docker compose exec app npm test`. Esperado: igual que en 1.1, comparando por nombre, incluidos CA-1 a CA-3 de `sesion` y CA-2 de `infra-testing`.
-- [ ] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: los tests de 1.1 más los 6 de este change, en verde.
-- [ ] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
-- [ ] 3.5 Correr `openspec validate login-tiempo-uniforme --strict` y verificar que sea válido.
+- [x] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores ni `any` en los archivos nuevos o modificados.
+- [x] 3.2 Correr `docker compose exec app npm test`. Esperado: igual que en 1.1, comparando por nombre, incluidos CA-1 a CA-3 de `sesion` y CA-2 de `infra-testing`.
+  - Resultado: Node 250/250, comparado por nombre contra la línea de base (sin diferencias). Vitest 27 archivos y 357 tests, igual que la línea de base por conteo, y el CA-2 de infra-testing pasa. No se compararon los nombres de Vitest: el reporter por defecto omite los tests rápidos, y las 3 diferencias de nombre son tests de front. No hay cambios en tests de seguridad.
+- [x] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: los tests de 1.1 más los 6 de este change, en verde.
+- [x] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
+- [x] 3.5 Correr `openspec validate login-tiempo-uniforme --strict` y verificar que sea válido.
 
 ## Workflow follow-up
 
