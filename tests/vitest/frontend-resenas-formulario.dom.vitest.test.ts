@@ -373,3 +373,100 @@ test('CA-9: los controles HTML no impiden introducir texto Unicode válido', asy
     vista.texto.maxLength >= 1000
   ).toBe(true);
 });
+
+test('CA-11: publica mediante GraphQL sin autor ni transporte REST', async () => {
+  const vista = await abrirFormulario('autenticada');
+
+  vista.texto.value = 'Buen café';
+  vista.puntaje.value = '4';
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(vista.publicaciones()).toHaveLength(1);
+
+  const [documento, variables] = vista.publicaciones()[0];
+
+  expect(parse(documento, { noLocation: true })).toEqual(
+    parse(`
+      mutation PublicarResena($texto: String!, $puntaje: Int!) {
+        crearResena(texto: $texto, puntaje: $puntaje) {
+          id
+        }
+      }
+    `, { noLocation: true })
+  );
+
+  expect(variables).toEqual({
+    texto: 'Buen café',
+    puntaje: 4,
+  });
+
+  expect(vista.fetch).not.toHaveBeenCalled();
+});
+
+test('CA-13: bloquea envíos repetidos mientras publica', async () => {
+  const vista = await abrirFormulario('autenticada');
+
+  let resolver!: (datos: unknown) => void;
+
+  const pendiente = new Promise<unknown>(resolve => {
+    resolver = resolve;
+  });
+
+  const anterior = vista.consultar.getMockImplementation()!;
+
+  vista.consultar.mockImplementation(async (documento, variables) => {
+    if (getOperationAST(parse(documento))?.operation === 'mutation') {
+      return pendiente as ReturnType<typeof anterior>;
+    }
+
+    return anterior(documento, variables);
+  });
+
+  vista.texto.value = 'Excelente café';
+  vista.puntaje.value = '4';
+
+  vista.enviar();
+  vista.enviar();
+
+  expect(vista.publicaciones()).toHaveLength(1);
+  expect(vista.boton.disabled).toBe(true);
+  expect(vista.texto.disabled || vista.texto.readOnly).toBe(true);
+  expect(vista.puntaje.disabled).toBe(true);
+
+  resolver({ crearResena: { id: '15' } });
+
+  await setImmediate();
+
+  expect(vista.publicaciones()).toHaveLength(1);
+  expect(vista.boton.disabled).toBe(false);
+  expect(vista.texto.disabled || vista.texto.readOnly).toBe(false);
+  expect(vista.puntaje.disabled).toBe(false);
+});
+
+test('CA-14: confirma, limpia el borrador y actualiza una sola vez', async () => {
+  const vista = await abrirFormulario('autenticada');
+
+  vista.texto.value = 'Muy buen café';
+  vista.puntaje.value = '3';
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(vista.publicaciones()).toHaveLength(1);
+  expect(vista.texto.value).toBe('');
+  expect(vista.puntaje.value).toBe('5');
+
+  expect(
+    vista.dom.getElementById('resena-feedback')?.textContent
+  ).toMatch(/gracias/i);
+
+  const consultas = vista.consultar.mock.calls.filter(
+    ([documento]) =>
+      getOperationAST(parse(documento))?.name?.value ===
+      'ConsultarResenas'
+  );
+
+  expect(consultas).toHaveLength(2);
+});
