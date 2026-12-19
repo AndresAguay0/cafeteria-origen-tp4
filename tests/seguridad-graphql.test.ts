@@ -1,7 +1,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { fork } from 'node:child_process';
+import { z } from 'zod';
 import request from 'supertest';
-import { GraphQLError, buildSchema, parse, validate } from 'graphql';
+import { GraphQLError, buildSchema, getIntrospectionQuery, parse, validate } from 'graphql';
 
 import app, { crearApp } from '../src/app';
 import { Query } from '../src/graphql/resolvers/query';
@@ -385,5 +387,97 @@ describe('Seguridad · GraphQL', () => {
     assert.equal(salud.status, 200);
     assert.equal(salud.body.ok, true);
     assert.equal(salud.body.servicio, 'cafeteria-origen');
+  });
+});
+
+const respuestaIPC = z.strictObject({
+  estado: z.int().min(100).max(599),
+  tipo: z.string(),
+  cuerpo: z.json(),
+});
+type Respuesta = z.infer<typeof respuestaIPC>;
+
+function consultarEn(entorno: 'production' | 'development', query: string): Promise<Respuesta> {
+  return new Promise((resolve, reject) => {
+    const hijo = fork(require.resolve('./introspeccion-hijo.ts'), [query], {
+      env: { ...process.env, NODE_ENV: entorno },
+      execArgv: ['--import', 'tsx'],
+    });
+    let respuesta: Respuesta | undefined;
+    let fallo: Error | undefined;
+    let forzar: NodeJS.Timeout | undefined;
+
+    const plazo = setTimeout(() => {
+      fallo ??= new Error('El hijo superó los 20 segundos');
+      hijo.kill('SIGTERM');
+      forzar = setTimeout(() => hijo.kill('SIGKILL'), 2_000);
+    }, 20_000);
+
+    function recibir(mensaje: unknown): void {
+      const resultado = respuestaIPC.safeParse(mensaje);
+      if (!resultado.success || respuesta) {
+        fallo ??= new Error('Mensaje IPC inválido o duplicado');
+        return;
+      }
+      respuesta = resultado.data;
+    }
+
+    function registrarError(error: Error): void {
+      fallo ??= error;
+    }
+
+    hijo.on('message', recibir);
+    hijo.on('error', registrarError);
+    hijo.once('close', (codigo, señal) => {
+      clearTimeout(plazo);
+      clearTimeout(forzar);
+      hijo.off('message', recibir);
+      hijo.off('error', registrarError);
+      if (fallo) return reject(fallo);
+      if (codigo !== 0) return reject(new Error(`Salida anómala del hijo: ${señal ?? codigo}`));
+      if (!respuesta) return reject(new Error('El hijo cerró sin respuesta IPC'));
+      resolve(respuesta);
+    });
+  });
+}
+
+async function comprobarRechazo(query: string): Promise<void> {
+  const { estado, tipo, cuerpo } = await consultarEn('production', query);
+  assert.equal(estado, 400);
+  assert.equal(tipo, 'application/json');
+  const lista = errores(cuerpo);
+  assert.ok(lista.length > 0);
+  assert.deepEqual(cuerpo, {
+    errors: lista.map(() => ({
+      message: MENSAJE_BAD_USER_INPUT,
+      extensions: { code: 'BAD_USER_INPUT' },
+    })),
+  });
+}
+
+describe('Seguridad · Introspección por entorno', () => {
+  test('CA-25: rechaza introspección del esquema en producción', async () => {
+    await comprobarRechazo('{ __schema { queryType { name } } }');
+  });
+
+  test('CA-26: rechaza introspección de tipos en producción', async () => {
+    await comprobarRechazo('{ __type(name: "Query") { name } }');
+  });
+
+  test('CA-27: permite introspección estándar en desarrollo', async () => {
+    const { estado, cuerpo } = await consultarEn('development', getIntrospectionQuery());
+    assert.equal(estado, 200);
+    const esquema = z.object({
+      queryType: z.object({ name: z.literal('Query') }),
+      types: z.array(z.object({ name: z.string(), kind: z.string() })),
+    });
+    const { data } = z.object({ data: z.object({ __schema: esquema }), errors: z.never().optional() }).parse(cuerpo);
+    assert.ok(data.__schema.types.some(tipo => tipo.name === 'Query' && tipo.kind === 'OBJECT'));
+  });
+
+  test('CA-28: permite consultas ordinarias en producción', async () => {
+    const { estado, cuerpo } = await consultarEn('production', '{ __typename }');
+    assert.equal(estado, 200);
+    assert.deepEqual(cuerpo, { data: { __typename: 'Query' } });
   });
 });

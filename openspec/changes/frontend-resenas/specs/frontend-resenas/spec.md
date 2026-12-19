@@ -64,9 +64,9 @@ El frontend SHALL preservar la lectura pública y validar cada publicación ante
 
 #### Scenario: CA-9 Longitud y contenido
 
-- **GIVEN** textos simples de 0, 1, 2, 280, 281, 500 y 501 caracteres, además de textos válidos con espacios exteriores, comillas, marcado o saltos de línea
+- **GIVEN** textos de 0, 1, 2, 280, 281, 500 y 501 puntos de código Unicode, textos compuestos únicamente por espacios, textos con U+0000 y textos válidos con espacios exteriores, comillas, marcado o saltos de línea
 - **WHEN** se valida incluso eludiendo los controles HTML
-- **THEN** se rechazan 0 y 501 sin mutación y se admiten los demás ejemplos de 1 a 500 conservando el contenido exacto sin recorte, truncamiento, escape manual ni transformación.
+- **THEN** se rechazan sin mutación textos vacíos, superiores a 500 puntos de código Unicode, compuestos únicamente por espacios o que contengan U+0000. Los espacios exteriores cuentan para el límite. Los textos válidos se envían exactamente como se obtuvieron, sin recorte, truncamiento, escape manual ni transformación.
 
 #### Scenario: CA-10 Puntaje estricto
 
@@ -140,7 +140,7 @@ El frontend SHALL distinguir rechazos confirmados de resultados inciertos y resp
 
 - **GIVEN** un borrador con texto, puntaje y posible aviso de incertidumbre
 - **WHEN** cambia el estado de sesión
-- **THEN** se conserva solo en memoria, sin localStorage ni sessionStorage. El primer login conserva el anónimo. Ante fallo, expiración o salida incierta se protege el asociado y se recupera únicamente al confirmar la misma cuenta. Se elimina con su aviso ante otra cuenta o cierre explícito confirmado, incluido yo nulo posterior a ese cierre incierto. Nunca se publica automáticamente.
+- **THEN** se conserva solo en memoria, sin localStorage ni sessionStorage. El primer login conserva el anónimo. Ante fallo, expiración, verificación pendiente o salida incierta se protege el borrador asociado fuera de los controles visibles. Las ediciones posteriores se conservan por separado, sin sobrescribir el borrador protegido mientras no se confirme la identidad. Al confirmar la misma cuenta se recupera el borrador aplicando únicamente los campos editados, incluida una eliminación voluntaria del texto. Ante otra cuenta o cierre explícito confirmado, incluido yo nulo posterior a ese cierre incierto, se eliminan el borrador, sus ediciones pendientes y su aviso. Nunca se publica automáticamente.
 
 ### Requirement: Seguridad y concurrencia
 

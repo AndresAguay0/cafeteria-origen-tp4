@@ -7,7 +7,7 @@ El personal necesita ver en una sola pantalla los pedidos pendientes y en prepar
 ## What Changes
 
 - Incorporar una pantalla de dos columnas adaptable al dispositivo con autenticación compartida, lectura para MOZO, BARISTA y ADMIN y acciones de preparación para BARISTA y ADMIN.
-- Leer ambos estados en una sola operación GraphQL con dos alias. Mostrar cantidades visibles y advertir cuando el límite pueda ocultar pedidos antiguos.
+- Leer ambos estados en una sola operación GraphQL con dos alias, orden ASC y límite de 50 por estado. Mostrar cantidades visibles y advertir cuando podrían existir pedidos adicionales.
 - Coordinar el temporizador, la actualización manual y las transiciones a EN_PREPARACION y LISTO mediante una única operación de barra en curso.
 - Distinguir confirmaciones, rechazos e incertidumbre. Conservar únicamente información autorizada y descartar respuestas antiguas.
 
