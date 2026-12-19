@@ -323,3 +323,82 @@ test('CA-5: permite recuperar manualmente una carga fallida', async () => {
     vista.dom.getElementById('lista-resenas')?.textContent
   ).toContain('Reseña recuperada');
 });
+
+const resenaValida = {
+  autor: 'Sol',
+  texto: 'Reseña original',
+  puntaje: 5,
+};
+
+const respuestasInvalidas: Array<[string, unknown]> = [
+  ['listado ausente', {}],
+  ['listado nulo', { resenas: null }],
+  ['listado no es arreglo', { resenas: {} }],
+  ['51 elementos', { resenas: Array(51).fill(resenaValida) }],
+  ['elemento nulo', { resenas: [null] }],
+  ['elemento no objeto', { resenas: ['incorrecto'] }],
+  ['autor inválido', {
+    resenas: [{ ...resenaValida, autor: null }],
+  }],
+  ['texto inválido', {
+    resenas: [{ ...resenaValida, texto: 123 }],
+  }],
+  ['puntaje textual', {
+    resenas: [{ ...resenaValida, puntaje: '5' }],
+  }],
+  ['puntaje decimal', {
+    resenas: [{ ...resenaValida, puntaje: 2.5 }],
+  }],
+  ['puntaje inferior a 1', {
+    resenas: [{ ...resenaValida, puntaje: 0 }],
+  }],
+  ['puntaje superior a 5', {
+    resenas: [{ ...resenaValida, puntaje: 6 }],
+  }],
+];
+
+test.each(respuestasInvalidas)(
+  'CA-5: conserva la vista anterior ante %s',
+  async (_, invalida) => {
+    const respuesta = vi.fn<() => Promise<unknown>>()
+      .mockResolvedValueOnce({ resenas: [resenaValida] })
+      .mockResolvedValueOnce(invalida);
+
+    const vista = await abrirResenas(respuesta);
+
+    const lista = vista.dom.getElementById('lista-resenas')!;
+    const anterior = lista.innerHTML;
+
+    expect(lista.textContent).toContain('Reseña original');
+
+    vista.dom.querySelector<HTMLButtonElement>(
+      '#actualizar-resenas'
+    )!.click();
+
+    await setImmediate();
+
+    expect(lista.innerHTML).toBe(anterior);
+
+    expect(
+      vista.dom.getElementById('resenas-estado')?.textContent
+    ).toMatch(/no se pudieron cargar/i);
+
+    expect(vista.llamadas).toHaveLength(2);
+    expect(vista.directas).toEqual([]);
+  }
+);
+
+test('CA-5: acepta una colección válida de 50 reseñas', async () => {
+  const vista = await abrirResenas(
+    Promise.resolve({
+      resenas: Array.from(
+        { length: 50 },
+        () => ({ ...resenaValida })
+      ),
+    })
+  );
+
+  expect(
+    vista.dom.querySelectorAll('#lista-resenas .review')
+  ).toHaveLength(50);
+});
