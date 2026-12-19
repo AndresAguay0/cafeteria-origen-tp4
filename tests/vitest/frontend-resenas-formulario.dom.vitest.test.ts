@@ -762,3 +762,133 @@ test('CA-20: elimina el borrador y la advertencia al cambiar de cuenta', async (
 
   expect(vista.publicaciones()).toHaveLength(1);
 });
+
+test.each([
+  ['misma cuenta', '7', 'éxito'],
+  ['misma cuenta', '7', 'UNAUTHENTICATED'],
+  ['otra cuenta', '8', 'éxito'],
+  ['otra cuenta', '8', 'UNAUTHENTICATED'],
+])(
+  'CA-23: descarta una publicación antigua al confirmar %s con resultado %s',
+  async (_, id, resultado) => {
+    const vista = await abrirFormulario('autenticada');
+
+    let resolver!: (datos: unknown) => void;
+    let rechazar!: (error: Error) => void;
+
+    const pendiente = new Promise<unknown>((resolve, reject) => {
+      resolver = resolve;
+      rechazar = reject;
+    });
+
+    vista.consultar.mockReturnValueOnce(pendiente);
+
+    vista.texto.value = 'Reseña de la sesión anterior';
+    vista.enviar();
+
+    expect(vista.publicaciones()).toHaveLength(1);
+
+    vista.notificar({
+      estado: 'anonima',
+      identidad: null,
+      motivo: 'expirada',
+    });
+
+    vista.notificar({
+      estado: 'autenticada',
+      identidad: {
+        id,
+        usuario: id === '7' ? 'luna' : 'sol',
+        nombre: id === '7' ? 'Lucía' : 'Sol',
+        rol: 'CLIENTE',
+      },
+      motivo: 'inicio',
+    });
+
+    const feedback =
+      vista.dom.getElementById('resena-feedback')!;
+
+    if (id === '7') {
+      expect(feedback.textContent).toBe(advertencia);
+    } else {
+      expect(vista.texto.value).toBe('');
+      expect(feedback.textContent).not.toContain(advertencia);
+    }
+
+    vista.texto.value = 'Nueva opinión vigente';
+
+    expect(vista.boton.disabled).toBe(true);
+
+    vista.enviar();
+
+    expect(vista.publicaciones()).toHaveLength(1);
+
+    const mensajeVigente = feedback.textContent;
+    const llamadasAntes = vista.consultar.mock.calls.length;
+
+    if (resultado === 'éxito') {
+      resolver({ crearResena: { id: '15' } });
+    } else {
+      rechazar(Object.assign(new Error('Sesión anterior'), {
+        extensions: { code: 'UNAUTHENTICATED' },
+      }));
+    }
+
+    await setImmediate();
+
+    expect(vista.texto.value).toBe('Nueva opinión vigente');
+    expect(feedback.textContent).toBe(mensajeVigente);
+
+    expect(vista.consultar.mock.calls)
+      .toHaveLength(llamadasAntes);
+
+    expect(vista.sesion.informarError)
+      .not.toHaveBeenCalled();
+
+    expect(vista.boton.disabled).toBe(false);
+
+    vista.enviar();
+
+    await setImmediate();
+
+    expect(vista.publicaciones()).toHaveLength(2);
+  }
+);
+
+test.each([
+  'anonima',
+  'verificando',
+  'no-verificada',
+])(
+  'CA-23: mantiene bloqueado el envío al finalizar con sesión %s',
+  async estado => {
+    const vista = await abrirFormulario('autenticada');
+
+    let resolver!: (datos: unknown) => void;
+
+    const pendiente = new Promise<unknown>(resolve => {
+      resolver = resolve;
+    });
+
+    vista.consultar.mockReturnValueOnce(pendiente);
+
+    vista.texto.value = 'Opinión anterior';
+    vista.enviar();
+
+    vista.notificar({
+      estado,
+      identidad: null,
+      motivo: 'consulta',
+    });
+
+    resolver({ crearResena: { id: '15' } });
+
+    await setImmediate();
+
+    expect(vista.boton.disabled).toBe(true);
+
+    vista.enviar();
+
+    expect(vista.publicaciones()).toHaveLength(1);
+  }
+);
