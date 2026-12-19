@@ -120,4 +120,4 @@ C comunicó la actualización de la imagen. La sesión no registra un comando de
 
 ## Referencias comprobadas posteriormente en Git
 
-Especificación `b3bc0c7`, PR #99 integrado en `8f5b097`. Regresión `4c96a19`, PR #101 integrado en `d497732`. [Decisiones](../../decisiones.md) · [Criterios](../../openspec/changes/introspeccion-produccion/specs/servidor-graphql/spec.md) · [Registro](../../openspec/changes/introspeccion-produccion/tasks.md) · [Tests](../../tests/seguridad-graphql.test.ts).
+Especificación `b3bc0c7`, PR #99 integrado en `8f5b097`. Regresión `4c96a19`, PR #101 integrado en `d497732`. [Decisiones](../../decisiones.md) · [Criterios](../../openspec/changes/archive/2026-12-18-introspeccion-produccion/specs/servidor-graphql/spec.md) · [Registro](../../openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md) · [Tests](../../tests/seguridad-graphql.test.ts).

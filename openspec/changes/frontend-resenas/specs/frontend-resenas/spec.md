@@ -64,9 +64,9 @@ El frontend SHALL preservar la lectura pública y validar cada publicación ante
 
 #### Scenario: CA-9 Longitud y contenido
 
-- **GIVEN** textos simples de 0, 1, 2, 280, 281, 500 y 501 caracteres, además de textos válidos con espacios exteriores, comillas, marcado o saltos de línea
+- **GIVEN** textos de 0, 1, 2, 280, 281, 500 y 501 puntos de código Unicode, textos compuestos únicamente por espacios, textos con U+0000 y textos válidos con espacios exteriores, comillas, marcado o saltos de línea
 - **WHEN** se valida incluso eludiendo los controles HTML
-- **THEN** se rechazan 0 y 501 sin mutación y se admiten los demás ejemplos de 1 a 500 conservando el contenido exacto sin recorte, truncamiento, escape manual ni transformación.
+- **THEN** se rechazan sin mutación textos vacíos, superiores a 500 puntos de código Unicode, compuestos únicamente por espacios o que contengan U+0000. Los espacios exteriores cuentan para el límite. Los textos válidos se envían exactamente como se obtuvieron, sin recorte, truncamiento, escape manual ni transformación.
 
 #### Scenario: CA-10 Puntaje estricto
 

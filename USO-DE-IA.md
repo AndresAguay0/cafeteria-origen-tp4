@@ -66,7 +66,7 @@
 
 **Resultado verificado** — En rojo pasaron 17/21 pruebas específicas y 137/141 de seguridad. Fallaron CA-20 a CA-23 por el contrato de error. El contador de `Query.yo` ya demostraba que el rechazo impedía la ejecución. En verde pasaron 21/21 específicas, 141/141 de seguridad, 472/472 funcionales y 37/37 controles críticos, con `typecheck` sin errores.
 
-**Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [TDD del límite HTTP](docs/sesiones/2026-12-18-implementacion-tdd-limite-body-graphql-abreviada.md) · [Criterios](openspec/changes/limite-body-graphql/specs/servidor-graphql/spec.md) · [Registro rojo y verde](openspec/changes/limite-body-graphql/tasks.md) · Especificación `660b684`, rojo `5c219eb`, verde `ba3cd1c` e integración por PR #96 (`7d02376`).
+**Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [TDD del límite HTTP](docs/sesiones/2026-12-18-implementacion-tdd-limite-body-graphql-abreviada.md) · [Criterios](openspec/changes/archive/2026-12-18-limite-body-graphql/specs/servidor-graphql/spec.md) · [Registro rojo y verde](openspec/changes/archive/2026-12-18-limite-body-graphql/tasks.md) · Especificación `660b684`, rojo `5c219eb`, verde `ba3cd1c` e integración por PR #96 (`7d02376`).
 
 ## 2026-12-18 · Integrante C · Falla 25 · Regresión de introspección en producción
 
@@ -82,7 +82,7 @@
 
 **Resultado verificado** — Los cuatro casos pasaron desde la primera ejecución con la imagen actualizada. Pasaron 25/25 pruebas específicas, 160/160 de seguridad, 481/481 funcionales y 37/37 controles críticos. `typecheck` terminó sin errores.
 
-**Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Pruebas](tests/seguridad-graphql.test.ts) · [Registro de ejecución](openspec/changes/introspeccion-produccion/tasks.md) · Especificación `b3bc0c7` por PR #99 y regresión `4c96a19` por PR #101 (`d497732`).
+**Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Pruebas](tests/seguridad-graphql.test.ts) · [Registro de ejecución](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md) · Especificación `b3bc0c7` por PR #99 y regresión `4c96a19` por PR #101 (`d497732`).
 
 ## 2026-12-18 · Integrante C · Diagnóstico de la imagen Docker antes de probar introspección
 
@@ -98,7 +98,7 @@
 
 **Resultado verificado** — En `c98de81` pasaron 156/156 pruebas de seguridad y 481/481 funcionales (181 de Node y 300 de Vitest). Los siete fallos dejaron de reproducirse al actualizar la imagen. Esto permitió continuar con la regresión de introspección sin modificar las protecciones GraphQL.
 
-**Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Línea base antes y después de actualizar la imagen](openspec/changes/introspeccion-produccion/tasks.md). C comunicó la actualización de la imagen. La sesión no registra la reconstrucción como comando ejecutado por Codex.
+**Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Línea base antes y después de actualizar la imagen](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md). C comunicó la actualización de la imagen y confirmó el comando utilizado y el alcance de la reconstrucción. La sesión no registra la reconstrucción como comando ejecutado por Codex.
 
 ## Integrante C · Falla 28 · Auditoría de costo y paginación
 
@@ -142,8 +142,10 @@
 
 **Intervención humana** — C definió el alcance y la estructura, revisó la precisión técnica y las reflexiones, y pidió identificar la procedencia de los resultados históricos. Tras revisar las limitaciones de las fallas 28 y 30, aprobó la primera versión.
 
-**Decisión adoptada** — Dejar explícitas las verificaciones abiertas de pedidos y autorización. Registrar como activos `limite-body-graphql` (12/12 tareas) e `introspeccion-produccion` (14/14) hasta su archivado.
+**Decisión adoptada** — Dejar explícitas las verificaciones abiertas de pedidos y autorización. En ese momento se registraron como activos `limite-body-graphql` (12/12 tareas) e `introspeccion-produccion` (14/14).
 
 **Resultado verificado** — Se integraron en `dev` siete secciones que cubren las ocho fallas. C confirmó que durante la elaboración se comprobaron 92 enlaces relativos, sin ejecutar baterías ni escribir en PostgreSQL.
 
 **Evidencia** — [Documento integrado](SEGURIDAD-GRAPHQL.md) · Commit `44a200b` y PR #103 (`8cb4338`).
+
+**Actualización posterior** — OpenSpec archivó `limite-body-graphql` e `introspeccion-produccion`. Los requisitos de ambas ampliaciones se consolidaron en [servidor-graphql](openspec/specs/servidor-graphql/spec.md) (CA-18 a CA-28).

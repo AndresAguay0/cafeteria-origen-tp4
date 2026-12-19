@@ -15,6 +15,7 @@ Cada criterio exige al menos una prueba cuyo nombre cite su CA-N. Mantener regre
 ## 3. Formulario y acceso
 
 - [ ] 3.1 Rojo — CA-6, CA-7, CA-8, CA-9, CA-10. Cubrir ausencia de autor, estados de sesión, los cuatro roles, textos simples de 0, 1, 2, 280, 281, 500 y 501 caracteres, preservación exacta y puntajes manipulados.
+  - Cubrir límites en puntos de código Unicode, textos de solo espacios, U+0000 y conteo de espacios exteriores según la decisión 42.
 - [ ] 3.2 Verde — CA-6, CA-7, CA-8, CA-9, CA-10. Retirar autor editable, consumir la suscripción y validar texto y selector. Mantener bloqueada la publicación hasta el relevo seguro.
 
 ## 4. Publicación y actualización
