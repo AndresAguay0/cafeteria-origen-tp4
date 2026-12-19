@@ -20,7 +20,7 @@ Requerir aprobación manual antes de implementar cada cambio. Seguir el orden de
 
 ## 4. Autorización y validación de la mutación
 
-- [ ] 4.1 RED para CA-15, CA-16, CA-17 y CA-19. Citar autorizacion-rol CA-14 y CA-15. Verificar denegación antes del servicio, identificadores inválidos y errores de coerción sin alteraciones persistidas.
+- [x] 4.1 RED para CA-15, CA-16, CA-17 y CA-19. Citar autorizacion-rol CA-14 y CA-15. Verificar denegación antes del servicio, identificadores inválidos y errores de coerción sin alteraciones persistidas.
 - [ ] 4.2 GREEN para CA-15, CA-16, CA-17 y CA-19. Proteger el resolver con requerirRol, validar con Zod y traducir argumentos. Verificar los rechazos con el servicio aislado antes de habilitar escrituras.
 
 ## 5. Transiciones atómicas
