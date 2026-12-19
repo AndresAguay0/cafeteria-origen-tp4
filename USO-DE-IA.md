@@ -149,3 +149,21 @@
 **Evidencia** — [Documento integrado](SEGURIDAD-GRAPHQL.md) · Commit `44a200b` y PR #103 (`8cb4338`).
 
 **Actualización posterior** — OpenSpec archivó `limite-body-graphql` e `introspeccion-produccion`. Los requisitos de ambas ampliaciones se consolidaron en [servidor-graphql](openspec/specs/servidor-graphql/spec.md) (CA-18 a CA-28).
+
+## 2026-12-19 · Integrante A · Implementación TDD de consulta-pedido y listado compartido de gestion-pedidos
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — El test HTTP de CA-17 conservaba un RED histórico: antes de conectar el listado compartido, las seis combinaciones de dos mesas y tres roles autorizados devolvían el historial vacío.
+
+**Decisión humana** — El integrante A aprobó separar el trabajo en ramas para adelantar el listado real de gestion-pedidos, integrarlo luego en consulta-pedido y preservar el test HTTP y su evidencia RED. También autorizó solo el refactor mínimo para habilitar inyección tipada en pruebas.
+
+**Resolución** — Query.pedidos y Mesa.pedidos reutilizan el listado real compartido. CA-17 pasó por HTTP para BARISTA, MOZO y ADMIN en ambas mesas. El RED histórico de 8c8f085 se conserva como referencia.
+
+**Problema experimental** — En CA-13, el fixture capturaba conexion.query.bind(conexion) antes de instalar el espía en Client.prototype.query. La comparación experimental devolvió la misma fila desde PostgreSQL, pero el espía detectó cero consultas con bind y una con redirección dinámica; el control aislado verificó el parámetro 2001.
+
+**Corrección** — Se cambió únicamente la redirección del fixture para llamar dinámicamente a conexion.query, preservando escenarios y aserciones.
+
+**Resultado verificado** — Consulta-pedido completó 13/13 tareas; gestion-pedidos quedó parcial, con 7/18. Las verificaciones finales aprobaron 218 pruebas Node, 300 Vitest, 160 de seguridad y los 37/37 controles críticos.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-consulta-y-gestion-pedidos-abreviada.md)
