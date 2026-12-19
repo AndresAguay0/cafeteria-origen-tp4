@@ -24,9 +24,23 @@ function preparar(pagina: 'index' | 'admin' = 'admin') {
   const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise<Response>(() => {}));
   function cliente(...args: Parameters<typeof consultar>) {
     const operacion = getOperationAST(parse(args[0]));
-    if (pagina === 'index' && operacion?.operation === 'query' && operacion.name?.value === 'ObtenerCatalogo') {
+
+    if (
+      pagina === 'index' &&
+      operacion?.operation === 'query' &&
+      operacion.name?.value === 'ObtenerCatalogo'
+    ) {
       return Promise.resolve({ productos: [] });
     }
+
+    if (
+      pagina === 'index' &&
+      operacion?.operation === 'query' &&
+      operacion.name?.value === 'ConsultarResenas'
+    ) {
+      return Promise.resolve({ resenas: [] });
+    }
+
     return consultar(...args);
   }
   const contexto = createContext({ document: dom, consultar: cliente, fetch, localStorage, location, URLSearchParams });
