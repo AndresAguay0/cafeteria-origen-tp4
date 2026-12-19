@@ -109,4 +109,4 @@ C comunicó una línea base de 172 pruebas Node, 536 Vitest, 134 de seguridad, 3
 
 ## Referencias comprobadas posteriormente en Git
 
-`660b684` especificó el cambio. El PR #93 se integró en `24a7813`. [Criterios](../../openspec/changes/limite-body-graphql/specs/servidor-graphql/spec.md) · [Tareas](../../openspec/changes/limite-body-graphql/tasks.md) · [Selección de pruebas](../../package.json)
+`660b684` especificó el cambio. El PR #93 se integró en `24a7813`. [Criterios](../../openspec/changes/archive/2026-12-18-limite-body-graphql/specs/servidor-graphql/spec.md) · [Tareas](../../openspec/changes/archive/2026-12-18-limite-body-graphql/tasks.md) · [Selección de pruebas](../../package.json)

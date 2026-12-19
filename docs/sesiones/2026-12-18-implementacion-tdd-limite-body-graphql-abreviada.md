@@ -79,4 +79,4 @@ El middleware intercepta el exceso de tamaño del parser en `POST /graphql` y re
 
 ## Referencias comprobadas posteriormente en Git
 
-`660b684` especificación · `5c219eb` rojo · `ba3cd1c` verde · PR #96 integrado en `7d02376`. La comparación `git diff --name-only 5c219eb ba3cd1c` solo enumera [tareas](../../openspec/changes/limite-body-graphql/tasks.md), [app.ts](../../src/app.ts) y [seguridad.ts](../../src/graphql/seguridad.ts). Los [tests](../../tests/seguridad-graphql.test.ts) permanecieron intactos. [Especificación](../../openspec/changes/limite-body-graphql/specs/servidor-graphql/spec.md).
+`660b684` especificación · `5c219eb` rojo · `ba3cd1c` verde · PR #96 integrado en `7d02376`. La comparación `git diff --name-only 5c219eb ba3cd1c` solo enumera [tareas](../../openspec/changes/archive/2026-12-18-limite-body-graphql/tasks.md), [app.ts](../../src/app.ts) y [seguridad.ts](../../src/graphql/seguridad.ts). Los [tests](../../tests/seguridad-graphql.test.ts) permanecieron intactos. [Especificación](../../openspec/changes/archive/2026-12-18-limite-body-graphql/specs/servidor-graphql/spec.md).
