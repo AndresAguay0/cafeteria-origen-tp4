@@ -102,13 +102,15 @@
 
   function mostrarMensaje(texto = '') {
     const advertencia = inciertos.size
-      ? 'Hay cambios de estado cuyo resultado no pudo confirmarse.'
+      ? Array.from(inciertos)
+          .map(id => `No se pudo confirmar el cambio del pedido #${id}.`)
+          .join(' ')
       : '';
 
     mensaje.textContent = [
       avisoMutacion,
       texto,
-      advertencia,
+      advertencia
     ].filter(Boolean).join(' ');
   }
 
@@ -523,10 +525,7 @@
         reconciliar = true;
       } else {
         inciertos.add(pedido.id);
-
-        avisoMutacion =
-          `No se pudo confirmar el cambio del pedido #${pedido.id}.`;
-
+        avisoMutacion = '';
         reconciliar = true;
       }
     } finally {
