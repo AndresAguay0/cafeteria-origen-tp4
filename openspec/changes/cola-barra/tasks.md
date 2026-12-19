@@ -16,7 +16,7 @@ Si un comportamiento ya está cubierto y pasa, registrarlo como regresión en ve
 ## 2. Contrato y permisos
 
 - [x] 2.1 RED — CA-1, CA-2 y CA-7. Probar omisión, nulos, DESC, valores inválidos y accesos rechazados en ambos alias. Comprobar códigos y ausencia de lecturas con un doble del servicio. Registrar los fallos atribuibles al argumento ausente y las validaciones y permisos que ya pasen como regresiones.
-- [ ] 2.2 GREEN — CA-1, CA-2 y CA-7. Ampliar solo el listado raíz y regenerar tipos. Verificar compilación estricta, normalización del nulo y uso de `requerirRol` antes de delegar. Comprobar que las tres pruebas pasan.
+- [x] 2.2 GREEN — CA-1, CA-2 y CA-7. Ampliar solo el listado raíz y regenerar tipos. Verificar compilación estricta, normalización del nulo y uso de `requerirRol` antes de delegar. Comprobar que las tres pruebas pasan.
 
 ## 3. Selección del servicio
 

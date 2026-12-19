@@ -16,6 +16,11 @@ enum EstadoPedido {
   CANCELADO
 }
 
+enum OrdenPedido {
+  ASC
+  DESC
+}
+
 enum Rol {
   ADMIN
   BARISTA
@@ -180,7 +185,7 @@ type Query {
   yo: Usuario                                       # null si no hay sesión
 
   # BARISTA, MOZO, ADMIN
-  pedidos(mesaId: Int, estado: EstadoPedido, limit: Int = 50): [Pedido!]!
+  pedidos(mesaId: Int, estado: EstadoPedido, limit: Int = 50, orden: OrdenPedido = DESC): [Pedido!]!
 
   # ADMIN
   usuarios: [Usuario!]!

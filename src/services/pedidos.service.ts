@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
+import type { OrdenPedido } from '../graphql/generated/types';
 import type {
   Pedido,
   PedidoConItems,
@@ -278,6 +279,7 @@ export interface FiltrosListadoPedidos {
   mesaId?: number;
   estado?: 'abierto' | 'preparando' | 'listo' | 'entregado' | 'cancelado';
   limit: number;
+  orden?: OrdenPedido;
 }
 
 export interface PedidoConDetalle {
