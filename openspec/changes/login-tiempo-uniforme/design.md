@@ -4,7 +4,7 @@
 
 Ver `proposal.md` (Why) y `specs/login-tiempo-uniforme/spec.md` (requisitos CA-1 a CA-6).
 
-Estado actual (`dev`, `1d4ddce`):
+Estado actual (`dev`, `9716bd8`):
 - `src/services/usuarios.service.ts`, `autenticar`: busca el usuario con `buscarPorUsername` (consulta parametrizada). Si no existe o `password` está vacío, devuelve `null` en la línea 72 sin llamar a `bcrypt.compare`. Si existe, compara en la línea 75.
 - `SALT_ROUNDS = 10` en `usuarios.service.ts` y en `src/inicializar.ts`. Todos los hashes que guarda la app tienen costo 10.
 - `usuarios.password` es `TEXT NOT NULL`, pero puede ser `''`. Ese caso entra por la misma rama que el usuario inexistente.
@@ -67,7 +67,7 @@ Límite de los criterios: prueban que se ejecuta el mismo trabajo, no que tarde 
 ### 4. Archivo y datos de los tests
 
 - `tests/seguridad-login-tiempo.test.ts`, en `test:seguridad`. Va en un archivo aparte porque provoca logins fallidos, igual que `seguridad-login.test.ts`.
-- Se agrega a `security` (de 14 a 15) y a `root` (de 37 a 38) en `tests/vitest/fixtures/approved-node-selections.json`, en orden alfabético. `functional` no cambia.
+- Se agrega a `security` (de 15 a 16) y a `root` (de 41 a 42) en `tests/vitest/fixtures/approved-node-selections.json`, en orden alfabético. `functional` no cambia.
 - `almacenIntentos.resetAll()` corre antes de cada test y al final del archivo. Los seis criterios suman 7 logins fallidos y el límite es 5. Sin el reinicio, el último respondería `TOO_MANY_REQUESTS` en vez del rechazo que se quiere probar.
 - Usuarios con prefijo `sec_`, que borra `limpiarDatosDePrueba` en el `after`:
   - `sec_tiempo_existente`, con `crearUsuarioDePrueba` (CA-2). El test lee el hash guardado de la base para compararlo.
