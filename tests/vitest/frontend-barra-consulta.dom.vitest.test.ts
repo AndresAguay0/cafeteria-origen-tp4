@@ -325,3 +325,199 @@ test('CA-12: rechaza ambas columnas si una contiene datos inválidos', async () 
     ).every(boton => boton.disabled)
   ).toBe(true);
 });
+
+test.each([0, 49, 50])(
+  'CA-11: indica correctamente %s pedidos visibles',
+  async cantidad => {
+    const vista = await abrirBarra('MOZO', {
+      pendientes: Array.from(
+        { length: cantidad },
+        (_, i) => ({
+          ...datosBarra.pendientes[0],
+          id: String(i + 1),
+        })
+      ),
+      enPreparacion: [],
+    });
+
+    const contador = vista.dom.getElementById(
+      'barra-total-pendientes'
+    )!;
+
+    expect(contador.textContent)
+      .toContain(`${cantidad} pedidos visibles`);
+
+    expect(
+      vista.dom.getElementById('barra-preparacion')?.textContent
+    ).toMatch(/no hay pedidos/i);
+
+    if (cantidad === 50) {
+      expect(contador.textContent)
+        .toMatch(/podrían existir pedidos adicionales/i);
+    } else {
+      expect(contador.textContent)
+        .not.toMatch(/pedidos adicionales/i);
+    }
+  }
+);
+
+const pedidoValido = datosBarra.pendientes[0];
+
+test.each([
+  ['ID numérico', { ...pedidoValido, id: 12 }],
+  ['ID cero', { ...pedidoValido, id: '0' }],
+  ['ID fuera de rango', { ...pedidoValido, id: '2147483648' }],
+  ['estado incorrecto', {
+    ...pedidoValido,
+    estado: 'LISTO',
+  }],
+  ['mesa inválida', {
+    ...pedidoValido,
+    mesa: { numero: 21 },
+  }],
+  ['mesa ausente', {
+    ...pedidoValido,
+    mesa: undefined,
+  }],
+  ['cantidad inválida', {
+    ...pedidoValido,
+    items: [{
+      cantidad: 0,
+      producto: { nombre: 'Espresso' },
+    }],
+  }],
+  ['producto incompleto', {
+    ...pedidoValido,
+    items: [{
+      cantidad: 2,
+      producto: null,
+    }],
+  }],
+])('CA-12: rechaza un pedido con %s', async (_, pedido) => {
+  const vista = await abrirBarra();
+
+  const pendientes = vista.dom.getElementById(
+    'barra-pendientes'
+  )!;
+
+  const anterior = pendientes.textContent;
+
+  vista.consultar.mockResolvedValueOnce({
+    pendientes: [pedido],
+    enPreparacion: [],
+  });
+
+  vista.dom.querySelector<HTMLButtonElement>(
+    '#barra-actualizar'
+  )!.click();
+
+  await setImmediate();
+
+  expect(pendientes.textContent).toBe(anterior);
+
+  expect(
+    Array.from(pendientes.querySelectorAll('button'))
+      .every(boton => boton.disabled)
+  ).toBe(true);
+
+  expect(
+    vista.dom.getElementById('barra-mensaje')?.textContent
+  ).toMatch(/no se pudo actualizar/i);
+});
+
+test('CA-14: omite los turnos mientras hay una consulta pendiente', async () => {
+  const vista = await abrirBarra();
+
+  let resolver!: (datos: unknown) => void;
+
+  const pendiente = new Promise<unknown>(resolve => {
+    resolver = resolve;
+  });
+
+  vista.consultar.mockReturnValueOnce(pendiente);
+
+  const turno = vista.temporizador.mock.calls[0][0] as () => void;
+
+  turno();
+  turno();
+  turno();
+
+  expect(vista.consultar).toHaveBeenCalledTimes(2);
+
+  resolver(datosBarra);
+
+  await setImmediate();
+
+  expect(vista.consultar).toHaveBeenCalledTimes(2);
+
+  turno();
+
+  await setImmediate();
+
+  expect(vista.consultar).toHaveBeenCalledTimes(3);
+});
+
+test('CA-15: la actualización manual reinicia el intervalo', async () => {
+  const vista = await abrirBarra();
+
+  vista.dom.querySelector<HTMLButtonElement>(
+    '#barra-actualizar'
+  )!.click();
+
+  await setImmediate();
+
+  expect(vista.consultar).toHaveBeenCalledTimes(2);
+  expect(vista.cancelarTemporizador).toHaveBeenCalledTimes(1);
+  expect(vista.temporizador).toHaveBeenCalledTimes(2);
+
+  expect(vista.temporizador).toHaveBeenLastCalledWith(
+    expect.any(Function),
+    10000
+  );
+});
+
+test('CA-17: conserva la hora de última lectura válida durante errores', async () => {
+  const vista = await abrirBarra();
+
+  const hora = vista.dom.getElementById(
+    'barra-ultima-actualizacion'
+  )!;
+
+  const anterior = hora.textContent;
+
+  expect(anterior).toMatch(/última actualización/i);
+
+  vista.consultar.mockRejectedValueOnce(
+    new Error('Fallo de conexión')
+  );
+
+  vista.dom.querySelector<HTMLButtonElement>(
+    '#barra-actualizar'
+  )!.click();
+
+  await setImmediate();
+
+  expect(hora.textContent).toBe(anterior);
+});
+
+test('CA-30: muestra literalmente el marcado de nombres de productos', async () => {
+  const marcado = '<img src=x onerror="alert(1)">';
+
+  const vista = await abrirBarra('MOZO', {
+    pendientes: [{
+      ...pedidoValido,
+      items: [{
+        cantidad: 2,
+        producto: { nombre: marcado },
+      }],
+    }],
+    enPreparacion: [],
+  });
+
+  const pendientes = vista.dom.getElementById(
+    'barra-pendientes'
+  )!;
+
+  expect(pendientes.textContent).toContain(marcado);
+  expect(pendientes.querySelector('img')).toBeNull();
+});
