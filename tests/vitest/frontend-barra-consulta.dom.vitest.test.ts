@@ -221,3 +221,107 @@ test('CA-13: inicia un único temporizador de diez segundos', async () => {
     10000
   );
 });
+
+test.each([
+  ['CA-18', 'barra-pendientes', 'Espresso', '12', 'EN_PREPARACION'],
+  ['CA-19', 'barra-preparacion', 'Filtrado', '15', 'LISTO'],
+])(
+  '%s: ejecuta únicamente la transición permitida',
+  async (_, columna, producto, id, estado) => {
+    const vista = await abrirBarra();
+
+    let resolver!: (datos: unknown) => void;
+
+    const pendiente = new Promise<unknown>(resolve => {
+      resolver = resolve;
+    });
+
+    vista.consultar.mockReturnValueOnce(pendiente);
+
+    const tarjetas = Array.from(
+      vista.dom.querySelectorAll(`#${columna} article`)
+    );
+
+    const tarjeta = tarjetas.find(
+      nodo => nodo.textContent?.includes(producto)
+    );
+
+    expect(tarjeta).toBeDefined();
+
+    const boton = tarjeta!
+      .querySelector<HTMLButtonElement>('button')!;
+
+    expect(boton.disabled).toBe(false);
+
+    boton.click();
+    boton.click();
+
+    expect(vista.consultar).toHaveBeenCalledTimes(2);
+
+    const [documento, variables] =
+      vista.consultar.mock.calls[1];
+
+    expect(validate(esquema, parse(documento))).toEqual([]);
+
+    expect(parse(documento, { noLocation: true })).toEqual(
+      parse(`
+        mutation CambiarEstadoBarra(
+          $id: ID!
+          $estado: EstadoPedido!
+        ) {
+          cambiarEstadoPedido(id: $id, estado: $estado) {
+            id
+            estado
+          }
+        }
+      `, { noLocation: true })
+    );
+
+    expect(variables).toEqual({ id, estado });
+
+    expect(
+      vista.dom.getElementById(columna)?.contains(tarjeta!)
+    ).toBe(true);
+
+    resolver({
+      cambiarEstadoPedido: { id, estado },
+    });
+
+    await setImmediate();
+
+    expect(vista.consultar).toHaveBeenCalledTimes(3);
+
+    expect(vista.consultar.mock.calls[2][0])
+      .toMatch(/ConsultarBarra/);
+  }
+);
+
+test('CA-12: rechaza ambas columnas si una contiene datos inválidos', async () => {
+  const vista = await abrirBarra();
+
+  const pendientes =
+    vista.dom.getElementById('barra-pendientes')!;
+
+  const contenidoAnterior = pendientes.textContent;
+
+  expect(contenidoAnterior).toContain('Espresso');
+
+  vista.consultar.mockResolvedValueOnce({
+    pendientes: [],
+    enPreparacion: null,
+  });
+
+  vista.dom.querySelector<HTMLButtonElement>(
+    '#barra-actualizar'
+  )!.click();
+
+  await setImmediate();
+
+  expect(pendientes.textContent).toBe(contenidoAnterior);
+
+  expect(
+    Array.from(
+      pendientes.querySelectorAll<HTMLButtonElement>('button')
+    ).every(boton => boton.disabled)
+  ).toBe(true);
+});
