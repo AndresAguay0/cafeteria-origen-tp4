@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import DataLoader from 'dataloader';
 import type { QueryResult } from 'pg';
 import request from 'supertest';
 import { expect, onTestFinished, test, vi } from 'vitest';
@@ -150,6 +151,147 @@ test('CA-2: crea instancias y cachés independientes para dos solicitudes con el
     id: producto.id, nombre: producto.nombre,
   });
   expect(leerProductos.mock.calls).toEqual([[[producto.id]], [[producto.id]]]);
+});
+
+const cafeInactivo: Producto = { ...producto, activo: false, precio_base: '900.00' };
+const cafeActivo: Producto = { ...producto, id: 3, nombre: 'Café de la casa', precio_base: '700.00' };
+const pedidoConMesa: Pedido = { ...pedidos[0], id: 9, mesa: '12', total: '1000.00' };
+const pedidoParaRetirar: Pedido = { ...pedidos[1], id: 7, mesa: null };
+const pedidoSinLineas: Pedido = { ...pedidos[1], id: 4, total: '0.00' };
+
+function filaItem(id: number, pedidoId: number, cafe: Producto, cantidad: number, precioUnitario: string): PedidoItem {
+  return {
+    id, pedido_id: pedidoId, producto_id: cafe.id, producto_nombre: cafe.nombre,
+    cantidad, precio_unitario: precioUnitario,
+  };
+}
+
+const lineasHistoricas = [
+  filaItem(71, 7, cafeActivo, 5, '80.00'),
+  filaItem(91, 9, cafeInactivo, 2, '125.00'),
+  filaItem(92, 9, cafeActivo, 1, '80.00'),
+  filaItem(93, 9, cafeInactivo, 3, '125.00'),
+];
+
+type Tabla = 'pedidos' | 'pedido_items' | 'productos';
+
+function prepararLecturasDeRelaciones(lineasDeBase: PedidoItem[] = lineasHistoricas) {
+  const filasPorTabla: Record<Tabla, Fila[]> = {
+    pedidos: [pedidoConMesa, pedidoParaRetirar, pedidoSinLineas],
+    pedido_items: lineasDeBase,
+    productos: [cafeActivo, cafeInactivo],
+  };
+  const consultas: Array<{ tabla: Tabla; sql: string; parametros: unknown[] }> = [];
+
+  leer.mockImplementation(async (sql, parametros = []) => {
+    const tablas: Tabla[] = ['pedidos', 'pedido_items', 'productos'];
+    const tabla = tablas.find(nombre => new RegExp(`\\bFROM\\s+${nombre}\\b`, 'i').test(sql));
+    if (!tabla) throw new Error(`Lectura inesperada en el doble: ${sql}`);
+    consultas.push({ tabla, sql, parametros });
+    const [clave] = parametros;
+    const ids: readonly unknown[] = Array.isArray(clave) ? clave : [clave];
+    const rows = filasPorTabla[tabla].filter(fila => {
+      const id = 'pedido_id' in fila ? fila.pedido_id : fila.id;
+      const soloActivos = /\bactivo\s*=\s*true\b/i.test(sql);
+      return ids.includes(id) && (!soloActivos || ('activo' in fila && fila.activo));
+    });
+    return { rows, command: 'SELECT', rowCount: rows.length, oid: 0, fields: [] };
+  });
+
+  return consultas;
+}
+
+function verificarLote(lecturas: ReturnType<typeof prepararLecturasDeRelaciones>, tabla: Tabla, ids: number[]) {
+  const consultas = lecturas.filter(lectura => lectura.tabla === tabla);
+  expect(consultas.map(({ parametros }) => parametros), `Lecturas y parámetros de ${tabla}`).toEqual([
+    [expect.arrayContaining(ids)],
+  ]);
+  const [{ sql, parametros }] = consultas;
+  expect(parametros[0]).toHaveLength(ids.length);
+  expect(sql).toMatch(/\b(?:pedido_id|id)\s*=\s*ANY\s*\(\s*\$1\b/i);
+}
+
+test('CA-3: agrupa ítems de [9, 4, 7, 9] en una lectura y conserva el hueco y las repeticiones', async () => {
+  const lecturas = prepararLecturasDeRelaciones();
+  const { loaders } = await crearSolicitud('');
+
+  const lotes = await Promise.all([9, 4, 7, 9].map(id => loaders.itemsPorPedido.load(id)));
+
+  expect(lotes.map(items => items.map(item => item.cantidad))).toEqual([[2, 1, 3], [], [5], [2, 1, 3]]);
+  verificarLote(lecturas, 'pedido_items', [9, 4, 7]);
+  expect(lecturas.map(({ tabla }) => tabla)).toEqual(['pedido_items']);
+});
+
+test('CA-4: agrupa productos [8, 3, 8] en una lectura aunque PostgreSQL devuelva primero 3', async () => {
+  const lecturas = prepararLecturasDeRelaciones();
+  const { loaders } = await crearSolicitud('');
+
+  const productos = await Promise.all([8, 3, 8].map(id => loaders.productoHistorico.load(id)));
+
+  expect(productos).toMatchObject([
+    { id: 8, activo: false }, { id: 3, activo: true }, { id: 8, activo: false },
+  ]);
+  verificarLote(lecturas, 'productos', [8, 3]);
+});
+
+test('CA-4: reutiliza ítems y productos del padre, conserva importes y excluye el inactivo del catálogo', async () => {
+  const lecturas = prepararLecturasDeRelaciones();
+  const respuesta = await request(app).post('/graphql').send({
+    query: `{
+      pedido(id: "9") {
+        total
+        items { cantidad subtotal producto { id nombre precio } }
+        mismosItems: items { cantidad producto { id } }
+      }
+      producto(id: "8") { id }
+    }`,
+  }).expect(200);
+
+  expect(respuesta.body).toEqual({ data: {
+    pedido: {
+      total: 1000,
+      items: [
+        { cantidad: 2, subtotal: 250, producto: { id: '8', nombre: cafeInactivo.nombre, precio: 900 } },
+        { cantidad: 1, subtotal: 80, producto: { id: '3', nombre: cafeActivo.nombre, precio: 700 } },
+        { cantidad: 3, subtotal: 375, producto: { id: '8', nombre: cafeInactivo.nombre, precio: 900 } },
+      ],
+      mismosItems: [
+        { cantidad: 2, producto: { id: '8' } },
+        { cantidad: 1, producto: { id: '3' } },
+        { cantidad: 3, producto: { id: '8' } },
+      ],
+    },
+    producto: null,
+  } });
+  const esCatalogo = ({ sql }: { sql: string }) => /\bactivo\s*=\s*true\b/i.test(sql);
+  const catalogo = lecturas.filter(esCatalogo);
+  expect(catalogo.map(({ tabla, parametros }) => [tabla, parametros])).toEqual([['productos', [8]]]);
+  const historicas = lecturas.filter(lectura => !esCatalogo(lectura));
+  verificarLote(historicas, 'productos', [8, 3]);
+  expect(historicas.filter(({ tabla }) => tabla === 'pedido_items')).toHaveLength(1);
+  expect(historicas.filter(({ tabla }) => tabla === 'pedidos').map(({ parametros }) => parametros)).toEqual([[9]]);
+});
+
+test('CA-5: deriva la mesa textual y devuelve null para retiro sin SQL adicional ni cargas', async () => {
+  const lecturas = prepararLecturasDeRelaciones([]);
+  const cargar = vi.spyOn(DataLoader.prototype, 'load');
+  const consultar = (campos: string) => request(app).post('/graphql').send({
+    query: `{ enMesa: pedido(id: "9") { id ${campos} } retiro: pedido(id: "7") { id ${campos} } }`,
+  }).expect(200);
+
+  const base = await consultar('');
+  expect(base.body).toEqual({ data: { enMesa: { id: '9' }, retiro: { id: '7' } } });
+  const lecturasBase = lecturas.splice(0);
+  expect(lecturasBase.filter(({ tabla }) => tabla === 'pedidos').map(({ parametros }) => parametros)).toEqual([[9], [7]]);
+  cargar.mockClear();
+
+  const seleccion = await consultar('mesa { numero }');
+
+  expect(seleccion.body).toEqual({ data: {
+    enMesa: { id: '9', mesa: { numero: 12 } }, retiro: { id: '7', mesa: null },
+  } });
+  expect(lecturas).toEqual(lecturasBase);
+  expect(cargar).not.toHaveBeenCalled();
 });
 
 test('CA-1: el listado devuelve el producto compartido por dos pedidos con una lectura', async () => {
