@@ -21,7 +21,7 @@ Estos ajustes se proponen para revisión. Consultar antes de editar cualquier ot
 
 | Referencia | Ajuste o regresión |
 |---|---|
-| [Gestión](../gestion-pedidos/specs/gestion-pedidos/spec.md) | En «Filtros y límites», diseño del listado y tarea 3.3, precisar que DESC es predeterminado en raíz y fijo en mesa. Acotar la equivalencia de CA-9 y los mayores ID de CA-10 y CA-11 al orden descendente. Mantener CA-13 y CA-27. El cambio de esquema pertenece a cola-barra. |
+| [Gestión](../../specs/gestion-pedidos/spec.md) | En «Filtros y límites», diseño del listado y tarea 3.3, precisar que DESC es predeterminado en raíz y fijo en mesa. Acotar la equivalencia de CA-9 y los mayores ID de CA-10 y CA-11 al orden descendente. Mantener CA-13 y CA-27. El cambio de esquema pertenece a cola-barra. |
 | [Consulta](../../specs/consulta-pedido/spec.md) | Conservar CA-15 a CA-17 y la delegación por mesa. |
 | [Barra](../frontend-barra/specs/frontend-barra/spec.md) | D debe alinear CA-6 con ASC y CA-11 con un aviso neutral de posibles pedidos adicionales al alcanzar 50 por columna. Revisar propuesta y diseño sobre pedidos antiguos ocultos. Mantener CA-7 y CA-8 y el reloj de 10 segundos sin superposición de CA-13 y CA-14. |
 | [Límites](../../specs/limites-consulta/spec.md) | Reutilizar CA-11 con el documento actualizado. Conservar umbrales y costo. |
