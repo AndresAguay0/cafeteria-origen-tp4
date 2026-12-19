@@ -28,4 +28,4 @@ Requerir aprobación manual antes de implementar cada cambio. Seguir AGENTS.md c
 ## 5. Integración
 
 - [x] 5.1 Ejecutar `docker compose exec app npm test` y `docker compose exec app npm run typecheck`. Confirmar los 18 criterios, la suite funcional y los tipos en verde.
-- [ ] 5.2 Ejecutar `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security`. Verificar la batería en verde y el cierre con ✔. Comparar con el estado inicial y señalar validación, permisos y errores para revisión.
+- [x] 5.2 Ejecutar `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security`. Verificar la batería en verde y el cierre con ✔. Comparar con el estado inicial y señalar validación, permisos y errores para revisión.
