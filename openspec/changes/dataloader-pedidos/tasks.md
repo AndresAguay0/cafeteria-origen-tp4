@@ -5,7 +5,7 @@ Plan para después de la aprobación manual. Aplicar las dependencias del diseñ
 ## 1. Contexto y caché
 
 - [x] 1.1 RED — CA-1 y CA-2. Probar cargas repetidas antes y después del despacho y dos solicitudes con igual sesión y datos modificados. Verificar identidad de instancias y lecturas efectivas.
-- [ ] 1.2 GREEN — Incorporar dataloader con aprobación si sigue ausente, crear la fábrica tipada por solicitud y conectar crearContexto. Verificar CA-1 y CA-2 sin caché global.
+- [x] 1.2 GREEN — Incorporar dataloader con aprobación si sigue ausente, crear la fábrica tipada por solicitud y conectar crearContexto. Verificar CA-1 y CA-2 sin caché global.
 
 ## 2. Relaciones de pedido
 

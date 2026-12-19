@@ -89,7 +89,7 @@ function crearSolicitud(cookie: string) {
 // Contrato observable del contexto para RED, mientras el contexto productivo aún no lo declara.
 interface CargadoresPedidos {
   itemsPorPedido: object;
-  productoHistorico: { load(id: number): Promise<Pick<Producto, 'id' | 'nombre'>> };
+  productoHistorico: { load(id: number): Promise<Pick<Producto, 'id' | 'nombre'> | null> };
   pedidosPorMesa: object;
 }
 
