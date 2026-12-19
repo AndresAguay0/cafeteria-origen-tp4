@@ -34,7 +34,7 @@ async function abrirFormulario(
     'text/html'
   );
 
-  const aviso: Aviso = {
+  let aviso: Aviso = {
     estado,
     identidad: estado === 'autenticada'
       ? {
@@ -53,7 +53,7 @@ async function abrirFormulario(
   };
 
   const consultar = vi.fn(
-    async (documento: string, variables: unknown = {}) => {
+    async (documento: string, variables: unknown = {}): Promise<unknown> => {
       const nombre =
         getOperationAST(parse(documento))?.name?.value;
 
@@ -81,9 +81,12 @@ async function abrirFormulario(
     }
   );
 
+  let receptorSesion: ((aviso: Aviso) => void) | undefined;
+
   const sesion = {
     suscribir: vi.fn(
       (receptor: (aviso: Aviso) => void) => {
+        receptorSesion = receptor;
         receptor(aviso);
         return () => undefined;
       }
@@ -165,6 +168,17 @@ async function abrirFormulario(
     expect(evento.defaultPrevented).toBe(true);
   }
 
+  function notificar(cambios: Partial<Aviso>) {
+    aviso = {
+        ...aviso,
+        generacion: aviso.generacion + 1,
+        operacion: null,
+        ...cambios,
+    };
+
+    receptorSesion?.(aviso);
+  }
+
   return {
     dom,
     formulario,
@@ -176,6 +190,8 @@ async function abrirFormulario(
     fetch,
     publicaciones,
     enviar,
+    notificar,
+    datos,
   };
 }
 
@@ -469,4 +485,280 @@ test('CA-14: confirma, limpia el borrador y actualiza una sola vez', async () =>
   );
 
   expect(consultas).toHaveLength(2);
+});
+
+test('CA-15: conserva la confirmación cuando falla la recarga pública', async () => {
+  const vista = await abrirFormulario('autenticada');
+
+  vista.consultar
+    .mockResolvedValueOnce({
+      crearResena: { id: '15' },
+    })
+    .mockRejectedValueOnce(new Error('Sin conexión'));
+
+  vista.texto.value = 'Buen café';
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(vista.publicaciones()).toHaveLength(1);
+  expect(vista.texto.value).toBe('');
+
+  expect(
+    vista.dom.getElementById('resena-feedback')?.textContent
+  ).toMatch(/gracias/i);
+
+  expect(
+    vista.dom.getElementById('resenas-estado')?.textContent
+  ).toMatch(/no se pudieron cargar/i);
+
+  expect(
+    vista.dom.getElementById('lista-resenas')?.textContent
+  ).toContain('Reseña pública');
+
+  vista.dom.querySelector<HTMLButtonElement>(
+    '#actualizar-resenas'
+  )!.click();
+
+  await setImmediate();
+
+  expect(vista.publicaciones()).toHaveLength(1);
+
+  expect(
+    vista.dom.getElementById('resena-feedback')?.textContent
+  ).toMatch(/gracias/i);
+});
+
+test.each([
+  'BAD_USER_INPUT',
+  'TOO_MANY_REQUESTS',
+])('CA-16: conserva el borrador ante %s', async codigo => {
+  const vista = await abrirFormulario('autenticada');
+
+  const error = Object.assign(
+    new Error('Mensaje público del servidor.'),
+    { extensions: { code: codigo } }
+  );
+
+  vista.consultar.mockRejectedValueOnce(error);
+
+  vista.texto.value = 'Mi opinión';
+  vista.puntaje.value = '3';
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(vista.publicaciones()).toHaveLength(1);
+  expect(vista.texto.value).toBe('Mi opinión');
+  expect(vista.puntaje.value).toBe('3');
+  expect(vista.boton.disabled).toBe(false);
+
+  expect(
+    vista.dom.getElementById('resena-feedback')?.textContent
+  ).toBe(error.message);
+
+  expect(vista.sesion.informarError).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['CA-17', 'UNAUTHENTICATED'],
+  ['CA-18', 'FORBIDDEN'],
+])('%s: comunica %s y protege el borrador', async (_, codigo) => {
+  const vista = await abrirFormulario('autenticada');
+
+  const error = Object.assign(
+    new Error('Acceso rechazado.'),
+    { extensions: { code: codigo } }
+  );
+
+  vista.sesion.informarError.mockImplementation(() => {
+    vista.notificar({
+      estado: codigo === 'UNAUTHENTICATED'
+        ? 'anonima'
+        : 'verificando',
+      identidad: null,
+      motivo: codigo === 'UNAUTHENTICATED'
+        ? 'expirada'
+        : 'FORBIDDEN',
+    });
+  });
+
+  vista.consultar.mockRejectedValueOnce(error);
+
+  vista.texto.value = 'Mi borrador privado';
+  vista.puntaje.value = '2';
+
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(vista.sesion.informarError)
+    .toHaveBeenCalledWith(1, error);
+
+  expect(vista.publicaciones()).toHaveLength(1);
+  expect(vista.sesion.cerrar).not.toHaveBeenCalled();
+
+  expect(vista.texto.value).toBe('');
+  expect(vista.boton.disabled).toBe(true);
+
+  vista.notificar({
+    estado: 'autenticada',
+    identidad: {
+      id: '7',
+      usuario: 'luna',
+      nombre: 'Lucía',
+      rol: 'CLIENTE',
+    },
+    motivo: 'recuperada',
+  });
+
+  expect(vista.texto.value).toBe('Mi borrador privado');
+  expect(vista.puntaje.value).toBe('2');
+  expect(vista.publicaciones()).toHaveLength(1);
+  expect(vista.boton.disabled).toBe(false);
+});
+
+const advertencia =
+  'No pudimos confirmar la publicación. Si volvés a enviarla, podrías duplicar la reseña.';
+
+test.each([
+  ['creación ausente', {}],
+  ['creación nula', { crearResena: null }],
+  ['ID vacío', { crearResena: { id: '' } }],
+  ['ID con espacios', { crearResena: { id: '   ' } }],
+  ['ID numérico', { crearResena: { id: 15 } }],
+])('CA-19: conserva el borrador ante %s', async (_, datos) => {
+  const vista = await abrirFormulario('autenticada');
+
+  vista.consultar.mockResolvedValueOnce(datos);
+
+  vista.texto.value = 'Excelente café';
+  vista.puntaje.value = '4';
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(vista.publicaciones()).toHaveLength(1);
+  expect(vista.texto.value).toBe('Excelente café');
+  expect(vista.puntaje.value).toBe('4');
+
+  expect(
+    vista.dom.getElementById('resena-feedback')?.textContent
+  ).toBe(advertencia);
+
+  expect(vista.boton.disabled).toBe(false);
+});
+
+test.each([
+  new Error('Fallo de red'),
+  Object.assign(
+    new Error('Error interno'),
+    { extensions: { code: 'INTERNAL_SERVER_ERROR' } }
+  ),
+])('CA-19: mantiene la incertidumbre tras consultar manualmente', async error => {
+  const vista = await abrirFormulario('autenticada');
+
+  vista.consultar.mockRejectedValueOnce(error);
+
+  vista.texto.value = 'Excelente café';
+  vista.puntaje.value = '4';
+  vista.enviar();
+
+  await setImmediate();
+
+  vista.consultar.mockResolvedValueOnce({
+    resenas: [{
+      autor: 'Lucía',
+      texto: 'Excelente café',
+      puntaje: 4,
+    }],
+  });
+
+  vista.dom.querySelector<HTMLButtonElement>(
+    '#actualizar-resenas'
+  )!.click();
+
+  await setImmediate();
+
+  expect(vista.publicaciones()).toHaveLength(1);
+  expect(vista.texto.value).toBe('Excelente café');
+  expect(vista.puntaje.value).toBe('4');
+
+  expect(
+    vista.dom.getElementById('resena-feedback')?.textContent
+  ).toBe(advertencia);
+});
+
+test('CA-20: protege el borrador asociado frente a ediciones durante la expiración', async () => {
+  const vista = await abrirFormulario('autenticada');
+
+  vista.texto.value = 'Borrador privado de Lucía';
+  vista.puntaje.value = '2';
+
+  vista.notificar({
+    estado: 'anonima',
+    identidad: null,
+    motivo: 'expirada',
+  });
+
+  expect(vista.texto.value).toBe('');
+
+  vista.texto.value = 'Otra opinión';
+  vista.texto.dispatchEvent(new Event('input', {
+    bubbles: true,
+  }));
+
+  vista.notificar({
+    estado: 'autenticada',
+    identidad: {
+      id: '7',
+      usuario: 'luna',
+      nombre: 'Lucía',
+      rol: 'CLIENTE',
+    },
+    motivo: 'inicio',
+  });
+
+  expect(vista.texto.value).toBe('Borrador privado de Lucía');
+  expect(vista.puntaje.value).toBe('2');
+
+  expect(vista.publicaciones()).toHaveLength(0);
+
+  expect(
+    JSON.stringify(Array.from(vista.datos.entries()))
+  ).not.toContain('Borrador privado de Lucía');
+});
+
+test('CA-20: elimina el borrador y la advertencia al cambiar de cuenta', async () => {
+  const vista = await abrirFormulario('autenticada');
+
+  vista.consultar.mockRejectedValueOnce(
+    new Error('Fallo de red')
+  );
+
+  vista.texto.value = 'Opinión privada';
+  vista.puntaje.value = '2';
+  vista.enviar();
+
+  await setImmediate();
+
+  vista.notificar({
+    estado: 'autenticada',
+    identidad: {
+      id: '8',
+      usuario: 'sol',
+      nombre: 'Sol',
+      rol: 'CLIENTE',
+    },
+    motivo: 'inicio',
+  });
+
+  expect(vista.texto.value).toBe('');
+  expect(vista.puntaje.value).toBe('5');
+
+  expect(
+    vista.dom.getElementById('resena-feedback')?.textContent
+  ).not.toContain(advertencia);
+
+  expect(vista.publicaciones()).toHaveLength(1);
 });
