@@ -169,3 +169,58 @@
 **Pendientes** — Integración real con backend, seguimiento GraphQL de pedidos y ejecución integral en PostgreSQL aislado conforme a la decisión 56.
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-frontend-resenas-abreviada.md) · [PR #109](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/109) · Rojo CA-12 `5560faa` · Verde CA-12 `21477d2` · Verde CA-20 `6814d7c` · Verde CA-22 `1e62e92`.
+
+---
+
+## 2026-12-19 · Integrante A · Implementación TDD de consulta-pedido y listado compartido de gestion-pedidos
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — El test HTTP de CA-17 conservaba un RED histórico: antes de conectar el listado compartido, las seis combinaciones de dos mesas y tres roles autorizados devolvían el historial vacío.
+
+**Decisión humana** — El integrante A aprobó separar el trabajo en ramas para adelantar el listado real de gestion-pedidos, integrarlo luego en consulta-pedido y preservar el test HTTP y su evidencia RED. También autorizó solo el refactor mínimo para habilitar inyección tipada en pruebas.
+
+**Resolución** — Query.pedidos y Mesa.pedidos reutilizan el listado real compartido. CA-17 pasó por HTTP para BARISTA, MOZO y ADMIN en ambas mesas. El RED histórico de 8c8f085 se conserva como referencia.
+
+**Problema experimental** — En CA-13, el fixture capturaba conexion.query.bind(conexion) antes de instalar el espía en Client.prototype.query. La comparación experimental devolvió la misma fila desde PostgreSQL, pero el espía detectó cero consultas con bind y una con redirección dinámica; el control aislado verificó el parámetro 2001.
+
+**Corrección** — Se cambió únicamente la redirección del fixture para llamar dinámicamente a conexion.query, preservando escenarios y aserciones.
+
+**Resultado verificado** — Consulta-pedido completó 13/13 tareas; gestion-pedidos quedó parcial, con 7/18. Las verificaciones finales aprobaron 218 pruebas Node, 300 Vitest, 160 de seguridad y los 37/37 controles críticos.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-consulta-y-gestion-pedidos-abreviada.md)
+
+
+## 2026-12-19 · Integrante A · Implementación parcial de `cola-barra`
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Decisión humana** — Para desbloquear el trabajo de D, el integrante A autorizó adelantar las secciones 2 y 3 de `cola-barra` sin esperar a D ni a DataLoader, dejando pendiente la coordinación de la selección de campos de CA-6. Se confirmaron integrados los PR #61 de `cola-barra` y #63 de los ajustes contractuales de `gestion-pedidos`.
+
+**Ciclo RED/GREEN del contrato GraphQL** — En RED, CA-1 identificó la falta de `orden` en el SDL; CA-2 verificó el rechazo de valores inválidos; y CA-7 confirmó permisos y ausencia de llamadas al servicio para accesos no autorizados. En GREEN se agregó `OrdenPedido` con `ASC` y `DESC` solo a `Query.pedidos`, se regeneraron los tipos con GraphQL Code Generator, se normalizaron omisión y `null` a `DESC` y se propagó el valor al contrato del servicio. Se conservó `requerirRol` antes de delegar y `Mesa.pedidos` sin el argumento.
+
+**Ciclo RED/GREEN del ordenamiento SQL** — En RED, CA-3 y CA-4 observaron resultados incorrectos para `ASC`, y CA-5 confirmó la dirección descendente fija existente. En GREEN, el servicio selecciona consultas SQL constantes con `ORDER BY id ASC` o `ORDER BY id DESC`; nunca interpola la entrada. Mesa conserva `DESC`. Los filtros de mesa y estado y el límite siguen parametrizados, aplicados antes del corte, y la autorización y compatibilidad REST se conservaron.
+
+**Resultado verificado** — En PostgreSQL aislado con Docker pasaron 247 pruebas Node, 300 Vitest y 160 de seguridad. El checklist cerró con 37/37 controles críticos. También pasaron `typecheck` y `codegen:check`. `cola-barra` quedó en 7/12 tareas.
+
+**Pendiente** — Coordinar con D la integración de CA-6, incorporar y medir DataLoader y completar la sección 4.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-cola-barra-orden-abreviada.md)
+
+## 2026-12-19 · Integrante B (Andrés Aguayo) · Implementación TDD de `limpieza-pedidos-test`
+
+**Herramienta utilizada** — Claude Code con OpenSpec.
+
+**Problema detectado** — Las suites funcionales `pedidos.test.ts` y `reportes.test.ts` dejaban en la base los pedidos que creaban. Durante la implementación apareció un segundo problema: CA-1 pasó en verde sin ejecutar nada. La suite corría en un proceso hijo que heredaba `NODE_TEST_CONTEXT`. Con esa variable, `node --test` avisa «skipping running files» y termina con código 0, y la guarda basada en el código de salida no lo detectó.
+
+**Propuesta del agente** — Claude detuvo la tarea sin marcar 1.3 y señaló que el verde era sospechoso. Propuso ajustar primero `design.md`, punto 5: quitar `NODE_TEST_CONTEXT` del entorno del hijo y exigir en la salida TAP `# tests` mayor que 0 y `# fail 0`. Sugirió como opcional fijar `--test-reporter=tap`.
+
+**Intervención humana** — El integrante B prohibió diagnosticar con `pedidos.test.ts`, porque deja pedidos en la base, y pidió un test trivial dentro del contenedor y fuera del repo. Exigió el cambio de diseño en un commit propio antes de tocar el test. Sumó `--test-reporter=tap` y eligió copiar `process.env` y borrar la clave en lugar de desestructurarla. En la tarea 1.6 eligió borrar los 10 pedidos de prueba de las corridas del change, con backup previo.
+
+**Decisión adoptada** — `correrSuite` pasa al hijo una copia del entorno sin `NODE_TEST_CONTEXT`, con `--test-reporter=tap`, y `assertSuiteEnVerde` exige `# tests` mayor que 0 y `# fail 0`. Las dos suites registran los ids que crean y los borran por id en un `after`, con SQL parametrizado, sin cambiar aserciones ni datos enviados. CA-3 queda como guarda contra una limpieza por cliente o mesa.
+
+**Resultado verificado** — El test trivial confirmó la hipótesis: con la variable, sin salida TAP y código 0; sin ella, `# tests 1`. En rojo (`f877798`), CA-1 y CA-2 fallaron en `assertMismosIds` por pedidos nuevos. CA-3 pasaba desde el rojo porque hoy no se borra nada. En verde (`34854fa`), tras integrar `dev`, pasaron 221 tests de Node en 14 suites, 300 de Vitest en 25 archivos, 160 de seguridad y 37/37 controles críticos, con `typecheck` sin errores. La foto de ids antes y después de `npm test` dio 392 pedidos y 470 ítems, sin filas nuevas ni faltantes.
+
+**Evidencia** — [Sesión de especificación](docs/sesiones/2026-12-18-sdd-limpieza-pedidos-test.txt) · [Sesión de implementación TDD](docs/sesiones/2026-12-19-implementacion-tdd-limpieza-pedidos-test.txt) (PR #114) · [PR #98 — Especificación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/98) · [PR #113 — Implementación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/113) · Especificación `9264688`, ajuste de diseño `3a66795`, rojo `f877798`, verde `34854fa`.
+
+---

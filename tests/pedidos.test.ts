@@ -1,12 +1,19 @@
-import { test, before, describe } from 'node:test';
+import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import * as db from '../src/db';
 import { agente, prepararBase, postConToken, patchConToken, productoPorNombre } from './helpers';
 
 describe('Pedidos', () => {
+  const pedidosCreados: number[] = [];
+
   before(async () => {
     await prepararBase();
+  });
+
+  after(async () => {
+    if (pedidosCreados.length === 0) return;
+    await db.query('DELETE FROM pedidos WHERE id = ANY($1::int[])', [pedidosCreados]);
   });
 
   test('POST /api/pedidos calcula el total del pedido', async () => {
@@ -21,6 +28,8 @@ describe('Pedidos', () => {
         { productoId: muffin.id, cantidad: 1 },
       ],
     });
+    const id = Number(res.body?.id);
+    if (Number.isInteger(id)) pedidosCreados.push(id);
 
     assert.equal(res.status, 201);
     assert.equal(res.body.mesa, '3');
@@ -39,6 +48,8 @@ describe('Pedidos', () => {
       cliente: 'Beto',
       items: [{ productoId: filtrado.id, cantidad: 3 }],
     });
+    const id = Number(res.body?.id);
+    if (Number.isInteger(id)) pedidosCreados.push(id);
 
     assert.equal(res.status, 201);
     assert.equal(Number(res.body.total), 6700 * 3);
@@ -59,6 +70,8 @@ describe('Pedidos', () => {
       cliente: 'Caro',
       items: [{ productoId: etiopia.id, cantidad: 1 }],
     });
+    const id = Number(creado.body?.id);
+    if (Number.isInteger(id)) pedidosCreados.push(id);
 
     const res = await agente().get(`/api/pedidos/${creado.body.id}`);
     assert.equal(res.status, 200);
@@ -75,6 +88,8 @@ describe('Pedidos', () => {
       cliente: 'Dani',
       items: [{ productoId: colombia.id, cantidad: 1 }],
     });
+    const id = Number(creado.body?.id);
+    if (Number.isInteger(id)) pedidosCreados.push(id);
 
     const res = await patchConToken(agente(), `/api/pedidos/${creado.body.id}/estado`, {
       estado: 'preparando',
