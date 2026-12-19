@@ -72,8 +72,11 @@ Cada criterio es un test con el nombre del CA:
 
 Mecánica:
 - Antes y después se toma una foto de los ids: `SELECT id FROM pedidos ORDER BY id` y `SELECT id FROM pedido_items ORDER BY id`.
-- La suite se ejecuta en un proceso hijo con `execFile(process.execPath, ['--import', 'tsx', '--test', <archivo>])` (`node:child_process`, sin dependencias nuevas), con el `cwd` del repo, el entorno heredado y un tiempo máximo de 120 s.
-- Se comprueba que el proceso termine con código 0 y que las fotos sean iguales.
+- La suite se ejecuta en un proceso hijo con `execFile(process.execPath, ['--import', 'tsx', '--test', '--test-reporter=tap', <archivo>])` (`node:child_process`, sin dependencias nuevas), con el `cwd` del repo, el entorno heredado sin `NODE_TEST_CONTEXT` y un tiempo máximo de 120 s.
+- Entorno del hijo: se copia `process.env` y se borra la clave `NODE_TEST_CONTEXT` de la copia (`const entornoHijo = { ...process.env }; delete entornoHijo.NODE_TEST_CONTEXT;`), y se pasa `env: entornoHijo` a `execFile`. No se modifica `process.env` del proceso del test.
+- Motivo: `node --test` define `NODE_TEST_CONTEXT` en el proceso de cada archivo de test. Si el hijo la hereda, Node avisa `node:test run() is being called recursively within a test file. skipping running files.`, no ejecuta la suite y termina con código 0.
+- `--test-reporter=tap` fija el formato de la salida del hijo, para que el chequeo de abajo no dependa del reporter por defecto.
+- Se comprueba que el proceso termine con código 0, que su salida TAP informe `# tests` mayor que 0 y `# fail 0`, y que las fotos sean iguales. Sin el conteo de tests, un hijo que no ejecuta nada pasaría como verde.
 - CA-3 inserta los dos pedidos previos y sus ítems con SQL parametrizado, ejecuta las dos suites y verifica que esos pedidos y sus ítems sigan iguales. En un `t.after` los borra por id.
 - `prepararBase()` se llama en un `before`, igual que en las demás suites.
 
