@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// @vitest-environment jsdom
 
 import { createContext, runInContext } from 'node:vm';
 import { existsSync, readFileSync } from 'node:fs';
@@ -198,5 +197,73 @@ describe('Frontend barra — Inicialización y permisos', () => {
             expect(consultar).not.toHaveBeenCalled();
             expect(temporizador).not.toHaveBeenCalled();
         }
+    );
+
+    it.each(['CLIENTE', 'DESCONOCIDO'])(
+        'CA-3: restringe el acceso a la barra para el rol %s',
+        (rol) => {
+        const dom = new DOMParser().parseFromString(
+            readFileSync(resolve('src/public/barra.html'), 'utf8'),
+            'text/html'
         );
+
+        const consultar = vi.fn();
+        const temporizador = vi.fn();
+
+        const aviso = {
+            estado: 'autenticada',
+            identidad: {
+            id: '8',
+            usuario: 'luna',
+            nombre: 'Lucía',
+            rol,
+            },
+            generacion: 1,
+            motivo: 'inicio',
+            mensaje: '',
+            operacion: null,
+        };
+
+        const sesion = {
+            suscribir: vi.fn(
+            (receptor: (estado: typeof aviso) => void) => {
+                receptor(aviso);
+                return () => undefined;
+            }
+            ),
+            iniciar: vi.fn(),
+            verificar: vi.fn(),
+            cerrar: vi.fn(),
+            informarError: vi.fn(),
+        };
+
+        const contexto = createContext({
+            document: dom,
+            sesion,
+            consultar,
+            setInterval: temporizador,
+            clearInterval: vi.fn(),
+        });
+
+        runInContext('globalThis.window = globalThis', contexto);
+
+        runInContext(
+            readFileSync(resolve('src/public/js/barra.js'), 'utf8'),
+            contexto
+        );
+
+        expect(dom.getElementById('barra-cola')?.hidden).toBe(true);
+
+        expect(
+            dom.getElementById('barra-estado-sesion')?.textContent
+        ).toMatch(/acceso restringido/i);
+
+        dom.getElementById('barra-actualizar')?.dispatchEvent(
+            new Event('click', { bubbles: true })
+        );
+
+        expect(consultar).not.toHaveBeenCalled();
+        expect(temporizador).not.toHaveBeenCalled();
+        }
+    );
 });
