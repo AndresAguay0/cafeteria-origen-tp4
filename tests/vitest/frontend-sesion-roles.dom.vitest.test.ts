@@ -64,6 +64,23 @@ function preparar(pagina: 'admin' | 'index') {
     if (pagina === 'index' && operacion?.operation === 'query' && operacion.name?.value === 'ObtenerCatalogo') {
       return Promise.resolve({ productos: [] });
     }
+
+    if (
+      pagina === 'index' &&
+      operacion?.operation === 'query' &&
+      operacion.name?.value === 'ConsultarResenas'
+    ) {
+      return Promise.resolve({
+        resenas: [
+          {
+            autor: 'Sol',
+            texto: 'Reseña pública',
+            puntaje: 5,
+          },
+        ],
+      });
+    }
+
     return consultar(...args);
   }
   const contexto = createContext({ document: dom, location, localStorage, URLSearchParams, consultar: cliente, fetch });

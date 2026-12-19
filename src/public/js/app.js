@@ -362,50 +362,104 @@
   }
 
   /* --------------------------------------------------------------- reseñas */
-  function cargarReseñas() {
-    return api('/comentarios').then(function (resp) {
-      var cont = $('#lista-resenas');
-      cont.replaceChildren();
+  const consultaResenas = `
+    query ConsultarResenas($limit: Int!) {
+      resenas(limit: $limit) {
+        autor
+        texto
+        puntaje
+      }
+    }
+  `;
 
-      if (!resp.ok || !resp.data.comentarios ||
-          resp.data.comentarios.length === 0) {
-        cont.appendChild(
-          crearElemento('p', 'empty', 'Todavía no hay reseñas. ¡Sé el primero!')
+  let resenasCargadas = false;
+
+  async function cargarReseñas() {
+    const cont = $('#lista-resenas');
+    const aviso = $('#resenas-estado');
+
+    aviso.hidden = false;
+    aviso.textContent = 'Cargando reseñas…';
+
+    try {
+      const datos = await globalThis.consultar(
+        consultaResenas,
+        { limit: 50 }
+      );
+
+      const resenas = datos?.resenas;
+
+      const validas =
+        Array.isArray(resenas) &&
+        resenas.length <= 50 &&
+        resenas.every(c =>
+          c !== null &&
+          typeof c === 'object' &&
+          typeof c.autor === 'string' &&
+          typeof c.texto === 'string' &&
+          Number.isInteger(c.puntaje) &&
+          c.puntaje >= 1 &&
+          c.puntaje <= 5
         );
-        return;
+
+      if (!validas) {
+        throw new Error('Listado de reseñas inválido.');
       }
 
-      resp.data.comentarios.forEach(function (c) {
-        var estrellas = '';
-        var i;
-        for (i = 0; i < Number(c.calificacion || 0); i++) estrellas += '★';
+      const fragmento = document.createDocumentFragment();
 
-        var articulo = document.createElement('article');
+      if (resenas.length === 0) {
+        fragmento.appendChild(
+          crearElemento(
+            'p',
+            'empty',
+            'Todavía no hay reseñas. ¡Sé el primero!'
+          )
+        );
+      }
+
+      resenas.forEach(function (c) {
+        const articulo = document.createElement('article');
         articulo.className = 'review';
 
-        var encabezado = document.createElement('div');
+        const encabezado = document.createElement('div');
         encabezado.className = 'review-head';
 
-        var autor = document.createElement('span');
+        const autor = document.createElement('span');
         autor.className = 'review-author';
         autor.textContent = c.autor;
 
-        var estrellasElemento = document.createElement('span');
-        estrellasElemento.className = 'review-stars';
-        estrellasElemento.textContent = estrellas;
+        const estrellas = document.createElement('span');
+        estrellas.className = 'review-stars';
+        estrellas.textContent = '★'.repeat(c.puntaje);
 
-        var texto = document.createElement('p');
+        const texto = document.createElement('p');
         texto.className = 'review-text';
         texto.textContent = c.texto;
 
         encabezado.appendChild(autor);
-        encabezado.appendChild(estrellasElemento);
+        encabezado.appendChild(estrellas);
+
         articulo.appendChild(encabezado);
         articulo.appendChild(texto);
 
-        cont.appendChild(articulo);
+        fragmento.appendChild(articulo);
       });
-    });
+
+      cont.replaceChildren(fragmento);
+      resenasCargadas = true;
+
+      aviso.textContent = '';
+      aviso.hidden = true;
+
+    } catch {
+      if (!resenasCargadas) {
+        cont.replaceChildren();
+      }
+
+      aviso.hidden = false;
+      aviso.textContent = 'No se pudieron cargar las reseñas.';
+    }
   }
 
   // Hasta integrar frontend-resenas, solo se edita el borrador.
