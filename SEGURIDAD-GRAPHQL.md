@@ -15,7 +15,7 @@ En un mismo endpoint se puede pedir el catálogo, iniciar sesión o seleccionar 
 3. El [contexto por petición](src/graphql/contexto.ts) recupera el usuario de la sesión o usa `null`. Los resolvers validan argumentos y aplican permisos. Los servicios acceden a PostgreSQL.
 4. El [formateador de errores](src/graphql/seguridad.ts) separa los mensajes públicos de los detalles internos. Los rechazos anteriores a Apollo requieren tratamiento propio.
 
-Los números de decisión remiten a [decisiones.md](decisiones.md). Los CA se identifican por capacidad. Para `servidor-graphql` se consultan la [especificación consolidada](openspec/specs/servidor-graphql/spec.md) y las ampliaciones activas. Los ejemplos de cálculo son ilustrativos.
+Los números de decisión remiten a [decisiones.md](decisiones.md). Los CA se identifican por capacidad. Para `servidor-graphql` se consulta la [especificación consolidada](openspec/specs/servidor-graphql/spec.md) (CA-1 a CA-28). Los ejemplos de cálculo son ilustrativos.
 
 ## 3. Vulnerabilidades específicas de GraphQL
 
@@ -23,7 +23,7 @@ Los números de decisión remiten a [decisiones.md](decisiones.md). Los CA se id
 
 La introspección describe tipos, campos, argumentos y operaciones. Publicarla facilita identificar, por ejemplo, las mutaciones administrativas. La decisión 38 conserva esa herramienta para desarrollo. El [servidor](src/graphql/servidor.ts) usa `introspection: config.nodeEnv !== 'production'`. La [configuración](src/config.ts) toma `NODE_ENV` y, si falta, usa `development`. El despliegue debe fijar **`NODE_ENV=production`**. Desactivar la página de bienvenida con `ApolloServerPluginLandingPageDisabled()` elimina la interfaz interactiva en ambos entornos. La regla de introspección controla las consultas al esquema.
 
-Los [tests HTTP](tests/seguridad-graphql.test.ts) arrancan un proceso Node por caso con el entorno fijado antes de importar la aplicación. Así evitan reutilizar configuración de otro caso. Los [CA-25 a CA-28 de servidor-graphql](openspec/changes/introspeccion-produccion/specs/servidor-graphql/spec.md) tienen estos [resultados registrados](openspec/changes/introspeccion-produccion/tasks.md).
+Los [tests HTTP](tests/seguridad-graphql.test.ts) arrancan un proceso Node por caso con el entorno fijado antes de importar la aplicación. Así evitan reutilizar configuración de otro caso. Los [CA-25 a CA-28 de servidor-graphql](openspec/specs/servidor-graphql/spec.md) tienen estos [resultados registrados](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md).
 
 | CA | Entorno y selección | Resultado |
 |---|---|---|
@@ -49,7 +49,7 @@ Los [CA-13 a CA-15 de servidor-graphql](tests/seguridad-graphql.test.ts) cubren 
 
 Recorrer repetidamente relaciones como `Pedido.mesa` y `Mesa.pedidos` puede encadenar resoluciones costosas. La [regla de profundidad](src/graphql/maximaProfundidad.ts) mide el camino más largo desde el primer campo, incluida la hoja. Los fragmentos aportan sus campos sin agregar un nivel por el envoltorio. Se excluyen las ramas `__schema` y `__type`.
 
-La decisión 49 admite **6 niveles**. El séptimo se rechaza durante la validación con `BAD_USER_INPUT`, antes de ejecutar resolvers. En [limites-consulta](openspec/specs/limites-consulta/spec.md), los [tests de CA-1 a CA-3 y CA-12 a CA-14](tests/seguridad-limites-consulta.test.ts) comprueban las fronteras, los fragmentos, la convivencia con introspección y el mensaje fijo. El resultado informado figura en la sección 5. Una consulta poco profunda todavía puede solicitar muchos productos o pedidos simultáneamente.
+La decisión 49 admite **6 niveles**. El séptimo se rechaza durante la validación con `BAD_USER_INPUT`, antes de ejecutar resolvers. En [limites-consulta](openspec/specs/limites-consulta/spec.md), los [tests de CA-1 a CA-3 y CA-12 a CA-14](tests/seguridad-limites-consulta.test.ts) comprueban las fronteras, los fragmentos, la convivencia con introspección y el mensaje fijo. El resultado histórico de S08 figura en la sección 5. Una consulta poco profunda todavía puede solicitar muchos productos o pedidos simultáneamente.
 
 ### 3.4. Falla 28 — Costo de consultas y paginación
 
@@ -123,7 +123,7 @@ El middleware específico intercepta `entity.too.large` con estado 413 antes de 
 {"errors":[{"message":"Los datos enviados no son válidos.","extensions":{"code":"BAD_USER_INPUT"}}]}
 ```
 
-Los [CA-18 a CA-24 de servidor-graphql](openspec/changes/limite-body-graphql/specs/servidor-graphql/spec.md) y sus [tests HTTP](tests/seguridad-graphql.test.ts) separan la protección de tamaño del contrato de respuesta.
+Los [CA-18 a CA-24 de servidor-graphql](openspec/specs/servidor-graphql/spec.md) y sus [tests HTTP](tests/seguridad-graphql.test.ts) separan la protección de tamaño del contrato de respuesta.
 
 | CA | Comprobación | Primera ejecución |
 |---|---|---|
@@ -134,7 +134,7 @@ Los [CA-18 a CA-24 de servidor-graphql](openspec/changes/limite-body-graphql/spe
 | 23 | El contador de `Query.yo` permanece en uno tras el control positivo y el rechazo. | Falló solo por el código ausente. |
 | 24 | Dos respuestas REST 404 iguales y salud HTTP 200. | Pasó |
 
-El [registro TDD](openspec/changes/limite-body-graphql/tasks.md) muestra que antes ya se rechazaba el exceso con HTTP 413 y `{"error":"request entity too large"}`. La especificación `660b684` entró por PR #93. Al commit rojo `5c219eb` siguió el verde `ba3cd1c` sin cambiar las aserciones. El PR #96 (`7d02376`) integró el cambio. Los siete criterios pasaron. El caso muestra por qué conviene verificar tanto el código HTTP como el cuerpo y los efectos de la operación. El límite de entrada deja a cargo de otros controles el trabajo de una consulta pequeña.
+El [registro TDD](openspec/changes/archive/2026-12-18-limite-body-graphql/tasks.md) muestra que antes ya se rechazaba el exceso con HTTP 413 y `{"error":"request entity too large"}`. La especificación `660b684` entró por PR #93. Al commit rojo `5c219eb` siguió el verde `ba3cd1c` sin cambiar las aserciones. El PR #96 (`7d02376`) integró el cambio. Los siete criterios pasaron. El caso muestra por qué conviene verificar tanto el código HTTP como el cuerpo y los efectos de la operación. El límite de entrada deja a cargo de otros controles el trabajo de una consulta pequeña.
 
 ## 4. Conservación de las protecciones del TP4
 
@@ -155,39 +155,39 @@ Los comandos definidos en [package.json](package.json) separan funcionales, segu
 
 | Fuente y etapa | Archivo específico | Seguridad | Funcionales | Críticos | Typecheck |
 |---|---|---|---|---|---|
-| [32, rojo](openspec/changes/limite-body-graphql/tasks.md) | seguridad-graphql 17/21 | 137/141 | 472/472 | Sin dato | Sin errores |
-| [32, verde](openspec/changes/limite-body-graphql/tasks.md) | seguridad-graphql 21/21 | 141/141 | 472/472 | 37/37 | Sin errores |
-| [25, base con imagen actualizada](openspec/changes/introspeccion-produccion/tasks.md) | Sin dato en esta fila | 156/156 | 481/481 | — | — |
-| [25, regresión](openspec/changes/introspeccion-produccion/tasks.md) | seguridad-graphql 25/25 | 160/160 | 481/481 | 37/37 | Sin errores |
-| 28, auditoría informada por C | seguridad-limites-consulta 16/16 | 160/160 | 481/481 | 37/37 | Sin errores |
-| 30, auditoría informada por C | autorizacion 20/20 | 160/160 | 481/481 | 37/37 | Sin errores |
+| [32, rojo](openspec/changes/archive/2026-12-18-limite-body-graphql/tasks.md) | seguridad-graphql 17/21 | 137/141 | 472/472 | Sin dato | Sin errores |
+| [32, verde](openspec/changes/archive/2026-12-18-limite-body-graphql/tasks.md) | seguridad-graphql 21/21 | 141/141 | 472/472 | 37/37 | Sin errores |
+| [25, base con imagen actualizada](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md) | Sin dato en esta fila | 156/156 | 481/481 | — | — |
+| [25, regresión](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md) | seguridad-graphql 25/25 | 160/160 | 481/481 | 37/37 | Sin errores |
+| [28, costo (S08)](docs/sesiones/2026-12-18-auditoria-costo-graphql-abreviada.md) | seguridad-limites-consulta 16/16 | 160/160 | 481/481 | 37/37 | Sin errores |
+| [30, autorización (S09)](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) | autorizacion 20/20 | 160/160 | 481/481 | 37/37 | Sin errores |
 
-Para la falla 32, los funcionales suman 172 de Node y 300 de Vitest. Para la 25 suman 181 y 300. La imagen anterior omitía archivos y había fallos de Vitest. La base actualizada en `c98de81` se tomó antes de incorporar los cuatro casos, verdes desde el primer intento. La especificación `b3bc0c7` se integró por PR #99 y la regresión `4c96a19` por PR #101 (`d497732`). El archivo de 25 casos incluye las comprobaciones de alias, batching, sugerencias y tamaño.
+Para la falla 32, los funcionales suman 172 de Node y 300 de Vitest. Para la 25 suman 181 y 300. C comunicó la actualización de la imagen de Docker. La imagen anterior omitía archivos y había fallos de Vitest. La base actualizada en `c98de81` se tomó antes de incorporar los cuatro casos, verdes desde el primer intento. La especificación `b3bc0c7` se integró por PR #99 y la regresión `4c96a19` por PR #101 (`d497732`). El archivo de 25 casos incluye las comprobaciones de alias, batching, sugerencias y tamaño.
 
-Los totales de las dos auditorías se atribuyen al informe humano. En el árbol se identifican 16 tests de límites y 20 de autorización. Contar casos o encontrar cifras idénticas en otra sesión no acredita esas ejecuciones. La [bitácora](USO-DE-IA.md) y las [sesiones](docs/sesiones/) aportan contexto de otras implementaciones.
+Los resultados comunicados por C coinciden con las salidas históricas de S08 y S09 que recogen las [sesiones abreviadas](docs/sesiones/). Los 20 casos de S09 son anteriores al bloqueo por falta de aislamiento de PostgreSQL. Las confirmaciones humanas posteriores sobre el verde inicial no acreditan la ejecución de los diez escenarios pendientes. La [bitácora](USO-DE-IA.md) distingue esas intervenciones de las comprobaciones documentales de enlaces y requisitos.
 
 El [checklist estático](scripts/check-security.ts) revisa patrones del proyecto. Los registros verdes de 25 y 32 conservan tres recomendaciones pendientes, AUTH-13 (credenciales triviales de fábrica), AUTH-15 (verificación del rol) y CFG-05 (contenedor sin root). Son advertencias para revisión. Los 37 controles críticos no prueban por sí solos las ocho fallas GraphQL.
 
 ## 6. Estado de implementación y verificaciones pendientes
 
-En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-consulta`, `autorizacion-rol` y `sesion`. Entre los commits de producción están `cefedcb` (límites), `414b757` y `d2737d2` (roles) y `4dd7de8` (sesión). Al corte, **ambas ampliaciones de servidor siguen activas**, con 14/14 tareas en introspección y 12/12 en cuerpo HTTP. La especificación consolidada llega a CA-17. El archivado informado de la falla 32 no se confirma en este árbol.
+En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-consulta`, `autorizacion-rol` y `sesion`. Entre los commits de producción están `cefedcb` (límites), `414b757` y `d2737d2` (roles) y `4dd7de8` (sesión). OpenSpec archivó primero `limite-body-graphql` (12/12 tareas) y luego `introspeccion-produccion` (14/14). La especificación consolidada incorpora CA-18 a CA-24 y CA-25 a CA-28, respectivamente.
 
 | Falla | Protección implementada | Cobertura | Evidencia histórica | Integración o bloqueo | Próxima acción |
 |---|---|---|---|---|---|
-| 25 | Introspección según entorno | Procesos aislados | 25/25, PR #101 | Archivado pendiente | Confirmar entorno del despliegue y archivar cuando corresponda |
+| 25 | Introspección según entorno | Procesos aislados | 25/25, PR #101 | Archivado, CA-25 a CA-28 consolidados | Confirmar entorno del despliegue |
 | 26 | Alias y contador por IP | Reglas y login compartido | Incluidos en 160/160 | Sin bloqueo identificado | Revalidar junto con sesión |
-| 27 | Máximo 6 | Fronteras y fragmentos | 16/16 informados | Sin bloqueo identificado | Repetir con consultas finales |
-| 28 | Costo y dos colecciones limitadas en SQL | Operaciones con dobles y listados reales parciales | 16/16 informados | Falta integración de pedidos, integrante A | Verificar límites, orden, historial y consultas SQL |
+| 27 | Máximo 6 | Fronteras y fragmentos | 16/16 en S08 | Sin bloqueo identificado | Repetir con consultas finales |
+| 28 | Costo y dos colecciones limitadas en SQL | Operaciones con dobles y listados reales parciales | 16/16 en S08 | Falta integración de pedidos, integrante A | Verificar límites, orden, historial y consultas SQL |
 | 29 | Lotes HTTP desactivados | Contador de mutaciones | CA-16 incluido en 25/25 | Sin bloqueo identificado | Conservar la regresión |
-| 30 | Permisos en ambos campos | Helpers y creación parcial | 20/20 informados, PR #102 de spec | Decisión 56 para regresión y pedidos para integración final | Ejecutar los diez casos tras aislar la base y luego revisar las otras rutas |
+| 30 | Permisos en ambos campos | Helpers y creación parcial | 20/20 en S09, PR #102 de spec | Decisión 56 para regresión y pedidos para integración final | Ejecutar los diez casos tras aislar la base y luego revisar las otras rutas |
 | 31 | Mensajes fijos y trazas desactivadas | Cuatro clases de sugerencia y errores | Incluidos en 25/25 | Sin bloqueo identificado | Mantener cobertura en desarrollo |
-| 32 | Parser y respuesta 413 específica | Siete criterios | 17/21 a 21/21, PR #96 | Archivado pendiente | Confirmar consolidación de CA-18 a CA-24 |
+| 32 | Parser y respuesta 413 específica | Siete criterios | 17/21 a 21/21, PR #96 | Archivado, CA-18 a CA-24 consolidados | Sin pendientes de archivado |
 
 **Pedidos.** Siguen activos [consulta-pedido](openspec/changes/consulta-pedido/tasks.md) (0/13), [gestion-pedidos](openspec/changes/gestion-pedidos/tasks.md) (0/18), [cola-barra](openspec/changes/cola-barra/tasks.md) (0/12) y [dataloader-pedidos](openspec/changes/dataloader-pedidos/tasks.md) (0/15). Las cifras son tareas marcadas. La creación ya integrada no acredita esos recorridos.
 
 **Aislamiento.** La [decisión 56](decisiones.md) exige base PostgreSQL exclusiva y rol dedicado sin privilegios sobre desarrollo o producción. Hay que verificar la identidad efectiva antes de reset o seed. El [pool](src/db.ts) toma sus parámetros de configuración. El [Compose](docker-compose.yml) y el nombre del entorno por sí solos no acreditan aislamiento.
 
-Según el informe de C, consultas anteriores de solo lectura identificaron la base de desarrollo `origen` y el rol `origen_app` con permisos de escritura y eliminación. No se acreditaron base y rol exclusivos. En ese intento no hubo nuevos tests, ejecución de baterías ni escrituras. El [plan de verificacion-autorizacion-campos](openspec/changes/verificacion-autorizacion-campos/tasks.md) registra 0/22 tareas. La preparación corresponde al integrante E en [base-testing, tarea 1.4](openspec/changes/base-testing/tasks.md) (0/32 del cambio). También sigue activa [limpieza-pedidos-test](openspec/changes/limpieza-pedidos-test/tasks.md) (0/14). Limpiar residuos de pruebas es complementario al aislamiento.
+Según el informe de C, consultas anteriores de solo lectura confirmaron que el pool apuntaba a la base de desarrollo mediante un rol con permisos efectivos de escritura y eliminación. No se acreditaron base y rol exclusivos. En ese intento no hubo nuevos tests, ejecución de baterías ni escrituras. El [plan de verificacion-autorizacion-campos](openspec/changes/verificacion-autorizacion-campos/tasks.md) registra 0/22 tareas. La preparación corresponde al integrante E en [base-testing, tarea 1.4](openspec/changes/base-testing/tasks.md) (0/32 del cambio). También sigue activa [limpieza-pedidos-test](openspec/changes/limpieza-pedidos-test/tasks.md) (0/14). Limpiar residuos de pruebas es complementario al aislamiento.
 
 El informe deberá actualizarse tras integrar las funcionalidades pendientes y registrar la verificación final sobre una revisión identificada.
 
