@@ -539,8 +539,15 @@
           consultarCola();
         } else {
           actualizarControles();
+
+          if (
+            operacion.generacion === generacionVista &&
+            puedeLeer()
+          ) {
+            mostrarMensaje();
+          }
+
           coordinarInicial();
-          if (puedeLeer()) mostrarMensaje();
         }
       }
     }
