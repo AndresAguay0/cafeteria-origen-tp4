@@ -694,7 +694,7 @@ test.each([
   ).toBe(advertencia);
 });
 
-test('CA-20: protege el borrador asociado frente a ediciones durante la expiración', async () => {
+test('CA-20: recupera las ediciones pendientes únicamente al confirmar la misma cuenta', async () => {
   const vista = await abrirFormulario('autenticada');
 
   vista.texto.value = 'Borrador privado de Lucía';
@@ -724,7 +724,7 @@ test('CA-20: protege el borrador asociado frente a ediciones durante la expiraci
     motivo: 'inicio',
   });
 
-  expect(vista.texto.value).toBe('Borrador privado de Lucía');
+  expect(vista.texto.value).toBe('Otra opinión');
   expect(vista.puntaje.value).toBe('2');
 
   expect(vista.publicaciones()).toHaveLength(0);
