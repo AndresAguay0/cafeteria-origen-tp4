@@ -135,4 +135,3 @@ test('CA-4: colección vacía y mesa sin coincidencias (autorizacion-rol CA-5)',
   assert.equal(vacio.llamadas().length, 1);
   assert.deepEqual(raiz, { data: { cola: [] } });
 });
-

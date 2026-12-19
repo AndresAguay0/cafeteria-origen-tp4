@@ -147,4 +147,3 @@ test('CA-9: mesa y estado coinciden en ambas rutas con orden numérico descenden
   ];
   assert.deepEqual(respuestas, [general(100, 99), desdeMesa(100, 99), general(101), desdeMesa(101)]);
 });
-

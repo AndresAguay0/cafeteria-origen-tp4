@@ -203,4 +203,3 @@ test('CA-27: GET REST sin límite implícito y PATCH de abierto a preparando', a
   assert.equal(anterior?.estado, 'abierto');
   assert.deepEqual(formato(cambio.body), { ...anterior, estado: 'preparando' });
 });
-
