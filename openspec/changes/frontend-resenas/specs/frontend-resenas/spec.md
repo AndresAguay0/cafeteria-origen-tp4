@@ -140,7 +140,7 @@ El frontend SHALL distinguir rechazos confirmados de resultados inciertos y resp
 
 - **GIVEN** un borrador con texto, puntaje y posible aviso de incertidumbre
 - **WHEN** cambia el estado de sesión
-- **THEN** se conserva solo en memoria, sin localStorage ni sessionStorage. El primer login conserva el anónimo. Ante fallo, expiración o salida incierta se protege el asociado y se recupera únicamente al confirmar la misma cuenta. Se elimina con su aviso ante otra cuenta o cierre explícito confirmado, incluido yo nulo posterior a ese cierre incierto. Nunca se publica automáticamente.
+- **THEN** se conserva solo en memoria, sin localStorage ni sessionStorage. El primer login conserva el anónimo. Ante fallo, expiración, verificación pendiente o salida incierta se protege el borrador asociado fuera de los controles visibles. Las ediciones posteriores se conservan por separado, sin sobrescribir el borrador protegido mientras no se confirme la identidad. Al confirmar la misma cuenta se recupera el borrador aplicando únicamente los campos editados, incluida una eliminación voluntaria del texto. Ante otra cuenta o cierre explícito confirmado, incluido yo nulo posterior a ese cierre incierto, se eliminan el borrador, sus ediciones pendientes y su aviso. Nunca se publica automáticamente.
 
 ### Requirement: Seguridad y concurrencia
 
