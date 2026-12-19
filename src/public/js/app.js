@@ -462,9 +462,149 @@
     }
   }
 
-  // Hasta integrar frontend-resenas, solo se edita el borrador.
-  function bloquearPublicacion(evento) {
+  const mutacionResena = `
+    mutation PublicarResena($texto: String!, $puntaje: Int!) {
+      crearResena(texto: $texto, puntaje: $puntaje) {
+        id
+      }
+    }
+  `;
+
+  let avisoResena = null;
+  let publicacionResena = null;
+
+  const avisoIncierto =
+    'No pudimos confirmar la publicación. Si volvés a enviarla, podrías duplicar la reseña.';
+
+  function tienePermisoResena(aviso = avisoResena) {
+    return aviso?.estado === 'autenticada' &&
+      !aviso.operacion &&
+      ['CLIENTE', 'MOZO', 'BARISTA', 'ADMIN'].includes(
+        aviso.identidad?.rol
+      ) &&
+      typeof globalThis.consultar === 'function' &&
+      typeof globalThis.sesion?.informarError === 'function';
+  }
+
+  function publicacionVigente(envio) {
+    return publicacionResena === envio &&
+      tienePermisoResena() &&
+      avisoResena.generacion === envio.generacion &&
+      avisoResena.identidad.id === envio.id;
+  }
+
+  function actualizarControlesResena() {
+    const boton = $('#form-resena button[type="submit"]');
+
+    boton.disabled =
+      !tienePermisoResena() || publicacionResena !== null;
+
+    const bloqueado = publicacionResena !== null &&
+      publicacionVigente(publicacionResena);
+
+    $('#resena-texto').readOnly = bloqueado;
+    $('#resena-calificacion').disabled = bloqueado;
+  }
+
+  async function publicarResena(evento) {
     evento.preventDefault();
+
+    if (!tienePermisoResena() || publicacionResena !== null) {
+      return;
+    }
+
+    const texto = $('#resena-texto').value;
+    const puntajeOriginal = $('#resena-calificacion').value;
+    const feedback = $('#resena-feedback');
+
+    if (
+      typeof texto !== 'string' ||
+      texto.trim().length === 0 ||
+      [...texto].length > 500 ||
+      texto.includes('\u0000')
+    ) {
+      feedback.textContent =
+        'La reseña debe contener entre 1 y 500 caracteres válidos.';
+      return;
+    }
+
+    if (
+      !['1', '2', '3', '4', '5'].includes(puntajeOriginal)
+    ) {
+      feedback.textContent =
+        'Seleccioná una puntuación válida del 1 al 5.';
+      return;
+    }
+
+    const envio = {
+      id: avisoResena.identidad.id,
+      generacion: avisoResena.generacion,
+      resuelto: false,
+    };
+
+    publicacionResena = envio;
+
+    actualizarControlesResena();
+    feedback.textContent = 'Publicando…';
+
+    try {
+      const datos = await globalThis.consultar(
+        mutacionResena,
+        {
+          texto,
+          puntaje: Number(puntajeOriginal),
+        }
+      );
+
+      if (!publicacionVigente(envio)) return;
+
+      const id = datos?.crearResena?.id;
+
+      if (typeof id !== 'string' || !id.trim()) {
+        throw new Error('Confirmación inválida');
+      }
+
+      envio.resuelto = true;
+
+      $('#form-resena').reset();
+
+      if (borrador) {
+        borrador.texto = '';
+        borrador.calificacion = '5';
+        borrador.aviso = '';
+      }
+
+      feedback.textContent = '¡Gracias por tu reseña!';
+
+      cargarReseñas();
+    } catch (error) {
+      if (!publicacionVigente(envio)) return;
+
+      envio.resuelto = true;
+
+      const codigo = error?.extensions?.code;
+
+      if (['UNAUTHENTICATED', 'FORBIDDEN'].includes(codigo)) {
+        feedback.textContent = error.message;
+
+        globalThis.sesion.informarError(
+          envio.generacion,
+          error
+        );
+      } else if (
+        ['BAD_USER_INPUT', 'TOO_MANY_REQUESTS'].includes(codigo)
+      ) {
+        feedback.textContent = error.message;
+      } else {
+        if (borrador) borrador.aviso = avisoIncierto;
+        feedback.textContent = avisoIncierto;
+      }
+    } finally {
+      if (publicacionResena === envio) {
+        publicacionResena = null;
+        actualizarControlesResena();
+      }
+    }
   }
 
   /* ------------------------------------------------------------- listeners */
@@ -514,6 +654,20 @@
   }
 
   function mostrarSesion(aviso) {
+    avisoResena = aviso;
+
+    if (
+      publicacionResena &&
+      !publicacionResena.resuelto &&
+      !publicacionVigente(publicacionResena)
+    ) {
+      if (borrador?.id === publicacionResena.id) {
+        borrador.aviso = avisoIncierto;
+      }
+
+      publicacionResena.resuelto = true;
+    }
+
     protegerBorrador(aviso);
     const mutando = aviso.operacion === 'iniciar' || aviso.operacion === 'cerrar';
     $('#btn-logout').hidden = aviso.estado !== 'autenticada';
@@ -523,9 +677,14 @@
     $('#estado-sesion').textContent = mutando || aviso.motivo === 'FORBIDDEN' ? aviso.mensaje : identidad
       ? (identidad.nombre?.trim() || identidad.usuario)
       : anonima ? '' : aviso.mensaje;
-    $('#resena-feedback').textContent = aviso.estado === 'autenticada'
-      ? 'Tu cuenta permite publicar reseñas. La publicación está temporalmente deshabilitada.'
-      : 'Podés escribir un borrador. La publicación está temporalmente deshabilitada.';
+    $('#resena-feedback').textContent =
+      publicacionResena && publicacionVigente(publicacionResena)
+        ? 'Publicando…'
+        : tienePermisoResena()
+          ? (borrador?.aviso || 'Tu cuenta permite publicar reseñas.')
+          : 'Podés escribir un borrador. Iniciá sesión para publicar.';
+
+    actualizarControlesResena();
     $('#reintentar-sesion').hidden = aviso.estado !== 'no-verificada';
     document.querySelectorAll('.acceso-sesion').forEach(function (boton) {
       boton.hidden = !anonima;
@@ -595,7 +754,7 @@
     });
 
     $('#form-pedido').addEventListener('submit', enviarPedido);
-    $('#form-resena').addEventListener('submit', bloquearPublicacion);
+    $('#form-resena').addEventListener('submit', publicarResena);
     $('#actualizar-resenas').addEventListener('click', cargarReseñas);
 
     // Carga inicial
