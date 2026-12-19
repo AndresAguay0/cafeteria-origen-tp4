@@ -1,12 +1,15 @@
+import type { DependenciasPedidos } from './dependenciasPedidos';
 import { z } from 'zod';
 
 import * as catalogo from '../../services/catalogo.service';
 import * as comentarios from '../../services/comentarios.service';
+import { listarPedidos, obtenerDetalle } from '../../services/pedidos.service';
 import * as reportes from '../../services/reportes.service';
 import * as usuarios from '../../services/usuarios.service';
 import type { Comentario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
 import type { Contexto } from '../contexto';
-import type { Producto, QueryProductoArgs, QueryProductosArgs } from '../generated/types';
+import type { Producto, QueryPedidoArgs, QueryPedidosArgs, QueryProductoArgs, QueryProductosArgs } from '../generated/types';
+import { delegarListado, pedidoAGraphQL } from './pedido';
 import { productoAGraphQL, tipoCatalogo } from './producto';
 import { requerirRol } from '../seguridad';
 import { validar } from '../validacion';
@@ -16,8 +19,8 @@ import type { FilaCantidadPorTipo } from './reporte';
 const LIMITE_POR_DEFECTO = 50;
 const LIMITE_MAXIMO = 100;
 
-/** Máximo de la columna productos.id (SERIAL de PostgreSQL). */
-const ID_PRODUCTO_MAXIMO = 2_147_483_647;
+/** Máximo de un ID SERIAL de PostgreSQL. */
+const ID_SERIAL_MAXIMO = 2_147_483_647;
 
 /**
  * El valor por defecto del esquema GraphQL cubre solo el argumento omitido. Un `null`
@@ -61,7 +64,26 @@ const esquemaReportePorOrigen = z
   })
   .refine(periodoOrdenado);
 
-export const Query = {
+export function crearResolversQuery({ obtenerDetalle, listarPedidos }: DependenciasPedidos) {
+  return {
+    ...otrasConsultas,
+    pedidos(_: unknown, args: QueryPedidosArgs, ctx: Contexto) {
+      requerirRol(ctx, 'BARISTA', 'MOZO', 'ADMIN');
+      return delegarListado(listarPedidos, args);
+    },
+
+    async pedido(_: unknown, { id }: QueryPedidoArgs) {
+      if (!/^[0-9]+$/.test(id)) return null;
+      const numero = Number(id);
+      if (numero < 1 || numero > ID_SERIAL_MAXIMO) return null;
+
+      const detalle = await obtenerDetalle(numero);
+      return detalle ? pedidoAGraphQL(detalle) : null;
+    },
+  };
+}
+
+const otrasConsultas = {
   async productos(_: unknown, args: QueryProductosArgs): Promise<Producto[]> {
     const { limit } = validar(esquemaLimite, args);
     const { filtro } = args;
@@ -78,7 +100,7 @@ export const Query = {
 
   async producto(_: unknown, { id }: QueryProductoArgs): Promise<Producto | null> {
     const idNumero = Number(id);
-    if (!Number.isInteger(idNumero) || idNumero < 1 || idNumero > ID_PRODUCTO_MAXIMO) {
+    if (!Number.isInteger(idNumero) || idNumero < 1 || idNumero > ID_SERIAL_MAXIMO) {
       return null;
     }
 
@@ -154,3 +176,5 @@ export const Query = {
     return Math.round(Number(promedio));
   },
 };
+
+export const Query = crearResolversQuery({ obtenerDetalle, listarPedidos });

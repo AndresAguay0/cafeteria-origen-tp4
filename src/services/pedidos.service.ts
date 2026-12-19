@@ -274,6 +274,88 @@ export async function listar(mesa?: string): Promise<Pedido[]> {
   return rows;
 }
 
+export interface FiltrosListadoPedidos {
+  mesaId?: number;
+  estado?: 'abierto' | 'preparando' | 'listo' | 'entregado' | 'cancelado';
+  limit: number;
+}
+
+export interface PedidoConDetalle {
+  pedido: PedidoConItems;
+  items: Array<{
+    producto: Producto;
+    cantidad: number;
+    subtotal: number;
+  }>;
+}
+
+/** Listado común de GraphQL. El listado REST conserva su contrato sin límite. */
+export async function listarPedidos({ mesaId, estado, limit }: FiltrosListadoPedidos) {
+  const { rows } = await db.query<Pedido>(
+    `SELECT * FROM pedidos
+      WHERE ($1::text IS NULL OR mesa = $1)
+        AND ($2::text IS NULL OR estado = $2)
+      ORDER BY id DESC
+      LIMIT $3`,
+    [mesaId?.toString() ?? null, estado ?? null, limit]
+  );
+  return completarPedidos(rows);
+}
+
+async function completarPedidos(pedidos: Pedido[]): Promise<PedidoConDetalle[]> {
+  if (pedidos.length === 0) return [];
+
+  const idsPedidos = pedidos.map(pedido => pedido.id);
+  const { rows: lineas } = await db.query<PedidoItem>(
+    `SELECT * FROM pedido_items
+      WHERE pedido_id = ANY($1::int[])
+      ORDER BY pedido_id, id`,
+    [idsPedidos]
+  );
+  const idsProductos = [...new Set(lineas.map(linea => linea.producto_id))];
+  const productos = idsProductos.length === 0
+    ? []
+    : (await db.query<Producto>(
+      'SELECT * FROM productos WHERE id = ANY($1::int[])',
+      [idsProductos]
+    )).rows;
+  const productosPorId = new Map(productos.map(producto => [producto.id, producto]));
+  const lineasPorPedido = new Map<number, PedidoConDetalle['items']>();
+  const lineasOriginales = new Map<number, PedidoItem[]>();
+
+  for (const linea of lineas) {
+    const producto = productosPorId.get(linea.producto_id);
+    if (!producto) throw new Error('Falta el producto de un ítem del pedido.');
+    const items = lineasPorPedido.get(linea.pedido_id) ?? [];
+    items.push({
+      producto,
+      cantidad: linea.cantidad,
+      subtotal: Number(linea.precio_unitario) * linea.cantidad,
+    });
+    lineasPorPedido.set(linea.pedido_id, items);
+    const originales = lineasOriginales.get(linea.pedido_id) ?? [];
+    originales.push(linea);
+    lineasOriginales.set(linea.pedido_id, originales);
+  }
+
+  return pedidos.map(pedido => ({
+    pedido: { ...pedido, items: lineasOriginales.get(pedido.id) ?? [] },
+    items: lineasPorPedido.get(pedido.id) ?? [],
+  }));
+}
+
+/** Los productos pueden haberse desactivado o cambiado de precio desde la compra. */
+export async function obtenerDetalle(id: number) {
+  const { rows } = await db.query<Pedido>(
+    'SELECT * FROM pedidos WHERE id = $1',
+    [id]
+  );
+  const pedido = rows[0];
+  if (!pedido) return null;
+  const [detalle] = await completarPedidos([pedido]);
+  return detalle ?? null;
+}
+
 /** Devuelve un pedido con sus items. */
 export async function obtenerConItems(id: Id): Promise<PedidoConItems | null> {
   const { rows: pedidos } = await db.query<Pedido>(
@@ -287,7 +369,8 @@ export async function obtenerConItems(id: Id): Promise<PedidoConItems | null> {
     `SELECT pi.*, pr.nombre AS producto_nombre
        FROM pedido_items pi
        JOIN productos pr ON pr.id = pi.producto_id
-      WHERE pi.pedido_id = $1`,
+      WHERE pi.pedido_id = $1
+      ORDER BY pi.id`,
     [id]
   );
 
