@@ -402,3 +402,147 @@ test('CA-5: acepta una colección válida de 50 reseñas', async () => {
     vista.dom.querySelectorAll('#lista-resenas .review')
   ).toHaveLength(50);
 });
+
+test('CA-21: presenta autores y textos literalmente sin interpretar HTML', async () => {
+  const autor = '<img src=x onerror="alert(1)">';
+  const texto = '<script>alert(1)</script> & café';
+
+  const vista = await abrirResenas(
+    Promise.resolve({
+      resenas: [{ autor, texto, puntaje: 5 }],
+    })
+  );
+
+  const lista = vista.dom.getElementById('lista-resenas')!;
+
+  expect(
+    lista.querySelector('.review-author')?.textContent
+  ).toBe(autor);
+
+  expect(
+    lista.querySelector('.review-text')?.textContent
+  ).toBe(texto);
+
+  expect(lista.querySelector('img, script')).toBeNull();
+});
+
+function diferida() {
+  let resolver!: (datos: unknown) => void;
+  let rechazar!: (error: Error) => void;
+
+  const promesa = new Promise<unknown>((resolve, reject) => {
+    resolver = resolve;
+    rechazar = reject;
+  });
+
+  return { promesa, resolver, rechazar };
+}
+
+test.each(['éxito', 'error', 'inválida'])(
+  'CA-22: descarta una respuesta antigua de tipo %s',
+  async resultado => {
+    const antigua = diferida();
+    const reciente = diferida();
+
+    const respuesta = vi.fn<() => Promise<unknown>>()
+      .mockReturnValueOnce(antigua.promesa)
+      .mockReturnValueOnce(reciente.promesa);
+
+    const vista = await abrirResenas(respuesta);
+
+    vista.dom.querySelector<HTMLButtonElement>(
+      '#actualizar-resenas'
+    )!.click();
+
+    reciente.resolver({
+      resenas: [{
+        autor: 'Sol',
+        texto: 'Listado más reciente',
+        puntaje: 5,
+      }],
+    });
+
+    await setImmediate();
+
+    if (resultado === 'éxito') {
+      antigua.resolver({
+        resenas: [{
+          autor: 'Lucía',
+          texto: 'Listado antiguo',
+          puntaje: 2,
+        }],
+      });
+    } else if (resultado === 'error') {
+      antigua.rechazar(new Error('Error antiguo'));
+    } else {
+      antigua.resolver({ resenas: null });
+    }
+
+    await setImmediate();
+
+    expect(
+      vista.dom.getElementById('lista-resenas')?.textContent
+    ).toContain('Listado más reciente');
+
+    expect(
+      vista.dom.getElementById('lista-resenas')?.textContent
+    ).not.toContain('Listado antiguo');
+
+    expect(
+      vista.dom.getElementById('resenas-estado')?.hidden
+    ).toBe(true);
+  }
+);
+
+test.each(['éxito', 'error'])(
+  'CA-22: una finalización antigua de tipo %s no oculta la carga actual',
+  async resultado => {
+    const antigua = diferida();
+    const reciente = diferida();
+
+    const respuesta = vi.fn<() => Promise<unknown>>()
+      .mockReturnValueOnce(antigua.promesa)
+      .mockReturnValueOnce(reciente.promesa);
+
+    const vista = await abrirResenas(respuesta);
+
+    vista.dom.querySelector<HTMLButtonElement>(
+      '#actualizar-resenas'
+    )!.click();
+
+    if (resultado === 'éxito') {
+      antigua.resolver({
+        resenas: [{
+          autor: 'Sol',
+          texto: 'Resultado antiguo',
+          puntaje: 5,
+        }],
+      });
+    } else {
+      antigua.rechazar(new Error('Error antiguo'));
+    }
+
+    await setImmediate();
+
+    const aviso = vista.dom.getElementById('resenas-estado')!;
+
+    expect(aviso.hidden).toBe(false);
+    expect(aviso.textContent).toMatch(/cargando/i);
+
+    reciente.resolver({
+      resenas: [{
+        autor: 'Lucía',
+        texto: 'Resultado vigente',
+        puntaje: 4,
+      }],
+    });
+
+    await setImmediate();
+
+    expect(aviso.hidden).toBe(true);
+
+    expect(
+      vista.dom.getElementById('lista-resenas')?.textContent
+    ).toContain('Resultado vigente');
+  }
+);
