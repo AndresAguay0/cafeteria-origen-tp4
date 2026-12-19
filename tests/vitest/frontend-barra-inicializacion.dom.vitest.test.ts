@@ -266,4 +266,39 @@ describe('Frontend barra — Inicialización y permisos', () => {
         expect(temporizador).not.toHaveBeenCalled();
         }
     );
+
+    it('CA-1: protege las credenciales aunque JavaScript no se ejecute', () => {
+        const dom = new DOMParser().parseFromString(
+            readFileSync(resolve('src/public/barra.html'), 'utf8'),
+            'text/html'
+        );
+
+        const formulario = dom.querySelector<HTMLFormElement>(
+            '#barra-login'
+        )!;
+
+        const usuario = dom.querySelector<HTMLInputElement>(
+            '#barra-usuario'
+        )!;
+
+        const contrasena = dom.querySelector<HTMLInputElement>(
+            '#barra-contrasena'
+        )!;
+
+        expect(formulario.method).toBe('post');
+
+        expect(usuario.hasAttribute('name')).toBe(false);
+        expect(contrasena.hasAttribute('name')).toBe(false);
+
+        expect(usuario.disabled).toBe(true);
+        expect(contrasena.disabled).toBe(true);
+
+        expect(
+            formulario.querySelector<HTMLButtonElement>(
+            'button[type="submit"]'
+            )?.disabled
+        ).toBe(true);
+
+        expect(dom.getElementById('barra-cola')?.hidden).toBe(true);
+        });
 });
