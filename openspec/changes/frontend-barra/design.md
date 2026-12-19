@@ -15,22 +15,46 @@ Mostrar únicamente los datos necesarios para preparar pedidos, mantener una col
 1. **Pantalla independiente.** Usar src/public/barra.html y src/public/js/barra.js con auxiliares privados. Cargar scripts clásicos graphql.js, sesion.js y barra.js en ese orden, sin app.js ni admin.js.
 2. **Presentación.** Reutilizar styles.css, tarjetas, insignias, botones, mensajes de estado y estilos del panel. Mostrar dos columnas en pantallas amplias y apilarlas en pantallas pequeñas. Indicar estado mediante texto además del color. Preservar el foco en actualizaciones cuando siga existiendo el control.
 3. **Transporte.** Usar exclusivamente globalThis.consultar con documentos constantes nombrados y variables separadas. Reutilizar sus mensajes públicos y extensions.code, incluido el rechazo de datos parciales. No duplicar normalización, usar fetch directo ni recurrir a GET o PATCH REST.
-4. **Consulta conjunta.** Una invocación de ConsultarBarra con dos alias raíz y sin filtro de mesa. Enviar estadoPendiente igual a PENDIENTE y estadoPreparacion igual a EN_PREPARACION. Es una sola operación sin batching. Dos alias respetan el máximo documentado de cinco. Falta comprobar profundidad y costo efectivos con C.
+4. **Consulta conjunta.** Una invocación de ConsultarBarra con dos alias raíz, ambos con orden ASC y sin filtro de mesa. Enviar estadoPendiente igual a PENDIENTE y estadoPreparacion igual a EN_PREPARACION, con limit igual a 50. Es una sola operación sin batching. Según las decisiones 36, 49 y 50, utiliza dos alias, profundidad 4 y costo esperado 802. Confirmar estos valores con C durante la integración real.
 
    ```graphql
-   query ConsultarBarra($estadoPendiente: EstadoPedido!, $estadoPreparacion: EstadoPedido!, $limit: Int!) {
-     pendientes: pedidos(estado: $estadoPendiente, limit: $limit) {
-       id estado mesa { numero } items { cantidad producto { nombre } }
-     }
-     enPreparacion: pedidos(estado: $estadoPreparacion, limit: $limit) {
-       id estado mesa { numero } items { cantidad producto { nombre } }
-     }
-   }
+   query ConsultarBarra(
+    $estadoPendiente: EstadoPedido!
+    $estadoPreparacion: EstadoPedido!
+    $limit: Int!
+  ) {
+    pendientes: pedidos(
+      estado: $estadoPendiente
+      limit: $limit
+      orden: ASC
+    ) {
+      id
+      estado
+      mesa { numero }
+      items {
+        cantidad
+        producto { nombre }
+      }
+    }
+    enPreparacion: pedidos(
+      estado: $estadoPreparacion
+      limit: $limit
+      orden: ASC
+    ) {
+      id
+      estado
+      mesa { numero }
+      items {
+        cantidad
+        producto { nombre }
+      }
+    }
+  }
    ```
 
 5. **Selección mínima.** El estado permite comprobar el filtro de cada columna. El ID identifica el pedido, mesa nula indica retiro y cada línea muestra cantidad y nombre. Excluir cliente, importes, fechas, campos administrativos y Mesa.pedidos. No consultar el catálogo ni cargar relaciones por separado.
-6. **Cobertura.** Enviar provisionalmente limit igual a 50 por estado. Rotular los contadores como pedidos visibles. Si una lista alcanza 50, avisar que podría haber más en ese estado. No dar por completa la cola ni afirmar una cantidad omitida. Sin cursor ni desplazamiento, los IDs antiguos podrían quedar ocultos. No aumentar límites unilateralmente.
-7. **Orden.** Mostrar primero los IDs numéricamente menores del conjunto recibido en cada columna, manteniendo los ID como texto para GraphQL. Ordenar una copia. Reordenar lo visible no recupera pedidos omitidos.
+6. **Cobertura.** Enviar limit igual a 50 y orden ASC por estado. Rotular los contadores como pedidos visibles. Si una lista alcanza 50, avisar que podrían existir pedidos adicionales en ese estado. No afirmar que se recuperó la cola completa ni inferir cantidades omitidas.
+7. **Orden.** Solicitar los pedidos de menor ID mediante orden ASC antes de aplicar el límite, según la decisión 50. Mostrar los IDs numéricamente menores primero en cada columna, manteniéndolos como texto para GraphQL. Ordenar una copia de la colección recibida.
 8. **Validación conjunta.** Antes de sustituir ambas columnas validar dos arreglos de hasta 50 objetos, ID textual decimal positivo dentro de 1 a 2147483647 y unicidad por valor dentro y entre columnas. Exigir estado coincidente, mesa explícitamente nula u objeto con numero entero de 1 a 20, items como arreglo y cada línea con cantidad entera positiva y producto.nombre textual utilizable. Preservar orden, repeticiones, productos inactivos y cantidades históricas superiores a 20. No fusionar, truncar ni inventar datos. Provisionalmente tratar un pedido sin líneas como incompleto y bloquear la actualización y sus acciones hasta acordarlo con Alesio. Un duplicado entre alias invalida la lectura. Una sola operación no garantiza una fotografía transaccional ni permite detectar todas las omisiones.
 
 ### Identidad y acciones

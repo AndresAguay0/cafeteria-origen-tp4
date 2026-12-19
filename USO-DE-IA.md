@@ -33,3 +33,119 @@
 **Resultado verificado** — En RED, CA-22 detectó una cabecera y un ítem parciales. En GREEN, una conexión independiente confirmó cero escrituras parciales. GraphQL devolvió `INTERNAL_SERVER_ERROR` con el mensaje «Error interno.», sin exponer SQL ni trazas. Se aprobaron los 22 criterios de aceptación, las 28 tareas de OpenSpec, las 610 pruebas de la suite integral y los 37 controles críticos de seguridad.
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-18-implementacion-tdd-crear-pedido-abreviada.md)
+
+> Se recuperaron las sesiones originales de Codex CLI del integrante C. Las versiones abreviadas distinguen mensajes, ejecuciones históricas y resúmenes editoriales. Las fechas corresponden a hitos de Git y el estado de tareas se revisó en `8cb4338`. Las sesiones de documentación S12 y S13 se conservan localmente.
+
+## Integrante C · Auditoría inicial de las fallas GraphQL 25 a 32
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — Para planificar la revisión de las ocho fallas había que distinguir qué controles existían, cuáles tenían pruebas y de cuáles se conservaban resultados.
+
+**Propuesta del agente** — Codex inspeccionó el código, las especificaciones de OpenSpec y los tests. Preparó una primera clasificación de las protecciones y los trabajos pendientes.
+
+**Intervención humana** — El integrante C contrastó la clasificación con los archivos incluidos en `test:seguridad`. Según su revisión de la consigna, cada falla nueva requería al menos un test dentro de esa batería. Encontrar un control en el código dejaba abierta la pregunta de cómo comprobarlo.
+
+**Decisión adoptada** — Priorizar las fallas 32, 25, 28 y 30, en ese orden, y coordinar las verificaciones que dependían de implementaciones de otros integrantes.
+
+**Resultado verificado** — La auditoría produjo un plan de trabajo sin cambios en producción. C confirmó la priorización y el alcance de la sesión.
+
+**Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [Selección de pruebas](package.json) · [Servidor GraphQL archivado](openspec/changes/archive/2026-12-17-servidor-graphql/specs/servidor-graphql/spec.md) · [Síntesis posterior de las ocho fallas](SEGURIDAD-GRAPHQL.md)
+
+## 2026-12-18 · Integrante C · Falla 32 · Límite del cuerpo HTTP en `POST /graphql`
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — El servidor ya rechazaba cuerpos JSON de más de 100 KiB con HTTP 413, pero exponía el mensaje del parser en un campo `error`. Comprobar solo el estado HTTP habría ocultado el problema.
+
+**Propuesta del agente** — Codex elaboró `limite-body-graphql`, propuso CA-18 a CA-24 de `servidor-graphql` y escribió pruebas con 102399, 102400 y 102401 bytes. Tras identificar la respuesta anterior, implementó un middleware específico para GraphQL.
+
+**Intervención humana** — C fijó el límite inclusivo en 102400 bytes y exigió conservar REST. Pidió registrar el rojo real en un commit separado y mantener las aserciones durante la corrección.
+
+**Decisión adoptada** — Por encima del límite, devolver HTTP 413 con `BAD_USER_INPUT` y el mensaje «Los datos enviados no son válidos.» sin ejecutar resolvers.
+
+**Resultado verificado** — En rojo pasaron 17/21 pruebas específicas y 137/141 de seguridad. Fallaron CA-20 a CA-23 por el contrato de error. El contador de `Query.yo` ya demostraba que el rechazo impedía la ejecución. En verde pasaron 21/21 específicas, 141/141 de seguridad, 472/472 funcionales y 37/37 controles críticos, con `typecheck` sin errores.
+
+**Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [TDD del límite HTTP](docs/sesiones/2026-12-18-implementacion-tdd-limite-body-graphql-abreviada.md) · [Criterios](openspec/changes/archive/2026-12-18-limite-body-graphql/specs/servidor-graphql/spec.md) · [Registro rojo y verde](openspec/changes/archive/2026-12-18-limite-body-graphql/tasks.md) · Especificación `660b684`, rojo `5c219eb`, verde `ba3cd1c` e integración por PR #96 (`7d02376`).
+
+## 2026-12-18 · Integrante C · Falla 25 · Regresión de introspección en producción
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — Apollo ya deshabilitaba la introspección en producción. Faltaba demostrar que la configuración cambiaba según el entorno y que el servidor seguía atendiendo consultas ordinarias.
+
+**Propuesta del agente** — Codex revisó la configuración, elaboró `introspeccion-produccion` e implementó CA-25 a CA-28. Propuso iniciar un proceso Node por caso para fijar el entorno antes de importar la aplicación y evitar reutilizar una configuración anterior.
+
+**Intervención humana** — C exigió comprobar el rechazo de `__schema` y `__type` en producción, la introspección estándar en desarrollo y una consulta ordinaria válida en producción. El grupo aprobó la excepción de verde inicial.
+
+**Decisión adoptada** — Registrar la regresión tal como se observó, sin desactivar la protección para fabricar un rojo ni crear un commit `feat` vacío.
+
+**Resultado verificado** — Los cuatro casos pasaron desde la primera ejecución con la imagen actualizada. Pasaron 25/25 pruebas específicas, 160/160 de seguridad, 481/481 funcionales y 37/37 controles críticos. `typecheck` terminó sin errores.
+
+**Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Pruebas](tests/seguridad-graphql.test.ts) · [Registro de ejecución](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md) · Especificación `b3bc0c7` por PR #99 y regresión `4c96a19` por PR #101 (`d497732`).
+
+## 2026-12-18 · Integrante C · Diagnóstico de la imagen Docker antes de probar introspección
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — Antes de agregar los cuatro casos de introspección fallaron siete pruebas de Vitest. La selección de Node dentro del contenedor también omitía dos archivos.
+
+**Propuesta del agente** — Codex comparó los scripts de `package.json` locales con los del contenedor y atribuyó la discrepancia a una imagen desactualizada.
+
+**Intervención humana** — C confirmó la diferencia, autorizó reconstruir solo la aplicación y pidió repetir la línea base antes de editar las pruebas.
+
+**Decisión adoptada** — Ejecutar `docker compose up -d --build --no-deps app` y conservar los volúmenes y los datos.
+
+**Resultado verificado** — En `c98de81` pasaron 156/156 pruebas de seguridad y 481/481 funcionales (181 de Node y 300 de Vitest). Los siete fallos dejaron de reproducirse al actualizar la imagen. Esto permitió continuar con la regresión de introspección sin modificar las protecciones GraphQL.
+
+**Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Línea base antes y después de actualizar la imagen](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md). C comunicó la actualización de la imagen y confirmó el comando utilizado y el alcance de la reconstrucción. La sesión no registra la reconstrucción como comando ejecutado por Codex.
+
+## Integrante C · Falla 28 · Auditoría de costo y paginación
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — Que una operación respete el presupuesto de costo deja pendiente comprobar cuántas filas recupera cada colección.
+
+**Propuesta del agente** — Codex revisó el cálculo con límites, variables, fragmentos e introspección. Identificó `LIMIT` parametrizado en productos y reseñas, y señaló las rutas de pedidos que aún dependían de resolvers provisionales.
+
+**Intervención humana** — C revisó qué demostraban los tests con resolvers de prueba. Permitían observar el cálculo de costo, pero faltaba contrastarlo con las consultas SQL reales de pedidos.
+
+**Decisión adoptada** — Reutilizar la especificación de límites y reservar la verificación final para después de la integración de pedidos y DataLoader, a cargo del integrante A.
+
+**Resultado verificado** — Las salidas recuperadas de S08 registran 16/16 pruebas específicas, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y `typecheck` sin errores durante la auditoría. Al corte, [crear pedido](openspec/changes/archive/2026-12-18-crear-pedido/) ya estaba archivado. Seguían pendientes [consulta](openspec/changes/consulta-pedido/tasks.md), [gestión](openspec/changes/gestion-pedidos/tasks.md) y [DataLoader](openspec/changes/dataloader-pedidos/tasks.md). La verificación integral sigue abierta.
+
+**Evidencia** — [Auditoría de costo](docs/sesiones/2026-12-18-auditoria-costo-graphql-abreviada.md) · [Límites de consulta](openspec/changes/archive/2026-12-17-limites-consulta/specs/limites-consulta/spec.md) · [Pruebas de límites](tests/seguridad-limites-consulta.test.ts) · [Informe de seguridad](SEGURIDAD-GRAPHQL.md).
+
+## 2026-12-18 · Integrante C · Falla 30 · Autorización por campo y aislamiento de PostgreSQL
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — Faltaba probar por HTTP `Pedido.cliente` y `Mesa.pedidos` al crear un pedido sin sesión y con los roles CLIENTE, MOZO, BARISTA y ADMIN.
+
+**Propuesta del agente** — Codex revisó los controles existentes y redactó `verificacion-autorizacion-campos`. Distribuyó diez escenarios individuales entre CA-24 y CA-29 de `autorizacion`, propuso limpiar solo los registros propios y comprobó la identidad de la conexión mediante consultas de solo lectura.
+
+**Intervención humana** — C exigió sesiones, contexto, SDL y resolvers reales, además de verificar la persistencia y que la respuesta no expusiera datos restringidos. Descartó helpers que pudieran sobrescribir usuarios o borrar registros ajenos y pidió detenerse si faltaba acreditar el aislamiento de la decisión 56.
+
+**Decisión adoptada** — El grupo aprobó la especificación. La comprobación de solo lectura realizada por Codex determinó que el pool apuntaba a la base de desarrollo y tenía permisos efectivos de escritura sobre ella. Se suspendió la implementación hasta que el integrante E acreditara una base y un rol exclusivos de testing.
+
+**Resultado verificado** — Las ejecuciones originales de la auditoría previa (S09) registran 20/20 pruebas de autorización, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y typecheck correcto. Durante el intento bloqueado no se implementaron los nuevos tests, no se ejecutaron baterías ni se efectuaron escrituras. C confirmó después de la sesión que el grupo también había aprobado la excepción de verde inicial. Esa confirmación es personal y no implica que se hayan ejecutado los casos.
+
+**Evidencia** — [Autorización y aislamiento](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) · [Criterios](openspec/changes/verificacion-autorizacion-campos/specs/autorizacion/spec.md) integrados por PR #102 (`adaa0ef`, merge `b22f007`) · [Decisión 56](decisiones.md) · Al corte seguían pendientes las 22 tareas de [verificación](openspec/changes/verificacion-autorizacion-campos/tasks.md) y las 32 de [base-testing](openspec/changes/base-testing/tasks.md).
+
+## 2026-12-18 · Integrante C · Elaboración y revisión de `SEGURIDAD-GRAPHQL.md`
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — La documentación debía explicar las ocho fallas sin confundir la existencia de un control, su cobertura y los resultados de una ejecución concreta.
+
+**Propuesta del agente** — Codex contrastó código, decisiones y especificaciones. Redactó el documento con enlaces relativos, matrices de autorización y tablas de resultados. Detectó cambios con todas las tareas marcadas que todavía figuraban como activos.
+
+**Intervención humana** — C definió el alcance y la estructura, revisó la precisión técnica y las reflexiones, y pidió identificar la procedencia de los resultados históricos. Tras revisar las limitaciones de las fallas 28 y 30, aprobó la primera versión.
+
+**Decisión adoptada** — Dejar explícitas las verificaciones abiertas de pedidos y autorización. En ese momento se registraron como activos `limite-body-graphql` (12/12 tareas) e `introspeccion-produccion` (14/14).
+
+**Resultado verificado** — Se integraron en `dev` siete secciones que cubren las ocho fallas. C confirmó que durante la elaboración se comprobaron 92 enlaces relativos, sin ejecutar baterías ni escribir en PostgreSQL.
+
+**Evidencia** — [Documento integrado](SEGURIDAD-GRAPHQL.md) · Commit `44a200b` y PR #103 (`8cb4338`).
+
+**Actualización posterior** — OpenSpec archivó `limite-body-graphql` e `introspeccion-produccion`. Los requisitos de ambas ampliaciones se consolidaron en [servidor-graphql](openspec/specs/servidor-graphql/spec.md) (CA-18 a CA-28).

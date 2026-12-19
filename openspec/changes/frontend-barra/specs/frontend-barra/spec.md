@@ -48,7 +48,7 @@ La barra SHALL recuperar y validar ambas columnas en una sola operación.
 
 - **GIVEN** una identidad autorizada
 - **WHEN** se solicita la cola
-- **THEN** una sola llamada a globalThis.consultar usa ConsultarBarra con pendientes y enPreparacion sobre pedidos, estados PENDIENTE y EN_PREPARACION y limit entero 50 por estado en variables separadas, sin filtro de mesa, batching, REST ni consultas individuales.
+- **THEN** una sola llamada a globalThis.consultar usa ConsultarBarra con pendientes y enPreparacion sobre pedidos, estados PENDIENTE y EN_PREPARACION y limit entero 50 por estado en variables separadas, ambos alias con `orden: ASC`, sin filtro de mesa, batching, REST ni consultas individuales.
 
 #### Scenario: CA-7 Selección mínima
 
@@ -78,7 +78,7 @@ La barra SHALL recuperar y validar ambas columnas en una sola operación.
 
 - **GIVEN** listas válidas con 0, 49 o 50 pedidos
 - **WHEN** se actualizan los contadores
-- **THEN** se identifica cada cantidad como pedidos visibles y cada vacío por separado. Al alcanzar 50 se advierte en esa columna que podrían faltar pedidos antiguos sin afirmar que se recuperó el total.
+- **THEN** se identifica cada cantidad como pedidos visibles y cada vacío por separado. Al alcanzar 50 se advierte en esa columna que podrían existir pedidos adicionales, sin afirmar que se recuperó el total ni inferir la cantidad omitida.
 
 #### Scenario: CA-12 Validación conjunta
 

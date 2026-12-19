@@ -5,6 +5,7 @@ Cada CA-N debe tener al menos una prueba cuyo nombre lo cite. Mantener las regre
 ## 1. Preparación
 
 - [ ] 1.1 Verificar aprobaciones por PR y acuerdos con Alesio, Andy y C sobre contrato de sesión, permisos, consistencia y costo de alias, cobertura, orden, pedidos sin ítems y política de recuperación por tasa. Confirmar con el equipo dónde resolver cancelación y entrega.
+  - Confirmar la disponibilidad de orden: OrdenPedido en Query.pedidos según la decisión 50 y el cambio cola-barra.
 - [ ] 1.2 Antes de implementar, disponer con E de Vitest y DOM aislado, temporizadores simulados y promesas controlables. Registrar la línea de base sin Docker y simular solo los contratos de consultar y sesión. No duplicar pruebas de transporte, autenticación, SQL, DataLoader ni autorización del backend.
 
 ## 2. Inicialización y permisos
@@ -15,7 +16,9 @@ Cada CA-N debe tener al menos una prueba cuyo nombre lo cite. Mantener las regre
 ## 3. Consulta y presentación
 
 - [ ] 3.1 Rojo — CA-6, CA-7, CA-8, CA-9, CA-10, CA-11, CA-12. Verificar operación y variables, orden numérico, retiro, líneas históricas, listas de 0, 49, 50 y 51, alias ausentes, duplicados internos y cruzados, estados incorrectos y estructuras incompletas.
+  - Comprobar orden ASC en ambos alias y el aviso neutral de posibles pedidos adicionales al alcanzar 50.
 - [ ] 3.2 Verde — CA-6, CA-7, CA-8, CA-9, CA-10, CA-11, CA-12. Implementar lectura conjunta, validación completa y representación segura de columnas, contadores visibles y avisos de límite.
+  - Enviar orden ASC en ambos alias y mantener el límite de 50 por estado sin afirmar que la cola está completa.
 
 ## 4. Temporización y actualización
 
