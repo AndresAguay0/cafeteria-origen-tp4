@@ -10,12 +10,12 @@ Si un comportamiento ya está cubierto y pasa, registrarlo como regresión en ve
 
 - [x] 1.1 Antes de iniciar la implementación, confirmar la aprobación de `cola-barra` y de los ajustes contractuales de `gestion-pedidos` identificados en `design.md`. No iniciar la implementación mientras falte alguna de las dos aprobaciones.
 - [ ] 1.2 Registrar con D la selección de campos de CA-6. Consultar antes de modificar otras especificaciones. Verificar disponibilidad del listado de gestión, Codegen, DataLoader y reglas de límites para cada integración.
-- [ ] 1.3 Al incorporar una nueva suite de `node:test`, actualizar la selección correspondiente de `package.json` y `tests/vitest/fixtures/approved-node-selections.json` según `infra-testing` CA-2, CA-6 y CA-7. Mantener el inventario raíz completo y las listas funcionales y de seguridad independientes de `package.json`. Verificar que la suite se ejecuta en las selecciones previstas sin alterar las restantes.
-- [ ] 1.4 Si se modifica `package.json`, reconstruir y recrear el servicio `app` con `docker compose up -d --build app` antes de las verificaciones afectadas. Comprobar que el contenedor dispone de los scripts y dependencias actualizados.
+- [x] 1.3 Al incorporar una nueva suite de `node:test`, actualizar la selección correspondiente de `package.json` y `tests/vitest/fixtures/approved-node-selections.json` según `infra-testing` CA-2, CA-6 y CA-7. Mantener el inventario raíz completo y las listas funcionales y de seguridad independientes de `package.json`. Verificar que la suite se ejecuta en las selecciones previstas sin alterar las restantes.
+- [x] 1.4 Si se modifica `package.json`, reconstruir y recrear el servicio `app` con `docker compose up -d --build app` antes de las verificaciones afectadas. Comprobar que el contenedor dispone de los scripts y dependencias actualizados.
 
 ## 2. Contrato y permisos
 
-- [ ] 2.1 RED — CA-1, CA-2 y CA-7. Probar omisión, nulos, DESC, valores inválidos y accesos rechazados en ambos alias. Comprobar códigos y ausencia de lecturas con un doble del servicio. Registrar los fallos atribuibles al argumento ausente y las validaciones y permisos que ya pasen como regresiones.
+- [x] 2.1 RED — CA-1, CA-2 y CA-7. Probar omisión, nulos, DESC, valores inválidos y accesos rechazados en ambos alias. Comprobar códigos y ausencia de lecturas con un doble del servicio. Registrar los fallos atribuibles al argumento ausente y las validaciones y permisos que ya pasen como regresiones.
 - [ ] 2.2 GREEN — CA-1, CA-2 y CA-7. Ampliar solo el listado raíz y regenerar tipos. Verificar compilación estricta, normalización del nulo y uso de `requerirRol` antes de delegar. Comprobar que las tres pruebas pasan.
 
 ## 3. Selección del servicio
