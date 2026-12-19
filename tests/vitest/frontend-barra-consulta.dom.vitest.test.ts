@@ -45,6 +45,20 @@ const datosBarra = {
   ],
 };
 
+type AvisoBarra = {
+  estado: string;
+  identidad: {
+    id: string;
+    usuario: string;
+    nombre: string | null;
+    rol: string;
+  } | null;
+  generacion: number;
+  motivo: string;
+  mensaje: string;
+  operacion: string | null;
+};
+
 async function abrirBarra(
   rol = 'BARISTA',
   respuesta: unknown = datosBarra
@@ -58,7 +72,7 @@ async function abrirBarra(
     (documento: string, variables?: object) => Promise<unknown>
   >().mockResolvedValue(respuesta);
 
-  const aviso = {
+  let aviso: AvisoBarra = {
     estado: 'autenticada',
     identidad: {
       id: '8',
@@ -94,6 +108,7 @@ async function abrirBarra(
     consultar,
     setInterval: temporizador,
     clearInterval: cancelarTemporizador,
+    addEventListener: dom.addEventListener.bind(dom),
   });
 
   runInContext('globalThis.window = globalThis', contexto);
@@ -110,6 +125,15 @@ async function abrirBarra(
     sesion,
     temporizador,
     cancelarTemporizador,
+
+    notificar(cambio: Partial<AvisoBarra>) {
+        aviso = { ...aviso, ...cambio };
+        sesion.suscribir.mock.calls[0][0](aviso);
+    },
+
+    abandonar() {
+        dom.dispatchEvent(new Event('pagehide'));
+    },
   };
 }
 
@@ -783,3 +807,318 @@ test('CA-25: conserva la incertidumbre si el pedido desaparece y la resuelve al 
     /no se pudo confirmar|no pudo confirmarse/i
   );
 });
+
+function comprobarColaRetirada(
+  vista: Awaited<ReturnType<typeof abrirBarra>>
+) {
+  expect(
+    vista.dom.getElementById('barra-cola')?.hidden
+  ).toBe(true);
+
+  for (const id of [
+    'barra-pendientes',
+    'barra-preparacion',
+    'barra-total-pendientes',
+    'barra-total-preparacion',
+    'barra-ultima-actualizacion',
+    'barra-mensaje',
+  ]) {
+    expect(
+      vista.dom.getElementById(id)?.textContent
+    ).toBe('');
+  }
+
+  expect(
+    vista.dom.querySelectorAll('.barra-avance')
+  ).toHaveLength(0);
+
+  expect(vista.cancelarTemporizador).toHaveBeenCalled();
+}
+
+test.each([
+  ['anonima', 'expirada'],
+  ['anonima', 'cierre'],
+  ['verificando', 'consulta'],
+  ['no-verificada', 'error'],
+] as const)(
+  'CA-27: retira información privada ante sesión %s por %s',
+  async (estado, motivo) => {
+    const vista = await abrirBarra('BARISTA');
+
+    const accionAnterior = buscarAvanceBarra(vista, '12');
+
+    vista.notificar({
+      estado,
+      motivo,
+      identidad: null,
+      generacion: 2,
+      operacion: estado === 'verificando'
+        ? 'verificar'
+        : null,
+    });
+
+    comprobarColaRetirada(vista);
+
+    accionAnterior.dispatchEvent(new Event('click'));
+
+    expect(vista.consultar).toHaveBeenCalledTimes(1);
+  }
+);
+
+test.each([
+  ['CA-27', 'UNAUTHENTICATED', 'consulta'],
+  ['CA-27', 'UNAUTHENTICATED', 'mutacion'],
+  ['CA-28', 'FORBIDDEN', 'consulta'],
+  ['CA-28', 'FORBIDDEN', 'mutacion'],
+] as const)(
+  '%s: comunica %s vigente durante una %s',
+  async (_, codigo, operacion) => {
+    const vista = await abrirBarra('BARISTA');
+
+    const error = Object.assign(
+      new Error('Acceso rechazado.'),
+      { extensions: { code: codigo } }
+    );
+
+    vista.consultar.mockRejectedValueOnce(error);
+
+    if (operacion === 'consulta') {
+      vista.dom.querySelector<HTMLButtonElement>(
+        '#barra-actualizar'
+      )!.click();
+    } else {
+      buscarAvanceBarra(vista, '12').click();
+    }
+
+    await setImmediate();
+
+    comprobarColaRetirada(vista);
+
+    expect(vista.sesion.informarError)
+      .toHaveBeenCalledTimes(1);
+
+    expect(vista.sesion.informarError)
+      .toHaveBeenCalledWith(1, error);
+
+    expect(vista.sesion.cerrar).not.toHaveBeenCalled();
+
+    expect(vista.consultar).toHaveBeenCalledTimes(2);
+  }
+);
+
+test('CA-28: al pasar de BARISTA a MOZO conserva únicamente lectura autorizada', async () => {
+  const vista = await abrirBarra('BARISTA');
+
+  const accionAnterior = buscarAvanceBarra(vista, '12');
+
+  vista.notificar({
+    identidad: {
+      id: '8',
+      usuario: 'luna',
+      nombre: 'Lucía',
+      rol: 'MOZO',
+    },
+    generacion: 2,
+  });
+
+  await setImmediate();
+
+  expect(vista.consultar).toHaveBeenCalledTimes(2);
+
+  expect(
+    vista.dom.getElementById('barra-cola')?.hidden
+  ).toBe(false);
+
+  expect(
+    vista.dom.getElementById('barra-pendientes')?.textContent
+  ).toContain('Espresso');
+
+  expect(
+    vista.dom.querySelectorAll('.barra-avance')
+  ).toHaveLength(0);
+
+  accionAnterior.dispatchEvent(new Event('click'));
+
+  expect(vista.consultar).toHaveBeenCalledTimes(2);
+});
+
+test.each([
+  ['consulta', 'exito'],
+  ['consulta', 'UNAUTHENTICATED'],
+  ['mutacion', 'exito'],
+  ['mutacion', 'FORBIDDEN'],
+] as const)(
+  'CA-26 y CA-29: descarta %s antigua con resultado %s y recupera la última sesión',
+  async (operacion, resultado) => {
+    const vista = await abrirBarra('BARISTA');
+
+    const antigua = diferidaBarra();
+    const nueva = diferidaBarra();
+
+    vista.consultar.mockReturnValueOnce(antigua.promesa);
+
+    if (operacion === 'consulta') {
+      vista.dom.querySelector<HTMLButtonElement>(
+        '#barra-actualizar'
+      )!.click();
+    } else {
+      buscarAvanceBarra(vista, '12').click();
+    }
+
+    expect(vista.consultar).toHaveBeenCalledTimes(2);
+
+    vista.notificar({
+      generacion: 2,
+      identidad: {
+        id: '9',
+        usuario: 'sol',
+        nombre: 'Sol',
+        rol: 'MOZO',
+      },
+    });
+
+    vista.notificar({
+      generacion: 3,
+      identidad: {
+        id: '8',
+        usuario: 'luna',
+        nombre: 'Lucía',
+        rol: 'BARISTA',
+      },
+    });
+
+    // El transporte anterior sigue ocupado.
+    expect(vista.consultar).toHaveBeenCalledTimes(2);
+
+    expect(
+      vista.dom.getElementById('barra-pendientes')?.textContent
+    ).toBe('');
+
+    vista.consultar.mockReturnValueOnce(nueva.promesa);
+
+    if (resultado === 'exito') {
+      antigua.resolver(
+        operacion === 'consulta'
+          ? datosBarra
+          : {
+              cambiarEstadoPedido: {
+                id: '12',
+                estado: 'EN_PREPARACION',
+              },
+            }
+      );
+    } else {
+      antigua.rechazar(
+        Object.assign(new Error('Rechazo antiguo'), {
+          extensions: { code: resultado },
+        })
+      );
+    }
+
+    await setImmediate();
+
+    // La lectura pendiente debe comenzar automáticamente.
+    expect(vista.consultar).toHaveBeenCalledTimes(3);
+
+    expect(vista.consultar.mock.calls[2][0])
+      .toContain('ConsultarBarra');
+
+    expect(vista.sesion.informarError)
+      .not.toHaveBeenCalled();
+
+    expect(
+      vista.dom.getElementById('barra-pendientes')?.textContent
+    ).toBe('');
+
+    expect(
+      vista.dom.getElementById('barra-mensaje')?.textContent
+    ).toMatch(/actualizando/i);
+
+    expect(
+      vista.dom.querySelector<HTMLButtonElement>(
+        '#barra-actualizar'
+      )?.disabled
+    ).toBe(true);
+
+    nueva.resolver({
+      pendientes: [
+        {
+          id: '99',
+          estado: 'PENDIENTE',
+          mesa: null,
+          items: [
+            {
+              cantidad: 1,
+              producto: { nombre: 'Pedido nuevo' },
+            },
+          ],
+        },
+      ],
+      enPreparacion: [],
+    });
+
+    await setImmediate();
+
+    expect(
+      vista.dom.getElementById('barra-pendientes')?.textContent
+    ).toContain('Pedido nuevo');
+
+    expect(
+      vista.dom.getElementById('barra-pendientes')?.textContent
+    ).not.toContain('Espresso');
+
+    expect(buscarAvanceBarra(vista, '99').disabled)
+      .toBe(false);
+
+    expect(vista.consultar).toHaveBeenCalledTimes(3);
+  }
+);
+
+test.each(['abandono', 'expiracion'] as const)(
+  'CA-29: no reinicia consultas ni temporizadores tras %s',
+  async motivo => {
+    const vista = await abrirBarra('BARISTA');
+
+    const pendiente = diferidaBarra();
+
+    vista.consultar.mockReturnValueOnce(pendiente.promesa);
+
+    vista.dom.querySelector<HTMLButtonElement>(
+      '#barra-actualizar'
+    )!.click();
+
+    if (motivo === 'abandono') {
+      vista.abandonar();
+    } else {
+      vista.notificar({
+        estado: 'anonima',
+        identidad: null,
+        generacion: 2,
+        motivo: 'expirada',
+      });
+    }
+
+    comprobarColaRetirada(vista);
+
+    const intervalos = vista.temporizador.mock.calls.length;
+
+    pendiente.rechazar(
+      Object.assign(new Error('Error de sesión antiguo'), {
+        extensions: { code: 'UNAUTHENTICATED' },
+      })
+    );
+
+    await setImmediate();
+
+    comprobarColaRetirada(vista);
+
+    expect(vista.consultar).toHaveBeenCalledTimes(2);
+
+    expect(vista.temporizador).toHaveBeenCalledTimes(
+      intervalos
+    );
+
+    expect(vista.sesion.informarError)
+      .not.toHaveBeenCalled();
+  }
+);
