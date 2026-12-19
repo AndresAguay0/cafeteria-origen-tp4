@@ -373,8 +373,10 @@
   `;
 
   let resenasCargadas = false;
+  let ultimaConsultaResenas = 0;
 
   async function cargarReseñas() {
+    const idConsulta = ++ultimaConsultaResenas;
     const cont = $('#lista-resenas');
     const aviso = $('#resenas-estado');
 
@@ -386,6 +388,8 @@
         consultaResenas,
         { limit: 50 }
       );
+
+      if (idConsulta !== ultimaConsultaResenas) return;
 
       const resenas = datos?.resenas;
 
@@ -453,6 +457,8 @@
       aviso.hidden = true;
 
     } catch {
+      if (idConsulta !== ultimaConsultaResenas) return;
+
       if (!resenasCargadas) {
         cont.replaceChildren();
       }
