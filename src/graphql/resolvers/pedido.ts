@@ -21,6 +21,10 @@ for (const estado of nombresEstado) {
   estadoGraphQL.set(estados[estado], estado);
 }
 
+export function estadoPedidoABase(estado: EstadoPedido) {
+  return estados[estado];
+}
+
 // El historial se resuelve por separado en Mesa.pedidos, previa autorización.
 type PedidoAdaptado = Omit<PedidoGraphQL, 'mesa'> & { mesa: Pick<Mesa, 'numero'> | null };
 
@@ -59,7 +63,7 @@ export async function delegarListado(listarPedidos: ListarPedidos, args: QueryPe
   const { mesaId, estado, limit, orden } = validar(esquemaListado, args);
   const filtros: FiltrosListadoPedidos = { limit };
   if (mesaId != null) filtros.mesaId = mesaId;
-  if (estado != null) filtros.estado = estados[estado];
+  if (estado != null) filtros.estado = estadoPedidoABase(estado);
   if (orden !== undefined) filtros.orden = orden;
   const pedidos = await listarPedidos(filtros);
   return pedidos.map(pedidoAGraphQL);

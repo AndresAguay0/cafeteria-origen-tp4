@@ -275,9 +275,11 @@ export async function listar(mesa?: string): Promise<Pedido[]> {
   return rows;
 }
 
+export type EstadoPedidoPersistido = 'abierto' | 'preparando' | 'listo' | 'entregado' | 'cancelado';
+
 export interface FiltrosListadoPedidos {
   mesaId?: number;
-  estado?: 'abierto' | 'preparando' | 'listo' | 'entregado' | 'cancelado';
+  estado?: EstadoPedidoPersistido;
   limit: number;
   orden?: OrdenPedido;
 }
@@ -380,6 +382,14 @@ export async function obtenerConItems(id: Id): Promise<PedidoConItems | null> {
   );
 
   return { ...pedido, items };
+}
+
+/** La transición GraphQL se habilita cuando esté disponible el servicio atómico. */
+export async function cambiarEstadoDesdeGraphQL(
+  _id: number,
+  _estado: EstadoPedidoPersistido
+): Promise<PedidoConDetalle> {
+  throw new Error('El cambio de estado por GraphQL todavía no está habilitado.');
 }
 
 /** Cambia el estado de un pedido. */

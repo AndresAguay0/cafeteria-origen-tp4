@@ -4,7 +4,9 @@ import { after, before, mock, test, type TestContext } from 'node:test';
 import type { Express } from 'express';
 import request from 'supertest';
 import { pool } from '../src/db';
+import type { EstadoPedido } from '../src/graphql/generated/types';
 import { sesiones } from '../src/middleware/sesion';
+import type { cambiarEstadoDesdeGraphQL, EstadoPedidoPersistido } from '../src/services/pedidos.service';
 import type { Pedido, Rol } from '../src/tipos';
 
 const cambiarEstado = `mutation CambiarEstado($id: ID!, $estado: EstadoPedido!) {
@@ -23,6 +25,10 @@ interface Operacion {
 let app: Express;
 let pedido: Pedido;
 const llamadasAlServicio = mock.fn((_metodo: string) => undefined);
+const cambiarEstadoDoble = mock.fn<typeof cambiarEstadoDesdeGraphQL>(async (id, estado) => ({
+  pedido: { ...pedido, id, estado, items: [] },
+  items: [],
+}));
 
 function cargarAppConEspia(): Express {
   const ruta = require.resolve('../src/services/pedidos.service');
@@ -30,15 +36,16 @@ function cargarAppConEspia(): Express {
   const modulo = require.cache[ruta];
   assert.ok(modulo);
 
-  // tsx carga los módulos de esta suite como CommonJS. Observar el módulo entero
-  // permite cubrir también la operación de transición cuando se agregue al servicio.
+  // tsx carga los módulos de esta suite como CommonJS. El mismo espía observa
+  // los rechazos y el control positivo, que delega al doble de la transición.
   modulo.exports = new Proxy(servicio, {
     get(objetivo, propiedad, receptor): unknown {
       const valor: unknown = Reflect.get(objetivo, propiedad, receptor);
       if (typeof propiedad !== 'string' || typeof valor !== 'function') return valor;
+      const operacion = propiedad === 'cambiarEstadoDesdeGraphQL' ? cambiarEstadoDoble : valor;
       return (...args: unknown[]): unknown => {
         llamadasAlServicio(propiedad);
-        return Reflect.apply(valor, objetivo, args);
+        return Reflect.apply(operacion, objetivo, args);
       };
     },
   });
@@ -177,4 +184,54 @@ test('CA-19: rechaza argumentos y estados inválidos durante la validación o co
     nombre, rol: 'barista', operacion,
   })));
   assert.deepEqual(resultados, Object.keys(casos).map(nombre => ({ nombre, cuerpo: { errors: [errorEntrada] } })));
+});
+
+test('4.2: controla la sesión y el rol antes de validar un ID coercible', async t => {
+  const roles = [null, 'mozo', 'cliente'] as const;
+  const resultados = await ejecutarRechazos(t, roles.map(rol => ({
+    nombre: rol ?? 'sin sesión', rol, operacion: prepararCambio('abc'),
+  })));
+  assert.deepEqual(resultados, roles.map(rol => ({ nombre: rol ?? 'sin sesión', cuerpo: {
+    data: null,
+    errors: [rol === null
+      ? { message: 'Necesitás iniciar sesión.', extensions: { code: 'UNAUTHENTICATED' } }
+      : { message: 'No tenés permisos para esta operación.', extensions: { code: 'FORBIDDEN' } }],
+  } })));
+});
+
+test('4.2: el espía registra las delegaciones de BARISTA y ADMIN con el ID y el estado traducidos', async t => {
+  const casos: ReadonlyArray<{
+    rol: 'barista' | 'admin';
+    id: string | number;
+    idNumerico: number;
+    estado: EstadoPedido;
+    persistido: EstadoPedidoPersistido;
+  }> = [
+    { rol: 'barista', id: 1, idNumerico: 1, estado: 'PENDIENTE', persistido: 'abierto' },
+    { rol: 'admin', id: '2147483647', idNumerico: 2147483647, estado: 'EN_PREPARACION', persistido: 'preparando' },
+    { rol: 'barista', id: '003', idNumerico: 3, estado: 'LISTO', persistido: 'listo' },
+    { rol: 'admin', id: 4, idNumerico: 4, estado: 'ENTREGADO', persistido: 'entregado' },
+    { rol: 'barista', id: '5', idNumerico: 5, estado: 'CANCELADO', persistido: 'cancelado' },
+  ];
+  llamadasAlServicio.mock.resetCalls();
+  cambiarEstadoDoble.mock.resetCalls();
+  const consultas = t.mock.method(pool, 'query');
+  const conexiones = t.mock.method(pool, 'connect');
+  try {
+    for (const { rol, id, idNumerico, estado } of casos) {
+      const cuerpo = await ejecutar(rol, { query: cambiarEstado, variables: { id, estado } });
+      assert.deepEqual(cuerpo, { data: { cambiarEstadoPedido: { id: String(idNumerico), estado } } });
+    }
+    assert.deepEqual(llamadasAlServicio.mock.calls.map(c => c.arguments[0]),
+      casos.map(() => 'cambiarEstadoDesdeGraphQL'));
+    assert.deepEqual(cambiarEstadoDoble.mock.calls.map(c => c.arguments),
+      casos.map(({ idNumerico, persistido }) => [idNumerico, persistido]));
+    assert.equal(consultas.mock.callCount(), 0);
+    assert.equal(conexiones.mock.callCount(), 0);
+  } finally {
+    conexiones.mock.restore();
+    consultas.mock.restore();
+  }
+  const { rows } = await pool.query<Pedido>('SELECT * FROM pedidos WHERE id = $1', [pedido.id]);
+  assert.deepEqual(rows, [pedido]);
 });
