@@ -25,7 +25,8 @@ type Llamada = {
 };
 
 async function abrirResenas(
-  respuesta: Promise<unknown> = Promise.resolve({ resenas: [] })
+  respuesta: Promise<unknown> | (() => Promise<unknown>) =
+    Promise.resolve({ resenas: [] })
 ) {
   const dom = new DOMParser().parseFromString(
     leer('index.html'),
@@ -53,7 +54,6 @@ async function abrirResenas(
         getOperationAST(parse(documento))?.name?.value;
 
       if (nombre === 'ConsultarSesion') {
-        // La sesión permanece en verificación.
         return new Promise<unknown>(() => {});
       }
 
@@ -67,7 +67,9 @@ async function abrirResenas(
           variables: structuredClone(variables),
         });
 
-        return respuesta;
+        return typeof respuesta === 'function'
+          ? respuesta()
+          : respuesta;
       }
 
       return {};
@@ -120,6 +122,8 @@ async function abrirResenas(
   return { dom, llamadas, directas };
 }
 
+// CA-1: Carga inicial
+
 test('CA-1: carga reseñas mediante GraphQL sin esperar a la sesión', async () => {
   const pendiente = new Promise<unknown>(() => {});
   const vista = await abrirResenas(pendiente);
@@ -131,6 +135,8 @@ test('CA-1: carga reseñas mediante GraphQL sin esperar a la sesión', async () 
     vista.dom.getElementById('lista-resenas')?.textContent
   ).toMatch(/cargando/i);
 });
+
+// CA-2: Selección mínima y límite
 
 test('CA-2: solicita únicamente autor, texto y puntaje con límite 50', async () => {
   const vista = await abrirResenas();
@@ -163,7 +169,9 @@ test('CA-2: solicita únicamente autor, texto y puntaje con límite 50', async (
     },
   });
 
-  expect(operacion?.selectionSet.selections).toHaveLength(1);
+  expect(
+    operacion?.selectionSet.selections
+  ).toHaveLength(1);
 
   const raiz = operacion?.selectionSet.selections[0];
 
@@ -192,4 +200,126 @@ test('CA-2: solicita únicamente autor, texto y puntaje con límite 50', async (
     'puntaje',
     'texto',
   ]);
+});
+
+// CA-3: Presentación de tarjetas históricas
+
+test('CA-3: conserva orden, textos históricos y estrellas', async () => {
+  const textoLargo = 'Excelente café. '.repeat(40);
+
+  const vista = await abrirResenas(
+    Promise.resolve({
+      resenas: [
+        {
+          autor: 'Lucía',
+          texto: textoLargo,
+          puntaje: 5,
+        },
+        {
+          autor: 'Sol',
+          texto: 'Muy bueno',
+          puntaje: 2,
+        },
+      ],
+    })
+  );
+
+  const tarjetas = Array.from(
+    vista.dom.querySelectorAll('#lista-resenas .review')
+  );
+
+  expect(tarjetas).toHaveLength(2);
+
+  expect(
+    tarjetas.map(
+      t => t.querySelector('.review-author')?.textContent
+    )
+  ).toEqual(['Lucía', 'Sol']);
+
+  expect(
+    tarjetas[0].querySelector('.review-text')?.textContent
+  ).toBe(textoLargo);
+
+  expect(
+    tarjetas.map(
+      t => t.querySelector('.review-stars')?.textContent
+    )
+  ).toEqual(['★★★★★', '★★']);
+});
+
+// CA-4: Ausencia confirmada
+
+test('CA-4: una lista vacía conserva el borrador del formulario', async () => {
+  let resolver!: (datos: unknown) => void;
+
+  const pendiente = new Promise<unknown>(resolve => {
+    resolver = resolve;
+  });
+
+  const vista = await abrirResenas(pendiente);
+
+  const texto = vista.dom.querySelector<HTMLTextAreaElement>(
+    '#resena-texto'
+  )!;
+
+  const puntaje = vista.dom.querySelector<HTMLSelectElement>(
+    '#resena-calificacion'
+  )!;
+
+  texto.value = 'Mi borrador';
+  puntaje.value = '3';
+
+  resolver({ resenas: [] });
+
+  await setImmediate();
+
+  expect(
+    vista.dom.getElementById('lista-resenas')?.textContent
+  ).toContain('Todavía no hay reseñas. ¡Sé el primero!');
+
+  expect(texto.value).toBe('Mi borrador');
+  expect(puntaje.value).toBe('3');
+});
+
+// CA-5: Recuperación manual
+
+test('CA-5: permite recuperar manualmente una carga fallida', async () => {
+  const respuesta = vi.fn<() => Promise<unknown>>()
+    .mockRejectedValueOnce(new Error('Error de conexión'))
+    .mockResolvedValueOnce({
+      resenas: [
+        {
+          autor: 'Sol',
+          texto: 'Reseña recuperada',
+          puntaje: 4,
+        },
+      ],
+    });
+
+  const vista = await abrirResenas(respuesta);
+
+  expect(
+    vista.dom.getElementById('resenas-estado')?.textContent
+  ).toMatch(/no se pudieron cargar/i);
+
+  expect(
+    vista.dom.getElementById('lista-resenas')?.textContent
+  ).not.toContain('Todavía no hay reseñas');
+
+  const boton = Array.from(
+    vista.dom.querySelectorAll<HTMLButtonElement>('button')
+  ).find(b => b.textContent?.trim() === 'Actualizar reseñas');
+
+  expect(boton).toBeDefined();
+
+  boton?.click();
+
+  await setImmediate();
+
+  expect(vista.llamadas).toHaveLength(2);
+  expect(vista.directas).toEqual([]);
+
+  expect(
+    vista.dom.getElementById('lista-resenas')?.textContent
+  ).toContain('Reseña recuperada');
 });
