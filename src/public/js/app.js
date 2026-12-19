@@ -646,9 +646,19 @@
 
     // Un formulario protegido contiene valores iniciales, no las últimas ediciones.
     if (!borrador.protegido) {
-      borrador.texto = texto.value;
-      borrador.calificacion = calificacion.value;
+    borrador.texto = texto.value;
+    borrador.calificacion = calificacion.value;
+  } else if (id !== null && borrador.ediciones) {
+    if (Object.hasOwn(borrador.ediciones, 'texto')) {
+      borrador.texto = borrador.ediciones.texto;
     }
+
+    if (Object.hasOwn(borrador.ediciones, 'calificacion')) {
+      borrador.calificacion = borrador.ediciones.calificacion;
+    }
+
+    delete borrador.ediciones;
+  }
     borrador.generacion = aviso.generacion;
     borrador.protegido = id === null;
     if (borrador.protegido) {
@@ -715,11 +725,26 @@
     $('#reintentar-sesion').addEventListener('click', globalThis.sesion.verificar);
     // Registrar solo campos editados distingue un borrado voluntario del reset del formulario.
     $('#resena-texto').addEventListener('input', function (evento) {
-      if (borrador) borrador.texto = evento.target.value;
-    });
-    $('#resena-calificacion').addEventListener('change', function (evento) {
-      if (borrador) borrador.calificacion = evento.target.value;
-    });
+    if (!borrador) return;
+
+    if (borrador.protegido) {
+      borrador.ediciones ??= {};
+      borrador.ediciones.texto = evento.target.value;
+    } else {
+      borrador.texto = evento.target.value;
+    }
+  });
+
+  $('#resena-calificacion').addEventListener('change', function (evento) {
+    if (!borrador) return;
+
+    if (borrador.protegido) {
+      borrador.ediciones ??= {};
+      borrador.ediciones.calificacion = evento.target.value;
+    } else {
+      borrador.calificacion = evento.target.value;
+    }
+  });
     globalThis.sesion.suscribir(mostrarSesion);
 
     // Filtros
