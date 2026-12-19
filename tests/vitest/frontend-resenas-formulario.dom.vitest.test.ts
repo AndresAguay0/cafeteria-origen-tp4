@@ -28,7 +28,8 @@ type Aviso = {
 async function abrirFormulario(
   estado = 'anonima',
   rol = 'CLIENTE',
-  carritoInicial?: string
+  carritoInicial?: string,
+  dependenciaFaltante?: string
 ) {
   const dom = new DOMParser().parseFromString(
     leer('index.html'),
@@ -121,8 +122,15 @@ async function abrirFormulario(
     location,
     localStorage,
     URLSearchParams,
-    consultar,
-    sesion,
+    consultar: dependenciaFaltante === 'consultar'
+        ? undefined
+        : consultar,
+
+    sesion: dependenciaFaltante === 'sesion'
+        ? undefined
+        : dependenciaFaltante === 'informarError'
+            ? { ...sesion, informarError: undefined }
+            : sesion,
     fetch,
     setTimeout,
     clearTimeout,
@@ -1081,4 +1089,64 @@ test('CA-24: las operaciones de reseñas conservan carrito, filtros y formulario
   comprobarContinuidad();
 
   expect(vista.publicaciones()).toHaveLength(2);
+});
+test.each([
+  'consultar',
+  'sesion',
+  'informarError',
+])('CA-12: impide publicar si falta %s', async dependencia => {
+  const vista = await abrirFormulario(
+    'autenticada',
+    'CLIENTE',
+    undefined,
+    dependencia
+  );
+
+  expect(vista.boton.disabled).toBe(true);
+
+  vista.texto.value = 'Borrador sin publicar';
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(vista.publicaciones()).toHaveLength(0);
+  expect(vista.fetch).not.toHaveBeenCalled();
+  expect(vista.texto.value).toBe('Borrador sin publicar');
+
+  if (dependencia !== 'consultar') {
+    expect(
+      vista.dom.getElementById('lista-resenas')?.textContent
+    ).toContain('Reseña pública');
+  }
+});
+
+test('CA-12: sin JavaScript el formulario no expone datos del borrador', () => {
+  const dom = new DOMParser().parseFromString(
+    leer('index.html'),
+    'text/html'
+  );
+
+  const form = dom.querySelector<HTMLFormElement>(
+    '#form-resena'
+  )!;
+
+  const boton = form.querySelector<HTMLButtonElement>(
+    'button[type="submit"]'
+  )!;
+
+  expect(boton.disabled).toBe(true);
+
+  const texto = form.querySelector<HTMLTextAreaElement>(
+    '#resena-texto'
+  )!;
+
+  texto.value = 'Opinión privada';
+
+  const entradas: [string, FormDataEntryValue][] = [];
+
+  new FormData(form).forEach((valor, clave) => {
+    entradas.push([clave, valor]);
+  });
+
+  expect(entradas).toEqual([]);
 });
