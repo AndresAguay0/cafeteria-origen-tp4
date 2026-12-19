@@ -1,55 +1,55 @@
 {
-  "name": "cafeteria-origen",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Cafetería Origen — sitio web + API para el práctico de Ciberseguridad (OWASP Top 10) - Programación IV",
-  "main": "src/server.ts",
-  "scripts": {
-    "start": "node --import tsx src/server.ts",
-    "dev": "node --import tsx --watch src/server.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.vitest.json",
-    "test": "node --import tsx scripts/test-aggregate.ts test:node",
-    "test:node": "node --import tsx --test --test-concurrency=1 tests/productos.test.ts tests/pedidos.test.ts tests/auth.test.ts tests/reportes.test.ts tests/autorizacion.test.ts tests/servidor-graphql.test.ts tests/sesion.test.ts tests/resenas.test.ts tests/administracion.test.ts tests/reportes-graphql.test.ts tests/catalogo-graphql.test.ts tests/administracion-usuarios.test.ts tests/crear-pedido.test.ts tests/administracion-productos.test.ts",
-    "test:vitest": "vitest run",
-    "test:seguridad": "node --import tsx --test --test-concurrency=1 tests/seguridad.test.ts tests/seguridad-login.test.ts tests/seguridad-fuerza-bruta.test.ts tests/seguridad-graphql.test.ts tests/seguridad-sesion-graphql.test.ts tests/seguridad-sesion-limite.test.ts tests/seguridad-resenas-graphql.test.ts tests/seguridad-administracion-graphql.test.ts tests/seguridad-resenas-rest.test.ts tests/seguridad-limites-consulta.test.ts tests/seguridad-sesion-cookies.test.ts tests/seguridad-reportes-graphql.test.ts tests/seguridad-administracion-usuarios.test.ts tests/seguridad-administracion-productos.test.ts",
-    "test:node:todo": "node --import tsx --test --test-concurrency=1 \"tests/*.test.ts\"",
-    "test:todo": "node --import tsx scripts/test-aggregate.ts test:node:todo",
-    "codegen": "graphql-codegen --config codegen.ts",
-    "codegen:check": "graphql-codegen --config codegen.ts --check",
-    "check:security": "node --import tsx scripts/check-security.ts"
-  },
-  "engines": {
-    "node": "^22.22.2"
-  },
-  "dependencies": {
-    "@apollo/server": "4.13.0",
-    "bcryptjs": "^2.4.3",
-    "express": "^4.19.2",
-    "express-rate-limit": "^7.4.0",
-    "graphql": "^16.15.0",
-    "helmet": "^7.1.0",
-    "pg": "^8.12.0",
-    "tsx": "^4.19.2",
-    "zod": "4.6.7"
-  },
-  "overrides": {
-    "graphql-config@5.1.8": {
-      "minimatch": "11.0.15"
-    }
-  },
-  "devDependencies": {
-    "@graphql-codegen/cli": "7.4.6",
-    "@graphql-codegen/typescript": "6.1.2",
-    "@graphql-codegen/typescript-resolvers": "6.1.1",
-    "@types/bcryptjs": "^2.4.6",
-    "@types/express": "^4.17.21",
-    "@types/node": "^22.10.0",
-    "@types/pg": "^8.11.10",
-    "@types/supertest": "^6.0.2",
-    "jsdom": "26.1.0",
-    "supertest": "^7.0.0",
-    "typescript": "^5.7.2",
-    "vite": "6.4.6",
-    "vitest": "5.0.5"
-  }
+    "name":  "cafeteria-origen",
+    "version":  "1.0.0",
+    "private":  true,
+    "description":  "Cafetería Origen — sitio web + API para el práctico de Ciberseguridad (OWASP Top 10) - Programación IV",
+    "main":  "src/server.ts",
+    "scripts":  {
+                    "start":  "node --import tsx src/server.ts",
+                    "dev":  "node --import tsx --watch src/server.ts",
+                    "typecheck":  "tsc --noEmit -p tsconfig.json \u0026\u0026 tsc --noEmit -p tsconfig.vitest.json",
+                    "test":  "node --import tsx scripts/test-aggregate.ts test:node",
+  "test:node": "node --import tsx --test --test-concurrency=1 tests/productos.test.ts tests/pedidos.test.ts tests/auth.test.ts tests/reportes.test.ts tests/autorizacion.test.ts tests/servidor-graphql.test.ts tests/sesion.test.ts tests/resenas.test.ts tests/administracion.test.ts tests/reportes-graphql.test.ts tests/catalogo-graphql.test.ts tests/administracion-usuarios.test.ts tests/consulta-pedido-detalle.test.ts tests/consulta-pedido-http.test.ts tests/consulta-pedido-mesa.test.ts tests/consulta-pedido.test.ts tests/crear-pedido.test.ts tests/gestion-pedidos-acceso.test.ts tests/gestion-pedidos-filtros.test.ts tests/gestion-pedidos-limites.test.ts tests/administracion-productos.test.ts tests/cola-barra-contrato.test.ts tests/cola-barra-listado.test.ts tests/limpieza-pedidos-test.test.ts",
+                    "test:vitest":  "vitest run",
+                    "test:seguridad":  "node --import tsx --test --test-concurrency=1 tests/seguridad.test.ts tests/seguridad-login.test.ts tests/seguridad-fuerza-bruta.test.ts tests/seguridad-graphql.test.ts tests/seguridad-sesion-graphql.test.ts tests/seguridad-sesion-limite.test.ts tests/seguridad-resenas-graphql.test.ts tests/seguridad-administracion-graphql.test.ts tests/seguridad-resenas-rest.test.ts tests/seguridad-limites-consulta.test.ts tests/seguridad-sesion-cookies.test.ts tests/seguridad-reportes-graphql.test.ts tests/seguridad-administracion-usuarios.test.ts tests/seguridad-administracion-productos.test.ts",
+                    "test:node:todo":  "node --import tsx --test --test-concurrency=1 \"tests/*.test.ts\"",
+                    "test:todo":  "node --import tsx scripts/test-aggregate.ts test:node:todo",
+                    "codegen":  "graphql-codegen --config codegen.ts",
+                    "codegen:check":  "graphql-codegen --config codegen.ts --check",
+                    "check:security":  "node --import tsx scripts/check-security.ts"
+                },
+    "engines":  {
+                    "node":  "^22.22.2"
+                },
+    "dependencies":  {
+                         "@apollo/server":  "4.13.0",
+                         "bcryptjs":  "^2.4.3",
+                         "express":  "^4.19.2",
+                         "express-rate-limit":  "^7.4.0",
+                         "graphql":  "^16.15.0",
+                         "helmet":  "^7.1.0",
+                         "pg":  "^8.12.0",
+                         "tsx":  "^4.19.2",
+                         "zod":  "4.6.7"
+                     },
+    "overrides":  {
+                      "graphql-config@5.1.8":  {
+                                                   "minimatch":  "11.0.15"
+                                               }
+                  },
+    "devDependencies":  {
+                            "@graphql-codegen/cli":  "7.4.6",
+                            "@graphql-codegen/typescript":  "6.1.2",
+                            "@graphql-codegen/typescript-resolvers":  "6.1.1",
+                            "@types/bcryptjs":  "^2.4.6",
+                            "@types/express":  "^4.17.21",
+                            "@types/node":  "^22.10.0",
+                            "@types/pg":  "^8.11.10",
+                            "@types/supertest":  "^6.0.2",
+                            "jsdom":  "26.1.0",
+                            "supertest":  "^7.0.0",
+                            "typescript":  "^5.7.2",
+                            "vite":  "6.4.6",
+                            "vitest":  "5.0.5"
+                        }
 }

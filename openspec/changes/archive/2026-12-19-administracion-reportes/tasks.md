@@ -46,7 +46,7 @@ Cada test tiene que fallar porque la operación no tiene resolver: las tres con 
 - [x] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: los tests de 1.1 más los 3 de este change, en verde. Comparar por nombre: no se pierde ni cambia de estado ninguno.
 - [x] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔.
 - [x] 3.5 Reiniciar con `docker compose restart app` y verificar en el servidor real, sin sesión, que los cuatro reportes respondan `UNAUTHENTICATED` por GraphQL.
-- [ ] 3.6 Verificar que no queden pedidos ni productos de prueba en la base. Si quedan, informarlo y no borrarlos sin confirmación.
+- [x] 3.6 Verificar que no queden pedidos ni productos de prueba en la base. Si quedan, informarlo y no borrarlos sin confirmación.
 
 ## Workflow follow-up
 
