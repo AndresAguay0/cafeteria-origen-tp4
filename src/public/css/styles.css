@@ -340,3 +340,42 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
   .hero-stats { gap: 1.4rem; }
   .filters { flex-direction: column; align-items: stretch; }
 }
+
+/* Pantalla de barra */
+
+.pagina-barra .barra-contenedor {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.pagina-barra .barra-encabezado {
+  padding: 24px;
+}
+
+.pagina-barra .barra-columnas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.pagina-barra .barra-columna {
+  min-width: 0;
+}
+
+.pagina-barra .barra-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.pagina-barra [hidden] {
+  display: none !important;
+}
+
+@media (max-width: 768px) {
+  .pagina-barra .barra-columnas {
+    grid-template-columns: 1fr;
+  }
+}
