@@ -1,35 +1,18 @@
 import { z } from 'zod';
+import { estadoPedidoABase, estadoPedidoDesdeBase, nombresEstadoPedido } from '../../estadosPedido';
 import type { Pedido as FilaPedido } from '../../tipos';
 import { validar } from '../validacion';
 import type { Contexto } from '../contexto';
-import type { EstadoPedido, Mesa, Pedido as PedidoGraphQL, QueryPedidosArgs } from '../generated/types';
+import type { Mesa, Pedido as PedidoGraphQL, QueryPedidosArgs } from '../generated/types';
 import { tieneRol } from '../seguridad';
 import type { FiltrosListadoPedidos, ListarPedidos, PedidoConDetalle } from './dependenciasPedidos';
 import { productoGuardadoAGraphQL } from './producto';
-
-const estados: Record<EstadoPedido, NonNullable<FiltrosListadoPedidos['estado']>> = {
-  PENDIENTE: 'abierto',
-  EN_PREPARACION: 'preparando',
-  LISTO: 'listo',
-  ENTREGADO: 'entregado',
-  CANCELADO: 'cancelado',
-};
-
-const estadoGraphQL = new Map<string, EstadoPedido>();
-const nombresEstado = Object.keys(estados) as EstadoPedido[];
-for (const estado of nombresEstado) {
-  estadoGraphQL.set(estados[estado], estado);
-}
-
-export function estadoPedidoABase(estado: EstadoPedido) {
-  return estados[estado];
-}
 
 // El historial se resuelve por separado en Mesa.pedidos, previa autorización.
 type PedidoAdaptado = Omit<PedidoGraphQL, 'mesa'> & { mesa: Pick<Mesa, 'numero'> | null };
 
 function cabeceraAGraphQL(pedido: FilaPedido): Omit<PedidoAdaptado, 'items'> {
-  const estado = estadoGraphQL.get(pedido.estado);
+  const estado = estadoPedidoDesdeBase(pedido.estado);
   if (!estado) throw new Error('Estado de pedido desconocido.');
   return {
     id: String(pedido.id),
@@ -54,7 +37,7 @@ export function pedidoAGraphQL({ pedido, items }: PedidoConDetalle): PedidoAdapt
 
 const esquemaListado = z.object({
   mesaId: z.number().int().min(1).max(20).nullish(),
-  estado: z.enum(nombresEstado).nullish(),
+  estado: z.enum(nombresEstadoPedido).nullish(),
   limit: z.number().int().min(1).max(100).nullish().transform(valor => valor ?? 50),
   orden: z.enum(['ASC', 'DESC']).optional(),
 });
