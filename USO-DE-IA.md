@@ -34,7 +34,7 @@
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-18-implementacion-tdd-crear-pedido-abreviada.md)
 
-> Las entradas del integrante C se basan en su relato y en las evidencias enlazadas. Las fechas corresponden a hitos de Git. Los resultados son históricos y el estado de las tareas se revisó en `8cb4338`. Queda pendiente recuperar y seleccionar las sesiones originales de Codex.
+> Se recuperaron las sesiones originales de Codex CLI del integrante C. Las versiones abreviadas distinguen mensajes, ejecuciones históricas y resúmenes editoriales. Las fechas corresponden a hitos de Git y el estado de tareas se revisó en `8cb4338`. Las sesiones de documentación S12 y S13 se conservan localmente.
 
 ## Integrante C · Auditoría inicial de las fallas GraphQL 25 a 32
 
@@ -50,7 +50,7 @@
 
 **Resultado verificado** — La auditoría produjo un plan de trabajo sin cambios en producción. C confirmó la priorización y el alcance de la sesión.
 
-**Evidencia** — [Selección de pruebas](package.json) · [Servidor GraphQL archivado](openspec/changes/archive/2026-12-17-servidor-graphql/specs/servidor-graphql/spec.md) · [Síntesis posterior de las ocho fallas](SEGURIDAD-GRAPHQL.md)
+**Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [Selección de pruebas](package.json) · [Servidor GraphQL archivado](openspec/changes/archive/2026-12-17-servidor-graphql/specs/servidor-graphql/spec.md) · [Síntesis posterior de las ocho fallas](SEGURIDAD-GRAPHQL.md)
 
 ## 2026-12-18 · Integrante C · Falla 32 · Límite del cuerpo HTTP en `POST /graphql`
 
@@ -66,7 +66,7 @@
 
 **Resultado verificado** — En rojo pasaron 17/21 pruebas específicas y 137/141 de seguridad. Fallaron CA-20 a CA-23 por el contrato de error. El contador de `Query.yo` ya demostraba que el rechazo impedía la ejecución. En verde pasaron 21/21 específicas, 141/141 de seguridad, 472/472 funcionales y 37/37 controles críticos, con `typecheck` sin errores.
 
-**Evidencia** — [Criterios](openspec/changes/limite-body-graphql/specs/servidor-graphql/spec.md) · [Registro rojo y verde](openspec/changes/limite-body-graphql/tasks.md) · Especificación `660b684`, rojo `5c219eb`, verde `ba3cd1c` e integración por PR #96 (`7d02376`).
+**Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [TDD del límite HTTP](docs/sesiones/2026-12-18-implementacion-tdd-limite-body-graphql-abreviada.md) · [Criterios](openspec/changes/limite-body-graphql/specs/servidor-graphql/spec.md) · [Registro rojo y verde](openspec/changes/limite-body-graphql/tasks.md) · Especificación `660b684`, rojo `5c219eb`, verde `ba3cd1c` e integración por PR #96 (`7d02376`).
 
 ## 2026-12-18 · Integrante C · Falla 25 · Regresión de introspección en producción
 
@@ -82,7 +82,7 @@
 
 **Resultado verificado** — Los cuatro casos pasaron desde la primera ejecución con la imagen actualizada. Pasaron 25/25 pruebas específicas, 160/160 de seguridad, 481/481 funcionales y 37/37 controles críticos. `typecheck` terminó sin errores.
 
-**Evidencia** — [Pruebas](tests/seguridad-graphql.test.ts) · [Registro de ejecución](openspec/changes/introspeccion-produccion/tasks.md) · Especificación `b3bc0c7` por PR #99 y regresión `4c96a19` por PR #101 (`d497732`).
+**Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Pruebas](tests/seguridad-graphql.test.ts) · [Registro de ejecución](openspec/changes/introspeccion-produccion/tasks.md) · Especificación `b3bc0c7` por PR #99 y regresión `4c96a19` por PR #101 (`d497732`).
 
 ## 2026-12-18 · Integrante C · Diagnóstico de la imagen Docker antes de probar introspección
 
@@ -98,7 +98,7 @@
 
 **Resultado verificado** — En `c98de81` pasaron 156/156 pruebas de seguridad y 481/481 funcionales (181 de Node y 300 de Vitest). Los siete fallos dejaron de reproducirse al actualizar la imagen. Esto permitió continuar con la regresión de introspección sin modificar las protecciones GraphQL.
 
-**Evidencia** — [Línea base antes y después de actualizar la imagen](openspec/changes/introspeccion-produccion/tasks.md). C confirmó el comando utilizado y el alcance de la reconstrucción.
+**Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Línea base antes y después de actualizar la imagen](openspec/changes/introspeccion-produccion/tasks.md). C comunicó la actualización de la imagen. La sesión no registra la reconstrucción como comando ejecutado por Codex.
 
 ## Integrante C · Falla 28 · Auditoría de costo y paginación
 
@@ -112,9 +112,9 @@
 
 **Decisión adoptada** — Reutilizar la especificación de límites y reservar la verificación final para después de la integración de pedidos y DataLoader, a cargo del integrante A.
 
-**Resultado verificado** — C informó 16/16 pruebas específicas, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y `typecheck` sin errores durante la auditoría. Al corte, [crear pedido](openspec/changes/archive/2026-12-18-crear-pedido/) ya estaba archivado. Seguían pendientes [consulta](openspec/changes/consulta-pedido/tasks.md), [gestión](openspec/changes/gestion-pedidos/tasks.md) y [DataLoader](openspec/changes/dataloader-pedidos/tasks.md). La verificación integral sigue abierta.
+**Resultado verificado** — Las salidas recuperadas de S08 registran 16/16 pruebas específicas, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y `typecheck` sin errores durante la auditoría. Al corte, [crear pedido](openspec/changes/archive/2026-12-18-crear-pedido/) ya estaba archivado. Seguían pendientes [consulta](openspec/changes/consulta-pedido/tasks.md), [gestión](openspec/changes/gestion-pedidos/tasks.md) y [DataLoader](openspec/changes/dataloader-pedidos/tasks.md). La verificación integral sigue abierta.
 
-**Evidencia** — [Límites de consulta](openspec/changes/archive/2026-12-17-limites-consulta/specs/limites-consulta/spec.md) · [Pruebas de límites](tests/seguridad-limites-consulta.test.ts) · [Resultados históricos informados por C](SEGURIDAD-GRAPHQL.md).
+**Evidencia** — [Auditoría de costo](docs/sesiones/2026-12-18-auditoria-costo-graphql-abreviada.md) · [Límites de consulta](openspec/changes/archive/2026-12-17-limites-consulta/specs/limites-consulta/spec.md) · [Pruebas de límites](tests/seguridad-limites-consulta.test.ts) · [Informe de seguridad](SEGURIDAD-GRAPHQL.md).
 
 ## 2026-12-18 · Integrante C · Falla 30 · Autorización por campo y aislamiento de PostgreSQL
 
@@ -126,11 +126,11 @@
 
 **Intervención humana** — C exigió sesiones, contexto, SDL y resolvers reales, además de verificar la persistencia y que la respuesta no expusiera datos restringidos. Descartó helpers que pudieran sobrescribir usuarios o borrar registros ajenos y pidió detenerse si faltaba acreditar el aislamiento de la decisión 56.
 
-**Decisión adoptada** — El grupo aprobó la especificación. Según C, el pool apuntaba a la base de desarrollo `origen` con el rol `origen_app`. Se suspendió la implementación hasta que el integrante E acreditara una base y un rol exclusivos de testing.
+**Decisión adoptada** — El grupo aprobó la especificación. La comprobación de solo lectura realizada por Codex determinó que el pool apuntaba a la base de desarrollo y tenía permisos efectivos de escritura sobre ella. Se suspendió la implementación hasta que el integrante E acreditara una base y un rol exclusivos de testing.
 
-**Resultado verificado** — Durante el intento bloqueado no se implementaron los nuevos tests, no se ejecutaron baterías ni se efectuaron escrituras. C confirmó después de la sesión que el grupo también había aprobado la excepción de verde inicial. Esa confirmación es personal y no implica que se hayan ejecutado los casos.
+**Resultado verificado** — Las ejecuciones originales de la auditoría previa (S09) registran 20/20 pruebas de autorización, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y typecheck correcto. Durante el intento bloqueado no se implementaron los nuevos tests, no se ejecutaron baterías ni se efectuaron escrituras. C confirmó después de la sesión que el grupo también había aprobado la excepción de verde inicial. Esa confirmación es personal y no implica que se hayan ejecutado los casos.
 
-**Evidencia** — [Criterios](openspec/changes/verificacion-autorizacion-campos/specs/autorizacion/spec.md) integrados por PR #102 (`adaa0ef`, merge `b22f007`) · [Decisión 56](decisiones.md) · Al corte seguían pendientes las 22 tareas de [verificación](openspec/changes/verificacion-autorizacion-campos/tasks.md) y las 32 de [base-testing](openspec/changes/base-testing/tasks.md).
+**Evidencia** — [Autorización y aislamiento](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) · [Criterios](openspec/changes/verificacion-autorizacion-campos/specs/autorizacion/spec.md) integrados por PR #102 (`adaa0ef`, merge `b22f007`) · [Decisión 56](decisiones.md) · Al corte seguían pendientes las 22 tareas de [verificación](openspec/changes/verificacion-autorizacion-campos/tasks.md) y las 32 de [base-testing](openspec/changes/base-testing/tasks.md).
 
 ## 2026-12-18 · Integrante C · Elaboración y revisión de `SEGURIDAD-GRAPHQL.md`
 
