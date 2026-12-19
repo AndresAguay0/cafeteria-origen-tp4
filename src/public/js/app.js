@@ -596,6 +596,7 @@
 
     $('#form-pedido').addEventListener('submit', enviarPedido);
     $('#form-resena').addEventListener('submit', bloquearPublicacion);
+    $('#actualizar-resenas').addEventListener('click', cargarReseñas);
 
     // Carga inicial
     cargarProductos();
