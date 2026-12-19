@@ -239,6 +239,12 @@ test('CA-12: el formulario no serializa el borrador en un envío convencional', 
 
   const datos = new FormData(vista.formulario);
 
-  expect(Array.from(datos.entries())).toEqual([]);
+  const entradas: [string, FormDataEntryValue][] = [];
+
+  datos.forEach((valor, clave) => {
+    entradas.push([clave, valor]);
+  });
+
+expect(entradas).toEqual([]);
   expect(vista.boton.disabled).toBe(true);
 });
