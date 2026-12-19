@@ -167,3 +167,19 @@
 **Resultado verificado** — Consulta-pedido completó 13/13 tareas; gestion-pedidos quedó parcial, con 7/18. Las verificaciones finales aprobaron 218 pruebas Node, 300 Vitest, 160 de seguridad y los 37/37 controles críticos.
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-consulta-y-gestion-pedidos-abreviada.md)
+
+## 2026-12-19 · Integrante A · Implementación parcial de `cola-barra`
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Decisión humana** — Para desbloquear el trabajo de D, el integrante A autorizó adelantar las secciones 2 y 3 de `cola-barra` sin esperar a D ni a DataLoader, dejando pendiente la coordinación de la selección de campos de CA-6. Se confirmaron integrados los PR #61 de `cola-barra` y #63 de los ajustes contractuales de `gestion-pedidos`.
+
+**Ciclo RED/GREEN del contrato GraphQL** — En RED, CA-1 identificó la falta de `orden` en el SDL; CA-2 verificó el rechazo de valores inválidos; y CA-7 confirmó permisos y ausencia de llamadas al servicio para accesos no autorizados. En GREEN se agregó `OrdenPedido` con `ASC` y `DESC` solo a `Query.pedidos`, se regeneraron los tipos con GraphQL Code Generator, se normalizaron omisión y `null` a `DESC` y se propagó el valor al contrato del servicio. Se conservó `requerirRol` antes de delegar y `Mesa.pedidos` sin el argumento.
+
+**Ciclo RED/GREEN del ordenamiento SQL** — En RED, CA-3 y CA-4 observaron resultados incorrectos para `ASC`, y CA-5 confirmó la dirección descendente fija existente. En GREEN, el servicio selecciona consultas SQL constantes con `ORDER BY id ASC` o `ORDER BY id DESC`; nunca interpola la entrada. Mesa conserva `DESC`. Los filtros de mesa y estado y el límite siguen parametrizados, aplicados antes del corte, y la autorización y compatibilidad REST se conservaron.
+
+**Resultado verificado** — En PostgreSQL aislado con Docker pasaron 247 pruebas Node, 300 Vitest y 160 de seguridad. El checklist cerró con 37/37 controles críticos. También pasaron `typecheck` y `codegen:check`. `cola-barra` quedó en 7/12 tareas.
+
+**Pendiente** — Coordinar con D la integración de CA-6, incorporar y medir DataLoader y completar la sección 4.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-cola-barra-orden-abreviada.md)
