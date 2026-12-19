@@ -301,4 +301,113 @@ describe('Frontend barra — Inicialización y permisos', () => {
 
         expect(dom.getElementById('barra-cola')?.hidden).toBe(true);
         });
+
+    it.each([
+        ['CA-4', 'MOZO', false],
+        ['CA-5', 'BARISTA', true],
+        ['CA-5', 'ADMIN', true],
+        ] as const)(
+        '%s: permite consultar la cola a %s con los permisos correspondientes',
+        async (_, rol, puedeEscribir) => {
+            const dom = new DOMParser().parseFromString(
+            readFileSync(resolve('src/public/barra.html'), 'utf8'),
+            'text/html'
+            );
+
+            const datos = {
+            pendientes: [
+                {
+                id: '12',
+                estado: 'PENDIENTE',
+                mesa: { numero: 4 },
+                items: [
+                    { cantidad: 2, producto: { nombre: 'Espresso' } },
+                ],
+                },
+            ],
+            enPreparacion: [
+                {
+                id: '15',
+                estado: 'EN_PREPARACION',
+                mesa: null,
+                items: [
+                    { cantidad: 1, producto: { nombre: 'Filtrado' } },
+                ],
+                },
+            ],
+            };
+
+            const consultar = vi.fn<
+            (query: string, variables?: object) => Promise<unknown>
+            >().mockResolvedValue(datos);
+
+            const aviso = {
+            estado: 'autenticada',
+            identidad: {
+                id: '8',
+                usuario: 'luna',
+                nombre: 'Lucía',
+                rol,
+            },
+            generacion: 1,
+            motivo: 'inicio',
+            mensaje: '',
+            operacion: null,
+            };
+
+            const sesion = {
+            suscribir: vi.fn(
+                (receptor: (estado: typeof aviso) => void) => {
+                receptor(aviso);
+                return () => undefined;
+                }
+            ),
+            iniciar: vi.fn(),
+            verificar: vi.fn(),
+            cerrar: vi.fn(),
+            informarError: vi.fn(),
+            };
+
+            const contexto = createContext({
+            document: dom,
+            sesion,
+            consultar,
+            setInterval: vi.fn().mockReturnValue(1),
+            clearInterval: vi.fn(),
+            });
+
+            runInContext('globalThis.window = globalThis', contexto);
+
+            runInContext(
+            readFileSync(resolve('src/public/js/barra.js'), 'utf8'),
+            contexto
+            );
+
+            dom.dispatchEvent(new Event('DOMContentLoaded'));
+
+            await vi.waitFor(() => {
+            expect(consultar).toHaveBeenCalledTimes(1);
+            expect(consultar.mock.calls[0][0]).toMatch(/ConsultarBarra/);
+            expect(dom.getElementById('barra-cola')?.hidden).toBe(false);
+            expect(dom.getElementById('barra-pendientes')?.textContent)
+                .toContain('Espresso');
+            expect(dom.getElementById('barra-preparacion')?.textContent)
+                .toContain('Filtrado');
+            });
+
+            const acciones = Array.from(
+            dom.querySelectorAll<HTMLButtonElement>('#barra-cola button')
+            ).filter(boton =>
+            /comenzar preparación|marcar como listo/i.test(
+                boton.textContent || ''
+            )
+            );
+
+            expect(acciones).toHaveLength(puedeEscribir ? 2 : 0);
+
+            if (puedeEscribir) {
+            expect(acciones.every(boton => !boton.disabled)).toBe(true);
+            }
+        }
+        );
 });
