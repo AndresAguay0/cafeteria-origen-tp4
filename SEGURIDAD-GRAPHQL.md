@@ -2,9 +2,9 @@
 
 ## 1. Introducción
 
-Este informe del TP Final de Programación IV analiza las fallas 25 a 32 durante la migración de REST a GraphQL, y las fallas 8 y 17 a 20 en la sección 4. El corte corresponde a `00766e5` de `dev`, el merge del PR #138. No se encontró la consigna original del TP Final en el repositorio. El alcance sigue los requisitos comunicados por el integrante C, las [decisiones del equipo](decisiones.md) y las [especificaciones de OpenSpec](openspec/specs/).
+Este informe del TP Final de Programación IV analiza las fallas 25 a 32 durante la migración de REST a GraphQL, y las fallas 8 y 17 a 20 en la sección 4. La revisión documental de C llega a `aff96f5` (PR #141). La sección 4 conserva el corte de B en `00766e5` (PR #138). No se encontró la consigna original del TP Final en el repositorio. El alcance sigue los requisitos comunicados por el integrante C, las [decisiones del equipo](decisiones.md) y las [especificaciones de OpenSpec](openspec/specs/).
 
-La lectura del código permite identificar controles. Los tests escritos indican qué casos se cubren. Para afirmar que pasaron se necesita además un registro de ejecución. La sección 5 distingue las fuentes históricas de la corrida sobre `00766e5`, hecha durante esta revisión.
+La lectura del código permite identificar controles. Los tests escritos indican qué casos se cubren. Para afirmar que pasaron se necesita además un registro de ejecución. La sección 5 identifica las ejecuciones históricas. En esta actualización solo se revisaron artefactos y registros.
 
 ## 2. Estrategia general de seguridad
 
@@ -53,7 +53,7 @@ La decisión 49 admite **6 niveles**. El séptimo se rechaza durante la validaci
 
 ### 3.4. Falla 28 — Costo de consultas y paginación
 
-> **Desactualizada.** La tabla de colecciones y el estado de los loaders describen `b22f007`. No se revisaron contra `00766e5`.
+**Evidencia estática en `aff96f5`.** Las cuatro colecciones de la decisión 9 aplican `LIMIT` parametrizado. En cada una se valida el entero de 1 a 100 antes de llamar al servicio de listado. Si se omite o llega `null`, se usa 50. La validación del campo anidado puede ocurrir después de leer el pedido padre.
 
 Dos operaciones de igual profundidad pueden recorrer cantidades muy distintas de registros. Según las decisiones 9 y 49, el [plugin de costo](src/graphql/maximoCosto.ts) evalúa la operación seleccionada en `didResolveOperation`, con las variables de esa petición, antes de ejecutar resolvers.
 
@@ -66,14 +66,14 @@ Por ejemplo, `{ productos(limit: 2) { id nombre } }` cuesta 5 aunque no haya pro
 
 | Colección | Aplicación efectiva del límite en este corte |
 |---|---|
-| `Query.productos` | [Query](src/graphql/resolvers/query.ts) valida con Zod y pasa el límite al [catálogo](src/services/catalogo.service.ts), que agrega un parámetro a `LIMIT`. [Tests de catálogo](tests/catalogo-graphql.test.ts) cubren el máximo y valores inválidos. |
-| `Query.resenas` | La misma validación alimenta [listarRecientes](src/services/comentarios.service.ts), con orden desde la más reciente y `LIMIT $1`. [Tests de reseñas](tests/resenas.test.ts) cubren omisión, `null`, 1 y 100. |
-| `Query.pedidos` | Declarada en el SDL, sin resolver de listado en Query. Falta verificar filtros, orden y límite SQL. El argumento `orden` de la decisión 50 todavía no está en este SDL. |
-| `Mesa.pedidos` | El [resolver](src/graphql/resolvers/mesa.ts) verifica el rol y devuelve la lista del objeto padre. Ignora los argumentos. [crearPedido](src/graphql/resolvers/mutation.ts) construye la mesa con `pedidos: []`. Falta el historial real. |
+| `Query.productos` | [Query](src/graphql/resolvers/query.ts) valida con Zod y pasa el límite al [catálogo](src/services/catalogo.service.ts), que filtra, ordena por tipo, variedad e id y agrega un parámetro a `LIMIT`. [Tests de catálogo](tests/catalogo-graphql.test.ts) cubren el máximo y valores inválidos. |
+| `Query.resenas` | La misma validación alimenta [listarRecientes](src/services/comentarios.service.ts), con orden por ID descendente y `LIMIT $1`. [Tests de reseñas](tests/resenas.test.ts) cubren omisión, `null`, 1 y 100. |
+| `Query.pedidos` | [Query](src/graphql/resolvers/query.ts) exige personal autorizado. El [listado compartido](src/graphql/resolvers/pedido.ts) valida y delega al [servicio](src/services/pedidos.service.ts). Se filtra por mesa y estado cuando corresponde, se ordena por ID numérico (`DESC` por defecto o con `null`, `ASC` admitido) y se aplica `LIMIT $3`. |
+| `Mesa.pedidos` | El [resolver](src/graphql/resolvers/mesa.ts) exige el rol, fija el número de la mesa padre y pasa estado y límite al mismo listado. El SQL filtra antes de ordenar por ID descendente y limitar. |
 
-En las dos primeras colecciones hay un recorte efectivo de resultados mediante `LIMIT`, sin cursor ni desplazamiento para recorrer páginas sucesivas. El costo no establece una cantidad exacta de filas SQL, tiempo, memoria ni bytes.
+**Cobertura existente.** [Filtros](tests/gestion-pedidos-filtros.test.ts) y [límites](tests/gestion-pedidos-limites.test.ts) cubren ambas rutas, incluidos 50 por defecto, 1, 7 y 100, y rechazo de 0, negativos y 101 sin delegar. [Cola de barra](tests/cola-barra-listado.test.ts) distingue el orden de raíz del de mesa y comprueba las dos direcciones SQL fijas. Estos topes recortan resultados sin cursor ni desplazamiento. El costo puede subestimar listas sin multiplicador y no predice filas leídas, tiempo, memoria ni bytes.
 
-Los [tests de limites-consulta](tests/seguridad-limites-consulta.test.ts), CA-4 a CA-15, usan SDL real y resolvers de prueba con contador. Cubren 1000/1001, variables, fragmentos, límites inválidos, panel, barra, introspección y mensajes. Pasar esas operaciones con dobles deja pendiente medir el acceso real a PostgreSQL. El [archivo de loaders](src/graphql/loaders.ts) aún no implementa DataLoader. La integración del integrante A debe comprobar también el objetivo de hasta cuatro consultas SQL para `ConsultarBarra` (decisión 50).
+Los [tests de limites-consulta](tests/seguridad-limites-consulta.test.ts), CA-4 a CA-15, usan SDL real y resolvers de prueba con contador. Cubren 1000/1001, variables, fragmentos, límites inválidos, panel, barra, introspección y mensajes. Pasar esas operaciones con dobles deja pendiente medir el acceso real a PostgreSQL. **Pendiente de integración.** El [archivo de loaders](src/graphql/loaders.ts) aún no implementa DataLoader. La integración del integrante A debe comprobar también el objetivo de hasta cuatro consultas SQL para `ConsultarBarra` (decisión 50).
 
 ### 3.5. Falla 29 — Batching
 
@@ -85,7 +85,7 @@ En [servidor-graphql, CA-16](tests/seguridad-graphql.test.ts), se envían dos mu
 
 Autenticar permite identificar a quien realiza una petición. Autorizar implica decidir qué puede hacer o leer. Una persona puede crear un pedido sin iniciar sesión. Si bastara ese permiso para resolver todos los campos anidados, podría ver nombres o pedidos de otras personas a través de la mesa.
 
-Las decisiones 2, 23 y 28 y la capacidad [autorizacion, CA-6 a CA-9 y CA-17 a CA-19](openspec/specs/autorizacion/spec.md) se reflejan en dos controles de producción. [Pedido.cliente](src/graphql/resolvers/pedido.ts) consulta `tieneRol` y oculta el nombre sin emitir error. [Mesa.pedidos](src/graphql/resolvers/mesa.ts) llama a `requerirRol` antes de devolver la lista. Ambos usan los [helpers de seguridad](src/graphql/seguridad.ts), incluso cuando la raíz permite acceso público.
+Las decisiones 2, 23 y 28 y la capacidad [autorizacion, CA-6 a CA-9 y CA-17 a CA-19](openspec/specs/autorizacion/spec.md) se reflejan en dos controles de producción. [Pedido.cliente](src/graphql/resolvers/pedido.ts) consulta `tieneRol` y oculta el nombre sin emitir error. [Mesa.pedidos](src/graphql/resolvers/mesa.ts) llama a `requerirRol` antes de validar y consultar el historial de la mesa. Ambos usan los [helpers de seguridad](src/graphql/seguridad.ts), incluso cuando la raíz permite acceso público.
 
 | Identidad | `Pedido.cliente` | `Mesa.pedidos` si hay mesa |
 |---|---|---|
@@ -107,7 +107,9 @@ Los [tests de autorización](tests/autorizacion.test.ts) ejercitan helpers. Los 
 | 28 | Con CLIENTE, misma propagación. Único error `FORBIDDEN`, «No tenés permisos para esta operación.». |
 | 29 | Cada rol del personal recibe id, número de mesa y lista no nula, vacía o con pedidos de id válido, sin errores. |
 
-En CA-27 y CA-28 solo se admiten `message` y `extensions.code` dentro del error. Los seis criterios se desglosan en **diez escenarios pendientes**. CA-29 admite una lista vacía, por lo que aun si pasa habrá que verificar el historial y los permisos desde las consultas definitivas. El grupo aprobó expresamente la excepción de verde inicial según confirmación humana. El único bloqueo informado para implementar esta regresión es el aislamiento exigido por la decisión 56 (sección 6).
+**Evidencia disponible y alcance pendiente.** En [consulta-pedido](openspec/specs/consulta-pedido/spec.md), los [casos HTTP CA-12 a CA-14](tests/consulta-pedido-http.test.ts) cubren el nombre oculto o visible con pedidos persistidos. Los [casos con alias](tests/consulta-pedido.test.ts) complementan esa lectura. [CA-15 a CA-17](tests/consulta-pedido-mesa.test.ts) cubren propagación hasta `mesa`, historial filtrado y delegación por rol. En [gestion-pedidos](openspec/specs/gestion-pedidos/spec.md), [CA-1 a CA-4](tests/gestion-pedidos-acceso.test.ts) comprueban la denegación sin delegar, el acceso del personal por ambas rutas y listas vacías.
+
+Los diez escenarios CA-24 a CA-29 sobre la respuesta de `crearPedido` siguen pendientes y bloqueados por la decisión 56. Las pruebas de lectura no ejercitan esa mutación. CA-29 admite una lista vacía. La [confirmación de C](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) sobre verde inicial no acredita su ejecución.
 
 ### 3.7. Falla 31 — Sugerencias del esquema
 
@@ -137,6 +139,41 @@ Los [CA-18 a CA-24 de servidor-graphql](openspec/specs/servidor-graphql/spec.md)
 | 24 | Dos respuestas REST 404 iguales y salud HTTP 200. | Pasó |
 
 El [registro TDD](openspec/changes/archive/2026-12-18-limite-body-graphql/tasks.md) muestra que antes ya se rechazaba el exceso con HTTP 413 y `{"error":"request entity too large"}`. La especificación `660b684` entró por PR #93. Al commit rojo `5c219eb` siguió el verde `ba3cd1c` sin cambiar las aserciones. El PR #96 (`7d02376`) integró el cambio. Los siete criterios pasaron. El caso muestra por qué conviene verificar tanto el código HTTP como el cuerpo y los efectos de la operación. El límite de entrada deja a cargo de otros controles el trabajo de una consulta pequeña.
+
+### 3.9. Compatibilidad de las operaciones del frontend
+
+La [ampliación de limites-consulta](openspec/changes/compatibilidad-seguridad-frontend/specs/limites-consulta/spec.md) del PR #134 actualizó CA-11 y agregó diez escenarios CA-16 a CA-20. El PR #141 integró las [regresiones HTTP](tests/seguridad-limites-consulta.test.ts). En `aff96f5` se distinguen dos fuentes.
+
+- [El auxiliar de documentos](tests/documentos-frontend.ts) extrae los literales del árbol sintáctico (AST) de JavaScript, compara el AST GraphQL con el contrato y revisa la construcción de variables. Hay seis operaciones reales en [barra](src/public/js/barra.js), [catálogo](src/public/js/app.js) y [sesión](src/public/js/sesion.js). [El cliente común](src/public/js/graphql.js) define el cuerpo JSON.
+- `CrearPedido` y `ConsultarPedido` siguen el [contrato de carrito y seguimiento](openspec/changes/frontend-carrito-pedidos/specs/frontend-carrito-pedidos/spec.md), CA-12 y CA-21. `ConsultarResenas` y `PublicarResena` siguen el [diseño de reseñas](openspec/changes/frontend-resenas/design.md). Al corte siguen pendientes los cuatro documentos en el cliente. Habrá que extraerlos del código y volver a medirlos cuando se integren.
+
+**ConsultarBarra.** El CA-11 anterior omitía el orden. La operación real pide `pendientes` (`PENDIENTE`) y `enPreparacion` (`EN_PREPARACION`), ambos con `orden: ASC` y `limit: 50`. Son dos alias de los cinco permitidos. El camino hasta `items.producto.nombre` alcanza profundidad 4 de 6. Cada columna cuesta `1 + 50 × 8 = 401`, en total **802 de 1000**. Se comprueban dos llamadas diferenciadas al sustituto de `Query.pedidos`, una por estado. El cuerpo medido fue de **713 bytes**. Las llamadas al sustituto no permiten contar consultas SQL.
+
+Los escenarios pasan por Express y Apollo con el SDL y las protecciones reales. Se contrasta la longitud en bytes UTF-8 del JSON serializado con `Content-Length`, y se comprueban variables, argumentos recibidos, llamadas, HTTP 200, datos y ausencia de errores. Los resolvers sustituidos permiten comprobar compatibilidad con profundidad, costo, alias y tamaño HTTP sin acreditar autenticación, autorización, persistencia ni rendimiento SQL.
+
+**Mediciones históricas** de la [revisión con cambios locales](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md). Cada tamaño corresponde al documento y los valores ensayados. Las dos publicaciones usan 500 puntos de código, con caracteres multibyte o con comillas y barras inversas que JSON escapa. Estos ejemplos no garantizan que toda entrada posible quede por debajo de 100 KiB.
+
+| Operación | Bytes UTF-8 |
+|---|---:|
+| ConsultarBarra | 713 |
+| ObtenerCatalogo | 252 |
+| ConsultarSesion | 81 |
+| IniciarSesion | 278 |
+| CerrarSesion | 59 |
+| CrearPedido | 1129 |
+| ConsultarPedido | 174 |
+| ConsultarResenas | 124 |
+| PublicarResena multibyte | 2166 |
+| PublicarResena escapable | 1166 |
+| CambiarEstadoBarra | 253 |
+
+#### Aislamiento de la suite de límites
+
+La precarga de [aislar-pg.cjs](tests/aislar-pg.cjs) solo instala el bloqueo en el hilo principal del proceso hijo de `node:test` que ejecuta el archivo objetivo. Los demás procesos conservan su controlador. Se protege la instancia de `pg` resuelta desde la capa de datos. En `Pool` y `Client` se fijan `connect` y `query` tanto en el prototipo de la clase como en el que define el método heredado. Cada intento incrementa un contador irreversible y fuerza el fallo aunque se capture la excepción.
+
+Durante la revisión humana, C pidió comprobar la activación antes de importar la aplicación. Con dobles inertes se reprodujo un defecto real. Un envoltorio podía precargar el auxiliar fuera del proceso objetivo. Node lo guardaba inactivo en caché y la importación posterior por efectos laterales no lo reinstalaba. La suite podía continuar sin bloqueo. Ahora la exportación predeterminada lanza un error. Solo una instalación válida entrega el verificador que la suite invoca explícitamente antes y después de cargar la aplicación. Se revisan identidad del proceso y del controlador, descriptores y contador al iniciar, después de cada caso, al terminar la suite y de forma síncrona en `exit`.
+
+El [auxiliar manual](tests/comprobar-aislamiento.cjs) usa un entorno sintético y procesos separados. Comprueba con dobles los intentos bloqueados, la independencia entre procesos y los fallos de activación. En modo protegido contrasta las marcas de instalación y cierre del mismo PID, los intentos, el resultado TAP y los criterios esperados con la ausencia de señal de terminación y el código de salida. La cobertura se limita a las vías instrumentadas de `pg`. Otros controladores o transportes requieren revisión propia. La decisión 56 sigue exigiendo una base y un usuario exclusivos para pruebas con datos.
 
 ## 4. Conservación de las protecciones del TP4
 
@@ -238,7 +275,7 @@ En GraphQL, [probarConexion](src/graphql/resolvers/mutation.ts) exige ADMIN y va
 
 ## 5. Evidencias y resultados de testing
 
-Los comandos definidos en [package.json](package.json) separan funcionales, seguridad, chequeo estático y tipos. Cada fila corresponde a su propia etapa. Las filas anteriores a la última son históricas y remiten a su fuente. **La última fila se midió sobre `00766e5`, en el contenedor, durante esta revisión.**
+Los comandos definidos en [package.json](package.json) separan funcionales, seguridad, chequeo estático y tipos. Cada fila corresponde a su propia etapa. La última fila recoge la ejecución histórica de B en el contenedor sobre `00766e5` (PR #139 de documentación).
 
 | Fuente y etapa | Archivo específico | Seguridad | Funcionales | Críticos | Typecheck |
 |---|---|---|---|---|---|
@@ -256,11 +293,15 @@ En la corrida sobre `00766e5`, los funcionales suman 298 de Node y 357 de Vitest
 
 Los resultados comunicados por C coinciden con las salidas históricas de S08 y S09 que recogen las [sesiones abreviadas](docs/sesiones/). Los 20 casos de S09 son anteriores al bloqueo por falta de aislamiento de PostgreSQL. Las confirmaciones humanas posteriores sobre el verde inicial no acreditan la ejecución de los diez escenarios pendientes. La [bitácora](USO-DE-IA.md) distingue esas intervenciones de las comprobaciones documentales de enlaces y requisitos.
 
+**Compatibilidad de C.** La [sesión de implementación y revisión](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md) distingue dos etapas. En `5299c02` la base fue 16/16. Con los cambios locales, la primera selección (CA-10, CA-11 y CA-16 a CA-20) dio 12/12 y el archivo completo 26/26. En `01264c9` con los cambios locales y el aislamiento reforzado se registraron 27/27 experimentos definitivos con dobles inertes, 12/12 selectivos y 26/26 del archivo. Las ejecuciones protegidas de la aplicación registraron cero intentos por las vías vigiladas. En ambas etapas pasaron typecheck y OpenSpec estricto.
+
+El commit `6e2c194` y su merge `aff96f5` fueron posteriores a esas ejecuciones. Sumar diez casos a los 197 de B da una **proyección de 207**, sin ejecución integral acreditada en este corte.
+
 El [checklist estático](scripts/check-security.ts) revisa patrones del proyecto. Los registros verdes de 25 y 32 conservan tres recomendaciones pendientes, AUTH-13 (credenciales triviales de fábrica), AUTH-15 (verificación del rol) y CFG-05 (contenedor sin root). Son advertencias para revisión. Los 37 controles críticos no prueban por sí solos las ocho fallas GraphQL.
 
 ## 6. Estado de implementación y verificaciones pendientes
 
-> **Desactualizada.** Los estados de los cambios de OpenSpec y las tareas marcadas corresponden a `b22f007`. No se revisaron contra `00766e5`.
+Estado documental en `aff96f5`. Las cifras de tareas corresponden a las casillas de OpenSpec.
 
 En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-consulta`, `autorizacion-rol` y `sesion`. Entre los commits de producción están `cefedcb` (límites), `414b757` y `d2737d2` (roles) y `4dd7de8` (sesión). OpenSpec archivó primero `limite-body-graphql` (12/12 tareas) y luego `introspeccion-produccion` (14/14). La especificación consolidada incorpora CA-18 a CA-24 y CA-25 a CA-28, respectivamente.
 
@@ -269,17 +310,17 @@ En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-con
 | 25 | Introspección según entorno | Procesos aislados | 25/25, PR #101 | Archivado, CA-25 a CA-28 consolidados | Confirmar entorno del despliegue |
 | 26 | Alias y contador por IP | Reglas y login compartido | Incluidos en 160/160 | Sin bloqueo identificado | Revalidar junto con sesión |
 | 27 | Máximo 6 | Fronteras y fragmentos | 16/16 en S08 | Sin bloqueo identificado | Repetir con consultas finales |
-| 28 | Costo y dos colecciones limitadas en SQL | Operaciones con dobles y listados reales parciales | 16/16 en S08 | Falta integración de pedidos, integrante A | Verificar límites, orden, historial y consultas SQL |
+| 28 | Costo máximo 1000 y cuatro listados con límite SQL | Listados, orden y compatibilidad HTTP | 26/26 de límites con cambios locales | DataLoader pendiente | Medir consultas del grafo y repetir la integración |
 | 29 | Lotes HTTP desactivados | Contador de mutaciones | CA-16 incluido en 25/25 | Sin bloqueo identificado | Conservar la regresión |
-| 30 | Permisos en ambos campos | Helpers y creación parcial | 20/20 en S09, PR #102 de spec | Decisión 56 para regresión y pedidos para integración final | Ejecutar los diez casos tras aislar la base y luego revisar las otras rutas |
+| 30 | Permisos en ambos campos | Helpers, lectura y creación parcial | 20/20 en S09, PR #102 de spec | Decisión 56 | Verificar los diez escenarios de creación en la base dedicada |
 | 31 | Mensajes fijos y trazas desactivadas | Cuatro clases de sugerencia y errores | Incluidos en 25/25 | Sin bloqueo identificado | Mantener cobertura en desarrollo |
 | 32 | Parser y respuesta 413 específica | Siete criterios | 17/21 a 21/21, PR #96 | Archivado, CA-18 a CA-24 consolidados | Sin pendientes de archivado |
 
-**Pedidos.** Al corte `b22f007` seguían activos [consulta-pedido](openspec/changes/archive/2026-12-19-consulta-pedido/tasks.md) (0/13), [gestion-pedidos](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md) (0/18), [cola-barra](openspec/changes/cola-barra/tasks.md) (0/12) y [dataloader-pedidos](openspec/changes/dataloader-pedidos/tasks.md) (0/15). Las cifras son tareas marcadas. La creación ya integrada no acredita esos recorridos.
+**Pedidos.** Están archivados [consulta-pedido](openspec/changes/archive/2026-12-19-consulta-pedido/tasks.md) y [gestion-pedidos](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md). Siguen activos [cola-barra](openspec/changes/cola-barra/tasks.md) (7/12) y [dataloader-pedidos](openspec/changes/dataloader-pedidos/tasks.md) (0/15). La [compatibilidad del frontend](openspec/changes/compatibilidad-seguridad-frontend/tasks.md) conserva 0/19 tareas marcadas.
 
 **Aislamiento.** La [decisión 56](decisiones.md) exige base PostgreSQL exclusiva y rol dedicado sin privilegios sobre desarrollo o producción. Hay que verificar la identidad efectiva antes de reset o seed. El [pool](src/db.ts) toma sus parámetros de configuración. El [Compose](docker-compose.yml) y el nombre del entorno por sí solos no acreditan aislamiento.
 
-Según el informe de C, consultas anteriores de solo lectura confirmaron que el pool apuntaba a la base de desarrollo mediante un rol con permisos efectivos de escritura y eliminación. No se acreditaron base y rol exclusivos. En ese intento no hubo nuevos tests, ejecución de baterías ni escrituras. El [plan de verificacion-autorizacion-campos](openspec/changes/verificacion-autorizacion-campos/tasks.md) registra 0/22 tareas. La preparación corresponde al integrante E en [base-testing, tarea 1.4](openspec/changes/base-testing/tasks.md) (0/32 del cambio). También sigue activa [limpieza-pedidos-test](openspec/changes/limpieza-pedidos-test/tasks.md) (0/14). Limpiar residuos de pruebas es complementario al aislamiento.
+Según el informe de C, consultas anteriores de solo lectura confirmaron que el pool apuntaba a la base de desarrollo mediante un rol con permisos efectivos de escritura y eliminación. No se acreditaron base y rol exclusivos. En ese intento no hubo nuevos tests, ejecución de baterías ni escrituras. El [plan de verificacion-autorizacion-campos](openspec/changes/verificacion-autorizacion-campos/tasks.md) registra 0/22 tareas. La preparación corresponde al integrante E en [base-testing, tarea 1.4](openspec/changes/base-testing/tasks.md) (0/32 del cambio). También sigue activa [limpieza-pedidos-test](openspec/changes/limpieza-pedidos-test/tasks.md) (14/14). Limpiar residuos de pruebas es complementario al aislamiento.
 
 El informe deberá actualizarse tras integrar las funcionalidades pendientes y registrar la verificación final sobre una revisión identificada.
 
