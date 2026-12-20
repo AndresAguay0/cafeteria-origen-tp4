@@ -288,6 +288,27 @@
 
 **Evidencia** — [S20 · Implementación del 19 y revisión del 20](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md) · [Supervisor manual](tests/comprobar-aislamiento.cjs) · [Alcance y mediciones](SEGURIDAD-GRAPHQL.md)
 
+
+---
+
+## 2026-12-20 · Integrante E (Ailén Villalba) · Aislamiento de base-testing
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — Las pruebas unitarias con conexiones simuladas no eran suficientes para demostrar el aislamiento efectivo de PostgreSQL. Además, una conexión a origen_test no permite certificar todos los permisos sobre objetos internos de otras bases de datos.
+
+**Propuesta del agente** — Implementar controles de configuración, identidad efectiva, privilegios, autorización mediante token y transacciones, acompañados de pruebas unitarias y de integración.
+
+**Intervención humana** — Se revisaron los permisos del rol dedicado, se verificó la identidad mediante psql y se ejecutaron manualmente las pruebas contra PostgreSQL 16.16 local. Se distinguió la evidencia de aislamiento local de la validación pendiente en Docker.
+
+**Decisión adoptada** — Mantener una base y un rol exclusivos de testing, exigir NODE_ENV=test y autorización previa, separar las pruebas destructivas mediante activación explícita y preservar el esquema GraphQL de producción.
+
+**Resultado verificado** — Se aprobaron 129/129 pruebas específicas de base-testing y 8/8 pruebas de integración mediante npm run test:db con activación explícita de reset y seed. Se verificaron atomicidad, rollback, idempotencia e invalidación de sesiones. La validación efectiva en Docker permanece pendiente.
+
+**Evidencia** — [Registro de tareas](openspec/changes/base-testing/tasks.md) · [Guía de testing](docs/base-testing.md).
+
+---
+
 ## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `cola-barra`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
@@ -320,6 +341,34 @@
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-refactor-pedido-mesa-resolver-abreviada.md)
 
+---
+
+## 2026-12-20 · Integrante E (Ailén Villalba) · Correcciones de base-testing
+
+**Herramienta utilizada** — OpenAI Codex y ChatGPT.
+
+**Problemas detectados** — La revisión Docker del integrante C
+detectó permisos insuficientes para tablas temporales, datos
+residuales tras la integración destructiva y ausencia de
+preparar.sql dentro de la imagen de aplicación.
+
+**Intervención humana** — Se revisaron las propuestas, se
+aprobaron los criterios CA-16 a CA-20 y se supervisaron los
+ciclos TDD sin relajar las restricciones de aislamiento ni
+modificar las aserciones funcionales existentes.
+
+**Decisión adoptada** — Conceder TEMPORARY exclusivamente sobre
+origen_test al rol dedicado, reutilizar resetear y sembrar para
+la limpieza final y copiar individualmente preparar.sql al
+Dockerfile compartido.
+
+**Resultado verificado** — 549/549 pruebas Vitest aprobadas,
+typecheck, codegen:check y OpenSpec estricto satisfactorios.
+El integrante C comunicó resultados favorables de la
+revalidación Docker de las correcciones, sin aportar salidas
+detalladas en esta instancia.
+
+**Evidencia** — [PR #149](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/149) · [Registro de tareas](openspec/changes/base-testing/tasks.md).
 ## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Auditoría de adaptación de pruebas del frontend
 
 **Herramienta utilizada** — OpenAI Codex.
