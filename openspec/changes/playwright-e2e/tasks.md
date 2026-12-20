@@ -1,6 +1,6 @@
 ## 1. Revisión previa
 
-- [ ] 1.1 Obtener revisión humana de esta spec y registrar después de la aprobación el cambio `spec: playwright-e2e`. Mantener pendientes todas las tareas en esta propuesta.
+- [x] 1.1 Obtener revisión humana de esta spec y registrar después de la aprobación el cambio `spec: playwright-e2e`. Mantener pendientes todas las tareas en esta propuesta.
 - [ ] 1.2 Para iniciar pruebas sin conexión, obtener aprobación de la spec y herramientas necesarias. Registrar versiones, plataforma, resultados y códigos de salida previos de la sección 4, incluido CA-22 de `tests/administracion.test.ts` por ping en Windows.
 - [ ] 1.3 Antes de conectar, confirmar aprobación e integración de base-testing, reservar la base y verificar destino y permisos. Seguir por separado su validación Docker pendiente.
 - [ ] 1.4 Antes de ejecutar y acreditar CA-11 y CA-12, confirmar aprobación de Playwright y Chromium, servidor propio y disponibilidad de sesión, catálogo, carrito, creación, seguimiento, cola y cambios de estado GraphQL. Verificar el DOM integrado.
@@ -11,6 +11,29 @@
 - [ ] 2.2 Escribir pruebas de CA-7 a CA-10 para orden, corte en cada paso, confidencialidad y contextos nuevos. Probar el validador de respuestas con entradas inválidas fuera del recorrido real.
 - [ ] 2.3 Escribir los dos recorridos CA-11 y CA-12 con sus aserciones visibles, transporte real y preparación independiente. Identificar cada prueba con su CA.
 - [ ] 2.4 Escribir verificaciones reproducibles de CA-13 a CA-15 para Windows local, arranque habitual de Compose y comparación con la línea de base. Registrar los fallos esperados de comportamiento en `test: playwright-e2e (rojo)`. Un entorno incompleto o una dependencia ausente no demuestran el rojo. No ejecutar mutaciones hasta tener las guardas verificadas.
+
+### Evidencia parcial de 2.1 y 2.2 sin PostgreSQL
+
+Evidencia aportada en la revisión humana de Windows con Node 22.23.3, npm 12.2.0 y TypeScript 5.9.3. PR #145 aprobado, @playwright/test 1.66.1 aprobado e instalado y Chromium 161.0.8219.4 instalado. Se informaron typecheck y codegen:check aprobados, Vitest 390/390, checklist 37/37 críticos y cinco vulnerabilidades preexistentes. En esta revisión solo se repitieron el runner aislado, typecheck y OpenSpec estricto. No se ejecutó Chromium.
+
+`node tests/infra-playwright/ejecutar.cjs` inicia Node con lista permitida de variables del sistema, fuera de las suites habituales. En este entorno se ejecutó fuera del sandbox por ENOMEM de os.userInfo en tsx. Ese error de arranque se excluyó del recuento. A las 79 pruebas iniciales se sumaron 13 con promesas controladas. Resultado TAP tras la revisión con salida 1 sobre 92 pruebas, 2 aprobadas, 90 fallidas por ERR_ASSERTION, sin canceladas ni omitidas.
+
+| CA | Pasan | Rojas | Qué se contrastó o se exige |
+| --- | ---: | ---: | --- |
+| CA-1 | 2 | 1 | Inspección estática de listas y glob de Node y listado real de Vitest con fixtures. Playwright por defecto lista los tres señuelos .test.ts y omite los dos .e2e.ts. |
+| CA-2 | 0 | 29 | Rechazo explícito antes de conectar. Puerto 5432 autorizado solo en la fixture local. |
+| CA-3 | 0 | 2 | Veto del verificador y espera de la validación antes de adquirir el bloqueo. |
+| CA-4 | 0 | 2 | Listener local efímero ajeno y falta de confirmación dentro del plazo. |
+| CA-5 | 0 | 3 | Espera de la adquisición y rechazo de otra invocación mientras se ejecutan los casos con bloqueo en memoria. |
+| CA-6 | 0 | 8 | Salida en éxito, fallo, excepción e interrupción. Espera de navegador, servidor, liberación y desconexión. Se intenta otra invocación durante el cierre con bloqueo retenido. |
+| CA-7 | 0 | 6 | Orden para uno y dos casos. Espera de transporte y cuerpo JSON en cada mutación antes de avanzar. |
+| CA-8 | 0 | 32 | Dieciséis respuestas o errores por etapa. Corte sin reintento y códigos seguros. |
+| CA-9 | 0 | 3 | Centinelas en sonda, argumentos, entorno, cabeceras, cuerpos, consola y resultado. |
+| CA-10 | 0 | 4 | Contextos en memoria en ambos órdenes y espera de su creación y cierre. |
+
+`scripts/e2e/contratos.ts` define los tipos asíncronos. Los tests importan directamente `lanzador.ts`, `controlador.ts` y `descubrimiento.ts` de ese directorio. El verde debe completar y consumir esos mismos módulos desde el comando y los recorridos. Los dobles solo sustituyen dependencias externas. Hoy las entradas inertes terminan antes de alcanzar las operaciones retenidas y la configuración está vacía. Los rojos no acreditan esperas ni integración real.
+
+Ningún CA acreditado. Quedan pendientes los listados definitivos incluido test:db, servidor y procesos propios, exclusión real y pérdida del bloqueo, verificación efectiva por conexión y escritura, reset y seed autorizados, navegador, almacenamiento, salidas y artefactos reales. Se mantienen 1.3, 1.4, 2.3, 2.4 y la regresión completa, incluido ping CA-22. No se ejecutaron npm test, suites con PostgreSQL ni Docker. Las comprobaciones locales npm run typecheck y openspec validate playwright-e2e --strict pasaron con salida 0.
 
 ## 3. Fase verde
 
