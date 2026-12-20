@@ -295,20 +295,40 @@ export interface PedidoConDetalle {
   }>;
 }
 
-const SQL_LISTADO_PEDIDOS_BASE = `SELECT * FROM pedidos
-  WHERE ($1::text IS NULL OR mesa = $1)
-    AND ($2::text IS NULL OR estado = $2)`;
+export type PedidoLeido = { pedido: Pedido } | PedidoConDetalle;
+
+interface FiltrosPorMesas {
+  mesas: readonly number[];
+  estado: EstadoPedidoPersistido | null;
+  limit: number;
+}
+
+const SQL_PEDIDOS_POR_ESTADO = 'FROM pedidos WHERE ($2::text IS NULL OR estado = $2)';
+const SQL_LISTADO_PEDIDOS_BASE = 'SELECT * ' + SQL_PEDIDOS_POR_ESTADO + ' AND ($1::text IS NULL OR mesa = $1)';
 const SQL_LISTADO_PEDIDOS_ASC = SQL_LISTADO_PEDIDOS_BASE + ' ORDER BY id ASC LIMIT $3';
 const SQL_LISTADO_PEDIDOS_DESC = SQL_LISTADO_PEDIDOS_BASE + ' ORDER BY id DESC LIMIT $3';
+const SQL_LISTADO_POR_MESAS = [
+  'SELECT id, mesa, cliente, estado, total, creado_en FROM (',
+  '  SELECT *, row_number() OVER (PARTITION BY mesa ORDER BY id DESC) AS posicion',
+  SQL_PEDIDOS_POR_ESTADO,
+  '  AND mesa = ANY($1::text[])',
+  ') AS filtrados WHERE posicion <= $3 ORDER BY id DESC',
+].join(' ');
 
-/** Listado común de GraphQL. El listado REST conserva su contrato sin límite. */
-export async function listarPedidos({ mesaId, estado, limit, orden }: FiltrosListadoPedidos) {
-  const sql = orden === 'ASC' ? SQL_LISTADO_PEDIDOS_ASC : SQL_LISTADO_PEDIDOS_DESC;
-  const { rows } = await db.query<Pedido>(
-    sql,
-    [mesaId?.toString() ?? null, estado ?? null, limit]
-  );
-  return completarPedidos(rows);
+/** GraphQL resuelve las relaciones solo si se seleccionan. El límite raíz es global. */
+export async function listarPedidos(filtros: FiltrosListadoPedidos | FiltrosPorMesas): Promise<PedidoLeido[]> {
+  let sql: string;
+  let mesas: string[] | string | null;
+  if ('mesas' in filtros) {
+    if (!filtros.mesas.length) return [];
+    sql = SQL_LISTADO_POR_MESAS;
+    mesas = [...new Set(filtros.mesas)].map(String);
+  } else {
+    sql = filtros.orden === 'ASC' ? SQL_LISTADO_PEDIDOS_ASC : SQL_LISTADO_PEDIDOS_DESC;
+    mesas = filtros.mesaId?.toString() ?? null;
+  }
+  const { rows } = await db.query<Pedido>(sql, [mesas, filtros.estado ?? null, filtros.limit]);
+  return rows.map(pedido => ({ pedido }));
 }
 
 export async function obtenerItemsPorPedidos(
@@ -332,6 +352,10 @@ export async function obtenerItemsPorPedidos(
   return itemsPorPedido;
 }
 
+export function importesLinea({ cantidad, precio_unitario }: LineaPedidoGuardada) {
+  return { cantidad, subtotal: Number(precio_unitario) * cantidad };
+}
+
 async function completarPedidos(
   pedidos: Pedido[], conexion: Pick<typeof db, 'query'> = db
 ): Promise<PedidoConDetalle[]> {
@@ -346,26 +370,20 @@ async function completarPedidos(
     const items = lineas.map(linea => {
       const producto = productos.get(linea.producto_id);
       if (!producto) throw new Error('Falta el producto de un ítem del pedido.');
-      return {
-        producto,
-        cantidad: linea.cantidad,
-        subtotal: Number(linea.precio_unitario) * linea.cantidad,
-      };
+      return { producto, ...importesLinea(linea) };
     });
     return { pedido: { ...pedido, items: lineas }, items };
   });
 }
 
-/** Los productos pueden haberse desactivado o cambiado de precio desde la compra. */
-export async function obtenerDetalle(id: number) {
+/** La cabecera basta para resolver el pedido si no se seleccionan sus ítems. */
+export async function obtenerDetalle(id: number): Promise<PedidoLeido | null> {
   const { rows } = await db.query<Pedido>(
     'SELECT * FROM pedidos WHERE id = $1',
     [id]
   );
   const pedido = rows[0];
-  if (!pedido) return null;
-  const [detalle] = await completarPedidos([pedido]);
-  return detalle ?? null;
+  return pedido ? { pedido } : null;
 }
 
 /** Devuelve un pedido con sus items. */

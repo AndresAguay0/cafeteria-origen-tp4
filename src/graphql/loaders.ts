@@ -12,7 +12,7 @@ export interface ClavePedidosMesa {
   limit?: number | null;
 }
 
-type ListaMesa = Awaited<ReturnType<typeof pedidos.listarPedidos>>;
+type ListaMesa = pedidos.PedidoLeido[];
 interface ClaveMesaNormalizada {
   numero: number;
   estado: EstadoPedidoPersistido | null;
@@ -33,6 +33,36 @@ function serializarClaveMesa(clave: ClavePedidosMesa): string {
   return JSON.stringify(normalizarClaveMesa(clave));
 }
 
+async function cargarPedidosPorMesa(claves: readonly ClavePedidosMesa[]) {
+  const grupos = new Map<string, {
+    estado: EstadoPedidoPersistido | null;
+    limit: number;
+    porMesa: Map<number, ListaMesa>;
+  }>();
+
+  // Cada posición conserva su lista, incluso si el filtro no encuentra pedidos.
+  const listas = claves.map(clave => {
+    const { numero, estado, limit } = normalizarClaveMesa(clave);
+    const filtro = JSON.stringify([estado, limit]);
+    let grupo = grupos.get(filtro);
+    if (!grupo) {
+      grupo = { estado, limit, porMesa: new Map() };
+      grupos.set(filtro, grupo);
+    }
+    const lista = grupo.porMesa.get(numero) ?? [];
+    grupo.porMesa.set(numero, lista);
+    return lista;
+  });
+
+  await Promise.all([...grupos.values()].map(async ({ estado, limit, porMesa }) => {
+    const filas = await pedidos.listarPedidos({ mesas: [...porMesa.keys()], estado, limit });
+    for (const fila of filas) {
+      porMesa.get(Number(fila.pedido.mesa))?.push(fila);
+    }
+  }));
+  return listas;
+}
+
 /** Crea cachés independientes para la solicitud GraphQL actual. */
 export function crearCargadoresPedidos(): CargadoresPedidos {
   return {
@@ -49,16 +79,7 @@ export function crearCargadoresPedidos(): CargadoresPedidos {
       });
     }),
     pedidosPorMesa: new DataLoader<ClavePedidosMesa, ListaMesa, string>(
-      claves => Promise.all(claves.map(async clave => {
-        const normalizada = normalizarClaveMesa(clave);
-        const filtros: pedidos.FiltrosListadoPedidos = {
-          mesaId: normalizada.numero,
-          limit: normalizada.limit,
-        };
-        if (normalizada.estado !== null) filtros.estado = normalizada.estado;
-        return pedidos.listarPedidos(filtros);
-      })),
-      { cacheKeyFn: serializarClaveMesa }
+      cargarPedidosPorMesa, { cacheKeyFn: serializarClaveMesa }
     ),
   };
 }
