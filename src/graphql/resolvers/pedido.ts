@@ -59,6 +59,10 @@ export async function delegarListado(listarPedidos: ListarPedidos, args: QueryPe
 }
 
 export const Pedido = {
+  mesa(padre: Pick<PedidoAdaptado, 'mesa'>): PedidoAdaptado['mesa'] {
+    return padre.mesa;
+  },
+
   async items(padre: Pick<PedidoAdaptado, 'id' | 'items'>, _: unknown, ctx: Contexto) {
     if (padre.items) return padre.items;
     const lineas = await ctx.loaders.itemsPorPedido.load(Number(padre.id));

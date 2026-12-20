@@ -305,3 +305,17 @@
 **Aislamiento de pruebas** — Las verificaciones se ejecutaron en Docker con PostgreSQL aislado y usuario dedicado según la decisión 56. Los recursos Docker temporales propios se retiraron y los logs quedaron fuera del repositorio.
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-implementacion-tdd-cola-barra-integracion-abreviada.md)
+
+## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Refactorización de `Pedido.mesa`
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Solicitud y diagnóstico** — El integrante B solicitó incorporar un resolver explícito para `Pedido.mesa`. El diagnóstico comprobó que `cabeceraAGraphQL` ya construye `mesa` y `null` para retiro, `pedidoAGraphQL` conserva esa cabecera y `Mutation.crearPedido` entrega la mesa en el padre. El contrato aprobado de DataLoader CA-5 exige conservar el número de mesa y `null` para retiro sin SQL adicional ni cargas.
+
+**Decisión humana y cambio** — Tras revisar el diagnóstico y la línea de base GREEN, se aprobó una refactorización bajo el contrato existente, sin provocar RED artificial. En `Pedido` se incorporó el resolver explícito en cuatro líneas, devolviendo `padre.mesa` mediante el `PedidoAdaptado` existente. Se conservaron el comportamiento, SDL, contratos, adaptadores y pruebas existentes.
+
+**Comparación y resultado verificado** — La línea de base y las verificaciones posteriores conservaron 308 pruebas Node y 391 Vitest aprobadas. Después del cambio pasaron 207 pruebas de seguridad, los controles críticos quedaron en 37/37, y `typecheck` y `codegen:check` fueron aprobados. CA-5 mantuvo cero SQL adicional y cero cargas de DataLoader; CA-13 ejecutó tres consultas SQL y CA-6 de cola-barra, cuatro. Las regresiones de creación, gestión, autorización anidada e invalidación de DataLoader permanecieron en verde.
+
+**Aislamiento de pruebas** — La línea de base y las verificaciones posteriores usaron PostgreSQL temporal aislado, base `origen_test` y rol dedicado `origen_test_runner`, verificados antes de ejecutar las suites conforme a la decisión 56. Se retiraron únicamente los recursos Docker temporales propios.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-refactor-pedido-mesa-resolver-abreviada.md)
