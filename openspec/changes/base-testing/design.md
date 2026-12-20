@@ -53,6 +53,16 @@ El procedimiento local crea base y rol dedicados por acción administrativa exte
 
 Cada CA recibe al menos un test cuyo nombre cita el identificador CA (regla SDD/TDD). Tests unitarios de decisiones/errores usan doubles; tests de integración PostgreSQL se ubican fuera de los patrones generales, bajo un comando explícito que exige configuración de test y comprueba antes de escribir. Probar identidad incorrecta puede usar un servidor/doble o una instancia efímera dedicada, nunca la base local del usuario por defecto. Vitest conserva `scripts/vitest-pg-guard.ts`, la limpieza de variables del agregador, configuraciones y setup actuales.
 
+### 8. Limpieza final de la suite destructiva (CA-16 a CA-20)
+
+CA-11 compara las filas posteriores al rollback con un estado preparado que incluye productos inactivos, roles alterados y los datos artificiales de `poblar()`. La inicialización funcional inserta los registros faltantes con `ON CONFLICT DO NOTHING` y conserva esos productos y comentarios. Se mantienen intactas las aserciones de atomicidad, rollback y sesiones de CA-8 y CA-11, así como `inicializarBase()`.
+
+`test:db` conserva la validación de configuración y el paso previo de CA-5. Solo la suite destructiva habilitada con `TEST_BASE_TESTING_RESET_SEED=1` se encarga de la limpieza. Una vez disponibles Apollo y el pool, y antes de preparar datos, se debe garantizar la ejecución de la limpieza al finalizar la suite, incluso ante un fallo de prueba. Se espera a que terminen las comprobaciones y se retiren los interceptores de fallos antes de iniciar la limpieza.
+
+La suite reutiliza las mutaciones GraphQL con el token y las comprobaciones de identidad y privilegios de cada operación. Espera una respuesta sin errores con valor `true` de `resetear` antes de invocar `sembrar`. Exige la misma confirmación del seed. Son transacciones independientes. Si el reset confirma y el seed falla, la base puede quedar vacía y se informa como no restaurada. El seed aislado conservaría los registros ajenos.
+
+El resultado de las pruebas y el de la limpieza se registran por separado. Si falla cualquiera, la ejecución falla. Tras el intento de limpieza se garantiza el intento de cierre de ambos recursos, incluso si uno de los cierres falla. La regresión aislada usará dobles sin PostgreSQL para observar el orden y los errores. La comprobación de filas reales requiere una ejecución exclusiva y autorizada en la base descartable.
+
 ## Riesgos y mitigaciones
 
 - **Configuración que apunta a base equivocada:** defaults prohibidos, identidad comprobada por conexión, rol dedicado sin grants externos y fallo sin escritura.

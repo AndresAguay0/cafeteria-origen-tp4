@@ -3,6 +3,17 @@ import config from './config';
 import { inicializarBase } from './inicializar';
 
 export async function arrancar(): Promise<void> {
+  if (config.nodeEnv === 'test') {
+    try {
+      const { iniciarTesting } = await import('./testing/servidor');
+      await iniciarTesting();
+    } catch {
+      console.error('[origen] No se pudo iniciar el servidor de pruebas.');
+      process.exitCode = 1;
+    }
+    return;
+  }
+
   try {
     await inicializarBase();
     console.log('[origen] datos iniciales verificados en la base de datos');

@@ -288,6 +288,27 @@
 
 **Evidencia** — [S20 · Implementación del 19 y revisión del 20](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md) · [Supervisor manual](tests/comprobar-aislamiento.cjs) · [Alcance y mediciones](SEGURIDAD-GRAPHQL.md)
 
+
+---
+
+## 2026-12-20 · Integrante E (Ailén Villalba) · Aislamiento de base-testing
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — Las pruebas unitarias con conexiones simuladas no eran suficientes para demostrar el aislamiento efectivo de PostgreSQL. Además, una conexión a origen_test no permite certificar todos los permisos sobre objetos internos de otras bases de datos.
+
+**Propuesta del agente** — Implementar controles de configuración, identidad efectiva, privilegios, autorización mediante token y transacciones, acompañados de pruebas unitarias y de integración.
+
+**Intervención humana** — Se revisaron los permisos del rol dedicado, se verificó la identidad mediante psql y se ejecutaron manualmente las pruebas contra PostgreSQL 16.16 local. Se distinguió la evidencia de aislamiento local de la validación pendiente en Docker.
+
+**Decisión adoptada** — Mantener una base y un rol exclusivos de testing, exigir NODE_ENV=test y autorización previa, separar las pruebas destructivas mediante activación explícita y preservar el esquema GraphQL de producción.
+
+**Resultado verificado** — Se aprobaron 129/129 pruebas específicas de base-testing y 8/8 pruebas de integración mediante npm run test:db con activación explícita de reset y seed. Se verificaron atomicidad, rollback, idempotencia e invalidación de sesiones. La validación efectiva en Docker permanece pendiente.
+
+**Evidencia** — [Registro de tareas](openspec/changes/base-testing/tasks.md) · [Guía de testing](docs/base-testing.md).
+
+---
+
 ## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `cola-barra`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
@@ -305,3 +326,63 @@
 **Aislamiento de pruebas** — Las verificaciones se ejecutaron en Docker con PostgreSQL aislado y usuario dedicado según la decisión 56. Los recursos Docker temporales propios se retiraron y los logs quedaron fuera del repositorio.
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-implementacion-tdd-cola-barra-integracion-abreviada.md)
+
+## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Refactorización de `Pedido.mesa`
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Solicitud y diagnóstico** — El integrante B solicitó incorporar un resolver explícito para `Pedido.mesa`. El diagnóstico comprobó que `cabeceraAGraphQL` ya construye `mesa` y `null` para retiro, `pedidoAGraphQL` conserva esa cabecera y `Mutation.crearPedido` entrega la mesa en el padre. El contrato aprobado de DataLoader CA-5 exige conservar el número de mesa y `null` para retiro sin SQL adicional ni cargas.
+
+**Decisión humana y cambio** — Tras revisar el diagnóstico y la línea de base GREEN, se aprobó una refactorización bajo el contrato existente, sin provocar RED artificial. En `Pedido` se incorporó el resolver explícito en cuatro líneas, devolviendo `padre.mesa` mediante el `PedidoAdaptado` existente. Se conservaron el comportamiento, SDL, contratos, adaptadores y pruebas existentes.
+
+**Comparación y resultado verificado** — La línea de base y las verificaciones posteriores conservaron 308 pruebas Node y 391 Vitest aprobadas. Después del cambio pasaron 207 pruebas de seguridad, los controles críticos quedaron en 37/37, y `typecheck` y `codegen:check` fueron aprobados. CA-5 mantuvo cero SQL adicional y cero cargas de DataLoader; CA-13 ejecutó tres consultas SQL y CA-6 de cola-barra, cuatro. Las regresiones de creación, gestión, autorización anidada e invalidación de DataLoader permanecieron en verde.
+
+**Aislamiento de pruebas** — La línea de base y las verificaciones posteriores usaron PostgreSQL temporal aislado, base `origen_test` y rol dedicado `origen_test_runner`, verificados antes de ejecutar las suites conforme a la decisión 56. Se retiraron únicamente los recursos Docker temporales propios.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-refactor-pedido-mesa-resolver-abreviada.md)
+
+---
+
+## 2026-12-20 · Integrante E (Ailén Villalba) · Correcciones de base-testing
+
+**Herramienta utilizada** — OpenAI Codex y ChatGPT.
+
+**Problemas detectados** — La revisión Docker del integrante C
+detectó permisos insuficientes para tablas temporales, datos
+residuales tras la integración destructiva y ausencia de
+preparar.sql dentro de la imagen de aplicación.
+
+**Intervención humana** — Se revisaron las propuestas, se
+aprobaron los criterios CA-16 a CA-20 y se supervisaron los
+ciclos TDD sin relajar las restricciones de aislamiento ni
+modificar las aserciones funcionales existentes.
+
+**Decisión adoptada** — Conceder TEMPORARY exclusivamente sobre
+origen_test al rol dedicado, reutilizar resetear y sembrar para
+la limpieza final y copiar individualmente preparar.sql al
+Dockerfile compartido.
+
+**Resultado verificado** — 549/549 pruebas Vitest aprobadas,
+typecheck, codegen:check y OpenSpec estricto satisfactorios.
+El integrante C comunicó resultados favorables de la
+revalidación Docker de las correcciones, sin aportar salidas
+detalladas en esta instancia.
+
+**Evidencia** — [PR #149](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/149) · [Registro de tareas](openspec/changes/base-testing/tasks.md).
+## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Auditoría de adaptación de pruebas del frontend
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Solicitud y metodología** — A solicitud del integrante B se revisaron los commits de pruebas `de440f4`, `bbfe31a`, `0dd68d6` y `da287bf`. La auditoría inspeccionó los diffs y archivos afectados, reconstruyó mediante el historial Git los contratos OpenSpec vigentes antes de cada cambio y contrastó las modificaciones de mocks, aserciones y transporte con las evidencias disponibles. Se distinguieron los contratos previos de las aclaraciones posteriores.
+
+**Clasificaciones** — `de440f4`: justificado parcialmente. `bbfe31a`: justificado. `0dd68d6`: justificado parcialmente. `da287bf`: justificado.
+
+**Observaciones contractuales y de cobertura** — `de440f4` adapta mocks a `ObtenerCatalogo`; se recomendó aclarar documentalmente qué aserciones de publicación se consideraron preservadas, sin modificar commits históricos. `bbfe31a` acota la comprobación de no publicación automática de CA-24 a la ruta REST y al campo GraphQL de publicación, conforme al contrato. `0dd68d6` habilita la publicación GraphQL expresa respaldada por CA-8, CA-11 y CA-12 de `frontend-resenas`, pero CA-17 de `frontend-sesion` aún conservaba la condición “hasta el relevo”. `da287bf` alinea las expectativas de recuperación del borrador con CA-20, aclarado previamente en `97c5b5f`.
+
+**Estado documental posterior** — La revisión del historial encontró `f319ca6`, que aclaró la integración con `frontend-admin` y modificó CA-16; CA-17 permaneció sin sincronizar y conserva el texto del bloqueo REST. Esa evidencia posterior se distinguió del contrato vigente al tiempo de `0dd68d6`.
+
+**Trazabilidad y resultado** — La inspección no aportó evidencia suficiente para concluir que los cambios de pruebas se hicieran exclusivamente para hacerlas pasar. Las adaptaciones de mocks y transporte se evaluaron según sus contratos y no se trataron por sí solas como incumplimiento de TDD. El equipo aprobó documentar los hallazgos. No se encontró evidencia específica de aprobación humana para cada uno de los cuatro commits.
+
+**Alcance** — Trabajo exclusivamente documental: no se modificaron código, pruebas ni especificaciones y no se ejecutaron tests. No se realizaron commits ni push.
+
+**Evidencia** — [Informe de auditoría](docs/auditoria-adaptacion-tests-frontend.md) · [Sesión abreviada](docs/sesiones/2026-12-20-auditoria-adaptacion-tests-frontend-abreviada.md)
