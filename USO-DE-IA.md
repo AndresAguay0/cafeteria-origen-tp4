@@ -319,3 +319,21 @@
 **Aislamiento de pruebas** — La línea de base y las verificaciones posteriores usaron PostgreSQL temporal aislado, base `origen_test` y rol dedicado `origen_test_runner`, verificados antes de ejecutar las suites conforme a la decisión 56. Se retiraron únicamente los recursos Docker temporales propios.
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-refactor-pedido-mesa-resolver-abreviada.md)
+
+## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Auditoría de adaptación de pruebas del frontend
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Solicitud y metodología** — A solicitud del integrante B se revisaron los commits de pruebas `de440f4`, `bbfe31a`, `0dd68d6` y `da287bf`. La auditoría inspeccionó los diffs y archivos afectados, reconstruyó mediante el historial Git los contratos OpenSpec vigentes antes de cada cambio y contrastó las modificaciones de mocks, aserciones y transporte con las evidencias disponibles. Se distinguieron los contratos previos de las aclaraciones posteriores.
+
+**Clasificaciones** — `de440f4`: justificado parcialmente. `bbfe31a`: justificado. `0dd68d6`: justificado parcialmente. `da287bf`: justificado.
+
+**Observaciones contractuales y de cobertura** — `de440f4` adapta mocks a `ObtenerCatalogo`; se recomendó aclarar documentalmente qué aserciones de publicación se consideraron preservadas, sin modificar commits históricos. `bbfe31a` acota la comprobación de no publicación automática de CA-24 a la ruta REST y al campo GraphQL de publicación, conforme al contrato. `0dd68d6` habilita la publicación GraphQL expresa respaldada por CA-8, CA-11 y CA-12 de `frontend-resenas`, pero CA-17 de `frontend-sesion` aún conservaba la condición “hasta el relevo”. `da287bf` alinea las expectativas de recuperación del borrador con CA-20, aclarado previamente en `97c5b5f`.
+
+**Estado documental posterior** — La revisión del historial encontró `f319ca6`, que aclaró la integración con `frontend-admin` y modificó CA-16; CA-17 permaneció sin sincronizar y conserva el texto del bloqueo REST. Esa evidencia posterior se distinguió del contrato vigente al tiempo de `0dd68d6`.
+
+**Trazabilidad y resultado** — La inspección no aportó evidencia suficiente para concluir que los cambios de pruebas se hicieran exclusivamente para hacerlas pasar. Las adaptaciones de mocks y transporte se evaluaron según sus contratos y no se trataron por sí solas como incumplimiento de TDD. El equipo aprobó documentar los hallazgos. No se encontró evidencia específica de aprobación humana para cada uno de los cuatro commits.
+
+**Alcance** — Trabajo exclusivamente documental: no se modificaron código, pruebas ni especificaciones y no se ejecutaron tests. No se realizaron commits ni push.
+
+**Evidencia** — [Informe de auditoría](docs/auditoria-adaptacion-tests-frontend.md) · [Sesión abreviada](docs/sesiones/2026-12-20-auditoria-adaptacion-tests-frontend-abreviada.md)
