@@ -27,12 +27,18 @@ Validación humana de la fase verde: CA-5 reejecutado contra PostgreSQL 16.16 lo
 
 ## 3. Reset/seed transaccionales (TDD)
 
-- [ ] 3.1 Tests rojos CA-6/CA-7: tablas autorizadas vacías, secuencias reiniciadas, sesiones invalidadas tras commit y repetición segura.
-- [ ] 3.2 Tests rojos CA-8/CA-11: inyección de fallos demuestra rollback total y sesión conservada si reset no confirma; no se filtran SQL/stack/secretos.
-- [ ] 3.3 Tests rojos CA-9/CA-10: catálogo y cuentas estables, bcrypt verificable, seed idempotente y estado lógico reproducible.
-- [ ] 3.4 Registrar evidencia roja y commit `test: base-testing reset y seed (rojo)`.
+- [x] 3.1 Tests rojos CA-6/CA-7: tablas autorizadas vacías, secuencias reiniciadas, sesiones invalidadas tras commit y repetición segura.
+- [x] 3.2 Tests rojos CA-8/CA-11: inyección de fallos demuestra rollback total y sesión conservada si reset no confirma; no se filtran SQL/stack/secretos.
+- [x] 3.3 Tests rojos CA-9/CA-10: catálogo y cuentas estables, bcrypt verificable, seed idempotente y estado lógico reproducible.
+- [x] 3.4 Registrar evidencia roja y commit `test: base-testing reset y seed (rojo)`.
 - [ ] 3.5 Implementar servicio transaccional con conexión única, comprobaciones dentro de transacción, SQL fijo/parametrizado, liberación garantizada y auth previa.
 - [ ] 3.6 Verificar CA-6 a CA-11 con base dedicada; registrar evidencia y commit `feat: base-testing reset y seed (verde)`.
+
+Evidencia roja sobre `fdebf29` sin commit. Node v22.23.3 y Vitest 5.0.5 con guard activo, `NODE_ENV=test` y sin `DB_*` heredadas. Pasaron 104/112 y fallaron 8 (salida 1). Aislamiento CA-1 a CA-4 intacto, 100/100. En los 12 nuevos, CA-6, CA-7, CA-9 y CA-10 tuvieron un fallo cada uno por `FORBIDDEN` con token válido. CA-8 y CA-11 tuvieron cada uno dos aprobados (sin token y privilegios incompatibles) y dos fallos esperados (escritura y commit). El bloqueo actual impide llegar a las escrituras simuladas y a los fallos inyectados. Queda por demostrar la reversión de cambios. Pasaron typecheck, OpenSpec estricto y git diff --check.
+
+Pendientes de ejecución manual los seis subtests de `tests/integration/base-testing-reset-seed.integration.test.ts`. Son destructivos, requieren ejecución exclusiva, activación específica `TEST_BASE_TESTING_RESET_SEED=1` y las verificaciones de arranque y transacción del destino autorizado. La bandera de CA-5 no los habilita. No se abrió PostgreSQL ni se ejecutaron reset o seed reales. Revisión humana completada: los datos de prueba son compatibles con el esquema PostgreSQL y los criterios de aceptación aprobados. Integración destructiva pendiente de validación en fase verde.
+
+Verificación humana sin activación explícita (`TEST_BASE_TESTING_RESET_SEED=0`): 1 test omitido, 0 fallidos, código de salida 0.
 
 ## 4. Integración local/Docker (TDD)
 
