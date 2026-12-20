@@ -26,13 +26,20 @@ Los tests nuevos se verifican con `docker compose exec app node --import tsx --t
 
 ## 3. Verificación final
 
-- [ ] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores. Verificar que no haya `any` en los archivos modificados.
-- [ ] 3.2 Correr `docker compose exec app npm test`. Esperado: los mismos tests que en 1.1, todos en verde. Comparar por nombre con 1.1: no se pierde ni cambia de estado ninguno.
-- [ ] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: los de 1.1 más los 3 de este change, todos en verde. Comparar por nombre con 1.1.
-- [ ] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔, con los mismos recomendados pendientes que en 1.1.
-- [ ] 3.5 Reconstruir la imagen con `docker compose up -d --build --wait` y verificar que `GET /api/reportes/facturacion` sin sesión responda 401 en el servidor real. Es una lectura: no cambia datos.
-- [ ] 3.6 Abrir el panel con un usuario ADMIN y verificar que el resumen y los reportes muestren datos.
-- [ ] 3.7 Verificar que no queden sesiones ni datos de prueba nuevos. `tests/reportes.test.ts` ya creaba un pedido en cada corrida antes de este change; si quedan otros, informarlo y no borrarlos sin confirmación.
+- [x] 3.1 Correr `docker compose exec app npm run typecheck` y verificar que no haya errores. Verificar que no haya `any` en los archivos modificados.
+  - Corrida después de 2.1: typecheck rc=0 en el contenedor. Sin `any` en las líneas agregadas por el change (git diff 5299c02..HEAD sobre src, tests y package.json: 0 coincidencias).
+- [x] 3.2 Correr `docker compose exec app npm test`. Esperado: los mismos tests que en 1.1, todos en verde. Comparar por nombre con 1.1: no se pierde ni cambia de estado ninguno.
+  - Corrida después de 2.1 (197/197 en test:seguridad, 298/298 y 357/357 en npm test, check:security ✔ 37/37 con 3 pendientes). No se compara por nombre porque 1.1 no guardó nombres: la comparación es por totales.
+- [x] 3.3 Correr `docker compose exec app npm run test:seguridad`. Esperado: los de 1.1 más los 3 de este change, todos en verde. Comparar por nombre con 1.1.
+  - Corrida después de 2.1 (197/197 en test:seguridad, 298/298 y 357/357 en npm test, check:security ✔ 37/37 con 3 pendientes). No se compara por nombre porque 1.1 no guardó nombres: la comparación es por totales.
+- [x] 3.4 Correr `docker compose exec app npm run check:security` y verificar que termine en ✔, con los mismos recomendados pendientes que en 1.1.
+  - Corrida después de 2.1 (197/197 en test:seguridad, 298/298 y 357/357 en npm test, check:security ✔ 37/37 con 3 pendientes). No se compara por nombre porque 1.1 no guardó nombres: la comparación es por totales.
+- [x] 3.5 Reconstruir la imagen con `docker compose up -d --build --wait` y verificar que `GET /api/reportes/facturacion` sin sesión responda 401 en el servidor real. Es una lectura: no cambia datos.
+  - Servidor real reconstruido con docker compose up -d --build --wait (rc=0). GET /api/reportes/facturacion sin cookie: 401, cuerpo {"error":"Necesitás iniciar sesión."}. Solo se probó el caso sin sesión; el 403 por rol lo cubre CA-2 de tests/seguridad-reportes-rest.test.ts.
+- [x] 3.6 Abrir el panel con un usuario ADMIN y verificar que el resumen y los reportes muestren datos.
+  - Panel con usuario ADMIN, servidor reconstruido en dev: Resumen y Reportes cargan con datos (facturación, pedidos, ticket promedio, más vendido y ventas por origen). Las rutas protegidas responden a la sesión ADMIN.
+- [x] 3.7 Verificar que no queden sesiones ni datos de prueba nuevos. `tests/reportes.test.ts` ya creaba un pedido en cada corrida antes de este change; si quedan otros, informarlo y no borrarlos sin confirmación.
+  - Sin datos ni sesiones nuevas de este change. Control post-merge: tests/reportes.test.ts no deja pedidos (85 «Test» antes y después, id máximo 2617). Los 85 «Test» son restos de corridas anteriores al merge de limpieza-pedidos-test (#113). Limpieza aparte, con OK.
 
 ## Workflow follow-up
 
