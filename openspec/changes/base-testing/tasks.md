@@ -14,10 +14,16 @@
 - [x] 2.2 Tests CA-3/CA-4. Tres rechazos de token antes de conectar. Quince escenarios de rechazo tanto en la verificación directa como dentro de la transacción, más confirmación y reversión con el mismo cliente.
 - [x] 2.3 CA-5. Integración de solo lectura ejecutada contra PostgreSQL 16.16 local, base `origen_test` y rol `origen_test_app`. Resultado: 1 aprobado, 0 fallidos, 0 omitidos, código de salida 0. Evidencia administrativa local registrada en 1.4. La conexión no certifica los ACL de objetos de otras bases en otros entornos. Validación Docker pendiente.
 - [x] 2.4 Registrar evidencia roja y commit `test: base-testing aislamiento (rojo)`.
-- [ ] 2.5 Implementar configuración fail-closed, composición SDL de testing y controles; producción conserva SDL y resolvers actuales.
-- [ ] 2.6 Verificar tests de CA-1 a CA-5 y registrar evidencia verde; commit `feat: base-testing aislamiento (verde)`.
+- [x] 2.5 Implementar configuración fail-closed, composición SDL de testing y controles; producción conserva SDL y resolvers actuales.
+- [x] 2.6 Verificar tests de CA-1 a CA-5 y registrar evidencia verde; commit `feat: base-testing aislamiento (verde)`.
+
+Evidencia verde local sobre `5e4f7ba` con cambios sin commit. Node v22.23.3, Vitest con guard activo, `NODE_ENV=test` y sin variables `DB_*` heredadas. Pasaron 100/100 casos de aislamiento (CA-1 3/3, CA-2 62/62, CA-3 3/3, CA-4 32/32). Pasaron typecheck, codegen:check, validación estricta de OpenSpec y git diff --check. Comprobación adicional en memoria con Apollo, pool y escucha simulados: ambas mutaciones denegadas antes de conectar sin token y con rollback y liberación tras verificar un token válido. Se usó transpilación en memoria por un error de Windows en tsx (uv_os_get_passwd).
+
+Durante la implementación con Codex no se abrieron conexiones reales a PostgreSQL. Posteriormente se completó la validación humana local, documentada debajo. Quedan pendientes la validación Docker por otro integrante y la implementación funcional de reset y seed.
 
 Evidencia en `c7131a4` con cambios locales, Node v22.23.3, Vitest aislado en `NODE_ENV=test` sin `DB_*`. De 100 casos pasaron los 3 de CA-1 con `BAD_USER_INPUT`. Fallaron 62 de CA-2 por el centinela de arranque, 3 de CA-3 por el de operación y 32 de CA-4 (15 de verificación y 17 de operación). Los centinelas aún impiden observar los comportamientos exigidos. Typecheck estricto y compilación sin emisión de la integración correctos. CA-5 ejecutado posteriormente contra PostgreSQL dedicado local: 1/1 aprobado, código de salida 0. Identidad efectiva y session_user verificados previamente mediante psql. No se ejecutó reset ni seed. El aviso MODULE_TYPELESS_PACKAGE_JSON no impidió la ejecución.
+
+Validación humana de la fase verde: CA-5 reejecutado contra PostgreSQL 16.16 local, 1/1 aprobado, código de salida 0. El servidor rechazó el arranque con TEST_RESET_TOKEN vacío (código 1) y arrancó correctamente con configuración válida en 127.0.0.1:3107. Las peticiones HTTP a resetear y sembrar sin token, y a resetear con token incorrecto, devolvieron FORBIDDEN. No se ejecutaron operaciones destructivas. Validación Docker y comprobaciones funcionales de reset/seed pendientes.
 
 ## 3. Reset/seed transaccionales (TDD)
 

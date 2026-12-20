@@ -12,7 +12,8 @@ export const pool = new Pool({
 });
 
 pool.on('error', (err) => {
-  console.error('[db] error inesperado en el pool:', err.message);
+  if (config.nodeEnv === 'test') console.error('[db] Error en el pool de pruebas.');
+  else console.error('[db] error inesperado en el pool:', err.message);
 });
 
 /**
