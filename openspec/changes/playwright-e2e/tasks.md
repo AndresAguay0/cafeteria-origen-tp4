@@ -42,6 +42,16 @@ Ningún CA acreditado. Quedan pendientes los listados definitivos incluido test:
 - [ ] 3.3 Para CA-11 y CA-12 completar la preparación auxiliar y localizadores sobre la interfaz integrada. Ejecutar ambos casos individualmente, juntos y en orden inverso. No alterar tests para hacerlos pasar.
 - [ ] 3.4 Para CA-13 a CA-15 completar ejecución portátil y documentación de instalación, variables sin valores sensibles, reserva exclusiva sin `test:db` concurrente, advertencia de borrado y ejecución local desde Git Bash o PowerShell. Documentar Chromium en Docker solo si el equipo aprueba esa opción y su imagen aislada.
 
+### Evidencia verde parcial de 3.1 y 3.2
+
+`npm run test:vitest` pasó 390/390 en 29 archivos con guardia activa y sin DB_* heredadas, salida 0. Tanto Vitest como el ejecutor aislado se repitieron fuera del sandbox por ENOMEM de uv_os_get_passwd en tsx.
+
+Windows, Node 22.23.3, sobre el rojo e61caaf sin modificar las pruebas. `node tests/infra-playwright/ejecutar.cjs` terminó con salida 0, 92/92 aprobadas, sin cancelaciones ni omisiones. Se verificaron descubrimiento con señuelos, rechazo local de configuración, orden y esperas del lanzador, puerto ocupado en loopback, cierres, preparación GraphQL con transporte inyectado, diagnósticos con centinelas y contextos en memoria. `npm run typecheck` y `npm run codegen:check` terminaron con salida 0.
+
+Se mantienen abiertas 3.1 y 3.2 y ningún CA queda acreditado en integración. Sin comando E2E habilitado ni adaptadores reales hasta integrar y validar base-testing. Pendientes la identidad y los permisos efectivos por conexión y escritura, exclusión y pérdida del bloqueo real, servidor propio, reset y seed autorizados, Chromium, aislamiento y artefactos reales. No se ejecutaron PostgreSQL, mutaciones reales, Docker ni recorridos CA-11 y CA-12.
+
+Revisión humana del verde parcial: queda pendiente vincular el controlador al servidor propio previamente verificado y garantizar el cierre efectivo de procesos ante errores antes de liberar el bloqueo de la base. Estas garantías deberán acreditarse durante la integración real. No se consideran completados CA-5, CA-6 ni CA-9.
+
 ## 4. Regresión y cierre futuro
 
 - [ ] 4.1 Ejecutar `npm test`, `npm run test:node`, `npm run test:vitest`, `npm run test:node:todo`, `npm run test:todo`, `npm run test:seguridad`, `npm run check:security`, `npm run typecheck` y `npm run codegen:check`. Verificar `docker compose up -d --build` y la operación habitual sin requerir Chromium. Repetir funcionales, seguridad y checklist con `docker compose exec app` según AGENTS.md. Verificar guardia de PostgreSQL de Vitest.
