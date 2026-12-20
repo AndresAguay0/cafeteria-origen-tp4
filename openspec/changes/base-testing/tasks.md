@@ -108,15 +108,40 @@ Pendiente: repetir la validación Docker y npm test completo sobre la versión c
 
 ### Ampliación de limpieza final (CA-16 a CA-20)
 
-La aprobación de 1.1 corresponde al alcance anterior. La ampliación tiene conformidad técnica y queda pendiente de aprobación formal del equipo.
+La aprobación de 1.1 corresponde al alcance anterior. Según informó el equipo, Fabricio Maida aprobó formalmente CA-16 a CA-20 en el PR #149 (`198f558`). Tras integrar `dev` en `1f2cc42`, el equipo informó que pasaron typecheck, Codegen y OpenSpec estricto.
 
 La revisión humana confirmó que npm test se ejecutó dentro de app-test con NODE_ENV=test, inmediatamente después de la integración destructiva. Resultados: Node Test Runner 257/303 y Vitest 519/520, salida general 1.
 Se verificaron mediante SQL los 20 productos inactivos y una reseña residual con campos nulos. La atribución individual de los fallos sigue pendiente de revalidación.
 
-- [ ] 5.6 Obtener aprobación formal del equipo para CA-16 a CA-20 antes de iniciar TDD.
-- [ ] 5.7 Preparar y registrar el rojo aislado con una prueba por criterio, sin PostgreSQL. Cubrir éxito, fallo de prueba, orden de cierre, guardas, solo lectura y errores de limpieza individuales y simultáneos.
+- [x] 5.6 Obtener aprobación formal del equipo para CA-16 a CA-20 antes de iniciar TDD.
+- [x] 5.7 Preparar y registrar el rojo aislado con una prueba por criterio, sin PostgreSQL. Cubrir éxito, fallo de prueba, orden de cierre, guardas, solo lectura y errores de limpieza individuales y simultáneos.
 - [ ] 5.8 Implementar la limpieza final en la suite destructiva y verificar el verde aislado sin modificar las aserciones existentes ni `inicializarBase()`.
 - [ ] 5.9 Con autorización para la integración real, verificar en exclusiva el estado de CA-16 tras ambas confirmaciones y ejecutar después las pruebas funcionales en la misma base descartable con el modo destructivo desactivado. Registrar resultados sin secretos.
+
+#### Evidencia de 5.7 sobre `1f2cc42` con cambios locales
+
+Node v22.23.3 y Vitest 5.0.5. Se ejecutó `npm run test:vitest -- base-testing` sin variables `DB_*` heredadas y con el guard de Vitest activo. Salida 1, 136 aprobados y 19 fallidos de 155. Los 130 casos previos pasaron. En `tests/vitest/base-testing-limpieza.vitest.test.ts` se observaron los siguientes resultados.
+
+| Criterio | Aprobados | Fallidos | Cobertura prevista |
+| --- | ---: | ---: | --- |
+| CA-16 | 0 | 1 | Éxito y orden de las confirmaciones y los cierres |
+| CA-17 | 0 | 2 | Subtest fallido y excepción propagada |
+| CA-18 | 0 | 6 | Token, identidad y privilegios en ambas operaciones |
+| CA-19 | 6 | 0 | Solo lectura, configuración inválida y fallo de CA-5 |
+| CA-20 | 0 | 10 | Excepción o falta de confirmación, con y sin fallo previo |
+
+Se ejecutaron el cuerpo de la suite y sus hooks con subtests y cliente de base simulados. Para CA-19 se sustituyó la creación de procesos de `test:db`. Tras el subtest simulado de CA-11 solo se observaron los cierres del pool y Apollo. Faltaron ambas mutaciones. Por eso CA-18 y CA-20 fallaron antes de alcanzar los rechazos y errores inyectados. Quedan por acreditar esas ramas en 5.8 y el estado real de las filas en 5.9. Pasaron typecheck y Codegen en modo de comprobación. No se ejecutaron Docker, PostgreSQL ni `npm test`.
+
+#### Ampliación de 5.7 tras la revisión humana del rojo
+
+El equipo aprobó la fase roja inicial. Se conservaron los 25 casos y se agregaron dos de CA-20 para los cierres del apartado 8 del diseño. Una comprobación mínima con Node v22.23.3 confirmó que, al rechazar el primer `t.after`, el segundo no se ejecuta. El doble reproduce esa interrupción. Si la suite omite Apollo, el propio test libera el servidor fuera del registro de intentos.
+
+| Fallo simulado | Intentos observados en la suite | Resultado |
+| --- | --- | --- |
+| `servidor.stop()` | Pool y luego Apollo | Aprobado |
+| `pool.end()` | Solo pool | Fallido, falta el intento de cierre de Apollo |
+
+En la nueva ejecución aislada de `npm run test:vitest -- base-testing` se aprobaron 137 de 157 casos y fallaron 20 (salida 1). El archivo de limpieza suma 7 aprobados y 20 fallidos de 27. CA-20 suma 1 aprobado y 11 fallidos. Los otros 130 casos de base-testing pasaron. Typecheck pasó. La implementación de 5.8 sigue pendiente.
 
 ## 6. Entrega
 
