@@ -8,6 +8,19 @@
   var usuario = null;
   var generacion = 0;
   var productosCache = {};
+  var avisoSesion = null;
+  var vistaActual = 'resumen';
+  var ultimaConsulta = 0;
+  var sesionPanel = null;
+
+  function puedeAdministrar() {
+    return (
+      avisoSesion?.estado === 'autenticada' &&
+      avisoSesion.identidad?.rol === 'ADMIN' &&
+      !avisoSesion.operacion &&
+      !$('#vista-panel').hidden
+    );
+  }
 
   function $(sel) { return document.querySelector(sel); }
   function $$(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
@@ -23,7 +36,7 @@
 
   function escaparHtml(texto) {
     return String(texto == null ? '' : texto)
-    // esto permite escapar caracteres HTML sin usar innerHTML
+      // esto permite escapar caracteres HTML sin usar innerHTML
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
@@ -75,6 +88,7 @@
   }
 
   function mostrarSesion(aviso) {
+    avisoSesion = aviso;
     generacion = aviso.generacion;
     usuario = aviso.identidad;
     const fallo = aviso.estado === 'no-verificada';
@@ -98,21 +112,34 @@
       $('#form-login').reset();
       mostrarPanel();
       // Después de FORBIDDEN la actualización debe ser explícita.
-      if (usuario.rol === 'ADMIN' && !denegado) cargarTodo();
+      if (puedeAdministrar() && !denegado) {
+        const clave = generacion + ':' + usuario.id;
+
+        if (sesionPanel !== clave) {
+          sesionPanel = clave;
+          seleccionarVista('resumen');
+          cargarVistaActual();
+        }
+      }
       return;
     }
+
+    sesionPanel = null;
+    ultimaConsulta++;
 
     const panel = $('#vista-panel');
     panel.hidden = true;
     $('#admin-user').textContent = '';
     $('#panel-bienvenida').textContent = 'Panel';
     productosCache = {};
-    panel.querySelectorAll('table, .kpi-grid, .output, .form-feedback').forEach(function (nodo) {
-      nodo.replaceChildren();
-    });
     panel.querySelectorAll('form').forEach(function (form) { form.reset(); });
     $('#producto-id').value = '';
     $('#reporte-variedad').value = '';
+    panel.querySelectorAll(
+      'table, .kpi-grid, .output, .form-feedback, .estado-consulta'
+    ).forEach(function (nodo) {
+      nodo.replaceChildren();
+    });
   }
 
   function mostrarPanel() {
@@ -147,57 +174,180 @@
     return peticion.then(siSigueVigente(aplicar));
   }
 
-  function cargarTodo() {
-    cargarResumen();
-    cargarPedidos();
-    cargarProductos();
-    cargarReportes();
-    cargarUsuarios();
+  function cargarVistaActual() {
+    if (!puedeAdministrar()) return;
+
+    switch (vistaActual) {
+      case 'resumen':
+        cargarResumen();
+        break;
+      case 'pedidos':
+        cargarPedidos();
+        break;
+      case 'productos':
+        cargarProductos();
+        break;
+      case 'reportes':
+        cargarReportes();
+        break;
+      case 'usuarios':
+        cargarUsuarios();
+        break;
+    }
+  }
+
+  async function consultarVista(vista, documento, variables, aplicar) {
+    if (!puedeAdministrar() || vistaActual !== vista) return;
+
+    const solicitud = ++ultimaConsulta;
+    const inicio = generacion;
+    const id = usuario.id;
+
+    function vigente() {
+      return (
+        puedeAdministrar() &&
+        generacion === inicio &&
+        usuario.id === id &&
+        vistaActual === vista &&
+        solicitud === ultimaConsulta
+      );
+    }
+
+    const panel = document.querySelector(
+      '[data-panel="' + vista + '"]'
+    );
+
+    let mensaje = panel.querySelector('.estado-consulta');
+
+    if (!mensaje) {
+      mensaje = document.createElement('p');
+      mensaje.className = 'estado-consulta';
+      mensaje.setAttribute('role', 'status');
+      panel.prepend(mensaje);
+    }
+
+    mensaje.textContent = 'Cargando…';
+
+    try {
+      const datos = await globalThis.consultar(
+        documento,
+        variables
+      );
+
+      if (!vigente()) return;
+
+      if (!datos || typeof datos !== 'object') {
+        throw new Error('Respuesta inválida.');
+      }
+
+      aplicar(datos);
+      mensaje.textContent = '';
+    } catch (error) {
+      if (!vigente()) return;
+
+      mensaje.textContent = 'No se pudieron cargar los datos.';
+
+      const codigo = error?.extensions?.code;
+
+      if (
+        codigo === 'UNAUTHENTICATED' ||
+        codigo === 'FORBIDDEN'
+      ) {
+        globalThis.sesion.informarError(inicio, error);
+      }
+    }
   }
 
   /* ---------------------------------------------------------------- resumen */
   function cargarResumen() {
-    alResponder(api('/reportes/facturacion'), function (f) {
-      alResponder(api('/reportes/mas-vendido'), function (m) {
-        alResponder(api('/reportes/cantidad-vendida'), function (c) {
-          var mas = m.data.producto;
-          var kpis = [
-            { label: 'Facturación total', value: money(f.data.facturado) },
-            { label: 'Pedidos registrados', value: f.data.pedidos },
-            {
-              label: 'Producto más vendido',
-              value: mas ? mas.nombre : '—',
-            },
-            {
-              label: 'Unidades por tipo',
-              value: Object.keys(c.data.cantidadVendida || {})
-                .map(function (k) { return k + ': ' + c.data.cantidadVendida[k]; })
-                .join(' · ') || '—',
-            },
-          ];
+    consultarVista(
+      'resumen',
+      `
+        query ConsultarResumenAdmin($limit: Int!) {
+          facturacion {
+            facturado
+            pedidos
+          }
+          masVendido {
+            nombre
+          }
+          cantidadVendidaPorTipo {
+            tipo
+            unidades
+          }
+          pedidos(limit: $limit) {
+            id
+            mesa { numero }
+            cliente
+            estado
+            total
+            creadoEn
+          }
+        }
+      `,
+      { limit: 5 },
+      function (datos) {
+        if (
+          !datos.facturacion ||
+          !Array.isArray(datos.cantidadVendidaPorTipo) ||
+          !Array.isArray(datos.pedidos)
+        ) {
+          throw new Error('Resumen inválido.');
+        }
 
-          var contenedor = $('#kpis');
-          contenedor.replaceChildren();
+        const kpis = [
+          {
+            label: 'Facturación total',
+            value: money(datos.facturacion.facturado),
+          },
+          {
+            label: 'Pedidos registrados',
+            value: datos.facturacion.pedidos,
+          },
+          {
+            label: 'Producto más vendido',
+            value: datos.masVendido?.nombre || '—',
+          },
+          {
+            label: 'Unidades por tipo',
+            value: datos.cantidadVendidaPorTipo
+              .map(c => c.tipo + ': ' + c.unidades)
+              .join(' · ') || '—',
+          },
+        ];
 
-          kpis.forEach(function (k) {
-            var tarjeta = document.createElement('div');
-            tarjeta.className = 'kpi';
+        const contenedor = $('#kpis');
+        contenedor.replaceChildren();
 
-            var etiqueta = document.createElement('div');
-            etiqueta.className = 'kpi-label';
-            etiqueta.textContent = k.label;
+        kpis.forEach(function (k) {
+          const tarjeta = document.createElement('div');
+          tarjeta.className = 'kpi';
 
-            var valor = document.createElement('div');
-            valor.className = 'kpi-value';
-            valor.textContent = k.value;
+          const etiqueta = document.createElement('div');
+          etiqueta.className = 'kpi-label';
+          etiqueta.textContent = k.label;
 
-            tarjeta.appendChild(etiqueta);
-            tarjeta.appendChild(valor);
-            contenedor.appendChild(tarjeta);
-          });
+          const valor = document.createElement('div');
+          valor.className = 'kpi-value';
+          valor.textContent = k.value;
+
+          tarjeta.append(etiqueta, valor);
+          contenedor.appendChild(tarjeta);
         });
-      });
-    });
+
+        const pedidos = datos.pedidos.map(function (p) {
+          return {
+            ...p,
+            mesa: p.mesa?.numero ?? 'Retiro por barra',
+            creado_en: p.creadoEn,
+          };
+        });
+
+        $('#tabla-ultimos').replaceChildren(
+          tablaPedidos(pedidos, false)
+        );
+      }
+    );
   }
 
   /* --------------------------------------------------------------- pedidos */
@@ -280,14 +430,15 @@
   }
 
   function cargarPedidos() {
+    if (!puedeAdministrar()) return;
     alResponder(api('/pedidos'), function (resp) {
       var pedidos = resp.data.pedidos || [];
-        $('#tabla-pedidos').replaceChildren(tablaPedidos(pedidos, true));
-        $('#tabla-ultimos').replaceChildren(tablaPedidos(pedidos.slice(0, 5), false));
+      $('#tabla-pedidos').replaceChildren(tablaPedidos(pedidos, true));
     });
   }
 
   function cambiarEstado(evento) {
+    if (!puedeAdministrar()) return;
     var select = evento.target.closest('.sel-estado');
     if (!select) return;
     var id = select.getAttribute('data-pedido');
@@ -300,81 +451,107 @@
   }
 
   /* ------------------------------------------------------------- productos */
-// reemplacé innerHTML por createElement y textContent
-// para evitar la ejecución de código HTML o JavaScript malicioso.
-// mantuve la estructura de la tabla y el botón Borrar.
-function cargarProductos() {
-  alResponder(api('/productos'), function (resp) {
-    var productos = resp.data.productos || [];
-    productosCache = {};
-
-    var tabla = $('#tabla-productos');
-    tabla.replaceChildren();
-
-    // Encabezado de la tabla
-    var thead = document.createElement('thead');
-    var filaEncabezado = document.createElement('tr');
-
-    ['#', 'Nombre', 'Tipo', 'Origen', 'Precio', 'Acciones'].forEach(function (titulo) {
-      var th = document.createElement('th');
-      th.textContent = titulo;
-
-      if (titulo === 'Precio') {
-        th.className = 'num';
+  // reemplacé innerHTML por createElement y textContent
+  // para evitar la ejecución de código HTML o JavaScript malicioso.
+  // mantuve la estructura de la tabla y el botón Borrar.
+  function cargarProductos() {
+    consultarVista(
+      'productos',
+      `
+      query ConsultarProductosAdmin($limit: Int!) {
+        productos(limit: $limit) {
+          id
+          nombre
+          tipo
+          variedad { nombre }
+          precio
+        }
+        variedades {
+          nombre
+        }
       }
-
-      filaEncabezado.appendChild(th);
-    });
-
-    thead.appendChild(filaEncabezado);
-    tabla.appendChild(thead);
-
-    // Cuerpo de la tabla
-    var tbody = document.createElement('tbody');
-
-    productos.forEach(function (p) {
-      productosCache[p.id] = p;
-
-      var fila = document.createElement('tr');
-
-      function agregarCelda(valor, clase) {
-        var td = document.createElement('td');
-        td.textContent = valor == null ? '' : String(valor);
-
-        if (clase) {
-          td.className = clase;
+    `,
+      { limit: 50 },
+      function (datos) {
+        if (
+          !Array.isArray(datos.productos) ||
+          !Array.isArray(datos.variedades)
+        ) {
+          throw new Error('Catálogo inválido.');
         }
 
-        fila.appendChild(td);
-      }
+        var productos = datos.productos;
+        productosCache = {};
 
-      agregarCelda(p.id);
-      agregarCelda(p.nombre);
-      agregarCelda(p.tipo);
-      agregarCelda(p.variedad || '—');
-      agregarCelda(money(p.precio), 'num');
+        var tabla = $('#tabla-productos');
+        tabla.replaceChildren();
 
-      // Botón Borrar
-      var tdAcciones = document.createElement('td');
-      var boton = document.createElement('button');
+        // Encabezado de la tabla
+        var thead = document.createElement('thead');
+        var filaEncabezado = document.createElement('tr');
 
-      boton.className = 'link-danger';
-      boton.textContent = 'Borrar';
-      boton.setAttribute('data-borrar', String(p.id));
+        ['#', 'Nombre', 'Tipo', 'Origen', 'Precio', 'Acciones'].forEach(function (titulo) {
+          var th = document.createElement('th');
+          th.textContent = titulo;
 
-      tdAcciones.appendChild(boton);
-      fila.appendChild(tdAcciones);
+          if (titulo === 'Precio') {
+            th.className = 'num';
+          }
 
-      tbody.appendChild(fila);
-    });
+          filaEncabezado.appendChild(th);
+        });
 
-    tabla.appendChild(tbody);
-  });
-}
+        thead.appendChild(filaEncabezado);
+        tabla.appendChild(thead);
+
+        // Cuerpo de la tabla
+        var tbody = document.createElement('tbody');
+
+        productos.forEach(function (p) {
+          productosCache[p.id] = p;
+
+          var fila = document.createElement('tr');
+
+          function agregarCelda(valor, clase) {
+            var td = document.createElement('td');
+            td.textContent = valor == null ? '' : String(valor);
+
+            if (clase) {
+              td.className = clase;
+            }
+
+            fila.appendChild(td);
+          }
+
+          agregarCelda(p.id);
+          agregarCelda(p.nombre);
+          agregarCelda(p.tipo);
+          agregarCelda(p.variedad?.nombre || '—');
+          agregarCelda(money(p.precio), 'num');
+
+          // Botón Borrar
+          var tdAcciones = document.createElement('td');
+          var boton = document.createElement('button');
+
+          boton.className = 'link-danger';
+          boton.textContent = 'Borrar';
+          boton.setAttribute('data-borrar', String(p.id));
+
+          tdAcciones.appendChild(boton);
+          fila.appendChild(tdAcciones);
+
+          tbody.appendChild(fila);
+        });
+
+        tabla.appendChild(tbody);
+      });
+  }
 
 
   function guardarProducto(evento) {
     evento.preventDefault();
+    if (!puedeAdministrar()) return;
+
     var caja = $('#producto-feedback');
     var id = $('#producto-id').value;
 
@@ -404,6 +581,7 @@ function cargarProductos() {
   }
 
   function borrarProducto(evento) {
+    if (!puedeAdministrar()) return;
     var btn = evento.target.closest('[data-borrar]');
     if (!btn) return;
     var id = btn.getAttribute('data-borrar');
@@ -423,6 +601,8 @@ function cargarProductos() {
   /* ---------------------------------------------------------------- upload */
   function subirArchivo(evento) {
     evento.preventDefault();
+    if (!puedeAdministrar()) return;
+
     var caja = $('#upload-feedback');
     var input = $('#archivo-subida');
     if (!input.files || !input.files[0]) {
@@ -452,6 +632,7 @@ function cargarProductos() {
 
   /* -------------------------------------------------------------- reportes */
   function cargarReportes() {
+    if (!puedeAdministrar()) return;
     alResponder(api('/reportes/facturacion'), function (f) {
       alResponder(api('/reportes/ticket-promedio'), function (t) {
         alResponder(api('/reportes/mas-vendido'), function (m) {
@@ -462,7 +643,7 @@ function cargarProductos() {
             { label: 'Ticket promedio', value: money(t.data.promedio) },
             { label: 'Más vendido', value: mas ? mas.nombre + ' (' + mas.unidades + ')' : '—' },
           ];
-         
+
           var contenedor = $('#kpis-reportes');
           contenedor.replaceChildren();
 
@@ -488,6 +669,7 @@ function cargarProductos() {
   }
 
   function consultarVentas() {
+    if (!puedeAdministrar()) return;
     var caja = $('#reporte-feedback');
     var variedad = $('#reporte-variedad').value;
 
@@ -550,75 +732,99 @@ function cargarProductos() {
   /* -------------------------------------------------------------- usuarios */
 
   function cargarUsuarios() {
-    alResponder(api('/admin/usuarios'), function (resp) {
-      var usuarios = resp.data.usuarios || [];
-      var tabla = $('#tabla-usuarios');
-
-      tabla.replaceChildren();
-
-      var thead = document.createElement('thead');
-      var encabezado = document.createElement('tr');
-
-      ['#', 'Usuario', 'Nombre', 'Rol', 'Acciones'].forEach(function (titulo) {
-        var th = document.createElement('th');
-        th.textContent = titulo;
-        encabezado.appendChild(th);
-      });
-
-      thead.appendChild(encabezado);
-      tabla.appendChild(thead);
-
-      var tbody = document.createElement('tbody');
-
-      usuarios.forEach(function (u) {
-        var fila = document.createElement('tr');
-
-        function agregarCelda(valor) {
-          var td = document.createElement('td');
-          td.textContent = valor == null ? '' : String(valor);
-          fila.appendChild(td);
-          return td;
+    consultarVista(
+      'usuarios',
+      `
+        query ConsultarUsuariosAdmin {
+          usuarios {
+            id
+            usuario
+            nombre
+            rol
+          }
+        }
+      `,
+      {},
+      function (datos) {
+        if (!Array.isArray(datos.usuarios)) {
+          throw new Error('Listado inválido.');
         }
 
-        agregarCelda(u.id);
-        agregarCelda(u.username);
-        agregarCelda(u.nombre);
+        var usuarios = datos.usuarios.map(function (u) {
+          return {
+            ...u,
+            username: u.usuario,
+            rol: u.rol.toLowerCase(),
+          };
+        });
+        var tabla = $('#tabla-usuarios');
 
-        var tdRol = agregarCelda('');
-        var badge = document.createElement('span');
-        badge.className = 'badge';
+        tabla.replaceChildren();
 
-        if (u.rol === 'admin') {
-          badge.classList.add('badge-admin');
-        }
+        var thead = document.createElement('thead');
+        var encabezado = document.createElement('tr');
 
-        badge.textContent = u.rol;
-        tdRol.appendChild(badge);
-
-        var tdAcciones = agregarCelda('');
-        var select = document.createElement('select');
-
-        select.className = 'sel-rol';
-        select.setAttribute('data-usuario', String(u.id));
-
-        ['cliente', 'mozo', 'barista', 'admin'].forEach(function (rol) {
-          var opcion = document.createElement('option');
-          opcion.value = rol;
-          opcion.textContent = rol;
-          opcion.selected = rol === u.rol;
-          select.appendChild(opcion);
+        ['#', 'Usuario', 'Nombre', 'Rol', 'Acciones'].forEach(function (titulo) {
+          var th = document.createElement('th');
+          th.textContent = titulo;
+          encabezado.appendChild(th);
         });
 
-        tdAcciones.appendChild(select);
-        tbody.appendChild(fila);
-      });
+        thead.appendChild(encabezado);
+        tabla.appendChild(thead);
 
-      tabla.appendChild(tbody);
-    });
+        var tbody = document.createElement('tbody');
+
+        usuarios.forEach(function (u) {
+          var fila = document.createElement('tr');
+
+          function agregarCelda(valor) {
+            var td = document.createElement('td');
+            td.textContent = valor == null ? '' : String(valor);
+            fila.appendChild(td);
+            return td;
+          }
+
+          agregarCelda(u.id);
+          agregarCelda(u.username);
+          agregarCelda(u.nombre);
+
+          var tdRol = agregarCelda('');
+          var badge = document.createElement('span');
+          badge.className = 'badge';
+
+          if (u.rol === 'admin') {
+            badge.classList.add('badge-admin');
+          }
+
+          badge.textContent = u.rol;
+          tdRol.appendChild(badge);
+
+          var tdAcciones = agregarCelda('');
+          var select = document.createElement('select');
+
+          select.className = 'sel-rol';
+          select.setAttribute('data-usuario', String(u.id));
+
+          ['cliente', 'mozo', 'barista', 'admin'].forEach(function (rol) {
+            var opcion = document.createElement('option');
+            opcion.value = rol;
+            opcion.textContent = rol;
+            opcion.selected = rol === u.rol;
+            select.appendChild(opcion);
+          });
+
+          tdAcciones.appendChild(select);
+          tbody.appendChild(fila);
+        });
+
+        tabla.appendChild(tbody);
+      });
   }
 
 
   function cambiarRol(evento) {
+    if (!puedeAdministrar()) return;
     var select = evento.target.closest('.sel-rol');
     if (!select) return;
     var id = select.getAttribute('data-usuario');
@@ -631,6 +837,8 @@ function cargarProductos() {
 
   function cambiarPassword(evento) {
     evento.preventDefault();
+    if (!puedeAdministrar()) return;
+
     var caja = $('#password-feedback');
     alResponder(postJSON('/admin/cambiar-contrasena', { nueva: $('#nueva-password').value }), function (resp) {
       if (!resp.ok) {
@@ -645,6 +853,8 @@ function cargarProductos() {
   /* ----------------------------------------------------------- herramientas */
   function probarConexion(evento) {
     evento.preventDefault();
+    if (!puedeAdministrar()) return;
+
     var salida = $('#salida-conexion');
     salida.textContent = 'Probando…';
 
@@ -661,6 +871,7 @@ function cargarProductos() {
   }
 
   function verDiagnostico() {
+    if (!puedeAdministrar()) return;
     var salida = $('#salida-diagnostico');
     salida.textContent = 'Cargando…';
     alResponder(api('/_diagnostico'), function (resp) {
@@ -669,15 +880,35 @@ function cargarProductos() {
   }
 
   /* ------------------------------------------------------------------ tabs */
-  function activarTab(evento) {
-    var tab = evento.target.closest('.tab');
-    if (!tab) return;
-    var vista = tab.getAttribute('data-vista');
-    $$('.tab').forEach(function (t) { t.classList.remove('is-active'); });
-    tab.classList.add('is-active');
-    $$('.tab-panel').forEach(function (p) {
-      p.classList.toggle('is-active', p.getAttribute('data-panel') === vista);
+  function seleccionarVista(vista) {
+    vistaActual = vista;
+
+    $$('.tab').forEach(function (tab) {
+      tab.classList.toggle(
+        'is-active',
+        tab.getAttribute('data-vista') === vista
+      );
     });
+
+    $$('.tab-panel').forEach(function (panel) {
+      panel.classList.toggle(
+        'is-active',
+        panel.getAttribute('data-panel') === vista
+      );
+    });
+  }
+
+  function activarTab(evento) {
+    if (!puedeAdministrar()) return;
+
+    const tab = evento.target.closest('.tab');
+
+    if (!tab) return;
+
+    ultimaConsulta++;
+
+    seleccionarVista(tab.getAttribute('data-vista'));
+    cargarVistaActual();
   }
 
   /* ------------------------------------------------------------------ init */
@@ -693,7 +924,10 @@ function cargarProductos() {
 
     $('#form-login').addEventListener('submit', iniciarSesion);
     $('#btn-logout').addEventListener('click', globalThis.sesion.cerrar);
-    $('#btn-refrescar').addEventListener('click', cargarTodo);
+    $('#btn-refrescar').addEventListener(
+      'click',
+      cargarVistaActual
+    );
     $('#tabs').addEventListener('click', activarTab);
     $('#tabla-pedidos').addEventListener('change', cambiarEstado);
     $('#tabla-productos').addEventListener('click', borrarProducto);
