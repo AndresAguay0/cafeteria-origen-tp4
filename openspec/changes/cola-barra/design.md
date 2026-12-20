@@ -25,7 +25,7 @@ Estos ajustes se proponen para revisión. Consultar antes de editar cualquier ot
 | [Consulta](../../specs/consulta-pedido/spec.md) | Conservar CA-15 a CA-17 y la delegación por mesa. |
 | [Barra](../frontend-barra/specs/frontend-barra/spec.md) | D debe alinear CA-6 con ASC y CA-11 con un aviso neutral de posibles pedidos adicionales al alcanzar 50 por columna. Revisar propuesta y diseño sobre pedidos antiguos ocultos. Mantener CA-7 y CA-8 y el reloj de 10 segundos sin superposición de CA-13 y CA-14. |
 | [Límites](../../specs/limites-consulta/spec.md) | Reutilizar CA-11 con el documento actualizado. Conservar umbrales y costo. |
-| [DataLoader](../dataloader-pedidos/specs/dataloader-pedidos/spec.md) | Conservar CA-5 a CA-7 y CA-14. CA-13 cubre un listado de 20 pedidos con hasta tres sentencias. Medir aparte la operación de dos alias. |
+| [DataLoader](../../specs/dataloader-pedidos/spec.md) | Conservar CA-5 a CA-7 y CA-14. CA-13 cubre un listado de 20 pedidos con hasta tres sentencias. Medir aparte la operación de dos alias. |
 
 ## Riesgos y medición
 

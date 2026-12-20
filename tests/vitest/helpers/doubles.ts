@@ -2,6 +2,7 @@ import type { Mock } from 'vitest';
 import { vi } from 'vitest';
 
 import type { Contexto } from '../../../src/graphql/contexto';
+import { crearCargadoresPedidos } from '../../../src/graphql/loaders';
 import express from 'express';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
@@ -40,6 +41,7 @@ export function crearContextoMock(opciones?: ContextoMockOptions): Contexto {
     usuario: opciones?.usuario ?? null,
     req: contextoCapturado.req,
     res: contextoCapturado.res,
+    loaders: crearCargadoresPedidos(),
   };
   opciones?.configurarReq?.(contexto.req);
   opciones?.configurarRes?.(contexto.res);

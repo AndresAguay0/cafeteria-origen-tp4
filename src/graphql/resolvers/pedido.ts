@@ -1,15 +1,19 @@
 import { z } from 'zod';
 import { estadoPedidoABase, estadoPedidoDesdeBase, nombresEstadoPedido } from '../../estadosPedido';
+import { importesLinea, type PedidoLeido } from '../../services/pedidos.service';
 import type { Pedido as FilaPedido } from '../../tipos';
 import { validar } from '../validacion';
 import type { Contexto } from '../contexto';
-import type { Mesa, Pedido as PedidoGraphQL, QueryPedidosArgs } from '../generated/types';
+import type { ItemPedido as ItemGraphQL, Mesa, Pedido as PedidoGraphQL, QueryPedidosArgs } from '../generated/types';
 import { tieneRol } from '../seguridad';
-import type { FiltrosListadoPedidos, ListarPedidos, PedidoConDetalle } from './dependenciasPedidos';
-import { productoGuardadoAGraphQL } from './producto';
+import type { FiltrosListadoPedidos, ListarPedidos } from './dependenciasPedidos';
+import { productoAGraphQL, productoGuardadoAGraphQL } from './producto';
 
 // El historial se resuelve por separado en Mesa.pedidos, previa autorización.
-type PedidoAdaptado = Omit<PedidoGraphQL, 'mesa'> & { mesa: Pick<Mesa, 'numero'> | null };
+type PedidoAdaptado = Omit<PedidoGraphQL, 'mesa' | 'items'> & {
+  mesa: Pick<Mesa, 'numero'> | null;
+  items?: ItemGraphQL[];
+};
 
 function cabeceraAGraphQL(pedido: FilaPedido): Omit<PedidoAdaptado, 'items'> {
   const estado = estadoPedidoDesdeBase(pedido.estado);
@@ -24,10 +28,12 @@ function cabeceraAGraphQL(pedido: FilaPedido): Omit<PedidoAdaptado, 'items'> {
   };
 }
 
-export function pedidoAGraphQL({ pedido, items }: PedidoConDetalle): PedidoAdaptado {
+export function pedidoAGraphQL(lectura: PedidoLeido): PedidoAdaptado {
+  const cabecera = cabeceraAGraphQL(lectura.pedido);
+  if (!('items' in lectura)) return cabecera;
   return {
-    ...cabeceraAGraphQL(pedido),
-    items: items.map(({ producto, cantidad, subtotal }) => ({
+    ...cabecera,
+    items: lectura.items.map(({ producto, cantidad, subtotal }) => ({
       producto: productoGuardadoAGraphQL(producto),
       cantidad,
       subtotal,
@@ -53,6 +59,16 @@ export async function delegarListado(listarPedidos: ListarPedidos, args: QueryPe
 }
 
 export const Pedido = {
+  async items(padre: Pick<PedidoAdaptado, 'id' | 'items'>, _: unknown, ctx: Contexto) {
+    if (padre.items) return padre.items;
+    const lineas = await ctx.loaders.itemsPorPedido.load(Number(padre.id));
+    return lineas.map(linea => ({
+      ...importesLinea(linea),
+      // GraphQL invoca esta función solo si se seleccionó ItemPedido.producto.
+      producto: async () => productoAGraphQL(await ctx.loaders.productoHistorico.load(linea.producto_id)),
+    }));
+  },
+
   cliente(padre: Pick<PedidoGraphQL, 'cliente'>, _: unknown, ctx: Contexto): string | null {
     return tieneRol(ctx, 'BARISTA', 'MOZO', 'ADMIN') ? padre.cliente ?? null : null;
   },
