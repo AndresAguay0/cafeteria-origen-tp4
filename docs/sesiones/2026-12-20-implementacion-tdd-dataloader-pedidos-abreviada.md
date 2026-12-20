@@ -691,4 +691,3 @@ Se completaron las verificaciones en Docker con PostgreSQL aislado. La conexión
 
 
 [Contenido omitido por extensión]
-
