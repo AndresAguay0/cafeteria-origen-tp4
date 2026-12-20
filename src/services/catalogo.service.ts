@@ -230,6 +230,23 @@ export async function obtener(
   };
 }
 
+/** Lectura por lote para pedidos históricos y validación de productos al crear. */
+export async function obtenerPorIds(
+  ids: readonly number[],
+  { soloActivos = false, conexion = db }: {
+    soloActivos?: boolean;
+    conexion?: Pick<typeof db, 'query'>;
+  } = {}
+): Promise<Map<number, Producto>> {
+  if (ids.length === 0) return new Map();
+
+  const sql = soloActivos
+    ? 'SELECT * FROM productos WHERE activo = true AND id = ANY($1::int[])'
+    : 'SELECT * FROM productos WHERE id = ANY($1::int[])';
+  const { rows } = await conexion.query<Producto>(sql, [[...new Set(ids)]]);
+  return new Map(rows.map(producto => [producto.id, producto]));
+}
+
 /**
  * Crea un producto nuevo con las reglas de la dec. 55. `nombre`, `tipo`, `precio_base` y
  * `precio_por_gramo` son obligatorios. `activo` se guarda si viene; si no, queda en `true`.

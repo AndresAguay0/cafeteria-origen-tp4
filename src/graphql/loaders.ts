@@ -1,5 +1,6 @@
 import DataLoader from 'dataloader';
 
+import { calcularPrecio } from '../catalogo';
 import type { EstadoPedidoPersistido } from '../estadosPedido';
 import * as catalogo from '../services/catalogo.service';
 import * as pedidos from '../services/pedidos.service';
@@ -11,7 +12,6 @@ export interface ClavePedidosMesa {
   limit?: number | null;
 }
 
-type ItemsPedido = NonNullable<Awaited<ReturnType<typeof pedidos.obtenerDetalle>>>['items'];
 type ListaMesa = Awaited<ReturnType<typeof pedidos.listarPedidos>>;
 interface ClaveMesaNormalizada {
   numero: number;
@@ -20,7 +20,7 @@ interface ClaveMesaNormalizada {
 }
 
 export interface CargadoresPedidos {
-  itemsPorPedido: DataLoader<number, ItemsPedido>;
+  itemsPorPedido: DataLoader<number, pedidos.LineaPedidoGuardada[]>;
   productoHistorico: DataLoader<number, ProductoConPrecio | null>;
   pedidosPorMesa: DataLoader<ClavePedidosMesa, ListaMesa, string>;
 }
@@ -36,12 +36,17 @@ function serializarClaveMesa(clave: ClavePedidosMesa): string {
 /** Crea cachés independientes para la solicitud GraphQL actual. */
 export function crearCargadoresPedidos(): CargadoresPedidos {
   return {
-    itemsPorPedido: new DataLoader(async ids => Promise.all(
-      ids.map(async id => (await pedidos.obtenerDetalle(id))?.items ?? [])
-    )),
-    productoHistorico: new DataLoader<number, ProductoConPrecio | null>(ids => Promise.all(
-      ids.map(id => catalogo.obtener(id, { soloActivos: false }))
-    )),
+    itemsPorPedido: new DataLoader(async ids => {
+      const itemsPorPedido = await pedidos.obtenerItemsPorPedidos(ids);
+      return ids.map(id => itemsPorPedido.get(id) ?? []);
+    }),
+    productoHistorico: new DataLoader<number, ProductoConPrecio | null>(async ids => {
+      const productos = await catalogo.obtenerPorIds(ids);
+      return ids.map(id => {
+        const producto = productos.get(id);
+        return producto ? { ...producto, precio: calcularPrecio(producto) } : null;
+      });
+    }),
     pedidosPorMesa: new DataLoader<ClavePedidosMesa, ListaMesa, string>(
       claves => Promise.all(claves.map(async clave => {
         const normalizada = normalizarClaveMesa(clave);

@@ -10,7 +10,7 @@ Plan para después de la aprobación manual. Aplicar las dependencias del diseñ
 ## 2. Relaciones de pedido
 
 - [x] 2.1 RED — CA-3, CA-4 y CA-5. Probar filas desordenadas, huecos, repeticiones, parámetros, importes históricos, catálogo público, mesa textual y retiro. Registrar el resultado de cada prueba.
-- [ ] 2.2 GREEN — Conectar los lotes de ítems y productos existentes, reconstruir por clave y aprovechar datos del padre. Derivar mesa sin SQL. Comprobar CA-3 a CA-5 y las regresiones de creación y consulta.
+- [x] 2.2 GREEN — Conectar los lotes de ítems y productos existentes, reconstruir por clave y aprovechar datos del padre. Derivar mesa sin SQL. Comprobar CA-3 a CA-5 y las regresiones de creación y consulta.
 
 ## 3. Acceso y errores
 

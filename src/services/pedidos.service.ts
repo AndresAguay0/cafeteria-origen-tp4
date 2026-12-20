@@ -3,6 +3,7 @@ import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
 import { esEstadoPedidoPersistido, type EstadoPedidoPersistido } from '../estadosPedido';
 import type { OrdenPedido } from '../graphql/generated/types';
+import { obtenerPorIds } from './catalogo.service';
 import { ErrorDatosInvalidos } from './errores';
 import type {
   Pedido,
@@ -181,13 +182,10 @@ async function crearEnTransaccion(
   cliente: string | null
 ) {
   const ids = [...new Set(items.map(item => item.productoId))];
-  const { rows } = await conexion.query<Producto>(
-    'SELECT * FROM productos WHERE activo = true AND id = ANY($1::int[])',
-    [ids]
-  );
-  if (rows.length !== ids.length) return null;
+  const activos = await obtenerPorIds(ids, { soloActivos: true, conexion });
+  if (activos.size !== ids.length) return null;
 
-  const productos = new Map(rows.map(p => [p.id, { ...p, precio: calcularPrecio(p) }]));
+  const productos = new Map([...activos.values()].map(p => [p.id, { ...p, precio: calcularPrecio(p) }]));
   // Solo la lectura deduplica IDs. Cada renglón conserva su posición y cantidad.
   const filas = [];
   for (const item of items) {
@@ -286,8 +284,10 @@ export interface FiltrosListadoPedidos {
   orden?: OrdenPedido;
 }
 
+export type LineaPedidoGuardada = Omit<PedidoItem, 'producto_nombre'>;
+
 export interface PedidoConDetalle {
-  pedido: PedidoConItems;
+  pedido: Pedido & { items: LineaPedidoGuardada[] };
   items: Array<{
     producto: Producto;
     cantidad: number;
@@ -311,48 +311,49 @@ export async function listarPedidos({ mesaId, estado, limit, orden }: FiltrosLis
   return completarPedidos(rows);
 }
 
+export async function obtenerItemsPorPedidos(
+  ids: readonly number[], conexion: Pick<typeof db, 'query'> = db
+): Promise<Map<number, LineaPedidoGuardada[]>> {
+  const itemsPorPedido = new Map<number, LineaPedidoGuardada[]>();
+  if (ids.length === 0) return itemsPorPedido;
+
+  const { rows: lineas } = await conexion.query<LineaPedidoGuardada>(
+    `SELECT * FROM pedido_items
+      WHERE pedido_id = ANY($1::int[])
+      ORDER BY pedido_id, id`,
+    [[...new Set(ids)]]
+  );
+
+  for (const linea of lineas) {
+    const items = itemsPorPedido.get(linea.pedido_id) ?? [];
+    items.push(linea);
+    itemsPorPedido.set(linea.pedido_id, items);
+  }
+  return itemsPorPedido;
+}
+
 async function completarPedidos(
   pedidos: Pedido[], conexion: Pick<typeof db, 'query'> = db
 ): Promise<PedidoConDetalle[]> {
   if (pedidos.length === 0) return [];
 
-  const idsPedidos = pedidos.map(pedido => pedido.id);
-  const { rows: lineas } = await conexion.query<PedidoItem>(
-    `SELECT * FROM pedido_items
-      WHERE pedido_id = ANY($1::int[])
-      ORDER BY pedido_id, id`,
-    [idsPedidos]
-  );
-  const idsProductos = [...new Set(lineas.map(linea => linea.producto_id))];
-  const productos = idsProductos.length === 0
-    ? []
-    : (await conexion.query<Producto>(
-      'SELECT * FROM productos WHERE id = ANY($1::int[])',
-      [idsProductos]
-    )).rows;
-  const productosPorId = new Map(productos.map(producto => [producto.id, producto]));
-  const lineasPorPedido = new Map<number, PedidoConDetalle['items']>();
-  const lineasOriginales = new Map<number, PedidoItem[]>();
+  const itemsPorPedido = await obtenerItemsPorPedidos(pedidos.map(pedido => pedido.id), conexion);
+  const idsProductos = [...itemsPorPedido.values()].flatMap(items => items.map(linea => linea.producto_id));
+  const productos = await obtenerPorIds(idsProductos, { conexion });
 
-  for (const linea of lineas) {
-    const producto = productosPorId.get(linea.producto_id);
-    if (!producto) throw new Error('Falta el producto de un ítem del pedido.');
-    const items = lineasPorPedido.get(linea.pedido_id) ?? [];
-    items.push({
-      producto,
-      cantidad: linea.cantidad,
-      subtotal: Number(linea.precio_unitario) * linea.cantidad,
+  return pedidos.map(pedido => {
+    const lineas = itemsPorPedido.get(pedido.id) ?? [];
+    const items = lineas.map(linea => {
+      const producto = productos.get(linea.producto_id);
+      if (!producto) throw new Error('Falta el producto de un ítem del pedido.');
+      return {
+        producto,
+        cantidad: linea.cantidad,
+        subtotal: Number(linea.precio_unitario) * linea.cantidad,
+      };
     });
-    lineasPorPedido.set(linea.pedido_id, items);
-    const originales = lineasOriginales.get(linea.pedido_id) ?? [];
-    originales.push(linea);
-    lineasOriginales.set(linea.pedido_id, originales);
-  }
-
-  return pedidos.map(pedido => ({
-    pedido: { ...pedido, items: lineasOriginales.get(pedido.id) ?? [] },
-    items: lineasPorPedido.get(pedido.id) ?? [],
-  }));
+    return { pedido: { ...pedido, items: lineas }, items };
+  });
 }
 
 /** Los productos pueden haberse desactivado o cambiado de precio desde la compra. */
