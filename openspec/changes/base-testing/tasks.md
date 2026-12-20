@@ -82,16 +82,18 @@ Validación humana de la fase verde contra PostgreSQL 16.16 local, base origen_t
 
 ## 5. No regresión y documentación
 
-- [ ] 5.1 Ejecutar `npm test`, `npm run test:vitest`, `npm run test:todo`, `npm run test:seguridad` y `npm run check:security`.
-- [ ] 5.2 Ejecutar `npm run typecheck` y `npm run codegen:check`; confirmar que producción no incorpora SDL/tipos de mutaciones de testing.
-- [ ] 5.3 Documentar variables, generación de secretos, preparación administrativa, comandos local/Docker, reset/seed, exclusión de producción y serialización de E2E.
-- [ ] 5.4 Registrar resultados, riesgos y uso de IA; ningún log/evidencia debe contener secretos.
-- [ ] 5.5 Ejecutar npm audit y npm audit --omit=dev,
+- [x] 5.1 Ejecutar `npm test`, `npm run test:vitest`, `npm run test:todo`, `npm run test:seguridad` y `npm run check:security`.
+- [x] 5.2 Ejecutar `npm run typecheck` y `npm run codegen:check`; confirmar que producción no incorpora SDL/tipos de mutaciones de testing.
+- [x] 5.3 Documentar variables, generación de secretos, preparación administrativa, comandos local/Docker, reset/seed, exclusión de producción y serialización de E2E.
+- [x] 5.4 Registrar resultados, riesgos y uso de IA; ningún log/evidencia debe contener secretos.
+- [x] 5.5 Ejecutar npm audit y npm audit --omit=dev,
   comparar con la línea de base y registrar nuevos avisos.
+
+  Validación de no regresión local: npm test 783/784 (Node 297/298 y Vitest 486/486); npm run test:todo 994/995 (Node 508/509 y Vitest 486/486). Ambas ejecuciones presentan únicamente el fallo preexistente CA-22 de tests/administracion.test.ts, relacionado con ping en Windows. npm run test:vitest 486/486; npm run test:seguridad 207/207; npm run check:security 37/37 controles críticos y tres recomendados pendientes, sin cambios respecto de la línea de base. Typecheck, codegen:check y OpenSpec estricto aprobados. Sin modificaciones del SDL ni Codegen de producción. Ambas auditorías mantienen cinco vulnerabilidades preexistentes (cuatro altas y una moderada), sin nuevos avisos. No se ejecutaron actualizaciones forzadas de dependencias.
 
 ## 6. Entrega
 
-- [ ] 6.1 Ejecutar `openspec validate base-testing --strict`.
+- [x] 6.1 Ejecutar `openspec validate base-testing --strict`.
 - [ ] 6.2 Abrir PR de implementación con evidencias de cada CA y revisión de seguridad.
 - [ ] 6.3 Obtener aprobación e integrar según el flujo del equipo.
 - [ ] 6.4 Archivar el cambio mediante el proceso de documentación aprobado.

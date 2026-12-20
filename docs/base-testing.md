@@ -33,6 +33,35 @@ hexadecimales. Usá claves distintas para administrador y aplicación. La app
 recibe solo las credenciales del rol limitado. Elegí claves de seed compatibles
 con bcrypt (hasta 72 bytes UTF-8). No uses el administrador en `DB_USER`.
 
+### Generación de secretos
+
+Para generar secretos exclusivos de testing, se puede utilizar el módulo
+criptográfico de Node.js desde PowerShell:
+
+```powershell
+$env:SESSION_SECRET = node -p 'require("node:crypto").randomBytes(48).toString("hex")'
+$env:TEST_RESET_TOKEN = node -p 'require("node:crypto").randomBytes(32).toString("hex")'
+$env:TEST_CLIENT_PASSWORD = node -p 'require("node:crypto").randomBytes(24).toString("hex")'
+$env:TEST_BARISTA_PASSWORD = node -p 'require("node:crypto").randomBytes(24).toString("hex")'
+```
+
+Para Docker, utilizar TEST_SESSION_SECRET en lugar de SESSION_SECRET.
+Las credenciales administrativas y de aplicación deben ser independientes.
+Si la base ya está preparada, utilizar la contraseña existente del rol
+dedicado.
+
+### Disponibilidad de las mutaciones de testing
+
+Las mutaciones `resetear` y `sembrar` únicamente se incorporan al esquema
+del servidor de pruebas iniciado con `NODE_ENV=test` y configuración válida.
+No forman parte del SDL ni de los tipos generados de producción.
+
+Ambas operaciones requieren autorización mediante el encabezado
+`X-Test-Token`. Antes de cada recorrido E2E se deberá ejecutar `resetear`
+y luego `sembrar`, comprobando que ambas operaciones respondan `true`.
+Los recorridos deberán ejecutarse secuencialmente, sin compartir la base
+con otras pruebas o sesiones activas.
+
 ## PostgreSQL local sin Docker
 
 Si Ailén ya tiene la base preparada, omití la creación y pasá directamente a

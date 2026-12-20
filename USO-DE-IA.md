@@ -268,3 +268,21 @@
 **Resultado verificado** — En `01264c9` con cambios locales se registraron 27/27 experimentos, 12/12 selectivos y 26/26 del archivo, cero intentos de PostgreSQL en las ejecuciones protegidas, typecheck aprobado y OpenSpec estricto válido. El [PR #141](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/141) integró después `6e2c194` mediante `aff96f5`. Quedan pendientes la batería integral y la base dedicada.
 
 **Evidencia** — [S20 · Implementación del 19 y revisión del 20](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md) · [Supervisor manual](tests/comprobar-aislamiento.cjs) · [Alcance y mediciones](SEGURIDAD-GRAPHQL.md)
+
+---
+
+## 2026-12-20 · Integrante E (Ailén Villalba) · Aislamiento de base-testing
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — Las pruebas unitarias con conexiones simuladas no eran suficientes para demostrar el aislamiento efectivo de PostgreSQL. Además, una conexión a origen_test no permite certificar todos los permisos sobre objetos internos de otras bases de datos.
+
+**Propuesta del agente** — Implementar controles de configuración, identidad efectiva, privilegios, autorización mediante token y transacciones, acompañados de pruebas unitarias y de integración.
+
+**Intervención humana** — Se revisaron los permisos del rol dedicado, se verificó la identidad mediante psql y se ejecutaron manualmente las pruebas contra PostgreSQL 16.16 local. Se distinguió la evidencia de aislamiento local de la validación pendiente en Docker.
+
+**Decisión adoptada** — Mantener una base y un rol exclusivos de testing, exigir NODE_ENV=test y autorización previa, separar las pruebas destructivas mediante activación explícita y preservar el esquema GraphQL de producción.
+
+**Resultado verificado** — Se aprobaron 129/129 pruebas específicas de base-testing y 8/8 pruebas de integración mediante npm run test:db con activación explícita de reset y seed. Se verificaron atomicidad, rollback, idempotencia e invalidación de sesiones. La validación efectiva en Docker permanece pendiente.
+
+**Evidencia** — [Registro de tareas](openspec/changes/base-testing/tasks.md) · [Guía de testing](docs/base-testing.md).
