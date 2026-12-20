@@ -9,6 +9,7 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import app from '../../src/app';
 import type { query } from '../../src/db';
 import { crearContexto, type Contexto } from '../../src/graphql/contexto';
+import { crearCargadoresPedidos } from '../../src/graphql/loaders';
 import type { ListarPedidos, PedidoConDetalle } from '../../src/graphql/resolvers/dependenciasPedidos';
 import { crearResolversMesa } from '../../src/graphql/resolvers/mesa';
 import { Pedido as resolverPedido } from '../../src/graphql/resolvers/pedido';
@@ -106,6 +107,54 @@ function cargadoresDe(contexto: Contexto): CargadoresPedidos {
   assert.ok(solicitud.loaders, 'crearContexto debe exponer los cargadores de la solicitud');
   return solicitud.loaders;
 }
+
+function diferida<T>() {
+  let resolver!: (valor: T) => void;
+  let rechazar!: (causa: unknown) => void;
+  const promesa = new Promise<T>((resolve, reject) => {
+    resolver = resolve;
+    rechazar = reject;
+  });
+  return { promesa, resolver, rechazar };
+}
+
+test('leerListadoRaiz agrupa dos lecturas concurrentes y conserva el resultado y el error de cada una', async () => {
+  const { leerListadoRaiz } = crearCargadoresPedidos();
+  type Lectura = Parameters<typeof leerListadoRaiz>[0];
+  type Resultado = Awaited<ReturnType<Lectura>>;
+  const esperados: Resultado = pedidos.map(pedido => ({ pedido }));
+  const error = new Error('Falló la lectura de pedidos en preparación');
+  const iniciadaPrimera = diferida<void>();
+  const iniciadaSegunda = diferida<void>();
+  const primera = diferida<Resultado>();
+  const segunda = diferida<Resultado>();
+  const leerPrimera = crearMockFuncion<Lectura>().mockImplementation(() => {
+    iniciadaPrimera.resolver();
+    return primera.promesa;
+  });
+  const leerSegunda = crearMockFuncion<Lectura>().mockImplementation(() => {
+    iniciadaSegunda.resolver();
+    return segunda.promesa;
+  });
+
+  const resultados = Promise.allSettled([leerListadoRaiz(leerPrimera), leerListadoRaiz(leerSegunda)]);
+  // Observar el despacho real del coordinador después de que el test registró su propia espera.
+  const tandas = vi.spyOn(Promise, 'allSettled');
+  onTestFinished(() => { tandas.mockRestore(); });
+
+  await Promise.all([iniciadaPrimera.promesa, iniciadaSegunda.promesa]);
+  expect(leerPrimera).toHaveBeenCalledTimes(1);
+  expect(leerSegunda).toHaveBeenCalledTimes(1);
+  expect(tandas.mock.calls.map(([lecturas]) => Array.from(lecturas).length)).toEqual([2]);
+
+  segunda.rechazar(error);
+  primera.resolver(esperados);
+  const [exitosa, fallida] = await resultados;
+  assert.strictEqual(exitosa.status, 'fulfilled');
+  assert.strictEqual(fallida.status, 'rejected');
+  expect(exitosa.value).toBe(esperados);
+  expect(fallida.reason).toBe(error);
+});
 
 test('CA-1: comparte la lectura de dos líneas antes y después de despachar el lote', async () => {
   const { leerProductos } = prepararLecturas();

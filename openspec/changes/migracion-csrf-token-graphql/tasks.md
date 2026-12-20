@@ -6,7 +6,7 @@
 
 ## 2. Campo GraphQL
 
-- [ ] 2.1 No ejecutar CA-24 a CA-29, ni siquiera en rojo, hasta acreditar el aislamiento descrito en el diseño mediante una ampliación OpenSpec independiente aprobada y verificada o disponer del entorno autorizado de la decisión 56. Revisar las garantías antes de cada ejecución.
+- [ ] 2.1 Antes de preparar o ejecutar CA-24 a CA-29, incluido el rojo, confirmar que E completó, integró y acreditó la infraestructura de testing conforme a la decisión 56. Revisar las garantías antes de cada ejecución.
 - [ ] 2.2 Escribir un test HTTP por criterio CA-24 anónimo, CA-25 token e identidad, CA-26 cookies, CA-27 A/B/A, CA-28 invalidación y vencimiento, CA-29 estabilidad. Usar SDL y resolvers reales. Incluir la suite en la selección acordada de seguridad.
 - [ ] 2.3 Registrar evidencia selectiva de los seis fallos por campo desconocido con aislamiento válido. Descartar fallos de infraestructura. Hacer commit exclusivo `test: consulta del token CSRF (rojo)` antes de implementar.
 - [ ] 2.4 Para CA-24 a CA-29 agregar solo el campo nullable al SDL y ejecutar npm run codegen. Revisar tipos generados.
