@@ -258,6 +258,8 @@ test('CA-6: ConsultarBarra devuelve los 50 pedidos más antiguos por estado con 
 
     assert.equal(respuesta.status, 200);
     assert.deepEqual(respuesta.body, { data: esperado });
+    assert.ok(incluidas.length <= 4,
+      `Se esperaban hasta 4 sentencias SQL del grafo y se ejecutaron ${incluidas.length}`);
   } finally {
     espia.mock.restore();
   }
