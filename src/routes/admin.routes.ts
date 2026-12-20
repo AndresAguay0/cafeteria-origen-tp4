@@ -275,7 +275,7 @@ router.post('/probar-conexion', (req, res) => {
 });
 
 /**
- * POST /api/admin/subir-archivo
+ * POST /api/admin/imagenes
  *
  * -----------------------------------------------------------------------------
  * FALLA — Carga de archivos sin restricciones (OWASP A04:2021)
@@ -290,7 +290,7 @@ router.post('/probar-conexion', (req, res) => {
  * y guardar fuera del árbol web.
  * -----------------------------------------------------------------------------
  */
-router.post('/subir-archivo', express.json({ limit: '8mb' }), (req, res, next) => {
+router.post('/imagenes', express.json({ limit: '8mb' }), (req, res, next) => {
     try {
     const { nombre, contenidoBase64 } = req.body || {};
 

@@ -36,7 +36,7 @@
 
 > Se recuperaron las sesiones originales de Codex CLI del integrante C. Las versiones abreviadas distinguen mensajes, ejecuciones históricas y resúmenes editoriales. Las fechas corresponden a hitos de Git y el estado de tareas se revisó en `8cb4338`. Las sesiones de documentación S12 y S13 se conservan localmente.
 
-## Integrante C · Auditoría inicial de las fallas GraphQL 25 a 32
+## Integrante C (Fabricio Maida) · Auditoría inicial de las fallas GraphQL 25 a 32
 
 **Herramienta utilizada** — OpenAI Codex.
 
@@ -52,7 +52,7 @@
 
 **Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [Selección de pruebas](package.json) · [Servidor GraphQL archivado](openspec/changes/archive/2026-12-17-servidor-graphql/specs/servidor-graphql/spec.md) · [Síntesis posterior de las ocho fallas](SEGURIDAD-GRAPHQL.md)
 
-## 2026-12-18 · Integrante C · Falla 32 · Límite del cuerpo HTTP en `POST /graphql`
+## 2026-12-18 · Integrante C (Fabricio Maida) · Falla 32 · Límite del cuerpo HTTP en `POST /graphql`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -68,7 +68,7 @@
 
 **Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [TDD del límite HTTP](docs/sesiones/2026-12-18-implementacion-tdd-limite-body-graphql-abreviada.md) · [Criterios](openspec/changes/archive/2026-12-18-limite-body-graphql/specs/servidor-graphql/spec.md) · [Registro rojo y verde](openspec/changes/archive/2026-12-18-limite-body-graphql/tasks.md) · Especificación `660b684`, rojo `5c219eb`, verde `ba3cd1c` e integración por PR #96 (`7d02376`).
 
-## 2026-12-18 · Integrante C · Falla 25 · Regresión de introspección en producción
+## 2026-12-18 · Integrante C (Fabricio Maida) · Falla 25 · Regresión de introspección en producción
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -84,7 +84,7 @@
 
 **Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Pruebas](tests/seguridad-graphql.test.ts) · [Registro de ejecución](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md) · Especificación `b3bc0c7` por PR #99 y regresión `4c96a19` por PR #101 (`d497732`).
 
-## 2026-12-18 · Integrante C · Diagnóstico de la imagen Docker antes de probar introspección
+## 2026-12-18 · Integrante C (Fabricio Maida) · Diagnóstico de la imagen Docker antes de probar introspección
 
 **Herramienta utilizada** — OpenAI Codex.
 
@@ -100,7 +100,7 @@
 
 **Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Línea base antes y después de actualizar la imagen](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md). C comunicó la actualización de la imagen y confirmó el comando utilizado y el alcance de la reconstrucción. La sesión no registra la reconstrucción como comando ejecutado por Codex.
 
-## Integrante C · Falla 28 · Auditoría de costo y paginación
+## Integrante C (Fabricio Maida) · Falla 28 · Auditoría de costo y paginación
 
 **Herramienta utilizada** — OpenAI Codex.
 
@@ -116,7 +116,7 @@
 
 **Evidencia** — [Auditoría de costo](docs/sesiones/2026-12-18-auditoria-costo-graphql-abreviada.md) · [Límites de consulta](openspec/changes/archive/2026-12-17-limites-consulta/specs/limites-consulta/spec.md) · [Pruebas de límites](tests/seguridad-limites-consulta.test.ts) · [Informe de seguridad](SEGURIDAD-GRAPHQL.md).
 
-## 2026-12-18 · Integrante C · Falla 30 · Autorización por campo y aislamiento de PostgreSQL
+## 2026-12-18 · Integrante C (Fabricio Maida) · Falla 30 · Autorización por campo y aislamiento de PostgreSQL
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -132,7 +132,7 @@
 
 **Evidencia** — [Autorización y aislamiento](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) · [Criterios](openspec/changes/verificacion-autorizacion-campos/specs/autorizacion/spec.md) integrados por PR #102 (`adaa0ef`, merge `b22f007`) · [Decisión 56](decisiones.md) · Al corte seguían pendientes las 22 tareas de [verificación](openspec/changes/verificacion-autorizacion-campos/tasks.md) y las 32 de [base-testing](openspec/changes/base-testing/tasks.md).
 
-## 2026-12-18 · Integrante C · Elaboración y revisión de `SEGURIDAD-GRAPHQL.md`
+## 2026-12-18 · Integrante C (Fabricio Maida) · Elaboración y revisión de `SEGURIDAD-GRAPHQL.md`
 
 **Herramienta utilizada** — OpenAI Codex.
 
@@ -221,6 +221,7 @@
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-gestion-pedidos-transiciones-abreviada.md) · [Tareas OpenSpec](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md)
 
+
 ---
 
 ## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `dataloader-pedidos`
@@ -238,3 +239,52 @@
 **Resultado verificado** — Se completaron **15/15 tareas** y los 14 criterios. Pasaron **307 pruebas Node**, **390 Vitest**, **175 pruebas de seguridad** y **37/37 controles críticos**, además de `typecheck`, `codegen:check` y `openspec validate dataloader-pedidos --strict`. La operación `MedirPedidos` devolvió la respuesta completa de **20 pedidos y 60 ítems en exactamente tres consultas SQL**: pedidos, ítems y productos, sin lecturas por fila. El contador se calibró antes de medir y no se excluyeron sentencias durante la solicitud. Los logs se conservaron fuera del repositorio y se verificó la limpieza de los recursos temporales.
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-implementacion-tdd-dataloader-pedidos-abreviada.md).
+
+## 2026-12-19 · Integrante C (Fabricio Maida) · Auditorías de pedidos y compatibilidad del frontend
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — Tras la integración de pedidos, C pidió revisar estáticamente las fallas 28 y 30, recalcular el costo de barra y comparar los documentos reales y previstos con la cobertura disponible.
+
+**Propuesta del agente** — Codex rastreó los cuatro límites hasta SQL y distinguió las pruebas de lectura de los casos pendientes de creación. Detectó que CA-11 conservaba el costo de la barra aunque omitía el orden ascendente y usaba otro nombre de variable.
+
+**Intervención humana** — C mantuvo los seis criterios y diez escenarios de autorización en la instrucción siguiente. Al recibir el segundo informe truncado, pidió continuar desde la comparación de CA-11.
+
+**Decisión adoptada** — Conservar el bloqueo de la decisión 56 y preparar por separado una ampliación de compatibilidad sin acceso a PostgreSQL.
+
+**Resultado verificado** — La inspección en `18fc708` y la comparación en `ecf30c4` documentan profundidad 4, dos alias y costo 802. Quedan pendientes medir las consultas SQL y probar CA-24 a CA-29 sobre `crearPedido`.
+
+**Evidencia** — [S17 · Seguridad de pedidos](docs/sesiones/2026-12-19-auditoria-seguridad-pedidos-abreviada.md) · [S18 · Frontend](docs/sesiones/2026-12-19-auditoria-compatibilidad-frontend-abreviada.md)
+
+## 2026-12-19 · Integrante C (Fabricio Maida) · Especificación de `compatibilidad-seguridad-frontend`
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — C pidió definir en OpenSpec cómo detectar cambios en las operaciones legítimas antes de escribir o ejecutar pruebas.
+
+**Propuesta del agente** — Codex elaboró propuesta, diseño, criterios y tareas para actualizar CA-11 y agregar diez escenarios CA-16 a CA-20 con protecciones reales y resolvers sustituidos.
+
+**Intervención humana** — C revisó los cuatro artefactos y pidió precisar el alcance del bloqueo de `pg` y las condiciones de verificación y cierre.
+
+**Decisión adoptada** — Limitar el bloqueo al proceso objetivo, verificar el orden de carga y separar la evidencia selectiva del cierre de tareas.
+
+**Resultado verificado** — OpenSpec estricto validó el cambio. El [PR #134](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/134) integró `89b4bac` mediante `10088b4`. La aprobación del grupo consta en la instrucción inicial de C en S20. La especificación por sí sola no acredita ejecuciones.
+
+**Evidencia** — [S19 · SDD](docs/sesiones/2026-12-19-sdd-compatibilidad-seguridad-frontend-abreviada.md) · [Cambio aprobado](openspec/changes/compatibilidad-seguridad-frontend/proposal.md) · [S20 · Confirmación de C](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md)
+
+## 2026-12-20 · Integrante C (Fabricio Maida) · Regresiones de compatibilidad y revisión preventiva del aislamiento
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — C pidió comprobar los documentos, variables, argumentos y cuerpos HTTP sin acceder a PostgreSQL. Según su instrucción, el grupo autorizó el verde inicial porque las protecciones ya existían.
+
+**Propuesta del agente** — Codex preparó el bloqueo de `pg`, extrajo los documentos disponibles mediante AST y usó contratos para los pendientes. En `5299c02` registró 16/16 de base y, con cambios locales, 12/12 selectivos y 26/26 completos al primer intento. No se fabricó una fase roja.
+
+**Intervención humana** — C revisó el informe y los tres archivos. Aprobó las regresiones, sus aserciones y el auxiliar de documentos. Señaló el riesgo del import por efectos laterales y pidió investigar con dobles inertes si la suite podía continuar sin bloqueo.
+
+**Decisión adoptada** — La reproducción negativa fue auténtica. Con precarga, un envoltorio recuperó el módulo inactivo de la caché, llegó a la aplicación simulada y delegó al controlador inerte con salida 0. Codex agregó verificación explícita antes y después de cargar la aplicación y un supervisor manual reproducible, conservando las aserciones.
+
+**Resultado verificado** — En `01264c9` con cambios locales se registraron 27/27 experimentos, 12/12 selectivos y 26/26 del archivo, cero intentos de PostgreSQL en las ejecuciones protegidas, typecheck aprobado y OpenSpec estricto válido. El [PR #141](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/141) integró después `6e2c194` mediante `aff96f5`. Quedan pendientes la batería integral y la base dedicada.
+
+**Evidencia** — [S20 · Implementación del 19 y revisión del 20](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md) · [Supervisor manual](tests/comprobar-aislamiento.cjs) · [Alcance y mediciones](SEGURIDAD-GRAPHQL.md)
+
