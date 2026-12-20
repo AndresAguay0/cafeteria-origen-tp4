@@ -8,7 +8,12 @@ export interface DependenciasArranqueTesting {
   adquirirCliente(): Promise<ClienteTesting>;
   inicializarBase?(): Promise<void>;
   escribir?(): Promise<void>;
-  escuchar(token: string, host: string): void | Promise<void>;
+  escuchar(token: string, host: string, claves: ClavesSeed): void | Promise<void>;
+}
+
+export interface ClavesSeed {
+  readonly cliente: string;
+  readonly barista: string;
 }
 
 export async function arrancarServidorTesting(
@@ -38,5 +43,8 @@ export async function arrancarServidorTesting(
   } catch {
     throw new Error('No se pudo verificar el entorno de pruebas.');
   }
-  await dependencias.escuchar(TEST_RESET_TOKEN, DB_HOST);
+  await dependencias.escuchar(TEST_RESET_TOKEN, DB_HOST, {
+    cliente: TEST_CLIENT_PASSWORD,
+    barista: TEST_BARISTA_PASSWORD,
+  });
 }

@@ -31,14 +31,18 @@ Validación humana de la fase verde: CA-5 reejecutado contra PostgreSQL 16.16 lo
 - [x] 3.2 Tests rojos CA-8/CA-11: inyección de fallos demuestra rollback total y sesión conservada si reset no confirma; no se filtran SQL/stack/secretos.
 - [x] 3.3 Tests rojos CA-9/CA-10: catálogo y cuentas estables, bcrypt verificable, seed idempotente y estado lógico reproducible.
 - [x] 3.4 Registrar evidencia roja y commit `test: base-testing reset y seed (rojo)`.
-- [ ] 3.5 Implementar servicio transaccional con conexión única, comprobaciones dentro de transacción, SQL fijo/parametrizado, liberación garantizada y auth previa.
-- [ ] 3.6 Verificar CA-6 a CA-11 con base dedicada; registrar evidencia y commit `feat: base-testing reset y seed (verde)`.
+- [x] 3.5 Implementar servicio transaccional con conexión única, comprobaciones dentro de transacción, SQL fijo/parametrizado, liberación garantizada y auth previa.
+- [x] 3.6 Verificar CA-6 a CA-11 con base dedicada; registrar evidencia y commit `feat: base-testing reset y seed (verde)`.
 
 Evidencia roja sobre `fdebf29` sin commit. Node v22.23.3 y Vitest 5.0.5 con guard activo, `NODE_ENV=test` y sin `DB_*` heredadas. Pasaron 104/112 y fallaron 8 (salida 1). Aislamiento CA-1 a CA-4 intacto, 100/100. En los 12 nuevos, CA-6, CA-7, CA-9 y CA-10 tuvieron un fallo cada uno por `FORBIDDEN` con token válido. CA-8 y CA-11 tuvieron cada uno dos aprobados (sin token y privilegios incompatibles) y dos fallos esperados (escritura y commit). El bloqueo actual impide llegar a las escrituras simuladas y a los fallos inyectados. Queda por demostrar la reversión de cambios. Pasaron typecheck, OpenSpec estricto y git diff --check.
 
-Pendientes de ejecución manual los seis subtests de `tests/integration/base-testing-reset-seed.integration.test.ts`. Son destructivos, requieren ejecución exclusiva, activación específica `TEST_BASE_TESTING_RESET_SEED=1` y las verificaciones de arranque y transacción del destino autorizado. La bandera de CA-5 no los habilita. No se abrió PostgreSQL ni se ejecutaron reset o seed reales. Revisión humana completada: los datos de prueba son compatibles con el esquema PostgreSQL y los criterios de aceptación aprobados. Integración destructiva pendiente de validación en fase verde.
+En la fase roja quedaron pendientes de ejecución manual los seis subtests de `tests/integration/base-testing-reset-seed.integration.test.ts`. Son destructivos, requieren ejecución exclusiva, activación específica `TEST_BASE_TESTING_RESET_SEED=1` y las verificaciones de arranque y transacción del destino autorizado. La bandera de CA-5 no los habilita. Durante la fase roja no se abrió PostgreSQL ni se ejecutaron reset o seed reales. Revisión humana completada: los datos de prueba son compatibles con el esquema PostgreSQL y los criterios de aceptación aprobados. Integración destructiva validada posteriormente en fase verde, según la evidencia registrada debajo.
 
 Verificación humana sin activación explícita (`TEST_BASE_TESTING_RESET_SEED=0`): 1 test omitido, 0 fallidos, código de salida 0.
+
+Evidencia verde unitaria sobre `71a8c29`, sin commit. Node v22.23.3 y Vitest 5.0.5 con guard activo y sin variables `DB_*` heredadas. Pasaron 112/112 (salida 0). Aislamiento CA-1 3/3, CA-2 62/62, CA-3 3/3 y CA-4 32/32. Reset y seed CA-6 1/1, CA-7 1/1, CA-8 4/4, CA-9 1/1, CA-10 1/1 y CA-11 4/4. Pasaron `npm run typecheck`, compilación independiente de la integración con `tsc --strict --noEmit`, `npm run codegen:check`, `openspec validate base-testing --strict` y `git diff --check`.
+
+Validación humana de la fase verde contra PostgreSQL 16.16 local, base origen_test y rol origen_test_app. Identidad efectiva y session_user verificados previamente mediante psql. Los seis subtests CA-6 a CA-11 y el test contenedor aprobaron: 7/7, 0 fallidos, 0 omitidos, código de salida 0. Se comprobó vaciado, reinicio de secuencias, invalidación de sesiones, autenticación, idempotencia, conservación de registros ajenos y rollback efectivo. Los mensajes genéricos de error interno correspondieron a fallos inyectados intencionalmente. Validación Docker pendiente.
 
 ## 4. Integración local/Docker (TDD)
 

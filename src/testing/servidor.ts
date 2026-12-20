@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { GraphQLError } from 'graphql';
 import { crearApp } from '../app';
 import config from '../config';
 import { pool } from '../db';
 import type { Contexto } from '../graphql/contexto';
 import { resolvers } from '../graphql/resolvers';
-import { denegarTesting, ejecutarOperacionTesting } from './aislamiento';
+import { denegarTesting } from './aislamiento';
+import { resetear, sembrar } from './datos.service';
 import { arrancarServidorTesting } from './arranque';
 
 const adquirirCliente = () => pool.connect();
@@ -13,18 +15,24 @@ const adquirirCliente = () => pool.connect();
 export async function iniciarTesting(): Promise<void> {
   await arrancarServidorTesting(process.env, {
     adquirirCliente,
-    escuchar(tokenEsperado, host) {
-      async function operacion(_raiz: unknown, _args: unknown, { req }: Contexto): Promise<boolean> {
-        await ejecutarOperacionTesting({
-          token: req.get('X-Test-Token'),
-          tokenEsperado,
-          databaseEsperada: config.db.database,
-          usernameEsperado: config.db.user ?? '',
-          adquirirCliente,
-          // Ambas operaciones quedan bloqueadas hasta la fase de reset y seed.
-          escribir: async () => denegarTesting(),
-        });
-        return true;
+    escuchar(tokenEsperado, host, claves) {
+      function operacion(ejecutar: typeof resetear) {
+        return async (_raiz: unknown, _args: unknown, { req }: Contexto): Promise<boolean> => {
+          try {
+            await ejecutar({
+              token: req.get('X-Test-Token'),
+              tokenEsperado,
+              databaseEsperada: config.db.database,
+              usernameEsperado: config.db.user ?? '',
+              adquirirCliente,
+            });
+            return true;
+          } catch (error) {
+            if (error instanceof GraphQLError && error.extensions.code === 'FORBIDDEN') denegarTesting();
+            // formatError registra el mensaje del error interno.
+            throw new GraphQLError('Error interno.', { extensions: { code: 'INTERNAL_SERVER_ERROR' } });
+          }
+        };
       }
 
       const base = readFileSync(join(__dirname, '../graphql/schema.graphql'), 'utf8');
@@ -33,7 +41,10 @@ export async function iniciarTesting(): Promise<void> {
         typeDefs: base + '\n' + extension,
         resolvers: [
           ...(Array.isArray(resolvers) ? resolvers : [resolvers]),
-          { Mutation: { resetear: operacion, sembrar: operacion } },
+          { Mutation: {
+            resetear: operacion(resetear),
+            sembrar: operacion(acceso => sembrar(acceso, claves)),
+          } },
         ],
       });
       // En Docker el compose aislado debe publicar HTTP solo en loopback.

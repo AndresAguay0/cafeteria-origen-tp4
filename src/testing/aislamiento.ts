@@ -98,6 +98,8 @@ const consultaPrivilegios = `
              JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
              WHERE n.nspname = 'public' AND c.relowner = r.oid AND (
                (c.relkind = 'r' AND c.relname = ANY($1::text[])
+                -- El vaciado también alcanzaría tablas hijas por herencia.
+                AND NOT EXISTS (SELECT FROM pg_catalog.pg_inherits i WHERE i.inhparent = c.oid)
                 AND has_table_privilege(r.oid, c.oid, 'TRUNCATE'))
                OR (c.relkind = 'S' AND c.relname = ANY($2::text[]))
              )
