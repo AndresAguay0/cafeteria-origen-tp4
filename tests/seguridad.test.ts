@@ -28,11 +28,13 @@
 
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import request from 'supertest';
 import fs from 'fs';
 import path from 'path';
 
 import * as db from '../src/db';
+import { sesiones } from '../src/middleware/sesion';
 import {
   app,
   agente,
@@ -208,10 +210,25 @@ describe('Seguridad · Inyección SQL', () => {
   });
 
   test('el reporte por origen NO filtra otras tablas con UNION', async () => {
-    const res = await agente().get(
-      `/api/reportes/ventas-por-variedad?variedad=${encodeURIComponent(
-        "Brasil' UNION SELECT username, password, 1, 1 FROM usuarios--"
-      )}`
+    // Sesión ADMIN: sin ella, un 401 haría pasar el test sin llegar a la consulta.
+    const sid = crypto.randomUUID();
+    sesiones.set(sid, {
+      usuario: { id: 9005, username: 'rep_rest_admin', nombre: 'Admin de prueba', rol: 'admin' },
+      csrfToken: 'token-prueba',
+      creadaEn: Date.now(),
+      expiraEn: Date.now() + 60_000,
+    });
+    const res = await agente()
+      .get(
+        `/api/reportes/ventas-por-variedad?variedad=${encodeURIComponent(
+          "Brasil' UNION SELECT username, password, 1, 1 FROM usuarios--"
+        )}`
+      )
+      .set('Cookie', `sid=${sid}`);
+    sesiones.delete(sid);
+    assert.ok(
+      res.status !== 401 && res.status !== 403,
+      `el reporte rechazó la sesión ADMIN (status ${res.status}): el test no llegó a la consulta`
     );
 
     const { rows: usuarios } = await db.query('SELECT username, password FROM usuarios');

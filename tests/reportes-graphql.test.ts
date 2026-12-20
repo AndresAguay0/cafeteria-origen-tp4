@@ -367,7 +367,7 @@ describe('Reportes por GraphQL', () => {
     const data = await consultar(LOS_CUATRO);
 
     const obtenerRest = async (ruta: string) => {
-      const res = await request(app).get(`/api/reportes/${ruta}`);
+      const res = await request(app).get(`/api/reportes/${ruta}`).set('Cookie', `sid=${sidAdmin}`);
       assert.equal(res.status, 200, ruta);
       return res.body;
     };
