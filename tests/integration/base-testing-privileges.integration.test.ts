@@ -197,6 +197,11 @@ test(
           assert.equal(permiso.temporary, false, `TEMPORARY en ${permiso.database}`);
         }
       }
+
+      const temporales = await pool.query<{ permitido: boolean }>(
+        `SELECT has_database_privilege(current_user, current_database(), 'TEMPORARY') AS permitido`
+      );
+      assert.equal(temporales.rows[0]?.permitido, true, 'Falta TEMPORARY en origen_test');
     } finally {
       await pool.end();
     }
