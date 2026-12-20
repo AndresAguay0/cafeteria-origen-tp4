@@ -112,7 +112,7 @@
 
 **Decisión adoptada** — Reutilizar la especificación de límites y reservar la verificación final para después de la integración de pedidos y DataLoader, a cargo del integrante A.
 
-**Resultado verificado** — Las salidas recuperadas de S08 registran 16/16 pruebas específicas, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y `typecheck` sin errores durante la auditoría. Al corte, [crear pedido](openspec/changes/archive/2026-12-18-crear-pedido/) ya estaba archivado. Seguían pendientes [consulta](openspec/changes/archive/2026-12-19-consulta-pedido/tasks.md), [gestión](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md) y [DataLoader](openspec/changes/dataloader-pedidos/tasks.md). La verificación integral sigue abierta.
+**Resultado verificado** — Las salidas recuperadas de S08 registran 16/16 pruebas específicas, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y `typecheck` sin errores durante la auditoría. Al corte, [crear pedido](openspec/changes/archive/2026-12-18-crear-pedido/) ya estaba archivado. Seguían pendientes [consulta](openspec/changes/archive/2026-12-19-consulta-pedido/tasks.md), [gestión](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md) y [DataLoader](openspec/changes/archive/2026-12-20-dataloader-pedidos/tasks.md). La verificación integral sigue abierta.
 
 **Evidencia** — [Auditoría de costo](docs/sesiones/2026-12-18-auditoria-costo-graphql-abreviada.md) · [Límites de consulta](openspec/changes/archive/2026-12-17-limites-consulta/specs/limites-consulta/spec.md) · [Pruebas de límites](tests/seguridad-limites-consulta.test.ts) · [Informe de seguridad](SEGURIDAD-GRAPHQL.md).
 
