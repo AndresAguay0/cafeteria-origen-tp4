@@ -19,7 +19,7 @@ Plan para después de la aprobación manual. Aplicar las dependencias del diseñ
 
 ## 4. Pedidos por mesa
 
-- [ ] 4.1 RED — CA-6 y CA-7. Contar lecturas con mesas repetidas y distintas, filtros, límites y alias anidados. Verificar el orden y las listas vacías por mesa.
+- [x] 4.1 RED — CA-6 y CA-7. Contar lecturas con mesas repetidas y distintas, filtros, límites y alias anidados. Verificar el orden y las listas vacías por mesa.
 - [ ] 4.2 GREEN — Integrar la clave compuesta y extender el listado compartido con filtros parametrizados y límite por partición. Verificar CA-6 y CA-7 y repetir CA-8 a CA-12.
 
 ## 5. Conteo de extremo a extremo
