@@ -2,9 +2,9 @@
 
 ## 1. Introducción
 
-Este informe del TP Final de Programación IV analiza las fallas 25 a 32 durante la migración de REST a GraphQL. El corte corresponde a `b22f007` de `dev`, después del PR #102. No se encontró la consigna original del TP Final en el repositorio. El alcance sigue los requisitos comunicados por el integrante C, las [decisiones del equipo](decisiones.md) y las [especificaciones de OpenSpec](openspec/specs/).
+Este informe del TP Final de Programación IV analiza las fallas 25 a 32 durante la migración de REST a GraphQL, y las fallas 8 y 17 a 20 en la sección 4. El corte corresponde a `00766e5` de `dev`, el merge del PR #138. No se encontró la consigna original del TP Final en el repositorio. El alcance sigue los requisitos comunicados por el integrante C, las [decisiones del equipo](decisiones.md) y las [especificaciones de OpenSpec](openspec/specs/).
 
-La lectura del código permite identificar controles. Los tests escritos indican qué casos se cubren. Para afirmar que pasaron se necesita además un registro de ejecución. La sección 5 distingue las fuentes históricas. Esta revisión fue documental.
+La lectura del código permite identificar controles. Los tests escritos indican qué casos se cubren. Para afirmar que pasaron se necesita además un registro de ejecución. La sección 5 distingue las fuentes históricas de la corrida sobre `00766e5`, hecha durante esta revisión.
 
 ## 2. Estrategia general de seguridad
 
@@ -52,6 +52,8 @@ Recorrer repetidamente relaciones como `Pedido.mesa` y `Mesa.pedidos` puede enca
 La decisión 49 admite **6 niveles**. El séptimo se rechaza durante la validación con `BAD_USER_INPUT`, antes de ejecutar resolvers. En [limites-consulta](openspec/specs/limites-consulta/spec.md), los [tests de CA-1 a CA-3 y CA-12 a CA-14](tests/seguridad-limites-consulta.test.ts) comprueban las fronteras, los fragmentos, la convivencia con introspección y el mensaje fijo. El resultado histórico de S08 figura en la sección 5. Una consulta poco profunda todavía puede solicitar muchos productos o pedidos simultáneamente.
 
 ### 3.4. Falla 28 — Costo de consultas y paginación
+
+> **Desactualizada.** La tabla de colecciones y el estado de los loaders describen `b22f007`. No se revisaron contra `00766e5`.
 
 Dos operaciones de igual profundidad pueden recorrer cantidades muy distintas de registros. Según las decisiones 9 y 49, el [plugin de costo](src/graphql/maximoCosto.ts) evalúa la operación seleccionada en `didResolveOperation`, con las variables de esa petición, antes de ejecutar resolvers.
 
@@ -149,9 +151,94 @@ El [catálogo del TP4](VULNERABILIDADES.md) y la [guía práctica](GUIA-PRACTICA
 | XSS | Los mensajes fijos evitan reflejar entradas en errores GraphQL. El [sitio](src/public/js/app.js) y el [panel](src/public/js/admin.js) usan `textContent` para insertar texto. Los datos válidos también deben tratarse según el contexto de salida. Estos ejemplos no acreditan todos los puntos de renderizado. |
 | Errores y configuración | Se distinguen el formateador de Apollo, el límite previo y el [manejador general](src/middleware/errores.ts). El entorno condiciona cookies e introspección. La decisión 37 registra el riesgo aceptado de mantener Apollo Server 4.13.0. La decisión 48 deja pendiente revisar la respuesta de diagnóstico REST para ADMIN. |
 
+Las subsecciones 4.1 a 4.5 detallan las fallas de sesión, roles y administración sobre `00766e5` de `dev`. La tabla anterior queda como resumen.
+
+### 4.1. Falla 8 — CSRF
+
+Un sitio ajeno podría hacer que el navegador de una persona con sesión envíe una petición que cambie datos, con la cookie incluida. GraphQL y REST usan controles distintos.
+
+En `/graphql`, [Apollo](src/graphql/servidor.ts) activa `csrfPrevention`. Rechaza una mutación enviada como petición simple (`text/plain`, `application/x-www-form-urlencoded` o `multipart/form-data`, sin cabecera de preflight) o por GET, sin ejecutarla. Un formulario de otro sitio no puede enviar `application/json` sin preflight, y el servidor no publica cabeceras CORS. El rechazo llega como `BAD_REQUEST` y [formatError](src/graphql/seguridad.ts) lo publica como `BAD_USER_INPUT` con el mensaje fijo, porque el mensaje original describe cómo saltear la protección (decisión 34). La cookie `sid` usa además `SameSite=Lax` ([sesión](src/middleware/sesion.ts)).
+
+En REST, el [middleware de CSRF](src/middleware/csrf.ts) se aplica a los métodos que cambian datos en administración, reseñas, pedidos y `POST /api/auth/logout`. Primero compara el host de `Origin`, o de `Referer` si falta, con el de la petición. Si hay sesión, exige además el token en `X-CSRF-Token` o en `_csrf` y lo compara en tiempo constante con el de la sesión. El token se obtiene por `GET /api/auth/csrf-token` (decisión 17). En administración, el control va antes que el de sesión y rol, así que un `Origin` ajeno sin sesión recibe 403 y no 401.
+
+| Superficie | Tests |
+|---|---|
+| Mutaciones GraphQL | [servidor-graphql, CA-5 a CA-7](tests/seguridad-graphql.test.ts): `text/plain`, formularios y GET |
+| `logout` por GraphQL | [sesion, CA-15 y CA-16](tests/seguridad-sesion-graphql.test.ts): petición simple y GET |
+| Productos del panel | [csrf-admin-productos, CA-1 a CA-15](tests/seguridad-csrf-admin-productos.test.ts): sin token, token incorrecto, token de otra sesión, `Origin` y `Referer` ajenos |
+| Borrado de reseñas | [resenas-rest, CA-5](tests/seguridad-resenas-rest.test.ts): ADMIN sin token |
+| Pedidos | [Batería del TP4](tests/seguridad.test.ts), «existe un token anti-CSRF y las peticiones sin token se rechazan» |
+
+La [especificación de csrf-admin-productos](openspec/changes/csrf-admin-productos/) sigue en `openspec/changes/`. Sus tests arman la sesión y el token en el servidor, así que no dependen del front. El test del TP4 solo prueba `POST /api/pedidos` y acepta cualquier estado mayor o igual a 400.
+
+Quedan dos puntos abiertos. El [panel](src/public/js/admin.js) todavía no envía `X-CSRF-Token`, así que con sesión sus altas, ediciones y bajas de productos responden 403. No es una vulnerabilidad, pero rompe el funcionamiento del front y su corrección está pendiente en el cambio del panel. Además, una petición sin `Origin` ni `Referer` pasa el control de origen. El token sigue siendo obligatorio cuando hay sesión, pero en ese caso la protección depende solo del token.
+
+### 4.2. Falla 17 — Enumeración de usuarios
+
+Si el login respondiera distinto para un usuario inexistente y para una contraseña incorrecta, se podría armar una lista de cuentas válidas. Las respuestas pueden diferir en tres aspectos: el código, el mensaje y el tiempo.
+
+El código y el mensaje son iguales en cada interfaz. Por GraphQL, `login` responde `UNAUTHENTICATED` con «Necesitás iniciar sesión.» ante un usuario inexistente, una contraseña incorrecta o un payload de inyección SQL. El texto lo fija `formatError` y no el resolver (decisiones 16 y 33). `POST /api/auth/login` responde 401 con «Usuario o contraseña incorrectos.» en los dos casos.
+
+Para el tiempo, [autenticar](src/services/usuarios.service.ts), que usan los dos logins, ejecuta siempre un único `bcrypt.compare`. Si el usuario no existe o tiene la contraseña guardada vacía, compara contra un hash ficticio con el mismo costo que los hashes reales. El hash ficticio se calcula una sola vez al cargar el módulo. El rechazo no depende solo del resultado de `compare`: un usuario sin contraseña guardada se rechaza aunque `compare` diera `true`.
+
+- [sesion, CA-4 a CA-6](tests/seguridad-sesion-graphql.test.ts) comprueban el mismo código y el mismo mensaje en los tres casos. La [batería de login del TP4](tests/seguridad-login.test.ts) incluye «los mensajes de login son genéricos (sin enumeración de usuarios)».
+- [login-tiempo-uniforme, CA-1 a CA-6](tests/seguridad-login-tiempo.test.ts) cubren GraphQL y REST, el usuario sin contraseña guardada, que el hash ficticio sea siempre el mismo y el rechazo aunque `compare` diera `true`. La [especificación](openspec/changes/login-tiempo-uniforme/) sigue en `openspec/changes/`, con 18/18 tareas. Al commit rojo `8d79b49` siguió el verde `a9c3681`. CA-2 pasó desde el principio, como guarda contra una implementación que usara siempre el hash ficticio.
+
+Los tests no miden tiempos: espían `bcrypt.compare` y cuentan las llamadas. Comprueban que el trabajo de verificación sea el mismo, no que la diferencia de tiempo sea imperceptible en la red. La búsqueda por nombre de usuario se ejecuta en los dos casos. El límite de 5 fallos en 15 minutos por IP (sección 3.2) también frena una enumeración masiva.
+
+### 4.3. Falla 18 — Autorización por rol
+
+Ocultar un botón en el front no impide llamar a la operación directamente. El rol se controla en el servidor, en cada operación sensible y en cada interfaz que siga activa.
+
+En GraphQL, cada resolver de administración, reportes y borrado de reseñas llama a `requerirRol` de los [helpers de seguridad](src/graphql/seguridad.ts) antes de validar la entrada. Sin sesión responde `UNAUTHENTICATED`, y con otro rol, `FORBIDDEN`. Validar después del rol evita que alguien sin permiso aprenda algo de la entrada esperada. En REST, los routers de [administración](src/routes/admin.routes.ts), [reportes](src/routes/reportes.routes.ts) y [diagnóstico](src/routes/debug.routes.ts) aplican `requiereSesion` y `requiereRol('admin')` a todas sus rutas. [DELETE /api/comentarios/:id](src/routes/comentarios.routes.ts) los aplica en la ruta (decisión 41). Una cookie vencida o desconocida cuenta como falta de sesión.
+
+| Superficie | Tests de rechazo sin sesión y con otro rol |
+|---|---|
+| `usuarios`, `cambiarRol`, `reportePorOrigen`, `probarConexion` | [administracion, CA-1 y CA-2](tests/seguridad-administracion-graphql.test.ts) |
+| `actualizarUsuario`, `cambiarMiContrasena` | [administracion-usuarios, CA-1 a CA-3](tests/seguridad-administracion-usuarios.test.ts) |
+| Mutaciones de productos | [administracion-productos, CA-1 y CA-2](tests/seguridad-administracion-productos.test.ts) |
+| Reportes GraphQL | [reportes, CA-1 y CA-2](tests/seguridad-reportes-graphql.test.ts) |
+| `eliminarResena` | [resenas, CA-21 y CA-22](tests/seguridad-resenas-graphql.test.ts) |
+| Cinco rutas GET de `/api/reportes` | [autorizacion-reportes-rest, CA-1 a CA-3](tests/seguridad-reportes-rest.test.ts) |
+| `DELETE /api/comentarios/:id` | [resenas-rest, CA-1 a CA-3](tests/seguridad-resenas-rest.test.ts) |
+
+La última brecha cerrada fue la de los reportes REST, que respondían sin sesión. La [especificación](openspec/specs/autorizacion-reportes-rest/spec.md) pide 401 sin sesión, o con sesión vencida o desconocida, y 403 para CLIENTE, MOZO y BARISTA, sin datos de los reportes en el rechazo. Al commit rojo `9b0d35c`, con CA-1 y CA-2 fallando por estado 200, siguió el verde `c4fd561`. PR #136 lo integró. CA-3, la lectura de un ADMIN, pasó desde el principio. El [registro de tareas](openspec/changes/archive/2026-12-19-autorizacion-reportes-rest/tasks.md) anota la comprobación sobre el servidor real (401 sin cookie) y el panel de un ADMIN con datos.
+
+Quedan pendientes de la migración dos rutas REST sin el control que exige la consigna. `GET /api/pedidos`, `GET /api/pedidos/:id` y `PATCH /api/pedidos/:id/estado` no exigen sesión ni rol, aunque por GraphQL consultar la mesa requiere personal y cambiar el estado, BARISTA o ADMIN. Publicar reseñas por `POST /api/comentarios` no exige sesión, aunque `crearResena` la exige (decisión 41). El front todavía usa esas rutas. Cuando pase a GraphQL, deben retirarse o protegerse con el mismo rol que la operación equivalente.
+
+### 4.4. Falla 19 — Escalada de privilegios por cambio de rol
+
+Si alguien pudiera asignarse un rol, saltearía todos los controles de la sección 4.3. La consigna pide además que nadie pueda cambiar su propio rol, ni siquiera un ADMIN.
+
+En GraphQL hay una sola vía para cambiar un rol. El [SDL](src/graphql/schema.graphql) no incluye `rol` en `ActualizarUsuarioInput` (decisión 5), y [cambiarRol](src/graphql/resolvers/mutation.ts) exige ADMIN. Si `usuarioId` es el de la sesión, responde `FORBIDDEN` con «No se puede cambiar el propio rol.», aunque se pida el rol actual (decisión 26). Un cambio aceptado cierra todas las sesiones del usuario afectado, porque cada sesión guarda una copia del rol ([usuarios](src/services/usuarios.service.ts), decisión 44). Un rechazo no cierra ninguna.
+
+- [administracion, CA-6, CA-7 y CA-13](tests/seguridad-administracion-graphql.test.ts) cubren que un CLIENTE no puede darse el rol ADMIN, que un ADMIN no puede cambiar su propio rol y que un rechazo no cierra sesiones.
+- [administracion-usuarios, CA-14](tests/seguridad-administracion-usuarios.test.ts) comprueba que `actualizarUsuario` no acepta `rol`.
+- Los [funcionales de administración](tests/administracion.test.ts), CA-11 y CA-12, comprueban que un cambio cierra las sesiones del afectado y no las de otros usuarios.
+
+En REST, [PUT /api/admin/usuarios/:id](src/routes/admin.routes.ts) acepta `rol` con una lista blanca de valores y queda detrás de `requiereRol('admin')`, así que un CLIENTE no puede usarlo. Quedan dos diferencias con GraphQL:
+- No compara el id de la ruta con el de la sesión, así que un ADMIN puede cambiarse su propio rol.
+- Un cambio de solo `rol` no cierra sesiones: el afectado conserva el rol anterior hasta que su sesión vence, a los 30 minutos.
+
+Las dos están especificadas en [autorizacion-usuarios-rest-rol](openspec/changes/autorizacion-usuarios-rest-rol/), con 0/18 tareas. Su implementación se decide junto con la migración del panel.
+
+La evidencia del TP4 es más débil de lo que parece. En la [batería del TP4](tests/seguridad.test.ts), «un usuario NO puede cambiar su propio rol a admin» envía el PUT sin token anti-CSRF. El middleware de CSRF lo rechaza antes de llegar al control de rol, y el test solo comprueba que el rol guardado no cambie. El control AUTH-15 del [checklist](scripts/check-security.ts), uno de los tres pendientes, busca el patrón `req.usuario.rol ===`. El código usa `req.usuario?.rol !==` y la protección efectiva está en `requiereRol`, así que el checklist no la reconoce.
+
+### 4.5. Falla 20 — Inyección de comandos en la prueba de conexión
+
+La prueba de conexión con el proveedor ejecuta `ping` en el servidor. Si el host llegara a un shell, un valor como `127.0.0.1; comando` ejecutaría otro programa con los permisos del proceso Node.
+
+En GraphQL, [probarConexion](src/graphql/resolvers/mutation.ts) exige ADMIN y valida el host con Zod contra la lista blanca `proveedor.origen.com` y `127.0.0.1`, con comparación exacta (decisión 43). Cualquier otro valor recibe `BAD_USER_INPUT` sin ejecutar ningún proceso. Los hosts `db` y `app` quedan afuera porque exponen la red interna. El [servicio de conexión](src/services/conexion.service.ts) usa `spawn` con `shell: false` y pasa el host como un argumento separado. Corta el proceso a los 10 segundos y, si un host permitido no responde, informa el motivo en el campo `error` de `ResultadoPing`, sin error de GraphQL.
+
+- [administracion, CA-23 a CA-25](tests/seguridad-administracion-graphql.test.ts) cubren un host fuera de la lista, un comando inyectado y el corte por tiempo.
+- [probar-conexion-sin-shell, CA-1](tests/seguridad-probar-conexion.test.ts) espía `child_process.spawn` y comprueba una sola llamada a `ping` con `['-c', '3', '127.0.0.1']` y sin shell. La [especificación](openspec/changes/probar-conexion-sin-shell/) sigue en `openspec/changes/`, con 9/9 tareas. El test nació verde porque protege un control existente. Para probar que detecta la falla, se cambió `shell: false` por `shell: true` sin commitear: fallaron solo este CA-1 y CA-25 de administración (192/194). Al revertir, la batería volvió a 194/194.
+- El control CMD-01 del [checklist](scripts/check-security.ts) busca `exec(` o `shell: true` en `src/`.
+
+[POST /api/admin/probar-conexion](src/routes/admin.routes.ts) sigue activo para el panel. Exige ADMIN y token anti-CSRF, y también usa `spawn` sin shell con el host como argumento. La [batería del TP4](tests/seguridad.test.ts) comprueba que no se ejecute un comando inyectado ni uno encadenado. En cambio, solo valida el formato del host, no la lista blanca, y no tiene tiempo máximo. Un ADMIN puede hacer ping a cualquier nombre válido, incluidos los hosts internos que la decisión 43 excluye en GraphQL. No hay inyección de comandos, pero queda una vía de reconocimiento de la red interna hasta que el panel use la mutación.
+
 ## 5. Evidencias y resultados de testing
 
-Los comandos definidos en [package.json](package.json) separan funcionales, seguridad, chequeo estático y tipos. Cada fila corresponde a su propia etapa. **No se ejecutaron baterías durante esta revisión.**
+Los comandos definidos en [package.json](package.json) separan funcionales, seguridad, chequeo estático y tipos. Cada fila corresponde a su propia etapa. Las filas anteriores a la última son históricas y remiten a su fuente. **La última fila se midió sobre `00766e5`, en el contenedor, durante esta revisión.**
 
 | Fuente y etapa | Archivo específico | Seguridad | Funcionales | Críticos | Typecheck |
 |---|---|---|---|---|---|
@@ -161,14 +248,19 @@ Los comandos definidos en [package.json](package.json) separan funcionales, segu
 | [25, regresión](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md) | seguridad-graphql 25/25 | 160/160 | 481/481 | 37/37 | Sin errores |
 | [28, costo (S08)](docs/sesiones/2026-12-18-auditoria-costo-graphql-abreviada.md) | seguridad-limites-consulta 16/16 | 160/160 | 481/481 | 37/37 | Sin errores |
 | [30, autorización (S09)](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) | autorizacion 20/20 | 160/160 | 481/481 | 37/37 | Sin errores |
+| Fallas 8 y 17 a 20, corrida sobre `00766e5` | Suites de 4.1 a 4.5 en verde | 197/197 | 655/655 | 37/37 | Sin errores |
 
 Para la falla 32, los funcionales suman 172 de Node y 300 de Vitest. Para la 25 suman 181 y 300. C comunicó la actualización de la imagen de Docker. La imagen anterior omitía archivos y había fallos de Vitest. La base actualizada en `c98de81` se tomó antes de incorporar los cuatro casos, verdes desde el primer intento. La especificación `b3bc0c7` se integró por PR #99 y la regresión `4c96a19` por PR #101 (`d497732`). El archivo de 25 casos incluye las comprobaciones de alias, batching, sugerencias y tamaño.
+
+En la corrida sobre `00766e5`, los funcionales suman 298 de Node y 357 de Vitest. Las cuatro baterías terminaron con código de salida 0, con el árbol de trabajo limpio antes y después, y sin filas nuevas en usuarios, pedidos, reseñas ni productos.
 
 Los resultados comunicados por C coinciden con las salidas históricas de S08 y S09 que recogen las [sesiones abreviadas](docs/sesiones/). Los 20 casos de S09 son anteriores al bloqueo por falta de aislamiento de PostgreSQL. Las confirmaciones humanas posteriores sobre el verde inicial no acreditan la ejecución de los diez escenarios pendientes. La [bitácora](USO-DE-IA.md) distingue esas intervenciones de las comprobaciones documentales de enlaces y requisitos.
 
 El [checklist estático](scripts/check-security.ts) revisa patrones del proyecto. Los registros verdes de 25 y 32 conservan tres recomendaciones pendientes, AUTH-13 (credenciales triviales de fábrica), AUTH-15 (verificación del rol) y CFG-05 (contenedor sin root). Son advertencias para revisión. Los 37 controles críticos no prueban por sí solos las ocho fallas GraphQL.
 
 ## 6. Estado de implementación y verificaciones pendientes
+
+> **Desactualizada.** Los estados de los cambios de OpenSpec y las tareas marcadas corresponden a `b22f007`. No se revisaron contra `00766e5`.
 
 En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-consulta`, `autorizacion-rol` y `sesion`. Entre los commits de producción están `cefedcb` (límites), `414b757` y `d2737d2` (roles) y `4dd7de8` (sesión). OpenSpec archivó primero `limite-body-graphql` (12/12 tareas) y luego `introspeccion-produccion` (14/14). La especificación consolidada incorpora CA-18 a CA-24 y CA-25 a CA-28, respectivamente.
 
@@ -183,7 +275,7 @@ En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-con
 | 31 | Mensajes fijos y trazas desactivadas | Cuatro clases de sugerencia y errores | Incluidos en 25/25 | Sin bloqueo identificado | Mantener cobertura en desarrollo |
 | 32 | Parser y respuesta 413 específica | Siete criterios | 17/21 a 21/21, PR #96 | Archivado, CA-18 a CA-24 consolidados | Sin pendientes de archivado |
 
-**Pedidos.** Siguen activos [consulta-pedido](openspec/changes/consulta-pedido/tasks.md) (0/13), [gestion-pedidos](openspec/changes/gestion-pedidos/tasks.md) (0/18), [cola-barra](openspec/changes/cola-barra/tasks.md) (0/12) y [dataloader-pedidos](openspec/changes/dataloader-pedidos/tasks.md) (0/15). Las cifras son tareas marcadas. La creación ya integrada no acredita esos recorridos.
+**Pedidos.** Al corte `b22f007` seguían activos [consulta-pedido](openspec/changes/archive/2026-12-19-consulta-pedido/tasks.md) (0/13), [gestion-pedidos](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md) (0/18), [cola-barra](openspec/changes/cola-barra/tasks.md) (0/12) y [dataloader-pedidos](openspec/changes/dataloader-pedidos/tasks.md) (0/15). Las cifras son tareas marcadas. La creación ya integrada no acredita esos recorridos.
 
 **Aislamiento.** La [decisión 56](decisiones.md) exige base PostgreSQL exclusiva y rol dedicado sin privilegios sobre desarrollo o producción. Hay que verificar la identidad efectiva antes de reset o seed. El [pool](src/db.ts) toma sus parámetros de configuración. El [Compose](docker-compose.yml) y el nombre del entorno por sí solos no acreditan aislamiento.
 
