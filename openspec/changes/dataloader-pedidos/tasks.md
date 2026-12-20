@@ -29,7 +29,7 @@ Plan para después de la aprobación manual. Aplicar las dependencias del diseñ
 
 ## 6. Invalidación en la misma solicitud
 
-- [ ] 6.1 RED — CA-14. Precargar listas con dobles y comprobar el orden entre confirmación, invalidación y recarga. En integración ejecutar los dos cambios de estado de la misma mesa en una sola operación según el diseño. Comparar ambas respuestas y detectar listas obsoletas.
+- [x] 6.1 RED — CA-14. Precargar listas con dobles y comprobar el orden entre confirmación, invalidación y recarga. En integración ejecutar los dos cambios de estado de la misma mesa en una sola operación según el diseño. Comparar ambas respuestas y detectar listas obsoletas.
 - [ ] 6.2 GREEN — CA-14. Invalidar las claves afectadas de la solicitud tras confirmar y antes de resolver los campos anidados. Verificar la recarga para cada filtro y límite afectado, la primera respuesta intacta y la segunda actualizada.
 
 ## 7. Verificación integrada
