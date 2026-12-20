@@ -21,7 +21,7 @@ interface ClaveMesaNormalizada {
 
 export interface CargadoresPedidos {
   itemsPorPedido: DataLoader<number, pedidos.LineaPedidoGuardada[]>;
-  productoHistorico: DataLoader<number, ProductoConPrecio | null>;
+  productoHistorico: DataLoader<number, ProductoConPrecio>;
   pedidosPorMesa: DataLoader<ClavePedidosMesa, ListaMesa, string>;
 }
 
@@ -40,11 +40,12 @@ export function crearCargadoresPedidos(): CargadoresPedidos {
       const itemsPorPedido = await pedidos.obtenerItemsPorPedidos(ids);
       return ids.map(id => itemsPorPedido.get(id) ?? []);
     }),
-    productoHistorico: new DataLoader<number, ProductoConPrecio | null>(async ids => {
+    productoHistorico: new DataLoader<number, ProductoConPrecio>(async ids => {
       const productos = await catalogo.obtenerPorIds(ids);
       return ids.map(id => {
         const producto = productos.get(id);
-        return producto ? { ...producto, precio: calcularPrecio(producto) } : null;
+        if (!producto) return new Error('Falta el producto de un ítem del pedido.');
+        return { ...producto, precio: calcularPrecio(producto) };
       });
     }),
     pedidosPorMesa: new DataLoader<ClavePedidosMesa, ListaMesa, string>(
