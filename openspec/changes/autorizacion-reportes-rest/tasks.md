@@ -21,7 +21,8 @@ Los tests nuevos se verifican con `docker compose exec app node --import tsx --t
 
 ## 2. Implementación
 
-- [ ] 2.1 En `src/routes/reportes.routes.ts`, agregar `router.use(requiereSesion, requiereRol('admin'))` antes de las rutas y quitar la línea `No se exige autenticación ni rol para ver la facturación.` del comentario de `ventas-por-variedad`. Verificar que CA-1 y CA-2 pasen a verde, y que CA-3 y los tres tests de 1.2 sigan en verde.
+- [x] 2.1 En `src/routes/reportes.routes.ts`, agregar `router.use(requiereSesion, requiereRol('admin'))` antes de las rutas y quitar la línea `No se exige autenticación ni rol para ver la facturación.` del comentario de `ventas-por-variedad`. Verificar que CA-1 y CA-2 pasen a verde, y que CA-3 y los tres tests de 1.2 sigan en verde.
+  - Resultado del verde: `test:seguridad` 197/197, con `CA-1: rechaza los reportes sin sesión con 401` y `CA-2: rechaza los reportes con otro rol con 403` de `tests/seguridad-reportes-rest.test.ts` en verde y `CA-3` y el caso UNION de `tests/seguridad.test.ts` sin cambios. `npm test`: Node 298/298 y Vitest 357/357, incluidos los cinco de `describe('Reportes')` y CA-12 de `tests/reportes-graphql.test.ts`. Typecheck rc=0 en el contenedor. `check:security` ✔ 37/37 con los mismos 3 recomendados pendientes. Imagen reconstruida con `docker compose up -d --build --wait`.
 
 ## 3. Verificación final
 
