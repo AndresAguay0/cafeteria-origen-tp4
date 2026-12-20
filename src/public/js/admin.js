@@ -12,6 +12,7 @@
   var vistaActual = 'resumen';
   var ultimaConsulta = 0;
   var sesionPanel = null;
+  var consultasPorCanal = {};
 
   function puedeAdministrar() {
     return (
@@ -135,6 +136,13 @@
     panel.querySelectorAll('form').forEach(function (form) { form.reset(); });
     $('#producto-id').value = '';
     $('#reporte-variedad').value = '';
+    $('#reporte-desde').value = '';
+    $('#reporte-hasta').value = '';
+
+    $('#reportes-periodo').textContent = '';
+    $('#ventas-periodo').textContent = '';
+
+    consultasPorCanal = {};
     panel.querySelectorAll(
       'table, .kpi-grid, .output, .form-feedback, .estado-consulta'
     ).forEach(function (nodo) {
@@ -196,10 +204,42 @@
     }
   }
 
-  async function consultarVista(vista, documento, variables, aplicar) {
+  function estadoConsulta(vista, canal) {
+    const panel = document.querySelector(
+      '[data-panel="' + vista + '"]'
+    );
+
+    let mensaje = panel.querySelector(
+      '[data-consulta="' + canal + '"]'
+    );
+
+    if (!mensaje) {
+      mensaje = document.createElement('p');
+      mensaje.className = 'estado-consulta';
+      mensaje.setAttribute('data-consulta', canal);
+      mensaje.setAttribute('role', 'status');
+      panel.prepend(mensaje);
+    }
+
+    return mensaje;
+  }
+
+  async function consultarVista(
+    vista,
+    documento,
+    variables,
+    aplicar,
+    canal = vista
+  ) {
     if (!puedeAdministrar() || vistaActual !== vista) return;
 
-    const solicitud = ++ultimaConsulta;
+    const navegacion = ultimaConsulta;
+
+    const solicitud =
+      (consultasPorCanal[canal] || 0) + 1;
+
+    consultasPorCanal[canal] = solicitud;
+
     const inicio = generacion;
     const id = usuario.id;
 
@@ -209,22 +249,12 @@
         generacion === inicio &&
         usuario.id === id &&
         vistaActual === vista &&
-        solicitud === ultimaConsulta
+        navegacion === ultimaConsulta &&
+        consultasPorCanal[canal] === solicitud
       );
     }
 
-    const panel = document.querySelector(
-      '[data-panel="' + vista + '"]'
-    );
-
-    let mensaje = panel.querySelector('.estado-consulta');
-
-    if (!mensaje) {
-      mensaje = document.createElement('p');
-      mensaje.className = 'estado-consulta';
-      mensaje.setAttribute('role', 'status');
-      panel.prepend(mensaje);
-    }
+    const mensaje = estadoConsulta(vista, canal);
 
     mensaje.textContent = 'Cargando…';
 
@@ -236,7 +266,11 @@
 
       if (!vigente()) return;
 
-      if (!datos || typeof datos !== 'object') {
+      if (
+        !datos ||
+        typeof datos !== 'object' ||
+        Array.isArray(datos)
+      ) {
         throw new Error('Respuesta inválida.');
       }
 
@@ -245,7 +279,8 @@
     } catch (error) {
       if (!vigente()) return;
 
-      mensaje.textContent = 'No se pudieron cargar los datos.';
+      mensaje.textContent =
+        'No se pudieron cargar los datos.';
 
       const codigo = error?.extensions?.code;
 
@@ -631,102 +666,298 @@
   }
 
   /* -------------------------------------------------------------- reportes */
+
+  function fechaValida(valor) {
+    if (typeof valor !== 'string') return false;
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+      return false;
+    }
+
+    if (valor.startsWith('0000-')) return false;
+
+    const fecha = new Date(valor + 'T00:00:00Z');
+
+    return (
+      !Number.isNaN(fecha.getTime()) &&
+      fecha.toISOString().slice(0, 10) === valor
+    );
+  }
+
+  function obtenerPeriodo(canal) {
+    const campoDesde = $('#reporte-desde');
+    const campoHasta = $('#reporte-hasta');
+
+    const desde = campoDesde.value;
+    const hasta = campoHasta.value;
+
+    const invalido =
+      campoDesde.validity.badInput ||
+      campoHasta.validity.badInput ||
+      (desde !== '' && !fechaValida(desde)) ||
+      (hasta !== '' && !fechaValida(hasta)) ||
+      (desde !== '' && hasta !== '' && desde > hasta);
+
+    if (invalido) {
+      consultasPorCanal[canal] =
+        (consultasPorCanal[canal] || 0) + 1;
+
+      estadoConsulta('reportes', canal).textContent =
+        'El intervalo de fechas no es válido.';
+
+      return null;
+    }
+
+    const variables = {};
+
+    if (desde !== '') variables.desde = desde;
+    if (hasta !== '') variables.hasta = hasta;
+
+    return variables;
+  }
+
+  function describirPeriodo(variables) {
+    return (
+      'Período: ' +
+      (variables.desde || 'Sin fecha inicial') +
+      ' — ' +
+      (variables.hasta || 'Sin fecha final')
+    );
+  }
+
+  function enteroNoNegativo(valor) {
+    return Number.isInteger(valor) && valor >= 0;
+  }
+
   function cargarReportes() {
     if (!puedeAdministrar()) return;
-    alResponder(api('/reportes/facturacion'), function (f) {
-      alResponder(api('/reportes/ticket-promedio'), function (t) {
-        alResponder(api('/reportes/mas-vendido'), function (m) {
-          var mas = m.data.producto;
-          var kpis = [
-            { label: 'Facturación', value: money(f.data.facturado) },
-            { label: 'Pedidos', value: f.data.pedidos },
-            { label: 'Ticket promedio', value: money(t.data.promedio) },
-            { label: 'Más vendido', value: mas ? mas.nombre + ' (' + mas.unidades + ')' : '—' },
-          ];
 
-          var contenedor = $('#kpis-reportes');
-          contenedor.replaceChildren();
+    const variables = obtenerPeriodo('reportes');
 
-          kpis.forEach(function (k) {
-            var tarjeta = document.createElement('div');
-            tarjeta.className = 'kpi';
+    if (!variables) return;
 
-            var etiqueta = document.createElement('div');
-            etiqueta.className = 'kpi-label';
-            etiqueta.textContent = k.label;
+    consultarVista(
+      'reportes',
+      `
+        query ConsultarReportesAdmin(
+          $desde: String
+          $hasta: String
+        ) {
+          facturacion(desde: $desde, hasta: $hasta) {
+            facturado
+            pedidos
+          }
 
-            var valor = document.createElement('div');
-            valor.className = 'kpi-value';
-            valor.textContent = k.value;
+          ticketPromedio(desde: $desde, hasta: $hasta)
 
-            tarjeta.appendChild(etiqueta);
-            tarjeta.appendChild(valor);
-            contenedor.appendChild(tarjeta);
-          });
+          masVendido(desde: $desde, hasta: $hasta) {
+            nombre
+            unidades
+          }
+
+          cantidadVendidaPorTipo(
+            desde: $desde
+            hasta: $hasta
+          ) {
+            tipo
+            unidades
+          }
+        }
+      `,
+      variables,
+      function (datos) {
+        const facturacion = datos.facturacion;
+        const mas = datos.masVendido;
+        const cantidades = datos.cantidadVendidaPorTipo;
+
+        const valido =
+          facturacion &&
+          enteroNoNegativo(facturacion.facturado) &&
+          enteroNoNegativo(facturacion.pedidos) &&
+          enteroNoNegativo(datos.ticketPromedio) &&
+          (
+            mas === null ||
+            (
+              mas &&
+              typeof mas.nombre === 'string' &&
+              enteroNoNegativo(mas.unidades)
+            )
+          ) &&
+          Array.isArray(cantidades) &&
+          cantidades.every(c =>
+            c &&
+            typeof c.tipo === 'string' &&
+            enteroNoNegativo(c.unidades)
+          );
+
+        if (!valido) {
+          throw new Error('Reporte inválido.');
+        }
+
+        const kpis = [
+          {
+            label: 'Facturación',
+            value: money(facturacion.facturado),
+          },
+          {
+            label: 'Pedidos',
+            value: facturacion.pedidos,
+          },
+          {
+            label: 'Ticket promedio',
+            value: money(datos.ticketPromedio),
+          },
+          {
+            label: 'Más vendido',
+            value: mas
+              ? mas.nombre + ' (' + mas.unidades + ')'
+              : 'Sin ventas',
+          },
+          {
+            label: 'Unidades por tipo',
+            value: cantidades
+              .map(c => c.tipo + ': ' + c.unidades)
+              .join(' · ') || 'Sin ventas',
+          },
+        ];
+
+        const fragmento =
+          document.createDocumentFragment();
+
+        kpis.forEach(function (k) {
+          const tarjeta = document.createElement('div');
+          tarjeta.className = 'kpi';
+
+          const etiqueta = document.createElement('div');
+          etiqueta.className = 'kpi-label';
+          etiqueta.textContent = k.label;
+
+          const valor = document.createElement('div');
+          valor.className = 'kpi-value';
+          valor.textContent = k.value;
+
+          tarjeta.append(etiqueta, valor);
+          fragmento.appendChild(tarjeta);
         });
-      });
-    });
+
+        $('#kpis-reportes').replaceChildren(fragmento);
+
+        $('#reportes-periodo').textContent =
+          describirPeriodo(variables);
+      },
+      'reportes'
+    );
   }
 
   function consultarVentas() {
     if (!puedeAdministrar()) return;
-    var caja = $('#reporte-feedback');
-    var variedad = $('#reporte-variedad').value;
 
-    alResponder(api('/reportes/ventas-por-variedad?variedad=' + encodeURIComponent(variedad)), function (resp) {
-      var tabla = $('#tabla-ventas');
+    const variables = obtenerPeriodo('ventas');
 
-      if (!resp.ok) {
-        feedback(caja, 'Error: ' + (resp.data.error || 'desconocido'), false);
-        tabla.replaceChildren();
-        return;
-      }
+    if (!variables) return;
 
-      var ventas = resp.data.ventas || [];
-      tabla.replaceChildren();
+    const origen = $('#reporte-variedad').value.trim();
 
-      var thead = document.createElement('thead');
-      var encabezado = document.createElement('tr');
+    if (origen !== '') variables.origen = origen;
 
-      ['Origen', 'Producto', 'Unidades', 'Total'].forEach(function (titulo) {
-        var th = document.createElement('th');
-        th.textContent = titulo;
+    consultarVista(
+      'reportes',
+      `
+        query ConsultarVentasPorOrigen(
+          $origen: String
+          $desde: String
+          $hasta: String
+        ) {
+          reportePorOrigen(
+            origen: $origen
+            desde: $desde
+            hasta: $hasta
+          ) {
+            variedad
+            producto
+            unidades
+            facturado
+          }
+        }
+      `,
+      variables,
+      function (datos) {
+        const ventas = datos.reportePorOrigen;
 
-        if (titulo === 'Unidades' || titulo === 'Total') {
-          th.className = 'num';
+        if (
+          !Array.isArray(ventas) ||
+          !ventas.every(v =>
+            v &&
+            typeof v.variedad === 'string' &&
+            typeof v.producto === 'string' &&
+            enteroNoNegativo(v.unidades) &&
+            enteroNoNegativo(v.facturado)
+          )
+        ) {
+          throw new Error('Reporte por origen inválido.');
         }
 
-        encabezado.appendChild(th);
-      });
+        const fragmento =
+          document.createDocumentFragment();
 
-      thead.appendChild(encabezado);
-      tabla.appendChild(thead);
+        const thead = document.createElement('thead');
+        const encabezado = document.createElement('tr');
 
-      var tbody = document.createElement('tbody');
+        ['Origen', 'Producto', 'Unidades', 'Total']
+          .forEach(function (titulo) {
+            const th = document.createElement('th');
+            th.textContent = titulo;
+            encabezado.appendChild(th);
+          });
 
-      ventas.forEach(function (v) {
-        var fila = document.createElement('tr');
+        thead.appendChild(encabezado);
+        fragmento.appendChild(thead);
 
-        function agregarCelda(valor, clase) {
-          var td = document.createElement('td');
-          td.textContent = valor == null ? '' : String(valor);
+        const tbody = document.createElement('tbody');
 
-          if (clase) td.className = clase;
+        if (ventas.length === 0) {
+          const fila = document.createElement('tr');
+          const celda = document.createElement('td');
 
-          fila.appendChild(td);
+          celda.colSpan = 4;
+          celda.textContent = 'No hay ventas.';
+
+          fila.appendChild(celda);
+          tbody.appendChild(fila);
         }
 
-        agregarCelda(v.variedad);
-        agregarCelda(v.nombre);
-        agregarCelda(v.unidades, 'num');
-        agregarCelda(money(v.total), 'num');
+        ventas.forEach(function (v) {
+          const fila = document.createElement('tr');
 
-        tbody.appendChild(fila);
-      });
+          [
+            v.variedad,
+            v.producto,
+            v.unidades,
+            money(v.facturado),
+          ].forEach(function (valor, posicion) {
+            const td = document.createElement('td');
 
-      tabla.appendChild(tbody);
-      feedback(caja, 'Consulta realizada.', true);
-    });
+            td.textContent = String(valor);
+
+            if (posicion >= 2) td.className = 'num';
+
+            fila.appendChild(td);
+          });
+
+          tbody.appendChild(fila);
+        });
+
+        fragmento.appendChild(tbody);
+
+        $('#tabla-ventas').replaceChildren(fragmento);
+
+        $('#ventas-periodo').textContent =
+          describirPeriodo(variables) +
+          ' · Origen: ' +
+          (variables.origen || 'Todos');
+      },
+      'ventas'
+    );
   }
 
   /* -------------------------------------------------------------- usuarios */
