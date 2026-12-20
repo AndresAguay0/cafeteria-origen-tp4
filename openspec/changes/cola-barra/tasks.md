@@ -36,9 +36,15 @@ Si un comportamiento ya está cubierto y pasa, registrarlo como regresión en ve
 - [x] 4.3 Repetir CA-7 con el servidor integrado. Verificar sin duplicar pruebas los permisos y transiciones de `gestion-pedidos` CA-15 a CA-25, `consulta-pedido` CA-15 a CA-17 y `dataloader-pedidos` CA-5 a CA-7, CA-13 y CA-14.
   - La regresión de `leerListadoRaiz` pasó en verde con la implementación existente. Comprueba que las dos lecturas de una sola tanda se inician antes de resolver sus promesas y que cada una conserva su resultado o error original.
   - En Docker con PostgreSQL aislado según la decisión 56 pasaron los criterios de 4.3, `npm test` (308 Node y 391 Vitest) y `npm run typecheck`. Cola-barra CA-6 registró 4 sentencias del grafo y DataLoader CA-13 registró 3.
-- [ ] 4.4 Ejecutar y registrar los resultados de los cuatro comandos. Comprobar pruebas funcionales y de seguridad en verde, compilación TypeScript estricta sin errores y checklist de seguridad terminado en ✔.
+- [x] 4.4 Ejecutar y registrar los resultados de los cuatro comandos. Comprobar pruebas funcionales y de seguridad en verde, compilación TypeScript estricta sin errores y checklist de seguridad terminado en ✔.
 
   - `docker compose exec app npm test`
   - `docker compose exec app npm run test:seguridad`
   - `docker compose exec app npm run check:security`
   - `docker compose exec app npm run typecheck`
+
+  - Las seis verificaciones finales terminaron con código 0 en Docker. La aplicación usó `origen_test` y el rol dedicado `origen_test_runner`, verificados antes de ejecutar las suites conforme a la decisión 56.
+  - `npm test` aprobó 308 pruebas Node y 391 Vitest, con 0 fallidas y 0 canceladas en cada suite. Cola-barra CA-6 ejecutó 4 sentencias (2 cabeceras, 1 tanda de ítems y 1 de productos). DataLoader CA-13 ejecutó 3 (1 cabecera, 1 tanda de ítems y 1 de productos).
+  - `npm run test:seguridad` con `NODE_ENV=development` aprobó 207 pruebas, con 0 fallidas y 0 canceladas.
+  - `npm run check:security` cerró con ✔ en los 37 controles críticos de 37. Quedaron tres controles recomendados pendientes (`AUTH-13`, `AUTH-15` y `CFG-05`).
+  - Pasaron `npm run typecheck`, `npm run codegen:check` y `openspec validate cola-barra --strict`.
