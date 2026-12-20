@@ -115,8 +115,8 @@ Se verificaron mediante SQL los 20 productos inactivos y una reseña residual co
 
 - [x] 5.6 Obtener aprobación formal del equipo para CA-16 a CA-20 antes de iniciar TDD.
 - [x] 5.7 Preparar y registrar el rojo aislado con una prueba por criterio, sin PostgreSQL. Cubrir éxito, fallo de prueba, orden de cierre, guardas, solo lectura y errores de limpieza individuales y simultáneos.
-- [ ] 5.8 Implementar la limpieza final en la suite destructiva y verificar el verde aislado sin modificar las aserciones existentes ni `inicializarBase()`.
-- [ ] 5.9 Con autorización para la integración real, verificar en exclusiva el estado de CA-16 tras ambas confirmaciones y ejecutar después las pruebas funcionales en la misma base descartable con el modo destructivo desactivado. Registrar resultados sin secretos.
+- [x] 5.8 Implementar la limpieza final en la suite destructiva y verificar el verde aislado sin modificar las aserciones existentes ni `inicializarBase()`.
+- [x] 5.9 Con autorización para la integración real, verificar en exclusiva el estado de CA-16 tras ambas confirmaciones y ejecutar después las pruebas funcionales en la misma base descartable con el modo destructivo desactivado. Registrar resultados sin secretos.
 
 #### Evidencia de 5.7 sobre `1f2cc42` con cambios locales
 
@@ -142,6 +142,25 @@ El equipo aprobó la fase roja inicial. Se conservaron los 25 casos y se agregar
 | `pool.end()` | Solo pool | Fallido, falta el intento de cierre de Apollo |
 
 En la nueva ejecución aislada de `npm run test:vitest -- base-testing` se aprobaron 137 de 157 casos y fallaron 20 (salida 1). El archivo de limpieza suma 7 aprobados y 20 fallidos de 27. CA-20 suma 1 aprobado y 11 fallidos. Los otros 130 casos de base-testing pasaron. Typecheck pasó. La implementación de 5.8 sigue pendiente.
+
+### Verde aislado de 5.8
+
+Con Node v22.23.3, Vitest 5.0.5, la guarda de PostgreSQL activa y sin variables `DB_*` heredadas, pasaron 157/157 casos de `base-testing`, incluidos los 27 de CA-16 a CA-20. El primer Vitest completo pasó 541/548. Siete casos del agregador fallaron dentro del sandbox de Windows al cargar `tsx` (`uv_os_get_passwd`, ENOMEM). La repetición autorizada fuera del sandbox pasó 548/548 en 35 archivos. También pasaron typecheck, codegen:check, OpenSpec estricto para base-testing y `git diff --check`.
+
+El hook final reutiliza las mutaciones protegidas después de restaurar los interceptores. Solo intenta sembrar tras confirmar el reset. Registra los fallos de limpieza y cierre con mensajes fijos y conserva el fallo de prueba. No se ejecutaron Docker, PostgreSQL ni el agregado funcional `npm test`, que inicializa la base. La comprobación de las filas reales queda pendiente en 5.9.
+
+#### Validación real de 5.9
+
+PostgreSQL 16.16 local, base origen_test y usuario origen_test_app.
+CA-5 en modo de solo lectura aprobado, salida 0.
+
+Integración destructiva: 8/8 pruebas aprobadas, salida 0.
+Después de la limpieza final se verificaron mediante SQL 20/20 productos activos, las dos cuentas de testing con sus roles correctos y cero pedidos, items y comentarios residuales.
+
+Se ejecutó npm test con NODE_ENV=test y el modo destructivo desactivado, sin modificar manualmente los datos preparados.
+Resultados: Node Test Runner 307/308 y Vitest 548/548. El único fallo fue CA-22 de administracion.test.ts por ping en Windows, conocido en la línea de base. Salida general 1.
+
+La revalidación Docker permanece pendiente.
 
 ## 6. Entrega
 

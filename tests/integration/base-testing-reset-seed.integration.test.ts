@@ -26,7 +26,41 @@ test('Reset y seed en PostgreSQL dedicado', { skip: !habilitada }, async t => {
   const { iniciarTesting } = await import('../../src/testing/servidor');
   const { pool } = await import('../../src/db');
   const { autenticar } = await import('../../src/services/usuarios.service');
-  t.after(async () => { sesiones.clear(); await pool.end(); });
+  // Node 22 omite los hooks siguientes si uno falla. Registrar el cierre
+  // del pool antes del arranque y habilitar la limpieza solo tras validarlo.
+  let apollo: ApolloServer<Contexto> | undefined;
+  t.after(async () => {
+    const fallos: string[] = [];
+    if (apollo) {
+      for (const nombre of ['resetear', 'sembrar'] as const) {
+        try {
+          await mutacion(nombre);
+        } catch {
+          fallos.push(`Falló ${nombre}. Base no restaurada.`);
+          break;
+        }
+      }
+      try {
+        await apollo.stop();
+      } catch {
+        fallos.push('Fallo de cierre de Apollo');
+      }
+    }
+    sesiones.clear();
+    try {
+      await pool.end();
+    } catch {
+      fallos.push('Fallo de cierre de pool');
+    }
+    if (fallos.length) {
+      // Node puede conservar solo el error original de la prueba.
+      const mensaje = fallos.join(' ');
+      console.error(mensaje);
+      const error = new Error(mensaje);
+      delete error.stack;
+      throw error;
+    }
+  });
 
   // Usar el esquema real sin publicar el servidor ni enviar credenciales por HTTP.
   const escucha = t.mock.method(express.application, 'listen', () => undefined);
@@ -35,12 +69,12 @@ test('Reset y seed en PostgreSQL dedicado', { skip: !habilitada }, async t => {
   assert.equal(escucha.mock.callCount(), 1);
   assert.equal(arranque.mock.callCount(), 1);
   const servidor = arranque.mock.calls[0].this as ApolloServer<Contexto>;
-  t.after(() => servidor.stop());
 
   const contexto = {
     usuario: null, req: { headers: { 'x-test-token': token }, get: (k: string) =>
       k.toLowerCase() === 'x-test-token' ? token : undefined }, res: { cookie() {} },
   } as unknown as Contexto;
+  apollo = servidor;
 
   async function mutacion(nombre: 'resetear' | 'sembrar', falla = false) {
     const { body } = await servidor.executeOperation(
