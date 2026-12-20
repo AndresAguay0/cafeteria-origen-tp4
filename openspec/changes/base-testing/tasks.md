@@ -46,20 +46,31 @@ Validación humana de la fase verde contra PostgreSQL 16.16 local, base origen_t
 
 ## 4. Integración local/Docker (TDD)
 
-- [ ] 4.1 Tests rojos CA-12/CA-13 cubren variables explícitas, selección del destino autorizado y aislamiento de recursos; la prueba local solo usa la base dedicada.
-- [ ] 4.2 Verificación de no regresión CA-14:
+- [x] 4.1 Tests rojos CA-12/CA-13 cubren variables explícitas, selección del destino autorizado y aislamiento de recursos; la prueba local solo usa la base dedicada.
+- [x] 4.2 Verificación de no regresión CA-14:
   ejecutar Vitest mediante el agregador con variables DB_*
   presentes en el padre y confirmar el aislamiento
   y el guard existente de pg.Pool.
   No provocar fallos artificiales en comportamientos
   previamente implementados.
-- [ ] 4.3 Verificar CA-15: los comandos generales
+- [x] 4.3 Verificar CA-15: los comandos generales
   no ejecutan las nuevas mutaciones de testing y
   la integración destructiva permanece separada.
-- [ ] 4.4 Registrar evidencia roja y commit `test: base-testing integración (rojo)`.
+- [x] 4.4 Registrar evidencia roja y commit `test: base-testing integración (rojo)`.
 - [ ] 4.5 Incorporar comando explícito `test:db`, preparación/documentación PostgreSQL local y compose testing con nombres/red/volumen/base/rol propios y sin puerto db publicado.
 - [ ] 4.6 Verificar CA-12 a CA-15; ejecutar los tests de integración únicamente contra la base dedicada y el entorno Docker separado.
 - [ ] 4.7 Registrar evidencia y commit `feat: base-testing integración (verde)`.
+
+Evidencia roja sobre `3478b14`, sin commit. Node v22.23.3 y Vitest 5.0.5. Pasaron los 112 casos previos de aislamiento, reset y seed (salida 0). De los 17 nuevos pasaron 15 y fallaron 2 (salida 1). Pasaron typecheck, OpenSpec estricto y git diff --check.
+
+- CA-12, 6/7. El arranque con doble acepta el destino local dedicado y rechaza cinco configuraciones incompletas o no autorizadas antes de conectar. Falta el comando `test:db` de 4.5.
+- CA-13, 0/1. Falta el compose separado de testing. La comprobación estática no llegó a evaluar los servicios, las credenciales, los puertos, la red ni el volumen.
+- CA-14, 3/3. Se ejecutó el agregador real con ambas selecciones y variables `DB_*` sintéticas. Un sustituto de la CLI de npm comprobó el entorno del hijo Node sin lanzar sus suites y ejecutó Vitest con el guard real. Vitest no recibió variables `DB_*`. El guard rechazó query y connect antes y después de restaurar mocks.
+- CA-15, 6/6. Se comprobaron scripts, patrones de selección y listas funcionales y de seguridad aprobadas. Se interceptó el registro de node:test para comprobar la omisión predeterminada y la activación independiente de cada integración sin ejecutar sus callbacks.
+
+Durante la fase roja no se ejecutaron Docker, suites generales con base, conexiones PostgreSQL ni operaciones destructivas. Los resultados de 4.1 a 4.3 no sustituyen las comprobaciones reales de 4.6.
+
+Revisión humana completada: las comprobaciones mantienen separadas las integraciones destructivas, conservan el guard de Vitest y definen los controles estáticos que deberá cumplir el futuro compose. Validación efectiva local y Docker pendiente de la fase verde.
 
 ## 5. No regresión y documentación
 
