@@ -162,6 +162,24 @@ Resultados: Node Test Runner 307/308 y Vitest 548/548. El único fallo fue CA-22
 
 La revalidación Docker permanece pendiente.
 
+### Corrección del empaquetado Docker — CA-15
+
+La validación Docker sobre 5a91b0a detectó ENOENT al leer
+docker/testing/preparar.sql dentro de la imagen de aplicación.
+
+Fase roja 69e460a: la regresión estática confirmó la ausencia
+de la instrucción COPY.
+
+Fase verde: se incorporó la copia individual del archivo al
+Dockerfile compartido por app y app-test, sin modificar permisos,
+redes, credenciales ni la lógica de producción.
+
+Validación local: 2/2 pruebas específicas y Vitest 549/549,
+ambas con salida 0.
+
+La comprobación efectiva de la imagen reconstruida permanece
+pendiente de validación Docker.
+
 ## 6. Entrega
 
 - [x] 6.1 Ejecutar `openspec validate base-testing --strict`.
