@@ -1,21 +1,23 @@
 ## 1. Aprobación y preparación
 
-- [ ] 1.1 Aprobar la propuesta/spec y resolver los pendientes señalados en `design.md` antes de fijar valores operativos.
-- [ ] 1.2 Inspeccionar el esquema PostgreSQL, foreign keys, secuencias, manejo de sesiones y bootstrap; documentar la lista cerrada de objetos de reset.
-- [ ] 1.3 Registrar la línea de base de tests, seguridad,
+- [x] 1.1 Aprobar la propuesta/spec y resolver los pendientes señalados en `design.md` antes de fijar valores operativos. Aprobadas y mergeadas por PR #88 y #91; valores operativos de testing registrados en el design.
+- [x] 1.2 Inspeccionar el esquema PostgreSQL, foreign keys, secuencias, manejo de sesiones y bootstrap; documentar la lista cerrada de objetos de reset. Inspección de `docker/initdb/01-esquema.sql`, `src/db.ts`, `src/config.ts`, `src/server.ts`, `src/app.ts`, `src/inicializar.ts` y `src/middleware/sesion.ts`: `pedido_items.pedido_id` referencia `pedidos.id` con `ON DELETE CASCADE` y `pedido_items.producto_id` referencia `productos.id` sin cascade; por tanto `pedidos` y `productos` sí reciben FK entrantes desde `pedido_items`, que no tiene FK entrantes en este conjunto. Las cinco tablas usan `SERIAL`. Lista fija: `pedido_items`, `pedidos`, `comentarios`, `productos`, `usuarios`; secuencias SERIAL correspondientes. El servidor actual ejecuta `inicializarBase()` antes de escuchar y escribe usuarios/catálogo; sesiones en `Map` de memoria.
+- [x] 1.3 Registrar la línea de base de tests, seguridad,
   typecheck y codegen:check utilizando una base autorizada
   para las suites que necesiten PostgreSQL.
-  No ejecutar reset ni seed de la nueva infraestructura.
-- [ ] 1.4 Preparar base/rol dedicados mediante procedimiento administrativo separado; comprobar grants y ausencia de privilegios sobre bases habituales.
+  No ejecutar reset ni seed de la nueva infraestructura. Evidencia manual de la sesión en `557ebe6` (anterior a `c7131a4`): Windows, Node v22.23.3, npm 12.2.0, PostgreSQL 16.16; `npm test` 471/472 (171/172 Node y 300/300 Vitest) y `npm run test:todo` 609/610 (309/310 Node y 300/300 Vitest), ambos solo con el fallo preexistente CA-22 en `tests/administracion.test.ts` (ping Windows); `npm run test:seguridad` 134/134; `npm run check:security` 37/37 controles críticos, 3 recomendados pendientes; typecheck y codegen:check correctos; ambas auditorías con las mismas cinco vulnerabilidades preexistentes (4 altas, 1 moderada). No se ejecutó reset ni seed.
+- [x] 1.4 Preparar base/rol dedicados mediante procedimiento administrativo separado; comprobar grants y ausencia de privilegios sobre bases habituales. Evidencia manual: base `origen_test`, rol `origen_test_app`, conexión a 127.0.0.1:5432; identidad efectiva y `session_user` verificados. Rol sin privilegios superuser/CREATEDB/CREATEROLE/REPLICATION/BYPASSRLS y sin membresías adicionales. `postgres` sin tablas de usuario; el rol no tiene CREATE en esa base ni en `public`. Las cinco tablas y secuencias pertenecen al rol dedicado; TRUNCATE concedido. Cambios de propiedad hechos en transacción administrativa limitada a `origen_test`. Validación Docker pendiente porque Docker no funciona en Windows para la integrante E.
 
 ## 2. Contratos de aislamiento (TDD)
 
-- [ ] 2.1 Tests rojos CA-1/CA-2: ausencia del SDL fuera de `NODE_ENV=test`; fallo cerrado por variable ausente, default de desarrollo o configuración inválida; sin inicialización/escritura.
-- [ ] 2.2 Tests rojos CA-3/CA-4: token inválido no consulta DB; identidad, atributos/membresías/grants incorrectos bloquean escritura usando la misma conexión.
-- [ ] 2.3 Test rojo CA-5: verificar permisos mínimos del rol dedicado y separación de escritura respecto de la base habitual.
-- [ ] 2.4 Registrar evidencia roja y commit `test: base-testing aislamiento (rojo)`.
+- [x] 2.1 Tests CA-1/CA-2. La app por defecto excluye ambas mutaciones en los tres entornos. El arranque se prueba con 45 configuraciones inválidas, 15 rechazos por identidad o privilegios y dos destinos válidos sin bootstrap.
+- [x] 2.2 Tests CA-3/CA-4. Tres rechazos de token antes de conectar. Quince escenarios de rechazo tanto en la verificación directa como dentro de la transacción, más confirmación y reversión con el mismo cliente.
+- [x] 2.3 CA-5. Integración de solo lectura ejecutada contra PostgreSQL 16.16 local, base `origen_test` y rol `origen_test_app`. Resultado: 1 aprobado, 0 fallidos, 0 omitidos, código de salida 0. Evidencia administrativa local registrada en 1.4. La conexión no certifica los ACL de objetos de otras bases en otros entornos. Validación Docker pendiente.
+- [x] 2.4 Registrar evidencia roja y commit `test: base-testing aislamiento (rojo)`.
 - [ ] 2.5 Implementar configuración fail-closed, composición SDL de testing y controles; producción conserva SDL y resolvers actuales.
 - [ ] 2.6 Verificar tests de CA-1 a CA-5 y registrar evidencia verde; commit `feat: base-testing aislamiento (verde)`.
+
+Evidencia en `c7131a4` con cambios locales, Node v22.23.3, Vitest aislado en `NODE_ENV=test` sin `DB_*`. De 100 casos pasaron los 3 de CA-1 con `BAD_USER_INPUT`. Fallaron 62 de CA-2 por el centinela de arranque, 3 de CA-3 por el de operación y 32 de CA-4 (15 de verificación y 17 de operación). Los centinelas aún impiden observar los comportamientos exigidos. Typecheck estricto y compilación sin emisión de la integración correctos. CA-5 ejecutado posteriormente contra PostgreSQL dedicado local: 1/1 aprobado, código de salida 0. Identidad efectiva y session_user verificados previamente mediante psql. No se ejecutó reset ni seed. El aviso MODULE_TYPELESS_PACKAGE_JSON no impidió la ejecución.
 
 ## 3. Reset/seed transaccionales (TDD)
 
