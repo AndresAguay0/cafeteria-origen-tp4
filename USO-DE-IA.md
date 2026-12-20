@@ -288,3 +288,34 @@
 
 **Evidencia** — [S20 · Implementación del 19 y revisión del 20](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md) · [Supervisor manual](tests/comprobar-aislamiento.cjs) · [Alcance y mediciones](SEGURIDAD-GRAPHQL.md)
 
+## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `cola-barra`
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Decisiones humanas y contrato** — Se respetaron las autorizaciones humanas por tarea y se dejó 1.2 pendiente hasta recibir la confirmación explícita de D. D confirmó el contrato de frontend-barra en el PR #124: alias `pendientes` y `enPreparacion`, orden `ASC`, límite de 50 pedidos por estado y selección de ID, estado, mesa, ítems y nombre de producto. No se requirieron cambios contractuales.
+
+**Integración CA-6** — La operación real `ConsultarBarra` se ejecutó por HTTP con 51 pedidos `PENDIENTE` y 51 `EN_PREPARACION`. Cada alias devolvió los 50 pedidos más antiguos de su estado en orden numérico ascendente y con las relaciones seleccionadas correctas.
+
+**Ciclo RED/GREEN de rendimiento** — RED registró seis sentencias SQL frente al objetivo de cuatro. GREEN coordinó las lecturas de cabeceras por solicitud y redujo el total a cuatro: dos de cabeceras, una tanda de ítems para ambos alias y una tanda de productos. CA-13 de DataLoader conservó tres sentencias SQL.
+
+**Regresiones y seguridad** — Se agregó la regresión de dos lecturas en la misma tanda, una exitosa y otra fallida, verificando que cada una conserve su resultado o error original. Se conservaron permisos, validaciones, filtros y errores independientes, resolución bajo demanda, límites, invalidación de DataLoader después del `COMMIT` y regresiones de gestión y consulta. CA-11 verificó dos alias, profundidad 4 y costo 802.
+
+**Resultado verificado** — `npm test` aprobó 308 pruebas Node y 391 Vitest; la batería de seguridad aprobó 207 pruebas; el checklist registró 37/37 controles críticos. Pasaron `typecheck` y `codegen:check`. Quedaron pendientes tres controles recomendados: `AUTH-13`, `AUTH-15` y `CFG-05`. OpenSpec validó `cola-barra` con 12/12 tareas completas.
+
+**Aislamiento de pruebas** — Las verificaciones se ejecutaron en Docker con PostgreSQL aislado y usuario dedicado según la decisión 56. Los recursos Docker temporales propios se retiraron y los logs quedaron fuera del repositorio.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-implementacion-tdd-cola-barra-integracion-abreviada.md)
+
+## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Refactorización de `Pedido.mesa`
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Solicitud y diagnóstico** — El integrante B solicitó incorporar un resolver explícito para `Pedido.mesa`. El diagnóstico comprobó que `cabeceraAGraphQL` ya construye `mesa` y `null` para retiro, `pedidoAGraphQL` conserva esa cabecera y `Mutation.crearPedido` entrega la mesa en el padre. El contrato aprobado de DataLoader CA-5 exige conservar el número de mesa y `null` para retiro sin SQL adicional ni cargas.
+
+**Decisión humana y cambio** — Tras revisar el diagnóstico y la línea de base GREEN, se aprobó una refactorización bajo el contrato existente, sin provocar RED artificial. En `Pedido` se incorporó el resolver explícito en cuatro líneas, devolviendo `padre.mesa` mediante el `PedidoAdaptado` existente. Se conservaron el comportamiento, SDL, contratos, adaptadores y pruebas existentes.
+
+**Comparación y resultado verificado** — La línea de base y las verificaciones posteriores conservaron 308 pruebas Node y 391 Vitest aprobadas. Después del cambio pasaron 207 pruebas de seguridad, los controles críticos quedaron en 37/37, y `typecheck` y `codegen:check` fueron aprobados. CA-5 mantuvo cero SQL adicional y cero cargas de DataLoader; CA-13 ejecutó tres consultas SQL y CA-6 de cola-barra, cuatro. Las regresiones de creación, gestión, autorización anidada e invalidación de DataLoader permanecieron en verde.
+
+**Aislamiento de pruebas** — La línea de base y las verificaciones posteriores usaron PostgreSQL temporal aislado, base `origen_test` y rol dedicado `origen_test_runner`, verificados antes de ejecutar las suites conforme a la decisión 56. Se retiraron únicamente los recursos Docker temporales propios.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-refactor-pedido-mesa-resolver-abreviada.md)

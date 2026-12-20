@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { after, test, type TestContext } from 'node:test';
+import { Client } from 'pg';
 import request from 'supertest';
 import app from '../src/app';
-import { pool } from '../src/db';
+import { pool, query } from '../src/db';
 import { sesiones } from '../src/middleware/sesion';
 import type { Rol } from '../src/tipos';
 
@@ -36,18 +39,21 @@ async function preparar(t: TestContext, filas: readonly Fila[]) {
   return conexion;
 }
 
-async function consultar(rol: Rol, query: string, variables: Record<string, unknown> = {}): Promise<unknown> {
+async function solicitar(rol: Rol, query: string, variables: Record<string, unknown>) {
   const sid = randomUUID();
   sesiones.set(sid, {
     usuario: { id: 1, username: rol, rol, nombre: null },
     csrfToken: randomUUID(), creadaEn: Date.now(), expiraEn: null,
   });
   try {
-    const respuesta = await request(app).post('/graphql').set('Cookie', `sid=${sid}`).send({ query, variables });
-    return respuesta.body;
+    return await request(app).post('/graphql').set('Cookie', `sid=${sid}`).send({ query, variables });
   } finally {
     sesiones.delete(sid);
   }
+}
+
+async function consultar(rol: Rol, query: string, variables: Record<string, unknown> = {}): Promise<unknown> {
+  return (await solicitar(rol, query, variables)).body;
 }
 
 const errorDeEntrada = { errors: [{
@@ -148,4 +154,113 @@ test('CA-5: las direcciones SQL son fijas y los filtros y el límite se ligan co
     assert.equal(invalido.llamadas, 0);
     assert.deepEqual(invalido.respuesta, errorDeEntrada);
   });
+});
+
+async function prepararCola(t: TestContext) {
+  const { rows: activos } = await query("SELECT id FROM pedidos WHERE estado IN ('abierto', 'preparando') LIMIT 1");
+  assert.deepEqual(activos, [], 'CA-6 requiere una base de testing sin pedidos activos de otros recorridos');
+
+  const marca = `ca6-${randomUUID()}`;
+  const nombres = ['Café compartido', 'Torta de pendientes', 'Budín de preparación']
+    .map(nombre => `${nombre} ${marca}`);
+  t.after(async () => {
+    await query('DELETE FROM pedidos WHERE cliente = $1', [marca]);
+    await query('DELETE FROM productos WHERE nombre = ANY($1::text[])', [nombres]);
+  });
+
+  const { rows: productos } = await query<{ id: number; nombre: string }>(`
+    INSERT INTO productos (nombre, tipo, precio_base)
+    SELECT nombre, 'pasteleria', 100 FROM unnest($1::text[]) AS nombre RETURNING id, nombre`, [nombres]);
+  function producto(indice: number) {
+    const encontrado = productos.find(fila => fila.nombre === nombres[indice]);
+    assert.ok(encontrado);
+    return encontrado;
+  }
+
+  const columnas = [
+    { estado: 'PENDIENTE', persistido: 'abierto', productoPropio: producto(1) },
+    { estado: 'EN_PREPARACION', persistido: 'preparando', productoPropio: producto(2) },
+  ];
+  const compartido = producto(0);
+  const pedidos = columnas.map(({ estado, persistido, productoPropio }, columna) =>
+    Array.from({ length: 51 }, (_, indice) => {
+      const id = 99950 + indice * 3 + columna;
+      const numero = (indice + columna) % 5 === 0 ? null : 1 + (indice + columna * 7) % 20;
+      const lineas = [
+        { producto: compartido, cantidad: 1 + indice % 3 },
+        { producto: productoPropio, cantidad: 2 + columna * 4 + indice % 4 },
+        { producto: compartido, cantidad: 3 + indice % 3 },
+      ];
+      return { id, numero, estado, persistido, lineas };
+    }));
+
+  for (const pedido of pedidos.flat().reverse()) {
+    await query('INSERT INTO pedidos (id, cliente, mesa, estado) VALUES ($1, $2, $3, $4)',
+      [pedido.id, marca, pedido.numero?.toString() ?? null, pedido.persistido]);
+    await query(`INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unitario)
+      SELECT $1, producto, cantidad, 100 FROM unnest($2::int[], $3::int[]) AS linea(producto, cantidad)`,
+    [pedido.id, pedido.lineas.map(linea => linea.producto.id), pedido.lineas.map(linea => linea.cantidad)]);
+  }
+  await query(`INSERT INTO pedidos (id, cliente, estado) VALUES
+    (99952, $1, 'listo'), (99955, $1, 'entregado'), (99958, $1, 'cancelado')`, [marca]);
+
+  const [pendientes, enPreparacion] = pedidos.map(columna => columna.slice(0, 50).map(pedido => ({
+    id: String(pedido.id),
+    estado: pedido.estado,
+    mesa: pedido.numero === null ? null : { numero: pedido.numero },
+    items: pedido.lineas.map(({ cantidad, producto }) => ({ cantidad, producto: { nombre: producto.nombre } })),
+  })));
+  return { pendientes, enPreparacion };
+}
+
+function leerSql(consulta: unknown, parametros: unknown) {
+  if (typeof consulta === 'string') return { texto: consulta, valores: parametros };
+  assert.ok(consulta && typeof consulta === 'object' && 'text' in consulta && typeof consulta.text === 'string');
+  return { texto: consulta.text, valores: 'values' in consulta ? consulta.values : parametros };
+}
+
+function describirSentencia({ texto, valores }: ReturnType<typeof leerSql>) {
+  const sql = texto.replace(/\s+/g, ' ').trim();
+  const parametros: unknown[] = Array.isArray(valores) ? valores : [];
+  const [claves, estado, limite] = parametros;
+  if (/\bFROM pedidos\b/i.test(sql)) return `cabeceras (${estado}, límite ${limite}): ${sql}`;
+  const cantidad = Array.isArray(claves) ? claves.length : parametros.length;
+  if (/\bFROM pedido_items\b/i.test(sql)) return `ítems (${cantidad} claves): ${sql}`;
+  if (/\bFROM productos\b/i.test(sql)) return `productos (${cantidad} claves): ${sql}`;
+  return `otra sentencia: ${sql}`;
+}
+
+test('CA-6: ConsultarBarra devuelve los 50 pedidos más antiguos por estado con sus relaciones', async t => {
+  const fuente = readFileSync(join(__dirname, '../src/public/js/barra.js'), 'utf8');
+  const documento = /const consultaBarra = `([^`]+)`;/.exec(fuente)?.[1];
+  assert.ok(documento, 'Se esperaba el documento ConsultarBarra en el frontend');
+  const esperado = await prepararCola(t);
+  const variables = { estadoPendientes: 'PENDIENTE', estadoPreparacion: 'EN_PREPARACION', limit: 50 };
+
+  // Contar ejecuciones reales en pg, incluso SQL repetido y tandas de conexiones distintas.
+  const espia = t.mock.method(Client.prototype, 'query');
+  const sentencias = () => espia.mock.calls.map(({ arguments: [sql, valores] }) => leerSql(sql, valores));
+  try {
+    const control = 'SELECT id FROM pedidos WHERE id = $1';
+    const id = Number(esperado.pendientes[0].id);
+    for (let i = 0; i < 2; i++) {
+      const { rows } = await query<{ id: number }>(control, [id]);
+      assert.deepEqual(rows, [{ id }]);
+    }
+    assert.deepEqual(sentencias(), [{ texto: control, valores: [id] }, { texto: control, valores: [id] }]);
+    t.diagnostic('Contador calibrado con dos lecturas idénticas. Se reinicia antes de la solicitud.');
+
+    espia.mock.resetCalls();
+    const respuesta = await solicitar('barista', documento, variables);
+    const incluidas = sentencias();
+    t.diagnostic(`ConsultarBarra: ${incluidas.length} sentencias registradas, ninguna excluida durante la solicitud. Objetivo: hasta 4.`);
+    incluidas.forEach((sentencia, indice) => t.diagnostic(`SQL ${indice + 1}: ${describirSentencia(sentencia)}`));
+
+    assert.equal(respuesta.status, 200);
+    assert.deepEqual(respuesta.body, { data: esperado });
+    assert.ok(incluidas.length <= 4,
+      `Se esperaban hasta 4 sentencias SQL del grafo y se ejecutaron ${incluidas.length}`);
+  } finally {
+    espia.mock.restore();
+  }
 });

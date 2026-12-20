@@ -13,6 +13,7 @@ export interface ClavePedidosMesa {
 }
 
 type ListaMesa = pedidos.PedidoLeido[];
+type LeerCabeceras = () => Promise<pedidos.PedidoLeido[]>;
 interface ClaveMesaNormalizada {
   numero: number;
   estado: EstadoPedidoPersistido | null;
@@ -20,6 +21,7 @@ interface ClaveMesaNormalizada {
 }
 
 export interface CargadoresPedidos {
+  leerListadoRaiz(lectura: LeerCabeceras): ReturnType<LeerCabeceras>;
   itemsPorPedido: DataLoader<number, pedidos.LineaPedidoGuardada[]>;
   productoHistorico: DataLoader<number, ProductoConPrecio>;
   pedidosPorMesa: DataLoader<ClavePedidosMesa, ListaMesa, string>;
@@ -72,7 +74,18 @@ async function cargarPedidosPorMesa(claves: readonly ClavePedidosMesa[]) {
 /** Crea cachés independientes para la solicitud GraphQL actual. */
 export function crearCargadoresPedidos(): CargadoresPedidos {
   const cacheMesas = new Map<string, Promise<ListaMesa>>();
+  // Resolver juntas las cabeceras de una tanda para que sus relaciones se carguen en el mismo turno.
+  // Cada lectura conserva sus filtros y su resultado, incluido un posible error.
+  const cabeceras = new DataLoader<LeerCabeceras, PromiseSettledResult<pedidos.PedidoLeido[]>>(
+    lecturas => Promise.allSettled(lecturas.map(async leer => leer())),
+    { cache: false },
+  );
   return {
+    async leerListadoRaiz(lectura) {
+      const resultado = await cabeceras.load(lectura);
+      if (resultado.status === 'rejected') throw resultado.reason;
+      return resultado.value;
+    },
     itemsPorPedido: new DataLoader(async ids => {
       const itemsPorPedido = await pedidos.obtenerItemsPorPedidos(ids);
       return ids.map(id => itemsPorPedido.get(id) ?? []);
