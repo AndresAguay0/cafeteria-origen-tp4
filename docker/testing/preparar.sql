@@ -31,7 +31,7 @@ SELECT :'clave' ~ '[^[:space:]]' AS clave_valida \gset
 \unset clave
 
 REVOKE ALL ON DATABASE origen_test FROM PUBLIC;
-GRANT CONNECT ON DATABASE origen_test TO origen_test_app;
+GRANT CONNECT, TEMPORARY ON DATABASE origen_test TO origen_test_app;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO origen_test_app;
 

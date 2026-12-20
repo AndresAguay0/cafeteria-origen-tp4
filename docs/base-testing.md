@@ -97,9 +97,13 @@ psql -X -W -h 127.0.0.1 -p $env:DB_PORT -U postgres -d origen_test -f docker/tes
 if ($LASTEXITCODE -ne 0) { throw 'Falló la preparación administrativa' }
 ```
 
-El administrador conserva la base. El rol de la aplicación solo recibe conexión,
-uso del esquema y propiedad de las cinco tablas y sus secuencias. La propiedad
-permite reiniciar las identidades. No se ejecuta el bootstrap de desarrollo.
+El administrador conserva la base. El rol de la aplicación solo recibe
+conexión y creación de tablas temporales en origen_test, uso del esquema
+y propiedad de las cinco tablas y sus secuencias. TEMPORARY es necesario
+para los fixtures funcionales que utilizan CREATE TEMP TABLE. No se
+concede CREATE sobre la base ni el esquema public. La propiedad permite
+reiniciar las identidades. No se ejecuta el bootstrap de desarrollo.
+
 Revisá como administrador los permisos efectivos, membresías y ACL de otras
 bases, incluido cualquier permiso heredado de PUBLIC. CA-5 no inspecciona los
 objetos internos de otras bases. Si no podés garantizar el aislamiento, usá

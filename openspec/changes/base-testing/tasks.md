@@ -91,6 +91,21 @@ Validación humana de la fase verde contra PostgreSQL 16.16 local, base origen_t
 
   Validación de no regresión local: npm test 783/784 (Node 297/298 y Vitest 486/486); npm run test:todo 994/995 (Node 508/509 y Vitest 486/486). Ambas ejecuciones presentan únicamente el fallo preexistente CA-22 de tests/administracion.test.ts, relacionado con ping en Windows. npm run test:vitest 486/486; npm run test:seguridad 207/207; npm run check:security 37/37 controles críticos y tres recomendados pendientes, sin cambios respecto de la línea de base. Typecheck, codegen:check y OpenSpec estricto aprobados. Sin modificaciones del SDL ni Codegen de producción. Ambas auditorías mantienen cinco vulnerabilidades preexistentes (cuatro altas y una moderada), sin nuevos avisos. No se ejecutaron actualizaciones forzadas de dependencias.
 
+### Corrección de permisos TEMPORARY — CA-5
+
+La validación Docker sobre cce2ce1 detectó 14 fallos PostgreSQL 42501 en fixtures que requieren tablas temporales.
+
+Fase roja f9a06e7: la regresión estática confirmó la ausencia del privilegio TEMPORARY.
+
+Fase verde: se modificó preparar.sql para conceder exclusivamente CONNECT y TEMPORARY sobre origen_test a origen_test_app, sin ampliar permisos en otras bases.
+
+Validación local: regresión 1/1, Vitest 520/520, typecheck, codegen:check, OpenSpec estricto y 37/37 controles críticos aprobados.
+Se detectaron seis fallos ENOENT por ausencia de node_modules/.cache, resueltos mediante la creación del directorio, sin modificar pruebas.
+
+PostgreSQL 16.16: identidad efectiva y permiso TEMPORARY verificados mediante psql. CA-5 aprobado mediante npm run test:db en modo de solo lectura, 1/1, salida 0.
+
+Pendiente: repetir la validación Docker y npm test completo sobre la versión corregida.
+
 ## 6. Entrega
 
 - [x] 6.1 Ejecutar `openspec validate base-testing --strict`.
