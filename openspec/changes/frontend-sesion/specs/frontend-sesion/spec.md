@@ -112,7 +112,8 @@ El frontend SHALL comunicar capacidades sin sustituir la autorización del servi
 
 - **GIVEN** el panel en espera de identidad
 - **WHEN** se confirma el rol ADMIN
-- **THEN** solo entonces se habilita el panel y su carga administrativa. Se comunican también las capacidades de consulta y cambio de estado.
+- **THEN** solo entonces se habilita el panel y su carga administrativa. Tras el relevo por frontend-admin, se consulta únicamente el resumen inicial mediante ConsultarResumenAdmin. Las demás vistas se consultan bajo demanda al activar la pestaña o solicitar su actualización. Se comunican también las capacidades de consulta y cambio de estado.
+Las operaciones administrativas pertenecen a frontend-admin y no constituyen nuevas operaciones de autenticación.
 
 #### Scenario: CA-17 Identidad para reseñas
 
@@ -181,3 +182,4 @@ El frontend SHALL preservar el trabajo público y aplicar solo resultados vigent
 - **GIVEN** una consulta de sesión o una operación privada cuyo consumidor capturó la generación al iniciarla
 - **WHEN** llega un éxito o error tardío tras una consulta superada, cambio de cuenta, cierre, pérdida de permisos o nueva autenticación con la misma cuenta
 - **THEN** se descarta la consulta superada. Antes de aplicar datos, errores o finalizaciones privadas, el consumidor compara la generación capturada con la última notificada y verifica identidad y permiso vigentes. Un resultado obsoleto, incluido UNAUTHENTICATED, no altera identidad, datos, mensajes, carga ni controles.
+Las pruebas de integración distinguen ConsultarSesion, IniciarSesion y CerrarSesion de las operaciones administrativas mediante su nombre GraphQL, conservando las verificaciones de cantidad, orden y exclusión. Las pruebas de privacidad cargan explícitamente las vistas correspondientes antes de comprobar la retirada de datos y el descarte de respuestas obsoletas.
