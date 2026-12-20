@@ -34,6 +34,6 @@ Plan para después de la aprobación manual. Aplicar las dependencias del diseñ
 
 ## 7. Verificación integrada
 
-- [ ] 7.1 Ejecutar `docker compose exec app npm test` y confirmar los 14 criterios y las regresiones previas, incluidos cambios de estado.
-- [ ] 7.2 Ejecutar `docker compose exec app npm run typecheck` y verificar que termine sin errores de tipos.
-- [ ] 7.3 Ejecutar `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security`. Verificar la batería en verde y el cierre con ✔.
+- [x] 7.1 Ejecutar `docker compose exec app npm test` y confirmar los 14 criterios y las regresiones previas, incluidos cambios de estado.
+- [x] 7.2 Ejecutar `docker compose exec app npm run typecheck` y verificar que termine sin errores de tipos.
+- [x] 7.3 Ejecutar `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security`. Verificar la batería en verde y el cierre con ✔.
