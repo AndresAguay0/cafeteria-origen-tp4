@@ -306,3 +306,23 @@
 **Resultado verificado** — Se aprobaron 129/129 pruebas específicas de base-testing y 8/8 pruebas de integración mediante npm run test:db con activación explícita de reset y seed. Se verificaron atomicidad, rollback, idempotencia e invalidación de sesiones. La validación efectiva en Docker permanece pendiente.
 
 **Evidencia** — [Registro de tareas](openspec/changes/base-testing/tasks.md) · [Guía de testing](docs/base-testing.md).
+
+---
+
+## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `cola-barra`
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Decisiones humanas y contrato** — Se respetaron las autorizaciones humanas por tarea y se dejó 1.2 pendiente hasta recibir la confirmación explícita de D. D confirmó el contrato de frontend-barra en el PR #124: alias `pendientes` y `enPreparacion`, orden `ASC`, límite de 50 pedidos por estado y selección de ID, estado, mesa, ítems y nombre de producto. No se requirieron cambios contractuales.
+
+**Integración CA-6** — La operación real `ConsultarBarra` se ejecutó por HTTP con 51 pedidos `PENDIENTE` y 51 `EN_PREPARACION`. Cada alias devolvió los 50 pedidos más antiguos de su estado en orden numérico ascendente y con las relaciones seleccionadas correctas.
+
+**Ciclo RED/GREEN de rendimiento** — RED registró seis sentencias SQL frente al objetivo de cuatro. GREEN coordinó las lecturas de cabeceras por solicitud y redujo el total a cuatro: dos de cabeceras, una tanda de ítems para ambos alias y una tanda de productos. CA-13 de DataLoader conservó tres sentencias SQL.
+
+**Regresiones y seguridad** — Se agregó la regresión de dos lecturas en la misma tanda, una exitosa y otra fallida, verificando que cada una conserve su resultado o error original. Se conservaron permisos, validaciones, filtros y errores independientes, resolución bajo demanda, límites, invalidación de DataLoader después del `COMMIT` y regresiones de gestión y consulta. CA-11 verificó dos alias, profundidad 4 y costo 802.
+
+**Resultado verificado** — `npm test` aprobó 308 pruebas Node y 391 Vitest; la batería de seguridad aprobó 207 pruebas; el checklist registró 37/37 controles críticos. Pasaron `typecheck` y `codegen:check`. Quedaron pendientes tres controles recomendados: `AUTH-13`, `AUTH-15` y `CFG-05`. OpenSpec validó `cola-barra` con 12/12 tareas completas.
+
+**Aislamiento de pruebas** — Las verificaciones se ejecutaron en Docker con PostgreSQL aislado y usuario dedicado según la decisión 56. Los recursos Docker temporales propios se retiraron y los logs quedaron fuera del repositorio.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-implementacion-tdd-cola-barra-integracion-abreviada.md)
