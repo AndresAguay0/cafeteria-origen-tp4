@@ -25,7 +25,7 @@ Plan para después de la aprobación manual. Aplicar las dependencias del diseñ
 ## 5. Conteo de extremo a extremo
 
 - [x] 5.1 RED — CA-13. Preparar 20 pedidos, calibrar el contador y ejecutar MedirPedidos según el diseño. Registrar ejecuciones y exclusiones, comprobar la respuesta completa y restaurar la instrumentación aun ante fallos.
-- [ ] 5.2 GREEN — Verificar CA-13 con una a tres consultas del grafo. Si aparecen lecturas por fila, corregir la coordinación de los lotes y repetir sin relajar el máximo.
+- [x] 5.2 GREEN — Verificar CA-13 con una a tres consultas del grafo. Si aparecen lecturas por fila, corregir la coordinación de los lotes y repetir sin relajar el máximo.
 
 ## 6. Invalidación en la misma solicitud
 
