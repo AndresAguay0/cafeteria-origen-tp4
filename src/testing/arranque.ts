@@ -16,10 +16,7 @@ export interface ClavesSeed {
   readonly barista: string;
 }
 
-export async function arrancarServidorTesting(
-  entorno: EntornoTesting,
-  dependencias: DependenciasArranqueTesting
-): Promise<void> {
+export function validarEntornoTesting(entorno: EntornoTesting) {
   const { NODE_ENV, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, SESSION_SECRET,
     TEST_RESET_TOKEN, TEST_CLIENT_PASSWORD, TEST_BARISTA_PASSWORD } = entorno;
   if (
@@ -32,19 +29,26 @@ export async function arrancarServidorTesting(
   ) {
     throw new Error('Configuración de pruebas inválida.');
   }
+  return {
+    database: DB_NAME, usuario: DB_USER, host: DB_HOST, token: TEST_RESET_TOKEN,
+    claves: { cliente: TEST_CLIENT_PASSWORD, barista: TEST_BARISTA_PASSWORD },
+  };
+}
 
+export async function arrancarServidorTesting(
+  entorno: EntornoTesting,
+  dependencias: DependenciasArranqueTesting
+): Promise<void> {
+  const { database, usuario, host, token, claves } = validarEntornoTesting(entorno);
   try {
     const cliente = await dependencias.adquirirCliente();
     try {
-      await verificarPrivilegiosTesting(cliente, DB_NAME, DB_USER);
+      await verificarPrivilegiosTesting(cliente, database, usuario);
     } finally {
       cliente.release();
     }
   } catch {
     throw new Error('No se pudo verificar el entorno de pruebas.');
   }
-  await dependencias.escuchar(TEST_RESET_TOKEN, DB_HOST, {
-    cliente: TEST_CLIENT_PASSWORD,
-    barista: TEST_BARISTA_PASSWORD,
-  });
+  await dependencias.escuchar(token, host, claves);
 }

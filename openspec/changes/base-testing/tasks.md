@@ -57,9 +57,9 @@ Validación humana de la fase verde contra PostgreSQL 16.16 local, base origen_t
   no ejecutan las nuevas mutaciones de testing y
   la integración destructiva permanece separada.
 - [x] 4.4 Registrar evidencia roja y commit `test: base-testing integración (rojo)`.
-- [ ] 4.5 Incorporar comando explícito `test:db`, preparación/documentación PostgreSQL local y compose testing con nombres/red/volumen/base/rol propios y sin puerto db publicado.
+- [x] 4.5 Incorporar comando explícito `test:db`, preparación/documentación PostgreSQL local y compose testing con nombres/red/volumen/base/rol propios y sin puerto db publicado.
 - [ ] 4.6 Verificar CA-12 a CA-15; ejecutar los tests de integración únicamente contra la base dedicada y el entorno Docker separado.
-- [ ] 4.7 Registrar evidencia y commit `feat: base-testing integración (verde)`.
+- [x] 4.7 Registrar evidencia y commit `feat: base-testing integración (verde)`.
 
 Evidencia roja sobre `3478b14`, sin commit. Node v22.23.3 y Vitest 5.0.5. Pasaron los 112 casos previos de aislamiento, reset y seed (salida 0). De los 17 nuevos pasaron 15 y fallaron 2 (salida 1). Pasaron typecheck, OpenSpec estricto y git diff --check.
 
@@ -70,7 +70,15 @@ Evidencia roja sobre `3478b14`, sin commit. Node v22.23.3 y Vitest 5.0.5. Pasaro
 
 Durante la fase roja no se ejecutaron Docker, suites generales con base, conexiones PostgreSQL ni operaciones destructivas. Los resultados de 4.1 a 4.3 no sustituyen las comprobaciones reales de 4.6.
 
-Revisión humana completada: las comprobaciones mantienen separadas las integraciones destructivas, conservan el guard de Vitest y definen los controles estáticos que deberá cumplir el futuro compose. Validación efectiva local y Docker pendiente de la fase verde.
+Evidencia verde parcial sobre `75a842b`, cambios locales sin commit. Node v22.23.3 y Vitest 5.0.5, guard activo y sin `DB_*` heredadas. Pasaron los 129/129 casos (salida 0), incluidos los 112 previos, CA-12 7/7, CA-13 1/1 estático, CA-14 3/3 y CA-15 6/6. Pasaron typecheck, codegen:check, OpenSpec estricto y git diff --check.
+
+En Windows, `tsx` falló dentro del sandbox con `uv_os_get_passwd`. Fuera del sandbox, `npm run test:db` con entorno limpio y host inválido rechazó la configuración antes de conectar (salida 1 esperada). Se comprobaron además seis escenarios en memoria con procesos simulados, incluidas la lectura predeterminada, la activación explícita y la interrupción ante un fallo de CA-5.
+
+Durante la implementación verde con Codex no se ejecutaron Docker, conexiones a PostgreSQL ni integraciones destructivas. La validación local fue realizada posteriormente por Ailén. Queda pendiente que otro integrante valide el arranque, los recursos, los privilegios de Docker, la integración aislada y la convivencia con el compose habitual, siguiendo docs/base-testing.md.
+
+Revisión humana completada: las comprobaciones mantienen separadas las integraciones destructivas, conservan el guard de Vitest y verifican estáticamente el compose de testing. Validación local completada según la evidencia siguiente. Validación efectiva Docker pendiente.
+
+Validación humana de la fase verde contra PostgreSQL 16.16 local, base origen_test y rol origen_test_app. Identidad efectiva y session_user verificados mediante psql. npm run test:db con TEST_BASE_TESTING_RESET_SEED=0: CA-5 aprobado, salida 0, sin operaciones destructivas. Con TEST_BASE_TESTING_RESET_SEED=1: CA-5 y los siete tests de reset/seed aprobados, 8/8 en total, salida 0. No se ejecutó Docker por la limitación del entorno Windows de la integrante E. Validación efectiva Docker pendiente por otro integrante.
 
 ## 5. No regresión y documentación
 

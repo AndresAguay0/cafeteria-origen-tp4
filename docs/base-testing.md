@@ -1,0 +1,141 @@
+# PostgreSQL aislado para base-testing
+
+`npm run test:db` ejecuta CA-5 en modo de solo lectura. Con
+`TEST_BASE_TESTING_RESET_SEED=1` ejecuta además CA-6 a CA-11, en otro proceso y
+solo si CA-5 terminó correctamente. **La segunda fase borra datos y reinicia
+secuencias.** Usá exclusivamente una base descartable. Ejecutá los recorridos
+de a uno, sin otros clientes, E2E ni sesiones de aplicación activas. No hay
+aislamiento entre dos recorridos simultáneos sobre la misma base.
+
+Usá Node 22 (desde 22.22.2), dependencias instaladas con `npm ci` y PostgreSQL
+16. Ejecutá los comandos desde la raíz en una terminal exclusiva. Los ejemplos
+usan PowerShell. Las claves se inyectan en el entorno desde un gestor de secretos.
+No las pongas en el repositorio, en argumentos, en capturas ni en salidas de
+`docker compose config` o `docker inspect`. Usá valores distintos de desarrollo
+y producción. Cerrá la terminal al terminar.
+
+## Configuración
+
+El comando valida el entorno completo antes de lanzar cualquier suite, incluso
+en modo de lectura. El servidor comparte la misma validación.
+
+| Uso | Variable local | Variable del host para Compose |
+|---|---|---|
+| Clave de origen_test_app | `DB_PASSWORD` | `TEST_DB_PASSWORD` |
+| Clave del administrador | Solicitud interactiva de psql | `TEST_DB_ADMIN_PASSWORD` |
+| Token exclusivo de testing | `TEST_RESET_TOKEN` | `TEST_RESET_TOKEN` |
+| Secreto de sesión independiente del token | `SESSION_SECRET` | `TEST_SESSION_SECRET` |
+| Clave de testing_cliente | `TEST_CLIENT_PASSWORD` | `TEST_CLIENT_PASSWORD` |
+| Clave de testing_barista | `TEST_BARISTA_PASSWORD` | `TEST_BARISTA_PASSWORD` |
+
+Generá el token con 32 bytes aleatorios codificados en 64 caracteres
+hexadecimales. Usá claves distintas para administrador y aplicación. La app
+recibe solo las credenciales del rol limitado. Elegí claves de seed compatibles
+con bcrypt (hasta 72 bytes UTF-8). No uses el administrador en `DB_USER`.
+
+## PostgreSQL local sin Docker
+
+Si Ailén ya tiene la base preparada, omití la creación y pasá directamente a
+las comprobaciones. Para una instalación nueva usá una **instancia exclusiva**
+en loopback, sin bases de negocio. El ejemplo usa el puerto 55432. Sustituilo
+por el puerto real de esa instancia y comprobá el destino antes de continuar.
+
+```powershell
+$env:NODE_ENV = 'test'
+$env:DB_HOST = '127.0.0.1'
+$env:DB_PORT = '55432'
+$env:DB_NAME = 'origen_test'
+$env:DB_USER = 'origen_test_app'
+```
+
+Con las variables anteriores y los secretos locales cargados, un administrador
+prepara la base una sola vez. Primero inspeccioná las bases y roles del clúster.
+No continúes si el destino es compartido, ya existe el rol o hay datos previos.
+
+```powershell
+psql -X -W -h 127.0.0.1 -p $env:DB_PORT -U postgres -d postgres -c '\l' -c '\du'
+```
+
+Solo para esa instancia nueva, ejecutá los siguientes comandos. El script
+requiere psql 16, lee `DB_PASSWORD` del entorno y se detiene si la base no
+es la autorizada, hay otras bases de usuario, el rol ya existe o el esquema
+public contiene relaciones. No uses registro de sentencias con claves en claro.
+
+```powershell
+createdb -W -h 127.0.0.1 -p $env:DB_PORT -U postgres origen_test
+if ($LASTEXITCODE -ne 0) { throw 'No se creó la base de testing' }
+psql -X -W -h 127.0.0.1 -p $env:DB_PORT -U postgres -d origen_test -f docker/testing/preparar.sql
+if ($LASTEXITCODE -ne 0) { throw 'Falló la preparación administrativa' }
+```
+
+El administrador conserva la base. El rol de la aplicación solo recibe conexión,
+uso del esquema y propiedad de las cinco tablas y sus secuencias. La propiedad
+permite reiniciar las identidades. No se ejecuta el bootstrap de desarrollo.
+Revisá como administrador los permisos efectivos, membresías y ACL de otras
+bases, incluido cualquier permiso heredado de PUBLIC. CA-5 no inspecciona los
+objetos internos de otras bases. Si no podés garantizar el aislamiento, usá
+otra instancia. Repetí la revisión si cambia el clúster.
+
+### Comprobaciones locales
+
+```powershell
+$env:TEST_BASE_TESTING_RESET_SEED = '0'
+npm run test:db
+```
+
+Esperá CA-5 aprobado y salida 0. Para ejecutar también la fase destructiva en
+la base dedicada, habilitala solo durante la invocación.
+
+```powershell
+try {
+  $env:TEST_BASE_TESTING_RESET_SEED = '1'
+  npm run test:db
+  if ($LASTEXITCODE -ne 0) { throw 'Falló la integración' }
+} finally {
+  $env:TEST_BASE_TESTING_RESET_SEED = '0'
+}
+```
+
+La selección de CA-5 la controla el comando. No hace falta exportar
+`TEST_BASE_TESTING_INTEGRATION`. La integración usa Apollo dentro de su proceso
+y no necesita un servidor escuchando. Verificá CA-5 y los seis subtests de
+reset/seed sin omisiones y salida 0. Los fallos inyectados pueden producir
+mensajes genéricos de error interno.
+
+## Docker aislado
+
+Cargá las variables de la columna Compose en una terminal limpia. Usá el
+proyecto `origen-testing` y únicamente el archivo de testing. No combines
+archivos con el compose habitual. La imagen de PostgreSQL ejecuta el script
+administrativo solo al inicializar un volumen vacío. Cambiar variables no rota
+claves de un volumen existente. Ante un fallo de preparación, revisá el estado
+con el administrador antes de reutilizarlo.
+
+```powershell
+docker compose -p origen-testing -f docker-compose.test.yml config --quiet
+docker compose -p origen-testing -f docker-compose.test.yml up -d --build --wait
+docker compose -p origen-testing -f docker-compose.test.yml ps
+docker network inspect origen-testing_red_test --format '{{range .Containers}}{{println .Name}}{{end}}'
+docker volume inspect origen-testing_datos_test --format '{{.Name}}'
+```
+
+Comprobá que la red solo contenga app-test y db-test. La base no debe tener
+un puerto publicado. HTTP debe responder en `http://127.0.0.1:3107/api/salud`
+(o el puerto de `TEST_HTTP_PORT`). Dentro de la red, la aplicación usa
+`db-test:5432`, `origen_test` y `origen_test_app`. Revisá por separado que
+el compose habitual conserve sus servicios, volumen y red.
+
+Para evitar tráfico HTTP durante las pruebas, detené solo app-test y usá
+contenedores efímeros con la misma configuración, sin publicar sus puertos.
+El segundo comando de integración **borra datos** y requiere que la comprobación
+anterior haya pasado.
+
+```powershell
+docker compose -p origen-testing -f docker-compose.test.yml stop app-test
+docker compose -p origen-testing -f docker-compose.test.yml run --rm --no-deps app-test npm run test:db
+if ($LASTEXITCODE -ne 0) { throw 'Falló CA-5' }
+docker compose -p origen-testing -f docker-compose.test.yml run --rm --no-deps -e TEST_BASE_TESTING_RESET_SEED=1 app-test npm run test:db
+```
+
+Para cerrar el entorno conservando el volumen de testing, ejecutá
+`docker compose -p origen-testing -f docker-compose.test.yml down`.

@@ -32,7 +32,7 @@ COPY tests ./tests
 
 # Archivos de infraestructura: el checklist de seguridad los revisa también
 # (configuración de Docker, mínimos privilegios en la base de datos).
-COPY docker-compose.yml Dockerfile ./
+COPY docker-compose.yml docker-compose.test.yml Dockerfile ./
 
 # Carpeta de archivos subidos y directorio temporal
 # utilizado por los fixtures de infraestructura de Vitest.
