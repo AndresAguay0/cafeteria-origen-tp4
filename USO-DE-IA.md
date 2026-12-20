@@ -1,6 +1,6 @@
 # Uso de IA — Bitácora del equipo
 
-## 2026-12-17 · Integrante A · Implementación TDD de `catalogo-productos`
+## 2026-12-17 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `catalogo-productos`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -18,7 +18,7 @@
 
 ---
 
-## 2026-12-18 · Integrante A · Implementación TDD de `crear-pedido`
+## 2026-12-18 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `crear-pedido`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -150,7 +150,7 @@
 
 **Actualización posterior** — OpenSpec archivó `limite-body-graphql` e `introspeccion-produccion`. Los requisitos de ambas ampliaciones se consolidaron en [servidor-graphql](openspec/specs/servidor-graphql/spec.md) (CA-18 a CA-28).
 
-## 2026-12-19 · Integrante A · Implementación TDD de consulta-pedido y listado compartido de gestion-pedidos
+## 2026-12-19 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de consulta-pedido y listado compartido de gestion-pedidos
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -169,7 +169,7 @@
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-consulta-y-gestion-pedidos-abreviada.md)
 
 
-## 2026-12-19 · Integrante A · Implementación parcial de `cola-barra`
+## 2026-12-19 · Integrante A (Alesio Fabián Cragno) · Implementación parcial de `cola-barra`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -201,7 +201,7 @@
 
 **Evidencia** — [Sesión de especificación](docs/sesiones/2026-12-18-sdd-limpieza-pedidos-test.txt) · [Sesión de implementación TDD](docs/sesiones/2026-12-19-implementacion-tdd-limpieza-pedidos-test.txt) (PR #114) · [PR #98 — Especificación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/98) · [PR #113 — Implementación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/113) · Especificación `9264688`, ajuste de diseño `3a66795`, rojo `f877798`, verde `34854fa`.
 
-## 2026-12-19 · Integrante A · Implementación TDD de `gestion-pedidos-transiciones`
+## 2026-12-19 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `gestion-pedidos-transiciones`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -220,3 +220,21 @@
 **Riesgo REST pendiente** — GET REST puede exponer datos de clientes y PATCH puede eludir la autorización y las transiciones de GraphQL. El riesgo quedó documentado para revisión y corrección o retiro por separado.
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-gestion-pedidos-transiciones-abreviada.md) · [Tareas OpenSpec](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md)
+
+---
+
+## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `dataloader-pedidos`
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Decisiones humanas** — Alesio Fabián Cragno autorizó cada fase RED/GREEN por separado, aprobó incorporar DataLoader como dependencia de producción y exigió conservar las aserciones, el SDL y las especificaciones aprobadas. Pidió registrar los comportamientos existentes como regresiones verdes, sin fabricar fallos, y verificar con PostgreSQL aislado y usuario dedicado conforme a la decisión 56. Ante la cobertura faltante de invalidación al crear pedidos con mesa, se detuvo 7.1; luego autorizó la regresión adicional, revisó su resultado y aprobó retomar las verificaciones finales.
+
+**Ciclos RED/GREEN y regresiones** — CA-1 y CA-2 expusieron la ausencia de cargadores por solicitud. CA-3 y CA-4 detectaron lecturas por clave en lugar de lotes; CA-5 conservó la derivación de mesa y el retiro sin SQL adicional. Para CA-8 a CA-12 se mantuvieron las regresiones de autorización, privacidad, validación y saneamiento, y se corrigió el producto histórico inexistente mediante un `Error` individual en su posición, conservando los resultados válidos y el rechazo general ante fallas de lectura. Los tres RED de CA-6 y CA-7 pasaron al agrupar pedidos por mesa. CA-13 ya pasó como regresión verde. CA-14 detectó listas obsoletas tras el segundo cambio de estado y pasó después de implementar la invalidación selectiva.
+
+**Agrupamiento SQL y caché** — Se incorporó DataLoader con tres cargadores tipados creados en `crearContexto` para cada solicitud, sin instancias ni cachés globales o por sesión. Los servicios comparten consultas parametrizadas por lote para ítems y productos históricos, respetando claves repetidas, orden y huecos. `Mesa.pedidos` usa una clave compuesta por mesa, estado y límite efectivos y agrupa mesas con iguales filtros y límites, con límite independiente por partición y orden numérico descendente. Se reutilizan los datos del padre y se conservan importes históricos, productos inactivos en pedidos, catálogo público de activos, contratos REST y transacciones.
+
+**Autorización e invalidación** — Los resolvers conservan autorización y validación antes de cargar, incluso con caché precargada, y la privacidad de `Pedido.cliente`. Los errores mantienen códigos, mensajes saneados y propagación de `null`. Tras confirmar `COMMIT`, se invalidan exclusivamente las variantes afectadas de `pedidosPorMesa` en la solicitud actual: todos sus límites, sin filtro y con los estados anterior y nuevo. El estado anterior proviene de la fila bloqueada, sin consulta adicional. Se conservan otras mesas y estados, la caché ante rechazo o rollback y las respuestas ya resueltas. CA-14 confirmó la recarga de nueve claves y la segunda respuesta actualizada en una operación con dos mutaciones. La regresión adicional de creación con mesa verificó el resolver real, la invalidación tras confirmar, la recarga de listas generales y `PENDIENTE` y la conservación de claves ajenas.
+
+**Resultado verificado** — Se completaron **15/15 tareas** y los 14 criterios. Pasaron **307 pruebas Node**, **390 Vitest**, **175 pruebas de seguridad** y **37/37 controles críticos**, además de `typecheck`, `codegen:check` y `openspec validate dataloader-pedidos --strict`. La operación `MedirPedidos` devolvió la respuesta completa de **20 pedidos y 60 ítems en exactamente tres consultas SQL**: pedidos, ítems y productos, sin lecturas por fila. El contador se calibró antes de medir y no se excluyeron sentencias durante la solicitud. Los logs se conservaron fuera del repositorio y se verificó la limpieza de los recursos temporales.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-implementacion-tdd-dataloader-pedidos-abreviada.md).
