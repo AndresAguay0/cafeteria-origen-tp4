@@ -58,7 +58,7 @@ Validación humana de la fase verde contra PostgreSQL 16.16 local, base origen_t
   la integración destructiva permanece separada.
 - [x] 4.4 Registrar evidencia roja y commit `test: base-testing integración (rojo)`.
 - [x] 4.5 Incorporar comando explícito `test:db`, preparación/documentación PostgreSQL local y compose testing con nombres/red/volumen/base/rol propios y sin puerto db publicado.
-- [ ] 4.6 Verificar CA-12 a CA-15; ejecutar los tests de integración únicamente contra la base dedicada y el entorno Docker separado.
+- [x] 4.6 Verificar CA-12 a CA-15; ejecutar los tests de integración únicamente contra la base dedicada y el entorno Docker separado.
 - [x] 4.7 Registrar evidencia y commit `feat: base-testing integración (verde)`.
 
 Evidencia roja sobre `3478b14`, sin commit. Node v22.23.3 y Vitest 5.0.5. Pasaron los 112 casos previos de aislamiento, reset y seed (salida 0). De los 17 nuevos pasaron 15 y fallaron 2 (salida 1). Pasaron typecheck, OpenSpec estricto y git diff --check.
@@ -177,12 +177,21 @@ redes, credenciales ni la lógica de producción.
 Validación local: 2/2 pruebas específicas y Vitest 549/549,
 ambas con salida 0.
 
-La comprobación efectiva de la imagen reconstruida permanece
-pendiente de validación Docker.
+En ese momento, la comprobación efectiva de la imagen reconstruida quedaba pendiente de validación Docker..
+
+### Revisión final de las correcciones
+
+El integrante C (Fabricio Maida) informó resultados satisfactorios de las comprobaciones Docker y de los tests después de las correcciones de limpieza final y empaquetado SQL.
+
+La validación fue comunicada por el integrante, sin adjuntar salidas detalladas ni cantidades individuales de pruebas.
+
+Tras actualizar la rama con dev en b3208e2, se verificaron localmente 549/549 pruebas de Vitest, typecheck, codegen:check, OpenSpec estricto y git diff --check, con resultados satisfactorios.
+
+No se ejecutó nuevamente Docker desde el entorno local de E.
 
 ## 6. Entrega
 
 - [x] 6.1 Ejecutar `openspec validate base-testing --strict`.
-- [ ] 6.2 Abrir PR de implementación con evidencias de cada CA y revisión de seguridad.
+- [x] 6.2 Abrir PR de implementación con evidencias de cada CA y revisión de seguridad.
 - [ ] 6.3 Obtener aprobación e integrar según el flujo del equipo.
 - [ ] 6.4 Archivar el cambio mediante el proceso de documentación aprobado.

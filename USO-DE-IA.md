@@ -340,3 +340,32 @@
 **Aislamiento de pruebas** — La línea de base y las verificaciones posteriores usaron PostgreSQL temporal aislado, base `origen_test` y rol dedicado `origen_test_runner`, verificados antes de ejecutar las suites conforme a la decisión 56. Se retiraron únicamente los recursos Docker temporales propios.
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-refactor-pedido-mesa-resolver-abreviada.md)
+
+---
+
+## 2026-12-20 · Integrante E (Ailén Villalba) · Correcciones de base-testing
+
+**Herramienta utilizada** — OpenAI Codex y ChatGPT.
+
+**Problemas detectados** — La revisión Docker del integrante C
+detectó permisos insuficientes para tablas temporales, datos
+residuales tras la integración destructiva y ausencia de
+preparar.sql dentro de la imagen de aplicación.
+
+**Intervención humana** — Se revisaron las propuestas, se
+aprobaron los criterios CA-16 a CA-20 y se supervisaron los
+ciclos TDD sin relajar las restricciones de aislamiento ni
+modificar las aserciones funcionales existentes.
+
+**Decisión adoptada** — Conceder TEMPORARY exclusivamente sobre
+origen_test al rol dedicado, reutilizar resetear y sembrar para
+la limpieza final y copiar individualmente preparar.sql al
+Dockerfile compartido.
+
+**Resultado verificado** — 549/549 pruebas Vitest aprobadas,
+typecheck, codegen:check y OpenSpec estricto satisfactorios.
+El integrante C comunicó resultados favorables de la
+revalidación Docker de las correcciones, sin aportar salidas
+detalladas en esta instancia.
+
+**Evidencia** — [PR #149](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/149) · [Registro de tareas](openspec/changes/base-testing/tasks.md).
