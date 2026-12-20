@@ -418,7 +418,7 @@ const transicionesPermitidas: Record<EstadoPedidoPersistido, readonly EstadoPedi
 export async function cambiarEstadoDesdeGraphQL(
   id: number,
   estado: EstadoPedidoPersistido
-): Promise<PedidoConDetalle | null> {
+): Promise<(PedidoConDetalle & { estadoAnterior?: EstadoPedidoPersistido }) | null> {
   const conexion = await db.pool.connect();
   let reutilizable = false;
   try {
@@ -440,7 +440,7 @@ export async function cambiarEstadoDesdeGraphQL(
       const [detalle] = await completarPedidos([actualizado], conexion);
       await conexion.query('COMMIT');
       reutilizable = true;
-      return detalle;
+      return { ...detalle, estadoAnterior: pedido.estado };
     } finally {
       if (!reutilizable) {
         await conexion.query('ROLLBACK');

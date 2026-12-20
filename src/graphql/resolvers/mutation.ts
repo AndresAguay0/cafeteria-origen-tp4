@@ -175,16 +175,16 @@ export const Mutation = {
   async cambiarEstadoPedido(_: unknown, args: MutationCambiarEstadoPedidoArgs, ctx: Contexto) {
     requerirRol(ctx, 'BARISTA', 'ADMIN');
     const id = validar(esquemaId, args.id);
-    const pedido = await traducirDatosInvalidos(() =>
-      pedidos.cambiarEstadoDesdeGraphQL(id, estadoPedidoABase(args.estado))
-    );
-    if (!pedido) {
+    const estado = estadoPedidoABase(args.estado);
+    const cambio = await traducirDatosInvalidos(() => pedidos.cambiarEstadoDesdeGraphQL(id, estado));
+    if (!cambio) {
       throw new GraphQLError('Pedido no encontrado.', { extensions: { code: 'NOT_FOUND' } });
     }
-    return pedidoAGraphQL(pedido);
+    ctx.loaders.invalidarPedidosPorMesa(cambio.pedido.mesa, estado, cambio.estadoAnterior);
+    return pedidoAGraphQL(cambio);
   },
 
-  async crearPedido(_: unknown, { input }: MutationCrearPedidoArgs): Promise<Pedido> {
+  async crearPedido(_: unknown, { input }: MutationCrearPedidoArgs, ctx: Contexto): Promise<Pedido> {
     const datos = validar(esquemaPedido, input);
     const resultado = await pedidos.crearDesdeGraphQL(datos);
     if (!resultado) {
@@ -194,6 +194,7 @@ export const Mutation = {
     }
     const { pedido } = resultado;
     if (pedido.estado !== 'abierto') throw new Error('Estado inicial inesperado.');
+    ctx.loaders.invalidarPedidosPorMesa(pedido.mesa, pedido.estado);
     const total = Number(pedido.total);
     return {
       id: String(pedido.id),

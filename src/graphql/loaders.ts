@@ -23,14 +23,20 @@ export interface CargadoresPedidos {
   itemsPorPedido: DataLoader<number, pedidos.LineaPedidoGuardada[]>;
   productoHistorico: DataLoader<number, ProductoConPrecio>;
   pedidosPorMesa: DataLoader<ClavePedidosMesa, ListaMesa, string>;
+  invalidarPedidosPorMesa(mesa: string | null, estado: EstadoPedidoPersistido, anterior?: EstadoPedidoPersistido): void;
 }
 
 function normalizarClaveMesa({ numero, estado, limit }: ClavePedidosMesa): ClaveMesaNormalizada {
   return { numero, estado: estado ?? null, limit: limit ?? 50 };
 }
 
+function prefijoLista(numero: number, estado: EstadoPedidoPersistido | null): string {
+  return `${numero}:${estado ?? ''}:`;
+}
+
 function serializarClaveMesa(clave: ClavePedidosMesa): string {
-  return JSON.stringify(normalizarClaveMesa(clave));
+  const { numero, estado, limit } = normalizarClaveMesa(clave);
+  return prefijoLista(numero, estado) + limit;
 }
 
 async function cargarPedidosPorMesa(claves: readonly ClavePedidosMesa[]) {
@@ -65,6 +71,7 @@ async function cargarPedidosPorMesa(claves: readonly ClavePedidosMesa[]) {
 
 /** Crea cachés independientes para la solicitud GraphQL actual. */
 export function crearCargadoresPedidos(): CargadoresPedidos {
+  const cacheMesas = new Map<string, Promise<ListaMesa>>();
   return {
     itemsPorPedido: new DataLoader(async ids => {
       const itemsPorPedido = await pedidos.obtenerItemsPorPedidos(ids);
@@ -79,7 +86,17 @@ export function crearCargadoresPedidos(): CargadoresPedidos {
       });
     }),
     pedidosPorMesa: new DataLoader<ClavePedidosMesa, ListaMesa, string>(
-      cargarPedidosPorMesa, { cacheKeyFn: serializarClaveMesa }
+      cargarPedidosPorMesa, { cacheKeyFn: serializarClaveMesa, cacheMap: cacheMesas }
     ),
+    invalidarPedidosPorMesa(mesa, estado, anterior) {
+      if (mesa === null) return;
+      const numero = Number(mesa);
+      const prefijos = [prefijoLista(numero, null), prefijoLista(numero, estado)];
+      if (anterior !== undefined) prefijos.push(prefijoLista(numero, anterior));
+      // Retirar las entradas de todos los límites sin alterar las listas ya entregadas.
+      for (const clave of cacheMesas.keys()) {
+        if (prefijos.some(prefijo => clave.startsWith(prefijo))) cacheMesas.delete(clave);
+      }
+    },
   };
 }
