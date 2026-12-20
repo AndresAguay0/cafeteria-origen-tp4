@@ -14,7 +14,7 @@ Plan para después de la aprobación manual. Aplicar las dependencias del diseñ
 
 ## 3. Acceso y errores
 
-- [ ] 3.1 RED — CA-8 a CA-12. Probar roles y visitante con caché precargada en el contexto de prueba, espiar accesos denegados y simular tanto una falla general como una referencia inexistente entre dos productos válidos. Verificar la posición del error y de ambos resultados. Verificar códigos, mensajes y propagación de null.
+- [x] 3.1 RED — CA-8 a CA-12. Probar roles y visitante con caché precargada en el contexto de prueba, espiar accesos denegados y simular tanto una falla general como una referencia inexistente entre dos productos válidos. Verificar la posición del error y de ambos resultados. Verificar códigos, mensajes y propagación de null.
 - [ ] 3.2 GREEN — Mantener las guardas y validaciones antes de cada carga, la privacidad de cliente y formatError. Representar cada producto ausente con un error en su posición y verificar su saneamiento. Confirmar CA-8 a CA-12 con los resolvers reales.
 
 ## 4. Pedidos por mesa

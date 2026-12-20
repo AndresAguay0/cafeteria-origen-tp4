@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import DataLoader from 'dataloader';
 import type { QueryResult } from 'pg';
 import request from 'supertest';
@@ -7,6 +9,11 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import app from '../../src/app';
 import type { query } from '../../src/db';
 import { crearContexto, type Contexto } from '../../src/graphql/contexto';
+import type { ListarPedidos, PedidoConDetalle } from '../../src/graphql/resolvers/dependenciasPedidos';
+import { crearResolversMesa } from '../../src/graphql/resolvers/mesa';
+import { Pedido as resolverPedido } from '../../src/graphql/resolvers/pedido';
+import { crearResolversQuery } from '../../src/graphql/resolvers/query';
+import { crearServidor } from '../../src/graphql/servidor';
 import { crearSesion, sesiones } from '../../src/middleware/sesion';
 import type { Pedido, PedidoItem, Producto, UsuarioSesion } from '../../src/tipos';
 import { crearContextoMock, crearMockFuncion } from './helpers/doubles';
@@ -326,3 +333,182 @@ test('CA-2: la misma sesión vuelve a leer el pedido y recibe el nombre actualiz
   expect((await consultar()).body).toEqual(esperado(nuevoNombre));
   expect(leerProductos.mock.calls).toEqual([[[producto.id]], [[producto.id]]]);
 });
+
+const clienteInformado = 'Cliente de la mesa 12';
+const sinSesion = { message: 'Necesitás iniciar sesión.', extensions: { code: 'UNAUTHENTICATED' } };
+const sinPermiso = { message: 'No tenés permisos para esta operación.', extensions: { code: 'FORBIDDEN' } };
+const argumentoInvalido = {
+  message: 'Los datos enviados no son válidos.', extensions: { code: 'BAD_USER_INPUT' },
+};
+
+async function consultarConCache(rol: UsuarioSesion['rol'] | null, query: string) {
+  const usuario = rol ? { id: 17, username: rol, rol, nombre: null } : null;
+  const contexto = crearContextoMock({ usuario });
+  const { pedidosPorMesa, itemsPorPedido, productoHistorico } = contexto.loaders;
+  const detalle: PedidoConDetalle = {
+    pedido: { ...pedidoConMesa, cliente: clienteInformado, items: [lineasHistoricas[1]] },
+    items: [{ producto: cafeInactivo, cantidad: 2, subtotal: 250 }],
+  };
+  pedidosPorMesa.prime({ numero: 12, limit: 50 }, [detalle]);
+  itemsPorPedido.prime(9, detalle.pedido.items);
+  productoHistorico.prime(8, { ...cafeInactivo, precio: 900 });
+
+  const cargas = [
+    vi.spyOn(pedidosPorMesa, 'load'),
+    vi.spyOn(itemsPorPedido, 'load'),
+    vi.spyOn(productoHistorico, 'load'),
+  ];
+  const listarPedidos = crearMockFuncion<ListarPedidos>().mockResolvedValue([detalle]);
+  const dependencias = {
+    listarPedidos,
+    obtenerDetalle: async (id: number) => id === detalle.pedido.id ? detalle : null,
+  };
+  const servidor = crearServidor({
+    typeDefs: readFileSync(join(__dirname, '../../src/graphql/schema.graphql'), 'utf8'),
+    resolvers: {
+      Query: crearResolversQuery(dependencias),
+      Mesa: crearResolversMesa(dependencias),
+      Pedido: resolverPedido,
+    },
+  });
+  onTestFinished(() => servidor.stop());
+
+  const { body } = await servidor.executeOperation({ query }, { contextValue: contexto });
+  assert.equal(body.kind, 'single');
+  function verificarSinCargas() {
+    for (const carga of cargas) expect(carga).not.toHaveBeenCalled();
+    expect(listarPedidos).not.toHaveBeenCalled();
+    expect(leer).not.toHaveBeenCalled();
+  }
+  return { resultado: body.singleResult, verificarSinCargas };
+}
+
+const listadoRaiz = '{ pedidos(mesaId: 12) { id } }';
+const listadoAnidado = `
+  query { pedido(id: "9") { id mesa { ...Historial } } }
+  fragment Historial on Mesa { pedidos { id } }
+`;
+const pedidoSinMesa = { pedido: { id: '9', mesa: null } };
+
+for (const [rol, error] of [[null, sinSesion], ['cliente', sinPermiso]] as const) {
+  const actor = rol ?? 'visitante';
+  test(`CA-8: rechaza a ${actor} antes de cargar el listado raíz con caché precargada`, async () => {
+    const { resultado, verificarSinCargas } = await consultarConCache(rol, listadoRaiz);
+    verificarSinCargas();
+    expect(resultado).toEqual({ data: null, errors: [error] });
+  });
+
+  test(`CA-9: rechaza a ${actor} en el fragmento de mesa sin leer la caché y conserva el ID`, async () => {
+    const { resultado, verificarSinCargas } = await consultarConCache(rol, listadoAnidado);
+    verificarSinCargas();
+    expect(resultado).toEqual({ data: pedidoSinMesa, errors: [error] });
+  });
+}
+
+for (const rol of ['barista', 'mozo', 'admin'] as const) {
+  test(`CA-8 y CA-9: ${rol} accede a ambos listados con la mesa precargada`, async () => {
+    const { resultado } = await consultarConCache(rol, `{
+      pedidos(mesaId: 12) { id }
+      pedido(id: "9") { id mesa { pedidos { id } } }
+    }`);
+    expect(resultado).toEqual({ data: {
+      pedidos: [{ id: '9' }],
+      pedido: { id: '9', mesa: { pedidos: [{ id: '9' }] } },
+    } });
+  });
+}
+
+for (const rol of ['barista', 'mozo', 'admin', 'cliente', null] as const) {
+  test(`CA-10: privacidad de cliente para ${rol ?? 'visitante'} con el pedido precargado`, async () => {
+    const { resultado, verificarSinCargas } = await consultarConCache(rol, '{ pedido(id: "9") { id cliente } }');
+    const autorizado = rol !== null && rol !== 'cliente';
+    if (!autorizado) verificarSinCargas();
+    expect(resultado).toEqual({ data: {
+      pedido: { id: '9', cliente: autorizado ? clienteInformado : null },
+    } });
+  });
+}
+
+for (const argumento of ['mesaId: 21', 'limit: 0', 'limit: 101']) {
+  test(`CA-11: BARISTA recibe BAD_USER_INPUT antes del listado raíz con ${argumento}`, async () => {
+    const { resultado, verificarSinCargas } = await consultarConCache('barista', `{ pedidos(${argumento}) { id } }`);
+    verificarSinCargas();
+    expect(resultado).toEqual({ data: null, errors: [argumentoInvalido] });
+  });
+}
+
+for (const limite of [0, 101]) {
+  test(`CA-11: BARISTA recibe BAD_USER_INPUT antes de listar la mesa con límite ${limite}`, async () => {
+    const { resultado, verificarSinCargas } = await consultarConCache('barista', `{
+      pedido(id: "9") { id mesa { pedidos(limit: ${limite}) { id } } }
+    }`);
+    verificarSinCargas();
+    expect(resultado).toEqual({ data: pedidoSinMesa, errors: [argumentoInvalido] });
+  });
+}
+
+const productoCinco: Producto = { ...producto, id: 5, nombre: 'Café cinco' };
+const clavesProductos = [8, 3, 5];
+
+function simularLecturaDeProductos(falla?: Error) {
+  const lineasDelPedido = [
+    filaItem(91, 9, cafeInactivo, 2, '125.00'),
+    filaItem(92, 9, cafeActivo, 1, '80.00'),
+    filaItem(93, 9, productoCinco, 3, '125.00'),
+  ];
+  const lotes: unknown[][] = [];
+  leer.mockImplementation(async (sql, parametros = []) => {
+    let rows: Fila[];
+    if (/\bFROM\s+pedidos\b/i.test(sql)) {
+      rows = [pedidoConMesa];
+    } else if (/\bFROM\s+pedido_items\b/i.test(sql)) {
+      rows = lineasDelPedido;
+    } else if (/\bFROM\s+productos\b/i.test(sql)) {
+      lotes.push(parametros);
+      if (falla) throw falla;
+      rows = [productoCinco, cafeInactivo];
+    } else {
+      throw new Error('Lectura inesperada al consultar los productos del pedido.');
+    }
+    return { rows, command: 'SELECT', rowCount: rows.length, oid: 0, fields: [] };
+  });
+  return lotes;
+}
+
+test('CA-12: una falla general de lectura rechaza todas las cargas del lote', async () => {
+  const lotes = simularLecturaDeProductos(new Error('Falla general de lectura'));
+  const { loaders } = await crearSolicitud('');
+  const resultados = await Promise.allSettled(clavesProductos.map(id => loaders.productoHistorico.load(id)));
+  expect(lotes).toEqual([[clavesProductos]]);
+  expect(resultados.map(resultado => resultado.status)).toEqual(['rejected', 'rejected', 'rejected']);
+});
+
+test('CA-12: el lote conserva los productos 8 y 5 con un error en la posición de 3', async () => {
+  const lotes = simularLecturaDeProductos();
+  const { loaders } = await crearSolicitud('');
+  const resultados = await loaders.productoHistorico.loadMany(clavesProductos);
+  expect(lotes).toEqual([[clavesProductos]]);
+  expect(resultados).toHaveLength(3);
+  expect(resultados[0]).toMatchObject({ id: 8, nombre: cafeInactivo.nombre });
+  expect(resultados[2]).toMatchObject({ id: 5, nombre: productoCinco.nombre });
+  expect(resultados[1]).toBeInstanceOf(Error);
+});
+
+for (const caso of ['falla general', 'referencia inexistente'] as const) {
+  test(`CA-12: Query.pedidos propaga null hasta data y sanea cada error ante ${caso}`, async () => {
+    const falla = caso === 'falla general' ? new Error('SELECT * FROM productos WHERE id = 3, dato privado') : undefined;
+    const lotes = simularLecturaDeProductos(falla);
+    const { cookie } = iniciarSesionDePrueba();
+    const respuesta = await request(app).post('/graphql').set('Cookie', cookie).send({
+      query: '{ pedidos(limit: 1) { id items { producto { id nombre } } } }',
+    }).expect(200);
+
+    expect(lotes).toEqual([[clavesProductos]]);
+    const cuerpo: { data: unknown; errors: unknown[] } = respuesta.body;
+    expect(cuerpo.data).toBeNull();
+    expect(cuerpo.errors.length).toBeGreaterThan(0);
+    for (const error of cuerpo.errors) {
+      expect(error).toEqual({ message: 'Error interno.', extensions: { code: 'INTERNAL_SERVER_ERROR' } });
+    }
+  });
+}
