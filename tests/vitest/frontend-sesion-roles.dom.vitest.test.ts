@@ -134,7 +134,21 @@ test.each(roles)('%s: %s solo accede al panel y sus cargas si es ADMIN', async (
           })),
           variedades: [],
         };
-
+      case 'ConsultarReportesAdmin':
+        return {
+          facturacion: {
+            facturado: 100,
+            pedidos: 1,
+          },
+          ticketPromedio: 100,
+          masVendido: datosPanel.masVendido,
+          cantidadVendidaPorTipo: [
+            {
+              tipo: 'EXPRESO',
+              unidades: 3,
+            },
+          ],
+        };
       default:
         throw new Error('Consulta inesperada.');
     }
