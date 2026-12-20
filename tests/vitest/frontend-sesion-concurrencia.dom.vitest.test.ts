@@ -50,16 +50,46 @@ async function abrir(pagina: 'admin' | 'index', yo: typeof cuenta | null) {
       if (String(url) === '/api/pedidos') return Response.json({ id: 42, total: 500, mesa: '4' });
       if (String(url) === '/api/comentarios') return Response.json({ comentarios: [] });
     }
-    return new Promise<Response>(() => {});
+    return new Promise<Response>(() => { });
   });
   function cliente(...args: Parameters<typeof consultar>) {
     const operacion = getOperationAST(parse(args[0]));
-    if (pagina === 'index' && operacion?.operation === 'query' && operacion.name?.value === 'ObtenerCatalogo') {
-      return Promise.resolve({ productos: [{
-        id: '3', nombre: 'Cortado', tipo: 'EXPRESO', precio: 500,
-        tamanio: null, variedad: null, descripcion: null,
-      }] });
+    const nombre = operacion?.name?.value;
+
+    if (
+      pagina === 'admin' &&
+      operacion?.operation === 'query' &&
+      nombre === 'ConsultarResumenAdmin'
+    ) {
+      return Promise.resolve({
+        facturacion: {
+          facturado: 0,
+          pedidos: 0,
+        },
+        masVendido: null,
+        cantidadVendidaPorTipo: [],
+        pedidos: [],
+      });
     }
+
+    if (
+      pagina === 'index' &&
+      operacion?.operation === 'query' &&
+      nombre === 'ObtenerCatalogo'
+    ) {
+      return Promise.resolve({
+        productos: [{
+          id: '3',
+          nombre: 'Cortado',
+          tipo: 'EXPRESO',
+          precio: 500,
+          tamanio: null,
+          variedad: null,
+          descripcion: null,
+        }],
+      });
+    }
+
     return consultar(...args);
   }
   const contexto = createContext({ document: dom, location, localStorage, URLSearchParams, consultar: cliente, fetch });
@@ -94,8 +124,10 @@ async function abrir(pagina: 'admin' | 'index', yo: typeof cuenta | null) {
     await sesion.cerrar();
     expect(actual().estado).toBe('anonima');
   }
-  return { dom, el, campo, enviar, consultar, fetch, datos, localStorage, location, sesion, actual,
-    avisos, entrar, salir, completarLogin, iniciar, cerrar };
+  return {
+    dom, el, campo, enviar, consultar, fetch, datos, localStorage, location, sesion, actual,
+    avisos, entrar, salir, completarLogin, iniciar, cerrar
+  };
 }
 
 const paginas = ['admin', 'index'] as const;

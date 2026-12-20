@@ -90,7 +90,55 @@ test.each(roles)('%s: %s solo accede al panel y sus cargas si es ADMIN', async (
   const vista = preparar('admin');
   let confirmar!: (datos: unknown) => void;
   vista.consultar.mockReturnValueOnce(new Promise(resolve => { confirmar = resolve; }));
-  vista.consultar.mockResolvedValue(datosPanel);
+  vista.consultar.mockImplementation(async documento => {
+    const nombre =
+      getOperationAST(parse(documento))?.name?.value;
+
+    switch (nombre) {
+      case 'ConsultarResumenAdmin':
+        return {
+          facturacion: {
+            facturado: 100,
+            pedidos: 1,
+          },
+          masVendido: datosPanel.masVendido,
+          cantidadVendidaPorTipo: [],
+          pedidos: [{
+            id: '5',
+            mesa: null,
+            cliente: 'Pedido del panel',
+            estado: 'PENDIENTE',
+            total: 100,
+            creadoEn: '2026-01-01',
+          }],
+        };
+
+      case 'ConsultarUsuariosAdmin':
+        return {
+          usuarios: datosPanel.usuarios.map(u => ({
+            id: u.id,
+            usuario: u.usuario,
+            nombre: u.nombre,
+            rol: 'ADMIN',
+          })),
+        };
+
+      case 'ConsultarProductosAdmin':
+        return {
+          productos: datosPanel.productos.map(p => ({
+            id: p.id,
+            nombre: p.nombre,
+            tipo: 'EXPRESO',
+            variedad: null,
+            precio: p.precio,
+          })),
+          variedades: [],
+        };
+
+      default:
+        throw new Error('Consulta inesperada.');
+    }
+  });
   vista.fetch.mockImplementation(async () => Response.json(datosPanel));
   vista.iniciarPagina();
   const panel = vista.dom.getElementById('vista-panel')!;
@@ -103,12 +151,64 @@ test.each(roles)('%s: %s solo accede al panel y sus cargas si es ADMIN', async (
   expect(vista.actual().identidad).toMatchObject({ rol });
   expect(panel.hidden).toBe(rol !== 'ADMIN');
   if (rol === 'ADMIN') {
-    await vi.waitFor(() => {
-      expect(panel.querySelector('#tabla-usuarios')?.textContent).toContain('Persona del panel');
-      expect(panel.querySelector('#tabla-productos')?.textContent).toContain('Café del panel');
-      expect(panel.querySelector('#tabla-pedidos')?.textContent).toContain('Pedido del panel');
-      expect(panel.querySelector('#kpis-reportes')?.textContent).toContain('Más vendido del panel');
-    });
+    expect(
+      vista.consultar.mock.calls.map(([documento]) =>
+        getOperationAST(parse(documento))?.name?.value
+      )
+    ).toEqual([
+      'ConsultarSesion',
+      'ConsultarResumenAdmin',
+    ]);
+
+    expect(vista.fetch).not.toHaveBeenCalled();
+
+    expect(
+      panel.querySelector('#kpis')?.textContent
+    ).toContain('Más vendido del panel');
+
+    expect(
+      panel.querySelector('#tabla-ultimos')?.textContent
+    ).toContain('Pedido del panel');
+
+    async function abrirPestana(
+      nombre: string,
+      selector: string,
+      contenido: string
+    ) {
+      vista.dom.querySelector<HTMLButtonElement>(
+        `[data-vista="${nombre}"]`
+      )!.click();
+
+      await vi.waitFor(() => {
+        expect(
+          panel.querySelector(selector)?.textContent
+        ).toContain(contenido);
+      });
+    }
+
+    await abrirPestana(
+      'usuarios',
+      '#tabla-usuarios',
+      'Persona del panel'
+    );
+
+    await abrirPestana(
+      'productos',
+      '#tabla-productos',
+      'Café del panel'
+    );
+
+    await abrirPestana(
+      'pedidos',
+      '#tabla-pedidos',
+      'Pedido del panel'
+    );
+
+    await abrirPestana(
+      'reportes',
+      '#kpis-reportes',
+      'Más vendido del panel'
+    );
   } else {
     expect(vista.fetch).not.toHaveBeenCalled();
     expect(vista.consultar).toHaveBeenCalledTimes(1);
