@@ -316,7 +316,7 @@ En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-con
 | 31 | Mensajes fijos y trazas desactivadas | Cuatro clases de sugerencia y errores | Incluidos en 25/25 | Sin bloqueo identificado | Mantener cobertura en desarrollo |
 | 32 | Parser y respuesta 413 específica | Siete criterios | 17/21 a 21/21, PR #96 | Archivado, CA-18 a CA-24 consolidados | Sin pendientes de archivado |
 
-**Pedidos.** Están archivados [consulta-pedido](openspec/changes/archive/2026-12-19-consulta-pedido/tasks.md) y [gestion-pedidos](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md). Siguen activos [cola-barra](openspec/changes/cola-barra/tasks.md) (7/12) y [dataloader-pedidos](openspec/changes/dataloader-pedidos/tasks.md) (0/15). La [compatibilidad del frontend](openspec/changes/compatibilidad-seguridad-frontend/tasks.md) conserva 0/19 tareas marcadas.
+**Pedidos.** Están archivados [consulta-pedido](openspec/changes/archive/2026-12-19-consulta-pedido/tasks.md) y [gestion-pedidos](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md). También está archivado [dataloader-pedidos](openspec/changes/archive/2026-12-20-dataloader-pedidos/tasks.md) (15/15). Sigue activo [cola-barra](openspec/changes/cola-barra/tasks.md) (7/12). La [compatibilidad del frontend](openspec/changes/compatibilidad-seguridad-frontend/tasks.md) conserva 0/19 tareas marcadas.
 
 **Aislamiento.** La [decisión 56](decisiones.md) exige base PostgreSQL exclusiva y rol dedicado sin privilegios sobre desarrollo o producción. Hay que verificar la identidad efectiva antes de reset o seed. El [pool](src/db.ts) toma sus parámetros de configuración. El [Compose](docker-compose.yml) y el nombre del entorno por sí solos no acreditan aislamiento.
 
