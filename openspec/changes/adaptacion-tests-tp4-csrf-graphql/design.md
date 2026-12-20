@@ -63,7 +63,7 @@ El middleware valida origen o Referer antes de sesión y exige cabecera o cuerpo
 
 E debe resolver y acreditar la limpieza posterior y la inclusión del SQL faltante en la imagen, incidencias informadas y no reproducidas aquí. Exigir decisión 56, base-testing CA-1 a CA-5 e infra-testing. Entorno privado NODE_ENV=test con configuración explícita, recursos exclusivos, grants auditados, rol dedicado sin superusuario, creación de roles o bases, herencias peligrosas ni privilegios en desarrollo o producción. Verificar current_database() y current_user y permisos efectivos en la misma conexión antes de escribir, también en preparación, reset y seed. Ante duda abortar antes de inicializar. Mantener X-Test-Token exclusivo de reset y seed, aislamiento Vitest y coordinación de Playwright con E.
 
-C descartó definitivamente implementar `ampliacion-aislamiento-testing`, aprobado en el PR #144, porque excede sus responsabilidades y podría duplicar la infraestructura asignada a E. Su retiro formal del conjunto de changes activos se realizará mediante un PR independiente.
+C descartó definitivamente implementar `ampliacion-aislamiento-testing`, aprobado en el PR #144, porque excede sus responsabilidades y podría duplicar la infraestructura asignada a E. El change se retiró sin consolidar sus requisitos, según la [constancia de cancelación](../../../docs/sesiones/2026-12-20-cancelacion-ampliacion-aislamiento-testing.md).
 
 ## Limpieza por caso
 
