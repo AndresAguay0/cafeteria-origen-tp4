@@ -3,6 +3,7 @@ import * as db from '../db';
 import { calcularPrecio } from '../catalogo';
 import { esEstadoPedidoPersistido, type EstadoPedidoPersistido } from '../estadosPedido';
 import type { OrdenPedido } from '../graphql/generated/types';
+import { obtenerPorIds } from './catalogo.service';
 import { ErrorDatosInvalidos } from './errores';
 import type {
   Pedido,
@@ -181,13 +182,10 @@ async function crearEnTransaccion(
   cliente: string | null
 ) {
   const ids = [...new Set(items.map(item => item.productoId))];
-  const { rows } = await conexion.query<Producto>(
-    'SELECT * FROM productos WHERE activo = true AND id = ANY($1::int[])',
-    [ids]
-  );
-  if (rows.length !== ids.length) return null;
+  const activos = await obtenerPorIds(ids, { soloActivos: true, conexion });
+  if (activos.size !== ids.length) return null;
 
-  const productos = new Map(rows.map(p => [p.id, { ...p, precio: calcularPrecio(p) }]));
+  const productos = new Map([...activos.values()].map(p => [p.id, { ...p, precio: calcularPrecio(p) }]));
   // Solo la lectura deduplica IDs. Cada renglón conserva su posición y cantidad.
   const filas = [];
   for (const item of items) {
@@ -286,8 +284,10 @@ export interface FiltrosListadoPedidos {
   orden?: OrdenPedido;
 }
 
+export type LineaPedidoGuardada = Omit<PedidoItem, 'producto_nombre'>;
+
 export interface PedidoConDetalle {
-  pedido: PedidoConItems;
+  pedido: Pedido & { items: LineaPedidoGuardada[] };
   items: Array<{
     producto: Producto;
     cantidad: number;
@@ -295,20 +295,65 @@ export interface PedidoConDetalle {
   }>;
 }
 
-const SQL_LISTADO_PEDIDOS_BASE = `SELECT * FROM pedidos
-  WHERE ($1::text IS NULL OR mesa = $1)
-    AND ($2::text IS NULL OR estado = $2)`;
+export type PedidoLeido = { pedido: Pedido } | PedidoConDetalle;
+
+interface FiltrosPorMesas {
+  mesas: readonly number[];
+  estado: EstadoPedidoPersistido | null;
+  limit: number;
+}
+
+const SQL_PEDIDOS_POR_ESTADO = 'FROM pedidos WHERE ($2::text IS NULL OR estado = $2)';
+const SQL_LISTADO_PEDIDOS_BASE = 'SELECT * ' + SQL_PEDIDOS_POR_ESTADO + ' AND ($1::text IS NULL OR mesa = $1)';
 const SQL_LISTADO_PEDIDOS_ASC = SQL_LISTADO_PEDIDOS_BASE + ' ORDER BY id ASC LIMIT $3';
 const SQL_LISTADO_PEDIDOS_DESC = SQL_LISTADO_PEDIDOS_BASE + ' ORDER BY id DESC LIMIT $3';
+const SQL_LISTADO_POR_MESAS = [
+  'SELECT id, mesa, cliente, estado, total, creado_en FROM (',
+  '  SELECT *, row_number() OVER (PARTITION BY mesa ORDER BY id DESC) AS posicion',
+  SQL_PEDIDOS_POR_ESTADO,
+  '  AND mesa = ANY($1::text[])',
+  ') AS filtrados WHERE posicion <= $3 ORDER BY id DESC',
+].join(' ');
 
-/** Listado común de GraphQL. El listado REST conserva su contrato sin límite. */
-export async function listarPedidos({ mesaId, estado, limit, orden }: FiltrosListadoPedidos) {
-  const sql = orden === 'ASC' ? SQL_LISTADO_PEDIDOS_ASC : SQL_LISTADO_PEDIDOS_DESC;
-  const { rows } = await db.query<Pedido>(
-    sql,
-    [mesaId?.toString() ?? null, estado ?? null, limit]
+/** GraphQL resuelve las relaciones solo si se seleccionan. El límite raíz es global. */
+export async function listarPedidos(filtros: FiltrosListadoPedidos | FiltrosPorMesas): Promise<PedidoLeido[]> {
+  let sql: string;
+  let mesas: string[] | string | null;
+  if ('mesas' in filtros) {
+    if (!filtros.mesas.length) return [];
+    sql = SQL_LISTADO_POR_MESAS;
+    mesas = [...new Set(filtros.mesas)].map(String);
+  } else {
+    sql = filtros.orden === 'ASC' ? SQL_LISTADO_PEDIDOS_ASC : SQL_LISTADO_PEDIDOS_DESC;
+    mesas = filtros.mesaId?.toString() ?? null;
+  }
+  const { rows } = await db.query<Pedido>(sql, [mesas, filtros.estado ?? null, filtros.limit]);
+  return rows.map(pedido => ({ pedido }));
+}
+
+export async function obtenerItemsPorPedidos(
+  ids: readonly number[], conexion: Pick<typeof db, 'query'> = db
+): Promise<Map<number, LineaPedidoGuardada[]>> {
+  const itemsPorPedido = new Map<number, LineaPedidoGuardada[]>();
+  if (ids.length === 0) return itemsPorPedido;
+
+  const { rows: lineas } = await conexion.query<LineaPedidoGuardada>(
+    `SELECT * FROM pedido_items
+      WHERE pedido_id = ANY($1::int[])
+      ORDER BY pedido_id, id`,
+    [[...new Set(ids)]]
   );
-  return completarPedidos(rows);
+
+  for (const linea of lineas) {
+    const items = itemsPorPedido.get(linea.pedido_id) ?? [];
+    items.push(linea);
+    itemsPorPedido.set(linea.pedido_id, items);
+  }
+  return itemsPorPedido;
+}
+
+export function importesLinea({ cantidad, precio_unitario }: LineaPedidoGuardada) {
+  return { cantidad, subtotal: Number(precio_unitario) * cantidad };
 }
 
 async function completarPedidos(
@@ -316,55 +361,29 @@ async function completarPedidos(
 ): Promise<PedidoConDetalle[]> {
   if (pedidos.length === 0) return [];
 
-  const idsPedidos = pedidos.map(pedido => pedido.id);
-  const { rows: lineas } = await conexion.query<PedidoItem>(
-    `SELECT * FROM pedido_items
-      WHERE pedido_id = ANY($1::int[])
-      ORDER BY pedido_id, id`,
-    [idsPedidos]
-  );
-  const idsProductos = [...new Set(lineas.map(linea => linea.producto_id))];
-  const productos = idsProductos.length === 0
-    ? []
-    : (await conexion.query<Producto>(
-      'SELECT * FROM productos WHERE id = ANY($1::int[])',
-      [idsProductos]
-    )).rows;
-  const productosPorId = new Map(productos.map(producto => [producto.id, producto]));
-  const lineasPorPedido = new Map<number, PedidoConDetalle['items']>();
-  const lineasOriginales = new Map<number, PedidoItem[]>();
+  const itemsPorPedido = await obtenerItemsPorPedidos(pedidos.map(pedido => pedido.id), conexion);
+  const idsProductos = [...itemsPorPedido.values()].flatMap(items => items.map(linea => linea.producto_id));
+  const productos = await obtenerPorIds(idsProductos, { conexion });
 
-  for (const linea of lineas) {
-    const producto = productosPorId.get(linea.producto_id);
-    if (!producto) throw new Error('Falta el producto de un ítem del pedido.');
-    const items = lineasPorPedido.get(linea.pedido_id) ?? [];
-    items.push({
-      producto,
-      cantidad: linea.cantidad,
-      subtotal: Number(linea.precio_unitario) * linea.cantidad,
+  return pedidos.map(pedido => {
+    const lineas = itemsPorPedido.get(pedido.id) ?? [];
+    const items = lineas.map(linea => {
+      const producto = productos.get(linea.producto_id);
+      if (!producto) throw new Error('Falta el producto de un ítem del pedido.');
+      return { producto, ...importesLinea(linea) };
     });
-    lineasPorPedido.set(linea.pedido_id, items);
-    const originales = lineasOriginales.get(linea.pedido_id) ?? [];
-    originales.push(linea);
-    lineasOriginales.set(linea.pedido_id, originales);
-  }
-
-  return pedidos.map(pedido => ({
-    pedido: { ...pedido, items: lineasOriginales.get(pedido.id) ?? [] },
-    items: lineasPorPedido.get(pedido.id) ?? [],
-  }));
+    return { pedido: { ...pedido, items: lineas }, items };
+  });
 }
 
-/** Los productos pueden haberse desactivado o cambiado de precio desde la compra. */
-export async function obtenerDetalle(id: number) {
+/** La cabecera basta para resolver el pedido si no se seleccionan sus ítems. */
+export async function obtenerDetalle(id: number): Promise<PedidoLeido | null> {
   const { rows } = await db.query<Pedido>(
     'SELECT * FROM pedidos WHERE id = $1',
     [id]
   );
   const pedido = rows[0];
-  if (!pedido) return null;
-  const [detalle] = await completarPedidos([pedido]);
-  return detalle ?? null;
+  return pedido ? { pedido } : null;
 }
 
 /** Devuelve un pedido con sus items. */
@@ -399,7 +418,7 @@ const transicionesPermitidas: Record<EstadoPedidoPersistido, readonly EstadoPedi
 export async function cambiarEstadoDesdeGraphQL(
   id: number,
   estado: EstadoPedidoPersistido
-): Promise<PedidoConDetalle | null> {
+): Promise<(PedidoConDetalle & { estadoAnterior?: EstadoPedidoPersistido }) | null> {
   const conexion = await db.pool.connect();
   let reutilizable = false;
   try {
@@ -421,7 +440,7 @@ export async function cambiarEstadoDesdeGraphQL(
       const [detalle] = await completarPedidos([actualizado], conexion);
       await conexion.query('COMMIT');
       reutilizable = true;
-      return detalle;
+      return { ...detalle, estadoAnterior: pedido.estado };
     } finally {
       if (!reutilizable) {
         await conexion.query('ROLLBACK');

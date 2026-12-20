@@ -39,11 +39,24 @@ function withWorkspace(run: (workspace: Workspace) => void): void {
   const root = mkdtempSync(join(tmpdir(), 'origen-codegen-'));
   try {
     mkdirSync(join(root, 'src', 'graphql', 'generated'), { recursive: true });
+    mkdirSync(join(root, 'src', 'graphql'), { recursive: true });
     mkdirSync(join(root, 'src', 'middleware'), { recursive: true });
     mkdirSync(join(root, 'tests', 'vitest', 'fixtures', 'codegen'), { recursive: true });
     writeFileSync(join(root, 'package.json'), readFileSync(join(projectRoot, 'package.json')));
     writeFileSync(join(root, 'src', 'graphql', 'schema.graphql'), readFileSync(join(projectRoot, 'src/graphql/schema.graphql')));
     writeFileSync(join(root, 'src', 'graphql', 'contexto.ts'), readFileSync(join(projectRoot, 'src/graphql/contexto.ts')));
+    writeFileSync(
+      join(root, 'src', 'graphql', 'loaders.ts'),
+      [
+        "import type { ProductoConPrecio } from '../tipos';",
+        'export interface CargadoresPedidos {',
+        '  itemsPorPedido: { load(id: number): Promise<unknown> };',
+        '  productoHistorico: { load(id: number): Promise<ProductoConPrecio | null> };',
+        '  pedidosPorMesa: object;',
+        '}',
+        'export function crearCargadoresPedidos(): CargadoresPedidos { return {} as CargadoresPedidos; }',
+      ].join('\n')
+    );
     writeFileSync(join(root, 'src', 'tipos.ts'), readFileSync(join(projectRoot, 'src/tipos.ts')));
     writeFileSync(join(root, 'src', 'middleware', 'sesion.ts'), readFileSync(join(projectRoot, 'src/middleware/sesion.ts')));
     const configPath = join(projectRoot, 'codegen.ts');
