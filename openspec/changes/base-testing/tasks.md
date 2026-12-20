@@ -106,6 +106,18 @@ PostgreSQL 16.16: identidad efectiva y permiso TEMPORARY verificados mediante ps
 
 Pendiente: repetir la validación Docker y npm test completo sobre la versión corregida.
 
+### Ampliación de limpieza final (CA-16 a CA-20)
+
+La aprobación de 1.1 corresponde al alcance anterior. La ampliación tiene conformidad técnica y queda pendiente de aprobación formal del equipo.
+
+La revisión humana confirmó que npm test se ejecutó dentro de app-test con NODE_ENV=test, inmediatamente después de la integración destructiva. Resultados: Node Test Runner 257/303 y Vitest 519/520, salida general 1.
+Se verificaron mediante SQL los 20 productos inactivos y una reseña residual con campos nulos. La atribución individual de los fallos sigue pendiente de revalidación.
+
+- [ ] 5.6 Obtener aprobación formal del equipo para CA-16 a CA-20 antes de iniciar TDD.
+- [ ] 5.7 Preparar y registrar el rojo aislado con una prueba por criterio, sin PostgreSQL. Cubrir éxito, fallo de prueba, orden de cierre, guardas, solo lectura y errores de limpieza individuales y simultáneos.
+- [ ] 5.8 Implementar la limpieza final en la suite destructiva y verificar el verde aislado sin modificar las aserciones existentes ni `inicializarBase()`.
+- [ ] 5.9 Con autorización para la integración real, verificar en exclusiva el estado de CA-16 tras ambas confirmaciones y ejecutar después las pruebas funcionales en la misma base descartable con el modo destructivo desactivado. Registrar resultados sin secretos.
+
 ## 6. Entrega
 
 - [x] 6.1 Ejecutar `openspec validate base-testing --strict`.
