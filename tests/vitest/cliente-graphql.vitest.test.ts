@@ -36,10 +36,13 @@ function cargarCliente(data: Record<string, unknown>, documento?: { readonly coo
   return { consultar, fetch, solicitud, nuevas: () => Reflect.ownKeys(entorno).filter(k => !previas.has(k)) };
 }
 
-test('CA-1: publica solo consultar y envía un único POST JSON a /graphql', async () => {
+test('CA-1: publica solo las funciones autorizadas y envía un único POST JSON a /graphql', async () => {
   const cliente = cargarCliente({ yo: null });
   await cliente.consultar(consultarYo);
-  expect(cliente.nuevas()).toEqual(['consultar']);
+  expect(cliente.nuevas().sort()).toEqual([
+    'consultar',
+    'subirImagen',
+  ]);
   expect(cliente.fetch).toHaveBeenCalledTimes(1);
   const { url, opciones, headers, json } = cliente.solicitud();
   expect(url).toBe('/graphql');
