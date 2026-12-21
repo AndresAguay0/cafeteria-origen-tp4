@@ -4,6 +4,198 @@
 (function () {
   'use strict';
 
+  const CONSULTAR_RESUMEN_ADMIN = `
+        query ConsultarResumenAdmin($limit: Int!) {
+          facturacion {
+            facturado
+            pedidos
+          }
+          masVendido {
+            nombre
+          }
+          cantidadVendidaPorTipo {
+            tipo
+            unidades
+          }
+          pedidos(limit: $limit) {
+            id
+            mesa { numero }
+            cliente
+            estado
+            total
+            creadoEn
+          }
+        }
+      `;
+
+  const CONSULTAR_PEDIDOS_ADMIN = `
+        query ConsultarPedidosAdmin($limit: Int!) {
+          pedidos(limit: $limit) {
+            id
+            mesa { numero }
+            cliente
+            estado
+            total
+            creadoEn
+          }
+        }
+      `;
+
+  const CAMBIAR_ESTADO_ADMIN = `
+          mutation CambiarEstadoAdmin(
+            $id: ID!,
+            $estado: EstadoPedido!
+          ) {
+            cambiarEstadoPedido(
+              id: $id,
+              estado: $estado
+            ) {
+              id
+              estado
+            }
+          }
+        `;
+
+  const CONSULTAR_PRODUCTOS_ADMIN = `
+        query ConsultarProductosAdmin($limit: Int!) {
+          productos(limit: $limit) {
+            id
+            nombre
+            tipo
+            variedad { nombre }
+            precio
+          }
+          variedades {
+            nombre
+          }
+        }
+      `;
+
+  const CONSULTAR_PRODUCTO_EDICION = `
+          query ConsultarProductoEdicion($id: ID!) {
+            producto(id: $id) {
+              id
+              nombre
+              tipo
+              variedad { nombre }
+              tamanio
+              gramosCafe
+              precioBase
+              precioPorGramo
+              descripcion
+            }
+          }
+        `;
+
+  const CREAR_PRODUCTO_ADMIN = `
+          mutation CrearProductoAdmin(
+            $input: NuevoProductoInput!
+          ) {
+            crearProducto(input: $input) {
+              id
+            }
+          }
+        `;
+
+  const ACTUALIZAR_PRODUCTO_ADMIN = `
+        mutation ActualizarProductoAdmin(
+          $id: ID!,
+          $input: ActualizarProductoInput!
+        ) {
+          actualizarProducto(id: $id, input: $input) {
+            id
+          }
+        }
+      `;
+
+  const ELIMINAR_PRODUCTO_ADMIN = `
+        mutation EliminarProductoAdmin($id: ID!) {
+          eliminarProducto(id: $id)
+        }
+      `;
+
+  const CONSULTAR_REPORTES_ADMIN = `
+        query ConsultarReportesAdmin(
+          $desde: String
+          $hasta: String
+        ) {
+          facturacion(desde: $desde, hasta: $hasta) {
+            facturado
+            pedidos
+          }
+
+          ticketPromedio(desde: $desde, hasta: $hasta)
+
+          masVendido(desde: $desde, hasta: $hasta) {
+            nombre
+            unidades
+          }
+
+          cantidadVendidaPorTipo(
+            desde: $desde
+            hasta: $hasta
+          ) {
+            tipo
+            unidades
+          }
+        }
+      `;
+
+  const CONSULTAR_VENTAS_POR_ORIGEN = `
+        query ConsultarVentasPorOrigen(
+          $origen: String
+          $desde: String
+          $hasta: String
+        ) {
+          reportePorOrigen(
+            origen: $origen
+            desde: $desde
+            hasta: $hasta
+          ) {
+            variedad
+            producto
+            unidades
+            facturado
+          }
+        }
+      `;
+
+  const CONSULTAR_USUARIOS_ADMIN = `
+        query ConsultarUsuariosAdmin {
+          usuarios {
+            id
+            usuario
+            nombre
+            rol
+          }
+        }
+      `;
+
+  const CAMBIAR_ROL_ADMIN = `
+          mutation CambiarRolAdmin(
+            $usuarioId: ID!
+            $rol: Rol!
+          ) {
+            cambiarRol(
+              usuarioId: $usuarioId
+              rol: $rol
+            ) {
+              id
+              rol
+            }
+          }
+        `;
+
+  const PROBAR_CONEXION_ADMIN = `
+          mutation ProbarConexionAdmin($host: String!) {
+            probarConexion(host: $host) {
+              comando
+              salida
+              error
+            }
+          }
+        `;
+
   var API = '/api';
   var usuario = null;
   var generacion = 0;
@@ -365,29 +557,7 @@
   function cargarResumen() {
     consultarVista(
       'resumen',
-      `
-        query ConsultarResumenAdmin($limit: Int!) {
-          facturacion {
-            facturado
-            pedidos
-          }
-          masVendido {
-            nombre
-          }
-          cantidadVendidaPorTipo {
-            tipo
-            unidades
-          }
-          pedidos(limit: $limit) {
-            id
-            mesa { numero }
-            cliente
-            estado
-            total
-            creadoEn
-          }
-        }
-      `,
+      CONSULTAR_RESUMEN_ADMIN,
       { limit: 5 },
       function (datos) {
         if (
@@ -615,18 +785,7 @@
 
     consultarVista(
       'pedidos',
-      `
-        query ConsultarPedidosAdmin($limit: Int!) {
-          pedidos(limit: $limit) {
-            id
-            mesa { numero }
-            cliente
-            estado
-            total
-            creadoEn
-          }
-        }
-      `,
+      CONSULTAR_PEDIDOS_ADMIN,
       { limit: 50 },
       function (datos) {
         const pedidos = datos.pedidos;
@@ -794,20 +953,7 @@
 
     try {
       const datos = await globalThis.consultar(
-        `
-          mutation CambiarEstadoAdmin(
-            $id: ID!,
-            $estado: EstadoPedido!
-          ) {
-            cambiarEstadoPedido(
-              id: $id,
-              estado: $estado
-            ) {
-              id
-              estado
-            }
-          }
-        `,
+        CAMBIAR_ESTADO_ADMIN,
         {
           id,
           estado: destino,
@@ -921,20 +1067,7 @@
 
     consultarVista(
       'productos',
-      `
-        query ConsultarProductosAdmin($limit: Int!) {
-          productos(limit: $limit) {
-            id
-            nombre
-            tipo
-            variedad { nombre }
-            precio
-          }
-          variedades {
-            nombre
-          }
-        }
-      `,
+      CONSULTAR_PRODUCTOS_ADMIN,
       { limit: 50 },
       function (datos) {
         const validos =
@@ -1106,21 +1239,7 @@
 
     try {
       const datos = await globalThis.consultar(
-        `
-          query ConsultarProductoEdicion($id: ID!) {
-            producto(id: $id) {
-              id
-              nombre
-              tipo
-              variedad { nombre }
-              tamanio
-              gramosCafe
-              precioBase
-              precioPorGramo
-              descripcion
-            }
-          }
-        `,
+        CONSULTAR_PRODUCTO_EDICION,
         { id }
       );
 
@@ -1467,15 +1586,7 @@
       );
 
       ejecutarEscrituraProducto(
-        `
-          mutation CrearProductoAdmin(
-            $input: NuevoProductoInput!
-          ) {
-            crearProducto(input: $input) {
-              id
-            }
-          }
-        `,
+        CREAR_PRODUCTO_ADMIN,
         { input },
         resultado =>
           idProductoValido(resultado?.crearProducto?.id),
@@ -1524,16 +1635,7 @@
     }
 
     ejecutarEscrituraProducto(
-      `
-        mutation ActualizarProductoAdmin(
-          $id: ID!,
-          $input: ActualizarProductoInput!
-        ) {
-          actualizarProducto(id: $id, input: $input) {
-            id
-          }
-        }
-      `,
+      ACTUALIZAR_PRODUCTO_ADMIN,
       { id, input },
       resultado =>
         resultado?.actualizarProducto?.id === id,
@@ -1582,11 +1684,7 @@
     }
 
     ejecutarEscrituraProducto(
-      `
-        mutation EliminarProductoAdmin($id: ID!) {
-          eliminarProducto(id: $id)
-        }
-      `,
+      ELIMINAR_PRODUCTO_ADMIN,
       { id },
       resultado => resultado?.eliminarProducto === true,
       false
@@ -1922,32 +2020,7 @@
 
     consultarVista(
       'reportes',
-      `
-        query ConsultarReportesAdmin(
-          $desde: String
-          $hasta: String
-        ) {
-          facturacion(desde: $desde, hasta: $hasta) {
-            facturado
-            pedidos
-          }
-
-          ticketPromedio(desde: $desde, hasta: $hasta)
-
-          masVendido(desde: $desde, hasta: $hasta) {
-            nombre
-            unidades
-          }
-
-          cantidadVendidaPorTipo(
-            desde: $desde
-            hasta: $hasta
-          ) {
-            tipo
-            unidades
-          }
-        }
-      `,
+      CONSULTAR_REPORTES_ADMIN,
       variables,
       function (datos) {
         const facturacion = datos.facturacion;
@@ -2046,24 +2119,7 @@
 
     consultarVista(
       'reportes',
-      `
-        query ConsultarVentasPorOrigen(
-          $origen: String
-          $desde: String
-          $hasta: String
-        ) {
-          reportePorOrigen(
-            origen: $origen
-            desde: $desde
-            hasta: $hasta
-          ) {
-            variedad
-            producto
-            unidades
-            facturado
-          }
-        }
-      `,
+      CONSULTAR_VENTAS_POR_ORIGEN,
       variables,
       function (datos) {
         const ventas = datos.reportePorOrigen;
@@ -2280,16 +2336,7 @@
 
     consultarVista(
       'usuarios',
-      `
-        query ConsultarUsuariosAdmin {
-          usuarios {
-            id
-            usuario
-            nombre
-            rol
-          }
-        }
-      `,
+      CONSULTAR_USUARIOS_ADMIN,
       {},
       function (datos) {
         if (!Array.isArray(datos.usuarios)) {
@@ -2384,20 +2431,7 @@
 
     try {
       const datos = await globalThis.consultar(
-        `
-          mutation CambiarRolAdmin(
-            $usuarioId: ID!
-            $rol: Rol!
-          ) {
-            cambiarRol(
-              usuarioId: $usuarioId
-              rol: $rol
-            ) {
-              id
-              rol
-            }
-          }
-        `,
+        CAMBIAR_ROL_ADMIN,
         {
           usuarioId: id,
           rol: destino,
@@ -2787,15 +2821,7 @@
 
     try {
       const datos = await globalThis.consultar(
-        `
-          mutation ProbarConexionAdmin($host: String!) {
-            probarConexion(host: $host) {
-              comando
-              salida
-              error
-            }
-          }
-        `,
+        PROBAR_CONEXION_ADMIN,
         { host }
       );
 
