@@ -84,6 +84,7 @@
           <button class="tab" data-vista="productos">Productos</button>
           <button class="tab" data-vista="reportes">Reportes</button>
           <button class="tab" data-vista="usuarios">Usuarios</button>
+          <button class="tab" data-vista="resenas">Reseñas</button>
           <button class="tab" data-vista="herramientas">Herramientas</button>
         </nav>
 
@@ -224,6 +225,21 @@
             <div class="table-wrap">
               <table id="tabla-usuarios"></table>
             </div>
+          </div>
+        </div>
+
+        <!-- ---------- RESEÑAS ---------- -->
+        <div class="tab-panel" data-panel="resenas">
+          <div class="card">
+            <h3>Moderación de reseñas</h3>
+
+            <p id="resenas-limite" class="estado-consulta" role="status"></p>
+
+            <div class="table-wrap">
+              <table id="tabla-resenas"></table>
+            </div>
+
+            <p id="resenas-feedback" class="form-feedback" role="status"></p>
           </div>
         </div>
 

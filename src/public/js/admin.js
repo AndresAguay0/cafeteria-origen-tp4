@@ -13,6 +13,10 @@
   var ultimaConsulta = 0;
   var sesionPanel = null;
   var consultasPorCanal = {};
+  let resenasCache = new Map();
+  let resenasVigentes = false;
+  let escrituraResena = null;
+  let recargaResenasPendiente = false;
 
   function puedeAdministrar() {
     return (
@@ -94,6 +98,11 @@
     ultimaConsulta++;
 
     limpiarUsuarios();
+
+    resenasCache.clear();
+    resenasVigentes = false;
+    escrituraResena = null;
+    recargaResenasPendiente = false;
 
     productosCache = {};
 
@@ -245,6 +254,9 @@
         break;
       case 'usuarios':
         cargarUsuarios();
+        break;
+      case 'resenas':
+        cargarResenas();
         break;
     }
   }
@@ -2455,6 +2467,268 @@
     }
   }
 
+  /* ----------------------------------------------------------- reseñas */
+
+  const CONSULTAR_RESENAS_ADMIN = `
+    query ConsultarResenasAdmin($limit: Int!) {
+      resenas(limit: $limit) {
+        id
+        autor
+        texto
+        puntaje
+      }
+    }
+  `;
+
+  const ELIMINAR_RESENA_ADMIN = `
+    mutation EliminarResenaAdmin($id: ID!) {
+      eliminarResena(id: $id)
+    }
+  `;
+
+  function actualizarControlesResenas() {
+    const habilitado =
+      puedeAdministrar() &&
+      vistaActual === 'resenas' &&
+      resenasVigentes &&
+      !escrituraResena;
+
+    $('#tabla-resenas')
+      .querySelectorAll('button[data-resena]')
+      .forEach(function (boton) {
+        boton.disabled = !habilitado;
+      });
+  }
+
+  function cargarResenas() {
+    if (!puedeAdministrar() || vistaActual !== 'resenas') {
+      return;
+    }
+
+    if (escrituraResena) {
+      recargaResenasPendiente = true;
+      return;
+    }
+
+    resenasVigentes = false;
+    actualizarControlesResenas();
+
+    consultarVista(
+      'resenas',
+      CONSULTAR_RESENAS_ADMIN,
+      { limit: 50 },
+      function (datos) {
+        const resenas = datos.resenas;
+
+        const validas =
+          Array.isArray(resenas) &&
+          resenas.length <= 50 &&
+          new Set(resenas.map(r => r?.id)).size === resenas.length &&
+          resenas.every(r =>
+            r &&
+            typeof r.id === 'string' &&
+            /^[1-9]\d*$/.test(r.id) &&
+            typeof r.autor === 'string' &&
+            typeof r.texto === 'string' &&
+            Number.isInteger(r.puntaje) &&
+            r.puntaje >= 1 &&
+            r.puntaje <= 5
+          );
+
+        if (!validas) {
+          throw new Error('Listado de reseñas inválido.');
+        }
+
+        const thead = document.createElement('thead');
+        const encabezado = document.createElement('tr');
+
+        ['Autor', 'Texto', 'Puntaje', 'Acciones']
+          .forEach(function (titulo) {
+            const th = document.createElement('th');
+            th.textContent = titulo;
+            encabezado.appendChild(th);
+          });
+
+        thead.appendChild(encabezado);
+
+        const tbody = document.createElement('tbody');
+
+        resenas.forEach(function (resena) {
+          const fila = document.createElement('tr');
+
+          [resena.autor, resena.texto, resena.puntaje]
+            .forEach(function (valor) {
+              const celda = document.createElement('td');
+              celda.textContent = String(valor);
+              fila.appendChild(celda);
+            });
+
+          const acciones = document.createElement('td');
+          const boton = document.createElement('button');
+
+          boton.type = 'button';
+          boton.className = 'btn btn-ghost';
+          boton.textContent = 'Eliminar';
+          boton.dataset.resena = resena.id;
+
+          acciones.appendChild(boton);
+          fila.appendChild(acciones);
+          tbody.appendChild(fila);
+        });
+
+        $('#tabla-resenas').replaceChildren(thead, tbody);
+
+        resenasCache = new Map(
+          resenas.map(r => [r.id, r])
+        );
+
+        $('#resenas-limite').textContent =
+          resenas.length === 50
+            ? 'Límite de 50 reseñas alcanzado. Puede haber más reseñas.'
+            : '';
+
+        resenasVigentes = true;
+        actualizarControlesResenas();
+      }
+    );
+  }
+
+  async function eliminarResena(evento) {
+    const boton = evento.target.closest(
+      'button[data-resena]'
+    );
+
+    if (
+      !boton ||
+      boton.disabled ||
+      !puedeAdministrar() ||
+      vistaActual !== 'resenas' ||
+      !resenasVigentes ||
+      escrituraResena
+    ) {
+      return;
+    }
+
+    const id = boton.dataset.resena;
+
+    if (!resenasCache.has(id)) return;
+
+    if (!confirm('¿Confirmás eliminar esta reseña?')) {
+      return;
+    }
+
+    if (
+      !puedeAdministrar() ||
+      vistaActual !== 'resenas' ||
+      escrituraResena ||
+      !resenasVigentes ||
+      !resenasCache.has(id)
+    ) {
+      return;
+    }
+
+    const operacion = {
+      generacion,
+      usuarioId: usuario.id,
+      navegacion: ultimaConsulta,
+    };
+
+    escrituraResena = operacion;
+    resenasVigentes = false;
+
+    consultasPorCanal.resenas =
+      (consultasPorCanal.resenas || 0) + 1;
+
+    actualizarControlesResenas();
+
+    const caja = $('#resenas-feedback');
+
+    caja.textContent = 'Eliminando reseña…';
+
+    let confirmada = false;
+
+    function sesionVigente() {
+      return (
+        escrituraResena === operacion &&
+        puedeAdministrar() &&
+        generacion === operacion.generacion &&
+        usuario.id === operacion.usuarioId
+      );
+    }
+
+    function vistaVigente() {
+      return (
+        sesionVigente() &&
+        vistaActual === 'resenas' &&
+        ultimaConsulta === operacion.navegacion
+      );
+    }
+
+    try {
+      const datos = await globalThis.consultar(
+        ELIMINAR_RESENA_ADMIN,
+        { id }
+      );
+
+      if (!sesionVigente()) return;
+
+      if (datos?.eliminarResena !== true) {
+        if (vistaVigente()) {
+          caja.textContent =
+            'No se pudo confirmar la eliminación. Actualizá el listado antes de volver a operar.';
+        }
+
+        return;
+      }
+
+      confirmada = true;
+
+      if (vistaVigente()) {
+        caja.textContent = 'Reseña eliminada.';
+      }
+
+    } catch (error) {
+      if (!sesionVigente()) return;
+
+      const codigo = error?.extensions?.code;
+
+      if (vistaVigente()) {
+        caja.textContent =
+          'No se pudo confirmar la eliminación. Actualizá el listado antes de volver a operar.';
+      }
+
+      if (
+        codigo === 'UNAUTHENTICATED' ||
+        codigo === 'FORBIDDEN'
+      ) {
+        globalThis.sesion.informarError(
+          error,
+          operacion.generacion
+        );
+      }
+
+    } finally {
+      if (escrituraResena === operacion) {
+        escrituraResena = null;
+
+        const recargar =
+          confirmada || recargaResenasPendiente;
+
+        recargaResenasPendiente = false;
+
+        actualizarControlesResenas();
+
+        if (
+          recargar &&
+          puedeAdministrar() &&
+          vistaActual === 'resenas'
+        ) {
+          cargarResenas();
+        }
+      }
+    }
+  }
+
   /* ----------------------------------------------------------- herramientas */
   let conexionPendiente = null;
 
@@ -2638,6 +2912,7 @@
     $('#tabs').addEventListener('click', activarTab);
     $('#tabla-pedidos').addEventListener('click', cambiarEstado);
     $('#tabla-productos').addEventListener('click', borrarProducto);
+    $('#tabla-resenas').addEventListener('click', eliminarResena);
     $('#form-producto').addEventListener('submit', guardarProducto);
     $('#btn-limpiar-producto').addEventListener('click', limpiarFormularioProducto);
     $('#form-upload').addEventListener(
