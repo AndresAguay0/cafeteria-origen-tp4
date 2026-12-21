@@ -3,43 +3,20 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'graphql';
 import ts from 'typescript';
+import { extraerCuerpoGraphQL, nodosJavaScript, tokens, unico } from './transporte-documentos-frontend';
 
 const directorio = join(__dirname, '../src/public/js');
-const pendientes = /\b(?:CrearPedido|ConsultarPedido|ConsultarResenas|PublicarResena)\b/;
 const fuentes = new Map<string, ts.Node[]>();
 
 for (const archivo of readdirSync(directorio, { recursive: true, encoding: 'utf8' })) {
   if (!archivo.endsWith('.js')) continue;
   const texto = readFileSync(join(directorio, archivo), 'utf8');
-  const fuente = ts.createSourceFile(archivo, texto, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-  const nodos: ts.Node[] = [];
-  function recorrer(nodo: ts.Node): void {
-    nodos.push(nodo);
-    if (ts.isStringLiteralLike(nodo) || ts.isTemplateLiteralToken(nodo)) {
-      assert.doesNotMatch(nodo.text, pendientes, archivo + ': vincular el documento real antes de continuar');
-    }
-    ts.forEachChild(nodo, recorrer);
-  }
-  recorrer(fuente);
-  fuentes.set(archivo, nodos);
-}
-
-function unico<T>(nodos: T[], nombre: string): T {
-  assert.equal(nodos.length, 1, nombre + ': se esperaba una única coincidencia');
-  return nodos[0];
+  fuentes.set(archivo, nodosJavaScript(archivo, texto));
 }
 
 function declaraciones(archivo: string, nombre: string) {
   return fuentes.get(archivo)!.filter(ts.isVariableDeclaration)
     .filter(n => n.name.getText() === nombre);
-}
-
-// Comparar los tokens de las invocaciones sin depender de saltos de línea o sangría.
-function tokens(texto: string): string[] {
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, texto);
-  const resultado: string[] = [];
-  while (scanner.scan() !== ts.SyntaxKind.EndOfFileToken) resultado.push(scanner.getTokenText());
-  return resultado;
 }
 
 function real(archivo: string, nombre: string, argumentos: string, contrato: string): string {
@@ -55,10 +32,7 @@ function real(archivo: string, nombre: string, argumentos: string, contrato: str
   return literal.text;
 }
 
-const cuerpo = fuentes.get('graphql.js')!.filter(ts.isPropertyAssignment)
-  .filter(n => n.name.getText() === 'body');
-assert.deepEqual(tokens(unico(cuerpo, 'body').initializer.getText()),
-  tokens('JSON.stringify({ query: operacion, variables })'));
+extraerCuerpoGraphQL(fuentes.get('graphql.js')!);
 
 const filtro = unico(declaraciones('app.js', 'filtro'), 'filtro').parent.parent;
 assert(ts.isVariableStatement(filtro) && ts.isBlock(filtro.parent));
