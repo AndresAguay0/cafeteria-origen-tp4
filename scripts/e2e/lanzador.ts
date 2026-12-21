@@ -3,7 +3,7 @@ import type { Contexto, Entrada, Resultado, Seleccion } from './contratos';
 import { configuracionValida } from './validacion';
 import { prepararYRecorrer } from './controlador';
 
-async function disponible<T extends Contexto>(control: Entrada<T>, origen: string,
+export async function disponible(control: { consultar: typeof fetch; plazoMs: number }, origen: string,
   listo: Promise<boolean>, activa: AbortSignal): Promise<boolean> {
   const plazo = new AbortController();
   const signal = AbortSignal.any([activa, plazo.signal]);
@@ -39,7 +39,7 @@ async function disponible<T extends Contexto>(control: Entrada<T>, origen: strin
 }
 
 
-async function detener(proceso: { cerrar(): Promise<void>; fin?: Promise<void> }) {
+export async function detener(proceso: { cerrar(): Promise<void>; fin?: Promise<void> }) {
   try {
     await proceso.cerrar();
   } finally {

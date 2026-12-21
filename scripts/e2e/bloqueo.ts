@@ -16,6 +16,7 @@ export async function conectar(env: NodeJS.ProcessEnv) {
   const { host, usuario, database } = validarEntornoTesting(env);
   const cliente = new Client({
     host, port: Number(env.DB_PORT), user: usuario, database, password: env.DB_PASSWORD,
+    options: '-c default_transaction_read_only=on',
     ssl: false, connectionTimeoutMillis: 5000, query_timeout: 5000,
   });
   const perdida = new AbortController();
@@ -40,6 +41,17 @@ export async function conectar(env: NodeJS.ProcessEnv) {
   }
   return {
     perdida: perdida.signal,
+    async estado(nombreServidor?: string) {
+      const { rows } = await cliente.query<{
+        pid: number; otras: number; servidor: number; lectura: boolean;
+      }>(`
+        SELECT pg_backend_pid() AS pid, count(*)::int AS otras,
+               count(*) FILTER (WHERE application_name = $1)::int AS servidor,
+               current_setting('transaction_read_only') = 'on' AS lectura
+        FROM pg_catalog.pg_stat_activity
+        WHERE datname = current_database() AND pid <> pg_backend_pid()`, [nombreServidor ?? null]);
+      return rows[0];
+    },
     async validar() {
       await verificarPrivilegiosTesting({
         query: (sql, parametros) => cliente.query(sql, parametros && [...parametros]),

@@ -20,7 +20,7 @@ function temporal() {
   };
 }
 
-function sistema(ruta: string): NodeJS.ProcessEnv {
+export function sistema(ruta: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { TEMP: ruta, TMP: ruta, TMPDIR: ruta, NODE_ENV: 'test' };
   for (const clave of ['SystemRoot', 'PATH', 'ComSpec', 'PATHEXT', 'USERPROFILE', 'LOCALAPPDATA', 'HOME']) {
     if (process.env[clave]) env[clave] = process.env[clave];
@@ -28,7 +28,7 @@ function sistema(ruta: string): NodeJS.ProcessEnv {
   return env;
 }
 
-function datosServidor(env: NodeJS.ProcessEnv) {
+export function datosServidor(env: NodeJS.ProcessEnv) {
   const datos: NodeJS.ProcessEnv = {};
   for (const clave of ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'SESSION_SECRET',
     'TEST_RESET_TOKEN', 'TEST_CLIENT_PASSWORD', 'TEST_BARISTA_PASSWORD']) datos[clave] = env[clave];
