@@ -12,6 +12,7 @@ import { crearCargadoresPedidos, type CargadoresPedidos } from './loaders';
  */
 export interface Contexto {
   usuario: UsuarioSesion | null;
+  csrfToken: string | null;
   req: Request;
   res: Response;
   loaders: CargadoresPedidos;
@@ -24,6 +25,12 @@ export interface ArgumentosContexto {
 }
 
 export async function crearContexto({ req, res }: ArgumentosContexto): Promise<Contexto> {
-  const usuario = obtenerSesion(req)?.usuario ?? null;
-  return { usuario, req, res, loaders: crearCargadoresPedidos() };
+  const sesion = obtenerSesion(req);
+  return {
+    usuario: sesion?.usuario ?? null,
+    csrfToken: sesion?.csrfToken ?? null,
+    req,
+    res,
+    loaders: crearCargadoresPedidos(),
+  };
 }

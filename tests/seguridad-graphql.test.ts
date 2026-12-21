@@ -1,13 +1,28 @@
-import { test, describe } from 'node:test';
+import { test, describe, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { z } from 'zod';
 import request from 'supertest';
 import { GraphQLError, buildSchema, getIntrospectionQuery, parse, validate } from 'graphql';
 
-import app, { crearApp } from '../src/app';
-import { Query } from '../src/graphql/resolvers/query';
-import { formatError } from '../src/graphql/seguridad';
+import { enDesarrollo, erroresEnDesarrollo, verificarEntrada, conservarDestino, destinoConservado } from './entorno-seguridad';
+
+verificarEntrada(__filename);
+let app: typeof import('../src/app').default;
+let crearApp: typeof import('../src/app').crearApp;
+let Query: typeof import('../src/graphql/resolvers/query').Query;
+let formatError: typeof import('../src/graphql/seguridad').formatError;
+
+before(conservarDestino);
+let cargada = false;
+beforeEach(t => {
+  if (cargada || (process.env.NODE_ENV === 'test' && erroresEnDesarrollo.includes(t.name))) return;
+  destinoConservado();
+  ({ default: app, crearApp } = require('../src/app') as typeof import('../src/app'));
+  ({ Query } = require('../src/graphql/resolvers/query') as typeof import('../src/graphql/resolvers/query'));
+  ({ formatError } = require('../src/graphql/seguridad') as typeof import('../src/graphql/seguridad'));
+  cargada = true;
+});
 
 /**
  * Batería de seguridad del endpoint /graphql (change servidor-graphql).
@@ -182,7 +197,7 @@ describe('Seguridad · GraphQL', () => {
     assert.ok(!JSON.stringify(res.body).includes('mensaje propio'), 'no incluye el mensaje propio');
   });
 
-  test('CA-17: un error de validación no sugiere nombres del esquema', async () => {
+  test('CA-17: un error de validación no sugiere nombres del esquema', enDesarrollo(__filename, async () => {
     // En development las sugerencias de graphql-js llegarían al cliente si
     // formatError no reemplazara el mensaje (dec. 31, falla 31).
     assert.equal(process.env.NODE_ENV, 'development', 'el test tiene que correr con NODE_ENV development');
@@ -208,9 +223,9 @@ describe('Seguridad · GraphQL', () => {
       assert.ok(!cuerpo.includes('Did you mean'), `${nombre}: sin sugerencias`);
       assert.ok(!cuerpo.includes(sugerido), `${nombre}: no nombra "${sugerido}"`);
     }
-  });
+  }));
 
-  test('CA-12: ninguna respuesta de error incluye stacktrace y todas usan los mensajes fijos', async () => {
+  test('CA-12: ninguna respuesta de error incluye stacktrace y todas usan los mensajes fijos', enDesarrollo(__filename, async () => {
     // En development Apollo incluiría el stacktrace si no se desactivara.
     assert.equal(process.env.NODE_ENV, 'development', 'el test tiene que correr con NODE_ENV development');
 
@@ -240,7 +255,7 @@ describe('Seguridad · GraphQL', () => {
         assert.ok(MENSAJES_FIJOS.includes(error.message), `${nombre}: mensaje fijo`);
       }
     }
-  });
+  }));
 
   // ---------- Máximo de alias (2.9) ----------
 
@@ -343,15 +358,16 @@ describe('Seguridad · GraphQL', () => {
     assert.equal(errores(res.body).length, 1);
   });
 
-  test('CA-22: devuelve solo el mensaje fijo y el código permitido', async () => {
+  test('CA-22: devuelve solo el mensaje fijo y el código permitido', enDesarrollo(__filename, async () => {
     assert.equal(process.env.NODE_ENV, 'development');
     const marca = 'Café-CA-22';
     const res = await enviarYo(LIMITE_JSON + 1, app, marca);
+    assert.equal(res.status, 413);
     assert.ok(!res.text.includes(marca));
     assert.deepEqual(res.body, {
       errors: [{ message: MENSAJE_BAD_USER_INPUT, extensions: { code: 'BAD_USER_INPUT' } }],
     });
-  });
+  }));
 
   test('CA-23: evita ejecutar resolvers al superar el límite', async (t) => {
     const yo = t.mock.method(Query, 'yo');
