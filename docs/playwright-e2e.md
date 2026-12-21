@@ -1,0 +1,205 @@
+# Pruebas E2E con Playwright
+
+Los recorridos E2E utilizan Chromium, la interfaz real,
+un servidor propio, GraphQL y una base PostgreSQL
+exclusiva de testing.
+
+## Recorridos disponibles
+
+| Archivo | Criterio | Recorrido |
+| --- | --- | --- |
+| cliente.e2e.ts | CA-11 | Catálogo, carrito, creación y seguimiento del pedido |
+| barra.e2e.ts | CA-12 | Autenticación, cola de barra y transiciones de estado |
+
+Antes de cada recorrido se ejecutan automáticamente las
+mutaciones de testing resetear y sembrar.
+
+**Advertencia:** estas operaciones borran datos y reinician
+secuencias. Nunca ejecutar sobre bases de desarrollo,
+producción o bases compartidas.
+
+## Requisitos
+
+- Node.js 22, según la versión requerida por el proyecto.
+- Dependencias instaladas mediante npm ci.
+- PostgreSQL 16 y base dedicada preparada según
+  [base-testing](base-testing.md).
+- Playwright y Chromium.
+- Entorno local Windows para la supervisión de procesos
+  implementada y verificada.
+
+Para instalar las dependencias y Chromium:
+
+```bash
+npm ci
+node node_modules/@playwright/test/cli.js install chromium
+```
+
+La validación local se realizó con Node 22.23.3,
+npm 12.2.0, Playwright 1.66.1 y Chromium 161.0.8219.4.
+
+## Configuración del entorno
+
+Ejemplo desde Git Bash para la instancia local revisada.
+Adaptar el puerto únicamente a una instancia autorizada.
+
+```bash
+export NODE_ENV=test
+export DB_HOST=127.0.0.1
+export DB_PORT=5432
+export DB_NAME=origen_test
+export DB_USER=origen_test_app
+export PORT=45001
+
+read -rsp "Contraseña de origen_test_app: " DB_PASSWORD
+echo
+export DB_PASSWORD
+
+export SESSION_SECRET="$(node -p 'require("node:crypto").randomBytes(48).toString("hex")')"
+export TEST_RESET_TOKEN="$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')"
+export TEST_CLIENT_PASSWORD="$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')"
+export TEST_BARISTA_PASSWORD="$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')"
+```
+
+Usar exclusivamente secretos de testing. No escribirlos en
+el repositorio, archivos de configuración, capturas o logs.
+
+El ejecutor rechaza variables PG heredadas y exige una
+configuración válida antes de conectar.
+
+## Verificaciones previas
+
+Reservar la base exclusivamente para esta ejecución.
+No mantener otros servidores, recorridos E2E, test:db
+ni clientes concurrentes sobre la misma base.
+
+Comprobar los privilegios e identidad:
+
+```bash
+NODE_ENV=test TEST_BASE_TESTING_RESET_SEED=0 npm run test:db
+```
+
+La comprobación debe terminar con salida 0.
+
+Verificar que el puerto HTTP reservado esté libre y
+que no existan conexiones adicionales a la base.
+
+No continuar si existe la marca .e2e-en-curso.
+
+## Reserva explícita
+
+El archivo scripts/e2e/reserva.ts está deshabilitado
+por defecto.
+
+Solo después de la revisión humana de la instancia y
+los recorridos autorizados, configurar temporalmente
+la reserva local. Por ejemplo:
+
+```typescript
+export const reserva: {
+  readonly puerto: number;
+  readonly archivos: readonly string[];
+} | undefined = {
+  puerto: 5432,
+  archivos: ['cliente.e2e.ts', 'barra.e2e.ts'],
+};
+```
+
+El puerto indicado corresponde a PostgreSQL, no al
+servidor HTTP.
+
+No ampliar la lista mediante variables de entorno ni
+argumentos. No versionar la reserva local habilitada.
+
+## Ejecutar los recorridos
+
+Recorrido de cliente:
+
+```bash
+npm run test:e2e -- cliente.e2e.ts
+```
+
+Recorrido de barista:
+
+```bash
+npm run test:e2e -- barra.e2e.ts
+```
+
+Todos los recorridos autorizados:
+
+```bash
+npm run test:e2e
+```
+
+Orden inverso explícito:
+
+```bash
+npm run test:e2e -- barra.e2e.ts cliente.e2e.ts
+```
+
+Ejecutar los comandos secuencialmente.
+
+Cada invocación devuelve salida 0 si finaliza
+correctamente y una salida distinta de cero ante
+un fallo.
+
+No ejecutar directamente los recorridos mediante
+el CLI de Playwright, porque el comando test:e2e
+es responsable de las guardas y la preparación.
+
+## Aislamiento y cierre
+
+El ejecutor verifica el destino, adquiere el bloqueo
+de la base, inicia su propio servidor y prepara cada
+recorrido de forma independiente.
+
+Los archivos temporales se crean en directorios
+exclusivos del sistema. El ejecutor intenta eliminarlos
+cuando el cierre está confirmado.
+
+Ante una interrupción o cierre no confirmado, puede
+permanecer la marca .e2e-en-curso. No eliminarla sin
+revisar los procesos y conexiones pendientes.
+
+La marca protege la copia local del repositorio.
+El bloqueo PostgreSQL complementa el aislamiento
+entre participantes sobre la misma base.
+
+Los recorridos pueden dejar datos de testing.
+Antes de ejecutar otras suites, verificar su estado
+y utilizar el mecanismo de preparación autorizado
+cuando corresponda.
+
+## Finalización
+
+Verificar que el servidor propio se haya cerrado,
+que no queden conexiones adicionales y que no
+exista una marca pendiente.
+
+Restaurar la reserva deshabilitada si solamente
+se modificó para la ejecución local:
+
+```bash
+git restore -- scripts/e2e/reserva.ts
+```
+
+Cerrar la terminal exclusiva para eliminar los
+secretos de su entorno.
+
+## Docker
+
+Chromium no es un requisito para el arranque habitual
+de Docker Compose.
+
+La validación real de estos recorridos se realizó en
+Windows local. La validación final de Compose queda
+pendiente de un entorno compatible.
+
+No se acredita ejecución de Chromium en Docker.
+
+## Evidencia
+
+- [Validación local](sesiones/ailen-playwright-e2e-validacion-local-final.md)
+- [Supervisión de procesos](sesiones/ailen-playwright-e2e-ca6-arbol-verde.md)
+- [Validación de solo lectura](sesiones/ailen-playwright-e2e-lectura.md)
+- [Tareas OpenSpec](../openspec/changes/playwright-e2e/tasks.md)
