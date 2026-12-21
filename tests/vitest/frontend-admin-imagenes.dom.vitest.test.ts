@@ -61,9 +61,12 @@ async function abrirPanel(
     () => new Promise<Response>(() => { })
   );
 
+  let receptorSesion: ((aviso: Aviso) => void) | undefined;
+
   const sesion = {
     suscribir: vi.fn(
       (receptor: (aviso: Aviso) => void) => {
+        receptorSesion = receptor;
         receptor(aviso);
         return () => undefined;
       }
@@ -73,6 +76,13 @@ async function abrirPanel(
     cerrar: vi.fn(),
     informarError: vi.fn(),
   };
+
+  function avisarSesion(cambios: Partial<Aviso>) {
+    receptorSesion?.({
+      ...aviso,
+      ...cambios,
+    });
+  }
 
   const leerArchivo = vi.fn();
 
@@ -197,6 +207,7 @@ async function abrirPanel(
     subirImagen,
     lectores,
     completarLectura,
+    avisarSesion,
   };
 }
 
@@ -431,4 +442,212 @@ test('CA-37: espera la confirmación del token antes de subir', async () => {
 
   expect(vista.fetch)
     .not.toHaveBeenCalled();
+});
+
+test('CA-38: bloquea una segunda subida durante la lectura', async () => {
+  const vista = await prepararArchivo('foto.png', 1);
+
+  vista.elemento('#form-upload').dispatchEvent(
+    new Event('submit', {
+      bubbles: true,
+      cancelable: true,
+    })
+  );
+
+  expect(vista.leerArchivo)
+    .toHaveBeenCalledTimes(1);
+});
+
+test('CA-38: deshabilita el botón durante una subida pendiente', async () => {
+  const vista = await prepararArchivo('foto.png', 1);
+
+  const boton = vista.elemento<HTMLButtonElement>(
+    '#form-upload button[type="submit"]'
+  );
+
+  expect(boton.disabled).toBe(true);
+
+  vista.consultar.mockResolvedValueOnce({
+    csrfToken: 'token-simulado',
+  });
+
+  vista.completarLectura();
+
+  await setImmediate();
+
+  expect(boton.disabled).toBe(false);
+});
+
+test('CA-38: descarta una lectura anterior al cambiar el archivo', async () => {
+  const vista = await prepararArchivo('foto.png', 1);
+
+  const input = vista.elemento<HTMLInputElement>(
+    '#archivo-subida'
+  );
+
+  const nuevo = new File(
+    [new Uint8Array(1)],
+    'otra.png'
+  );
+
+  Object.defineProperty(input, 'files', {
+    configurable: true,
+    value: [nuevo],
+  });
+
+  input.dispatchEvent(
+    new Event('change', { bubbles: true })
+  );
+
+  vista.completarLectura();
+
+  await setImmediate();
+
+  expect(vista.operaciones())
+    .not.toContain('ObtenerCsrfToken');
+
+  expect(vista.subirImagen)
+    .not.toHaveBeenCalled();
+});
+
+test('CA-38: descarta el token recibido después de perder acceso', async () => {
+  const vista = await prepararArchivo('foto.png', 1);
+
+  let resolver!: (valor: unknown) => void;
+
+  vista.consultar.mockImplementationOnce(
+    () => new Promise(resolve => {
+      resolver = resolve;
+    })
+  );
+
+  vista.completarLectura();
+
+  await setImmediate();
+
+  vista.avisarSesion({
+    estado: 'anonima',
+    identidad: null,
+    generacion: 2,
+    motivo: 'logout',
+  });
+
+  resolver({
+    csrfToken: 'token-sesion-anterior',
+  });
+
+  await setImmediate();
+
+  expect(vista.subirImagen)
+    .not.toHaveBeenCalled();
+
+  expect(vista.fetch)
+    .not.toHaveBeenCalled();
+});
+
+test('CA-38: ignora una subida confirmada después de perder acceso', async () => {
+  const vista = await prepararArchivo('foto.png', 1);
+
+  let resolver!: (valor: unknown) => void;
+
+  vista.consultar.mockResolvedValueOnce({
+    csrfToken: 'token-simulado',
+  });
+
+  vista.subirImagen.mockImplementationOnce(
+    () => new Promise(resolve => {
+      resolver = resolve;
+    })
+  );
+
+  vista.completarLectura();
+
+  await setImmediate();
+
+  expect(vista.subirImagen)
+    .toHaveBeenCalledTimes(1);
+
+  vista.avisarSesion({
+    estado: 'anonima',
+    identidad: null,
+    generacion: 2,
+    motivo: 'logout',
+  });
+
+  resolver({
+    url: '/uploads/0123456789abcdef0123456789abcdef.png',
+    bytes: 1,
+  });
+
+  await setImmediate();
+
+  expect(
+    vista.elemento('#upload-feedback').textContent
+  ).not.toContain('/uploads/');
+});
+
+test('CA-38: retira la URL anterior al seleccionar otra imagen', async () => {
+  const vista = await prepararArchivo('foto.png', 1);
+
+  vista.consultar.mockResolvedValueOnce({
+    csrfToken: 'token-simulado',
+  });
+
+  vista.completarLectura();
+
+  await setImmediate();
+
+  expect(
+    vista.elemento('#upload-feedback').textContent
+  ).toContain('/uploads/');
+
+  const input = vista.elemento<HTMLInputElement>(
+    '#archivo-subida'
+  );
+
+  Object.defineProperty(input, 'files', {
+    configurable: true,
+    value: [
+      new File(
+        [new Uint8Array(1)],
+        'nueva.png'
+      ),
+    ],
+  });
+
+  input.dispatchEvent(
+    new Event('change', { bubbles: true })
+  );
+
+  expect(
+    vista.elemento('#upload-feedback').textContent
+  ).not.toContain('/uploads/');
+});
+
+test('CA-38: una subida incierta se informa sin reenviar', async () => {
+  const vista = await prepararArchivo('foto.png', 1);
+
+  vista.consultar.mockResolvedValueOnce({
+    csrfToken: 'token-simulado',
+  });
+
+  vista.subirImagen.mockRejectedValueOnce(
+    new Error('Detalle privado de conexión')
+  );
+
+  vista.completarLectura();
+
+  await setImmediate();
+
+  expect(vista.subirImagen)
+    .toHaveBeenCalledTimes(1);
+
+  const mensaje =
+    vista.elemento('#upload-feedback').textContent;
+
+  expect(mensaje)
+    .toMatch(/no se pudo confirmar|inciert/i);
+
+  expect(mensaje)
+    .not.toContain('Detalle privado de conexión');
 });
