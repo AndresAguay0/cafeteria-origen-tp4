@@ -36,3 +36,19 @@ Cada criterio exige al menos una prueba cuyo nombre cite su CA-N. Mantener regre
 ## 7. Integración
 
 - [ ] 7.1 Verificar con endpoint, resolvers, consultar y sesion.js reales la convivencia con catálogo, carrito y pedidos. Coordinar con E el recorrido Playwright sin duplicarlo. Registrar npm test sin Docker y los tres comandos de AGENTS.md en Docker. Documentar validación, permisos, errores y evidencia de IA en la revisión.
+
+### Validación de integración — 2026-12-21
+
+- Merge con dev: `9318db1`.
+- Vinculación de documentos reales CA-19:
+  - RED: `2baa498`.
+  - GREEN: `9e990c6`.
+- Vitest local: 1144/1144.
+- Docker aislado: 308/308 pruebas Node y 1144/1144 Vitest.
+- Seguridad: 213/213 pruebas aprobadas.
+- Checklist: 37/37 controles críticos.
+- Typecheck, Codegen y OpenSpec estricto aprobados.
+- Se adaptó exclusivamente el doble de seguimiento para reconocer ConsultarResenas, conservando las aserciones.
+- Se conservaron las protecciones del extractor GraphQL.
+- Persisten los controles recomendados AUTH-13, AUTH-15 y CFG-05, fuera del alcance de frontend-resenas.
+- Playwright específico de esta integración pendiente de coordinación con la integrante E.

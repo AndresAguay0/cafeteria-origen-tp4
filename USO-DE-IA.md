@@ -412,6 +412,24 @@
 
 **Evidencia** — [Análisis, resolución y verificación](docs/sesiones/2026-12-21-integracion-frontend-admin-abreviada.md)
 
+### 2026-12-21 · Integración final de frontend-resenas
+
+**Herramienta utilizada** — ChatGPT como asistente conversacional.
+
+**Intervención humana** — Valentina resolvió manualmente los conflictos de integración con dev, recuperó el índice de Git tras un corte de electricidad, revisó las propuestas y ejecutó las pruebas y los commits.
+
+**Propuesta de la IA** — Preservar las funcionalidades y regresiones de ambas ramas, reconstruir el índice mediante AUTO_MERGE y vincular los documentos GraphQL reales siguiendo el diseño aprobado.
+
+**Problemas detectados** — La primera regresión integral registró 86 fallos: seis de infraestructura, 78 relacionados con el doble de seguimiento y dos de vinculación de documentos GraphQL.
+
+**Decisión adoptada** — Corregir el entorno de ejecución, adaptar exclusivamente el doble de consultas públicas y completar la extracción de ConsultarResenas y PublicarResena mediante un ciclo RED/GREEN, sin eliminar aserciones ni desactivar las protecciones de seguridad.
+
+**Resultado verificado** — Se aprobaron 1144/1144 pruebas Vitest, 308/308 pruebas Node, 213/213 pruebas de seguridad y 37/37 controles críticos. Codegen y OpenSpec estricto finalizaron correctamente.
+
+**Evidencia** — Merge `9318db1`, RED CA-19 `2baa498`, GREEN CA-19 `9e990c6` y PR #110.
+
+**Pendientes** — Coordinación de Playwright con la integrante E y cierre formal de las tareas de preparación e integración que aún requieran confirmación.
+
 ---
 
 ## Integrante E — Ailén Villalba
