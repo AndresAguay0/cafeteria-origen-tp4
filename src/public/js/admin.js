@@ -1604,6 +1604,29 @@
     }
 
     var archivo = input.files[0];
+
+    if (!/\.(png|jpe?g|webp)$/i.test(archivo.name)) {
+      feedback(
+        caja,
+        'Formato no permitido. Elegí PNG, JPG, JPEG o WEBP.',
+        false
+      );
+      return;
+    }
+
+    if (
+      !Number.isInteger(archivo.size) ||
+      archivo.size < 1 ||
+      archivo.size > 716800
+    ) {
+      feedback(
+        caja,
+        'El archivo está vacío o supera el tamaño permitido de 700 KiB.',
+        false
+      );
+      return;
+    }
+
     var lector = new FileReader();
 
     lector.onload = siSigueVigente(function () {
