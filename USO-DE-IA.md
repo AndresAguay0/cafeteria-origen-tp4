@@ -434,3 +434,23 @@ La batería de seguridad obtuvo 187/188 debido a una incompatibilidad del extrac
 
 Los originales completos se conservan localmente.
 Las versiones abreviadas omiten bloques de actividad de herramientas.
+
+## 2026-12-21 · Integrante E (Ailén Villalba) · Comparación experimental REST vs. GraphQL
+
+**Herramienta utilizada** — ChatGPT.
+
+**Solicitud y diagnóstico** — Realizar una comparación experimental entre la implementación REST del TP4 y la implementación GraphQL, utilizando el listado administrativo de pedidos.
+
+**Propuesta del agente** — Utilizar dos worktrees independientes, versiones identificadas por commits, una instancia aislada de PostgreSQL y los mismos datos para ambas mediciones.
+
+**Revisión humana** — Se verificaron las versiones comparadas, el aislamiento de la base de datos, la equivalencia de los pedidos y las peticiones registradas mediante Chrome DevTools.
+
+**Decisión adoptada** — Documentar las mediciones reales sin modificar el código de la aplicación ni utilizar la base de datos habitual de desarrollo o testing.
+
+**Resultado verificado** — Reducción de 10 a 3 peticiones HTTP y de 10,5 kB a 3,4 kB transferidos durante el recorrido administrativo observado. Ambas versiones recuperaron correctamente los mismos tres pedidos.
+
+**Intervención humana** — Preparación del entorno aislado, ejecución de ambas versiones, inicio de sesión, captura de evidencias y comprobación posterior de los datos en PostgreSQL.
+
+**Limitaciones** — Las mediciones corresponden a una ejecución local por versión, sin Docker. No constituyen un benchmark estadístico ni permiten atribuir toda la mejora exclusivamente al protocolo GraphQL.
+
+**Evidencia** — [Comparación experimental REST vs. GraphQL](REST-VS-GRAPHQL.md) y [capturas de DevTools](docs/evidencias/rest-vs-graphql/).
