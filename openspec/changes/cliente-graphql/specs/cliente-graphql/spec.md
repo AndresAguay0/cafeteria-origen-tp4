@@ -25,6 +25,12 @@ El cliente SHALL exponer únicamente `globalThis.consultar(operacion, variables)
 - **WHEN** se envían ambas búsquedas
 - **THEN** los dos documentos son idénticos a la constante y cada texto se recupera íntegro únicamente en `variables.filtro.texto`
 
+#### Scenario: CA-18 Operaciones administrativas constantes
+- **GIVEN** las operaciones GraphQL nombradas de `admin.js`
+- **WHEN** el panel prepara una consulta o mutación
+- **THEN** cada consumidor recibe por referencia un documento declarado con `const`, sin literales en la llamada ni interpolación de valores del usuario
+- **AND** al extraer las operaciones se conserva literalmente el texto de cada documento y se mantienen sus variables, consumidores y posiciones de los argumentos
+
 ### Requirement: Sesión del mismo origen
 
 El cliente SHALL delegar en el navegador el envío de las cookies existentes del mismo origen sin leer ni copiar el identificador de sesión.
