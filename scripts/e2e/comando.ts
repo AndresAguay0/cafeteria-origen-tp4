@@ -50,7 +50,7 @@ export function datosServidor(env: NodeJS.ProcessEnv) {
 
 export async function ejecutar(args: string[], signal: AbortSignal): Promise<Resultado> {
   const env = process.env;
-  const entornoServidor = { ...datosServidor(env), NODE_ENV: env.NODE_ENV };
+  const entornoServidor: NodeJS.ProcessEnv = { ...datosServidor(env), NODE_ENV: env.NODE_ENV };
   try { validarEntornoTesting(entornoServidor); } catch { return { salida: 1, etapa: 'configuracion' }; }
   if (!reserva) return { salida: 1, etapa: 'reserva' };
   const autorizados = reserva.archivos;
@@ -96,7 +96,11 @@ export async function ejecutar(args: string[], signal: AbortSignal): Promise<Res
       origen,
       async contexto() { return temporal(); },
       async recorrer(contexto: ReturnType<typeof temporal>, activa: AbortSignal) {
-        await ejecutarPlaywright(archivo, origen, sistema(contexto.ruta), activa, navegador.servidor);
+        const trabajador = sistema(contexto.ruta);
+        if (archivo === 'barra.e2e.ts') {
+          trabajador.TEST_BARISTA_PASSWORD = configuracion.entorno.TEST_BARISTA_PASSWORD;
+        }
+        await ejecutarPlaywright(archivo, origen, trabajador, activa, navegador.servidor);
       },
     }));
     resultado = await lanzar({
