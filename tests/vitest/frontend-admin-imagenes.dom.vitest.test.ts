@@ -651,3 +651,123 @@ test('CA-38: una subida incierta se informa sin reenviar', async () => {
   expect(mensaje)
     .not.toContain('Detalle privado de conexión');
 });
+
+test('CA-38: impide duplicar una subida con POST pendiente', async () => {
+  const vista = await prepararArchivo('foto.png', 1);
+
+  let resolver!: (valor: unknown) => void;
+
+  vista.consultar.mockResolvedValueOnce({
+    csrfToken: 'token-simulado',
+  });
+
+  vista.subirImagen.mockImplementationOnce(
+    () => new Promise(resolve => {
+      resolver = resolve;
+    })
+  );
+
+  vista.completarLectura();
+
+  await setImmediate();
+
+  vista.elemento('#form-upload').dispatchEvent(
+    new Event('submit', {
+      bubbles: true,
+      cancelable: true,
+    })
+  );
+
+  expect(vista.subirImagen)
+    .toHaveBeenCalledTimes(1);
+
+  expect(vista.leerArchivo)
+    .toHaveBeenCalledTimes(1);
+
+  const boton = vista.elemento<HTMLButtonElement>(
+    '#form-upload button[type="submit"]'
+  );
+
+  expect(boton.disabled).toBe(true);
+
+  resolver({
+    url: '/uploads/0123456789abcdef0123456789abcdef.png',
+    bytes: 1,
+  });
+
+  await setImmediate();
+
+  expect(boton.disabled).toBe(false);
+});
+
+test('CA-38: una operación obsoleta no libera el bloqueo de otra', async () => {
+  const vista = await prepararArchivo('foto.png', 1);
+
+  let resolver!: (valor: unknown) => void;
+
+  vista.consultar.mockImplementationOnce(
+    () => new Promise(resolve => {
+      resolver = resolve;
+    })
+  );
+
+  vista.completarLectura();
+
+  await setImmediate();
+
+  const input = vista.elemento<HTMLInputElement>(
+    '#archivo-subida'
+  );
+
+  Object.defineProperty(input, 'files', {
+    configurable: true,
+    value: [
+      new File(
+        [new Uint8Array(1)],
+        'otra.png'
+      ),
+    ],
+  });
+
+  input.dispatchEvent(
+    new Event('change', { bubbles: true })
+  );
+
+  vista.elemento('#form-upload').dispatchEvent(
+    new Event('submit', {
+      bubbles: true,
+      cancelable: true,
+    })
+  );
+
+  expect(vista.leerArchivo)
+    .toHaveBeenCalledTimes(2);
+
+  resolver({
+    csrfToken: 'token-obsoleto',
+  });
+
+  await setImmediate();
+
+  expect(vista.subirImagen)
+    .not.toHaveBeenCalled();
+
+  const boton = vista.elemento<HTMLButtonElement>(
+    '#form-upload button[type="submit"]'
+  );
+
+  expect(boton.disabled).toBe(true);
+
+  vista.consultar.mockResolvedValueOnce({
+    csrfToken: 'token-vigente',
+  });
+
+  vista.completarLectura(1);
+
+  await setImmediate();
+
+  expect(vista.subirImagen)
+    .toHaveBeenCalledTimes(1);
+
+  expect(boton.disabled).toBe(false);
+});
