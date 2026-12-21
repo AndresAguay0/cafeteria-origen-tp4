@@ -338,6 +338,18 @@ test.each([false, null, 'true'])(
   }
 );
 
+test.each(['UNAUTHENTICATED', 'FORBIDDEN'])(
+  'CA-43: comunica la generación y el error %s al eliminar una reseña',
+  async code => {
+    const vista = await abrirResenas();
+    const error = Object.assign(new Error('Acceso denegado.'), { extensions: { code } });
+    vista.consultar.mockRejectedValueOnce(error);
+    vista.eliminar('12');
+    await setImmediate();
+    expect(vista.sesion.informarError).toHaveBeenCalledWith(1, error);
+  }
+);
+
 test('CA-35: impide duplicados y conserva la fila mientras espera', async () => {
   const vista = await abrirResenas();
 
