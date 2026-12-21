@@ -350,67 +350,162 @@ for (const op of ['login', 'logout']) {
 
 type Vista = Awaited<ReturnType<typeof abrir>>;
 function consultaPrivada(v: Vista) {
-  const espera = diferir<Response>();
-  v.fetch.mockReturnValueOnce(espera.promesa);
+  const panel = v.el('form-conexion')
+    .closest('[data-panel]')!;
+
+  const nombre = panel.getAttribute('data-panel');
+
+  v.dom.querySelector<HTMLButtonElement>(
+    `[data-vista="${nombre}"]`
+  )!.click();
+
+  const espera = diferir<unknown>();
+
+  v.consultar.mockReturnValueOnce(espera.promesa);
+
   v.campo('conexion-host').value = 'ejemplo.test';
+
   v.enviar('form-conexion');
-  expect(v.fetch.mock.calls.at(-1)?.[0]).toBe('/api/admin/probar-conexion');
-  expect(v.el('salida-conexion').textContent).toContain('Probando');
+
+  expect(v.consultar.mock.calls.at(-1)?.[0])
+    .toContain('ProbarConexionAdmin');
+
+  expect(v.consultar.mock.calls.at(-1)?.[1])
+    .toEqual({ host: 'ejemplo.test' });
+
+  expect(v.fetch).not.toHaveBeenCalled();
+
+  expect(v.el('salida-conexion').textContent)
+    .toContain('Probando');
+
   return espera;
 }
 
-function respuesta(exito: boolean) {
-  return exito ? Response.json({ salida: 'Resultado de la consulta' })
-    : Response.json({ error: 'Error de la consulta' }, { status: 403 });
+function respuestaConexion(salida: string) {
+  return {
+    probarConexion: {
+      comando: 'ping ejemplo.test',
+      salida,
+      error: null,
+    },
+  };
+}
+
+function finalizarPrivada(
+  espera: ReturnType<typeof consultaPrivada>,
+  exito: boolean,
+  codigo = 'BAD_USER_INPUT'
+) {
+  if (exito) {
+    espera.resolver(
+      respuestaConexion('Resultado de la consulta')
+    );
+  } else {
+    espera.rechazar(
+      error(codigo, 'Error de la consulta')
+    );
+  }
 }
 
 for (const exito of [true, false]) {
   const tipo = exito ? 'éxito' : 'error';
+
   test('CA-26: el panel sí presenta el ' + tipo + ' privado vigente', async () => {
     const v = await abrir('admin', cuenta);
-    consultaPrivada(v).resolver(respuesta(exito));
+
+    finalizarPrivada(consultaPrivada(v), exito);
+
     await setImmediate();
-    expect(v.el('salida-conexion').textContent).toContain(exito ? 'Resultado de la consulta' : 'Error de la consulta');
+
+    expect(v.el('salida-conexion').textContent)
+      .toContain(
+        exito
+          ? 'Resultado de la consulta'
+          : 'No se pudo realizar la prueba de conexión.'
+      );
   });
 
   for (const cambio of ['cierre', 'otra cuenta', 'mismo ID', 'pérdida de permisos']) {
     test('CA-26: ignora ' + tipo + ' privado tardío tras ' + cambio, async () => {
       const v = await abrir('admin', cuenta);
+
       const origen = v.actual().generacion;
       const vieja = consultaPrivada(v);
+
       let vigente: ReturnType<typeof consultaPrivada> | undefined;
+
       if (cambio === 'pérdida de permisos') {
         const mozo = { ...cuenta, rol: 'MOZO' };
-        v.consultar.mockResolvedValueOnce({ yo: mozo });
-        await v.sesion.informarError(origen, error('FORBIDDEN'));
+
+        v.consultar.mockResolvedValueOnce({
+          yo: mozo,
+        });
+
+        await v.sesion.informarError(
+          origen,
+          error('FORBIDDEN')
+        );
+
         expect(v.actual().identidad).toEqual(mozo);
         expect(v.el('vista-panel').hidden).toBe(true);
       } else {
         await v.cerrar();
+
         if (cambio !== 'cierre') {
-          await v.iniciar(cambio === 'mismo ID' ? cuenta : otra);
+          await v.iniciar(
+            cambio === 'mismo ID' ? cuenta : otra
+          );
+
           vigente = consultaPrivada(v);
         }
       }
-      expect(v.actual().generacion).toBeGreaterThan(origen);
-      if (!vigente) expect(v.el('salida-conexion').textContent).toBe('');
+
+      expect(v.actual().generacion)
+        .toBeGreaterThan(origen);
+
+      if (!vigente) {
+        expect(v.el('salida-conexion').textContent)
+          .toBe('');
+      }
+
       const avisos = v.avisos.length;
       const panel = v.dom.body.innerHTML;
       const consultas = v.consultar.mock.calls.length;
-      vieja.resolver(respuesta(exito));
+
+      finalizarPrivada(vieja, exito, 'FORBIDDEN');
+
       await setImmediate();
+
       expect(v.dom.body.innerHTML).toBe(panel);
+
       if (!exito) {
-        await v.sesion.informarError(origen, error('UNAUTHENTICATED'));
-        await v.sesion.informarError(origen, error('FORBIDDEN'));
+        await v.sesion.informarError(
+          origen,
+          error('UNAUTHENTICATED')
+        );
+
+        await v.sesion.informarError(
+          origen,
+          error('FORBIDDEN')
+        );
       }
+
       expect(v.avisos).toHaveLength(avisos);
-      expect(v.consultar).toHaveBeenCalledTimes(consultas);
+
+      expect(v.consultar)
+        .toHaveBeenCalledTimes(consultas);
+
       expect(v.dom.body.innerHTML).toBe(panel);
+
       if (vigente) {
-        vigente.resolver(Response.json({ salida: 'Respuesta vigente' }));
+        vigente.resolver(
+          respuestaConexion('Respuesta vigente')
+        );
+
         await setImmediate();
-        expect(v.el('salida-conexion').textContent).toContain('Respuesta vigente');
+
+        expect(v.el('salida-conexion').textContent)
+          .toContain('Respuesta vigente');
       }
     });
   }
@@ -441,7 +536,11 @@ for (const resultado of ['éxito', 'error']) {
     const avisos = v.avisos.length;
     const pantalla = v.dom.body.innerHTML;
     // Hay una respuesta privada real pendiente incluso si se bloquea yo en origen.
-    privada.resolver(respuesta(resultado === 'éxito'));
+    finalizarPrivada(
+      privada,
+      resultado === 'éxito',
+      'FORBIDDEN'
+    );
     if (v.consultar.mock.calls.some(([doc]) => doc.includes('ConsultarSesion'))) {
       if (resultado === 'éxito') yo.resolver({ yo: cuenta });
       else yo.rechazar(new Error('Sin conexión'));
