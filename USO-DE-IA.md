@@ -632,3 +632,27 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 **Sesión de Codex** — [Especificación SDD de corrección de limpieza de pedidos](docs/sesiones/ailen-spec-correccion-limpieza-pedidos-test-abreviada.md).
 
 El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
+
+## 2026-12-21 · Integrante E (Ailén Villalba) · Especificación de reserva exclusiva del entorno de testing
+
+**Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Resolver la dependencia de aislamiento continuo detectada en CA-10 de la corrección de limpieza de pedidos y compartida con la falla 30 y la adaptación de las pruebas de seguridad del TP4.
+
+**Propuesta del agente** — Definir una capacidad reutilizable de reserva exclusiva mediante un supervisor por destino, acreditación previa a la carga de la aplicación, comprobación de conexiones efectivas y cierre supervisado.
+
+**Revisión humana** — Se revisaron los criterios de aislamiento, las responsabilidades de los runners y consumidores, la compatibilidad con Playwright y Vitest y las condiciones de recuperación ante pérdida de garantías.
+
+**Decisión adoptada** — Separar la infraestructura de reserva exclusiva de las implementaciones funcionales y de seguridad, reutilizando los mecanismos existentes cuando corresponda. Mantener bloqueadas las ejecuciones que no puedan acreditar las garantías requeridas.
+
+**Resultado verificado** — Se generaron los cuatro artefactos OpenSpec y catorce criterios de aceptación. La validación estricta de OpenSpec fue satisfactoria.
+
+**Intervención humana** — Coordinación con el integrante C, delimitación de responsabilidades, definición del alcance y revisión de los documentos generados.
+
+**Limitaciones** — No se modificó código de producción ni pruebas existentes. No se ejecutaron suites, PostgreSQL ni Docker. La implementación y las verificaciones operativas quedan condicionadas a las aprobaciones y garantías de aislamiento correspondientes.
+
+**Evidencia** — [Especificación de reserva exclusiva de testing](openspec/changes/reserva-exclusiva-testing/).
+
+**Sesión de Codex** — [Especificación SDD de reserva exclusiva de testing](docs/sesiones/ailen-spec-reserva-exclusiva-testing-abreviada.md).
+
+El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
