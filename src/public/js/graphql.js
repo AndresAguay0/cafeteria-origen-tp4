@@ -51,3 +51,65 @@ globalThis.consultar = async function consultar(operacion, variables = {}) {
   if (!respuesta.ok || !esObjeto(data)) throw new Error(respuestaInvalida);
   return data;
 };
+
+globalThis.subirImagen = async function subirImagen(
+  entrada,
+  csrfToken
+) {
+  if (
+    typeof csrfToken !== 'string' ||
+    !csrfToken.trim() ||
+    /[\u0000-\u001f\u007f-\u009f]/.test(csrfToken)
+  ) {
+    throw new Error('Token CSRF inválido o faltante.');
+  }
+
+  if (
+    typeof entrada?.nombre !== 'string' ||
+    typeof entrada?.contenidoBase64 !== 'string'
+  ) {
+    throw new Error('Datos de imagen inválidos.');
+  }
+
+  const opciones = {
+    method: 'POST',
+    credentials: 'same-origin',
+    redirect: 'error',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    body: JSON.stringify({
+      nombre: entrada.nombre,
+      contenidoBase64: entrada.contenidoBase64,
+    }),
+  };
+
+  let respuesta;
+
+  try {
+    respuesta = await fetch(
+      '/api/admin/imagenes',
+      opciones
+    );
+  } catch {
+    throw new Error('No se pudo conectar con el servidor.');
+  }
+
+  if (respuesta.status !== 201) {
+    throw new Error('No se pudo completar la subida.');
+  }
+
+  let cuerpo;
+
+  try {
+    cuerpo = await respuesta.json();
+  } catch {
+    throw new Error('Respuesta inválida del servidor.');
+  }
+
+  return {
+    url: cuerpo?.url,
+    bytes: cuerpo?.bytes,
+  };
+};
