@@ -356,7 +356,7 @@
 
 **Resultado verificado** — OpenSpec estricto validó el cambio. El [PR #134](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/134) integró `89b4bac` mediante `10088b4`. La aprobación del grupo consta en la instrucción inicial de C en S20. La especificación por sí sola no acredita ejecuciones.
 
-**Evidencia** — [S19 · SDD](docs/sesiones/2026-12-19-sdd-compatibilidad-seguridad-frontend-abreviada.md) · [Cambio aprobado](openspec/changes/compatibilidad-seguridad-frontend/proposal.md) · [S20 · Confirmación de C](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md)
+**Evidencia** — [S19 · SDD](docs/sesiones/2026-12-19-sdd-compatibilidad-seguridad-frontend-abreviada.md) · [Cambio aprobado](openspec/changes/archive/2026-12-21-compatibilidad-seguridad-frontend/proposal.md) · [S20 · Confirmación de C](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md)
 
 ---
 
