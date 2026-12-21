@@ -1,15 +1,17 @@
 import { z } from 'zod';
-import type { Control, Resultado } from './contratos';
+import type { Contexto, Entrada, Resultado, Seleccion } from './contratos';
 import { configuracionValida } from './validacion';
+import { prepararYRecorrer } from './controlador';
 
-async function disponible(control: Control, listo: Promise<boolean>): Promise<boolean> {
+async function disponible<T extends Contexto>(control: Entrada<T>, origen: string,
+  listo: Promise<boolean>, activa: AbortSignal): Promise<boolean> {
   const plazo = new AbortController();
-  const signal = AbortSignal.any([control.signal, plazo.signal]);
+  const signal = AbortSignal.any([activa, plazo.signal]);
   const reloj = setTimeout(() => plazo.abort(), control.plazoMs);
 
   async function verificar() {
     if (await listo !== true || signal.aborted) return false;
-    const respuesta = await control.consultar(control.origen + '/graphql', {
+    const respuesta = await control.consultar(origen + '/graphql', {
       method: 'POST',
       redirect: 'error',
       credentials: 'omit',
@@ -36,22 +38,41 @@ async function disponible(control: Control, listo: Promise<boolean>): Promise<bo
   }
 }
 
-export async function lanzar(control: Control): Promise<Resultado> {
+
+async function detener(proceso: { cerrar(): Promise<void>; fin?: Promise<void> }) {
+  try {
+    await proceso.cerrar();
+  } finally {
+    if (!(proceso.fin instanceof Promise)) throw new Error();
+    await proceso.fin;
+  }
+}
+
+export async function lanzar<T extends Contexto>(control: Entrada<T>): Promise<Resultado> {
   const cierres: Array<[string, () => Promise<void>]> = [];
   let etapa = 'configuracion';
-  let resultado: Resultado;
-  const { signal } = control;
+  let resultado: Resultado = { salida: 1, etapa };
+  let signal = control.signal;
   try {
-    if (!configuracionValida(control)) return { salida: 1, etapa };
+    const { origen, enviar, casos } = control;
+    const token = control.entorno.TEST_RESET_TOKEN;
+    if (!configuracionValida(control) || !token || typeof enviar !== 'function' ||
+        !Array.isArray(casos) || !casos.length) return resultado;
+    const seleccion: readonly Seleccion<T>[] = [...casos];
+    for (const caso of seleccion) {
+      if (typeof caso?.contexto !== 'function' || typeof caso.recorrer !== 'function') return resultado;
+    }
+
     signal.throwIfAborted();
     etapa = 'conexion';
     const conexion = await control.conectar();
     cierres.push(['desconectar', () => conexion.cerrar()]);
+    if (!conexion.perdida) throw new Error();
+    signal = AbortSignal.any([signal, conexion.perdida]);
 
     etapa = 'validacion';
     signal.throwIfAborted();
     if (await conexion.validar() !== true) throw new Error();
-
     etapa = 'bloqueo';
     signal.throwIfAborted();
     if (await conexion.bloquear() !== true) throw new Error();
@@ -60,23 +81,45 @@ export async function lanzar(control: Control): Promise<Resultado> {
     etapa = 'servidor';
     signal.throwIfAborted();
     const servidor = await control.iniciar();
-    cierres.push(['detener', () => servidor.cerrar()]);
-    if (!await disponible(control, servidor.listo)) throw new Error();
+    cierres.push(['detener', () => detener(servidor)]);
+    if (!servidor.caida || !(servidor.fin instanceof Promise) || servidor.origen !== origen ||
+        !(servidor.listo instanceof Promise)) {
+      // Resolver el intento de listen pendiente antes de cerrar, sin habilitar la sonda.
+      if (servidor.listo instanceof Promise) {
+        let reloj: NodeJS.Timeout | undefined;
+        try {
+          await Promise.race([servidor.listo, new Promise<void>(resolve => {
+            reloj = setTimeout(resolve, control.plazoMs);
+          })]);
+        } finally { clearTimeout(reloj); }
+      }
+      throw new Error();
+    }
+    signal = AbortSignal.any([signal, servidor.caida]);
+    if (!await disponible(control, origen, servidor.listo, signal) || control.origen !== origen) throw new Error();
 
     etapa = 'navegador';
     signal.throwIfAborted();
     const navegador = await control.navegador({}, []);
-    cierres.push(['cerrar', () => navegador.cerrar()]);
+    cierres.push(['cerrar', () => detener(navegador)]);
+    if (!(navegador.fin instanceof Promise)) throw new Error();
+    if (navegador.caida) signal = AbortSignal.any([signal, navegador.caida]);
 
     etapa = 'casos';
-    signal.throwIfAborted();
-    const salida = await navegador.ejecutar(signal);
-    resultado = salida === 0 ? { salida } : { salida: 1, etapa };
+    for (const caso of seleccion) {
+      signal.throwIfAborted();
+      if (control.origen !== origen) throw new Error();
+      resultado = await prepararYRecorrer<T>({
+        origen: caso.origen ?? origen, origenVerificado: origen, token, signal, enviar,
+        contexto: () => caso.contexto(signal),
+        recorrer: contexto => caso.recorrer(contexto, signal),
+      });
+      control.registrarResultado?.({ ...resultado });
+      if (resultado.salida !== 0) break;
+    }
   } catch {
     resultado = { salida: 1, etapa };
   }
-
-  // Cada cierre se espera incluso si falló uno anterior.
   for (const [paso, cerrar] of cierres.reverse()) {
     try {
       await cerrar();

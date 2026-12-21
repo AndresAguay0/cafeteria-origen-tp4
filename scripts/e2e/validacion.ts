@@ -1,4 +1,5 @@
 import type { Control } from './contratos';
+import { validarEntornoTesting } from '../../src/testing/arranque';
 
 export function origenLocal(origen: string): boolean {
   const puerto = /^http:\/\/127\.0\.0\.1:([1-9]\d{0,4})$/.exec(origen)?.[1];
@@ -9,7 +10,9 @@ export function tokenValido(token: string): boolean {
   return typeof token === 'string' && /^[a-f0-9]{64}$/i.test(token);
 }
 
-export function configuracionValida({ entorno: env, puertoAutorizado, origen, plazoMs }: Control): boolean {
+export function configuracionValida({ entorno: env, puertoAutorizado, origen, plazoMs }:
+  Pick<Control, 'entorno' | 'puertoAutorizado' | 'origen' | 'plazoMs'>): boolean {
+  try { validarEntornoTesting(env); } catch { return false; }
   const secretos = [env.DB_PASSWORD, env.SESSION_SECRET, env.TEST_CLIENT_PASSWORD, env.TEST_BARISTA_PASSWORD];
   return env.NODE_ENV === 'test' && env.DB_HOST === '127.0.0.1'
     && Number.isInteger(puertoAutorizado) && puertoAutorizado > 0 && puertoAutorizado <= 65535

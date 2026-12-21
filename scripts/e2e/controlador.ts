@@ -15,10 +15,11 @@ const errorSeguro = z.object({
 });
 
 async function preparar(
-  origen: string, token: string, enviar: typeof fetch, etapa: Etapa,
+  origen: string, token: string, enviar: typeof fetch, etapa: Etapa, signal: AbortSignal,
 ): Promise<Resultado> {
   const respuesta = await enviar(origen + '/graphql', {
     method: 'POST',
+    signal,
     redirect: 'error',
     credentials: 'omit',
     headers: { 'Content-Type': 'application/json', 'X-Test-Token': token },
@@ -45,18 +46,23 @@ async function preparar(
 export async function prepararYRecorrer<T>(caso: Caso<T>): Promise<Resultado> {
   let etapa = 'configuracion';
   try {
-    const { origen, token, enviar } = caso;
-    if (!origenLocal(origen) || !tokenValido(token)) return { salida: 1, etapa };
+    const { origen, origenVerificado, signal, token, enviar } = caso;
+    if (!signal || origen !== origenVerificado || !origenLocal(origen) || !tokenValido(token) ||
+        typeof caso.contexto !== 'function' || typeof caso.recorrer !== 'function') return { salida: 1, etapa };
     for (const paso of ['resetear', 'sembrar'] as const) {
       etapa = paso;
-      const resultado = await preparar(origen, token, enviar.bind(caso), paso);
+      signal.throwIfAborted();
+      const resultado = await preparar(origen, token, enviar.bind(caso), paso, signal);
       if (resultado.salida !== 0) return resultado;
     }
     etapa = 'contexto';
+    signal.throwIfAborted();
     const contexto = await caso.contexto();
     try {
       etapa = 'recorrido';
+      signal.throwIfAborted();
       await caso.recorrer(contexto);
+      signal.throwIfAborted();
       etapa = 'cerrar';
     } finally {
       await contexto.cerrar();
