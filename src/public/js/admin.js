@@ -279,8 +279,9 @@
     } catch (error) {
       if (!vigente()) return;
 
-      mensaje.textContent =
-        'No se pudieron cargar los datos.';
+      mensaje.textContent = vista === 'productos'
+        ? 'No se pudieron cargar los datos. Catálogo desactualizado.'
+        : 'No se pudieron cargar los datos.';
 
       const codigo = error?.extensions?.code;
 
@@ -509,11 +510,21 @@
 
   let ultimaEdicionProducto = 0;
   let detalleProductoPendiente = null;
+  let edicionOriginalProducto = null;
+  let escrituraProducto = null;
+  let recargaProductosPendiente = false;
 
   // reemplacé innerHTML por createElement y textContent
   // para evitar la ejecución de código HTML o JavaScript malicioso.
   // mantuve la estructura de la tabla y el botón Borrar.
   function cargarProductos() {
+    if (escrituraProducto) {
+      recargaProductosPendiente = true;
+      return;
+    }
+
+    actualizarControlesProducto();
+
     consultarVista(
       'productos',
       `
@@ -637,6 +648,7 @@
         });
 
         tabla.appendChild(tbody);
+        actualizarControlesProducto();
       }
     );
   }
@@ -740,6 +752,13 @@
       $('#p-precio-gramo').value = p.precioPorGramo;
       $('#p-descripcion').value = p.descripcion ?? '';
 
+      edicionOriginalProducto = {
+        id: p.id,
+        generacion: inicio,
+        identidad,
+        input: obtenerInputProducto(),
+      };
+
       feedback(caja, '', true);
     } catch (error) {
       if (!vigente()) return;
@@ -826,16 +845,190 @@
     return null;
   }
 
-  function guardarProducto(evento) {
-    evento.preventDefault();
-    if (!puedeAdministrar()) return;
+  function obtenerInputProducto() {
+    const tipos = {
+      espresso: 'EXPRESO',
+      filtrado: 'FILTRADO',
+      pasteleria: 'PASTELERIA',
+    };
 
-    var caja = $('#producto-feedback');
+    return {
+      nombre: $('#p-nombre').value.trim(),
+      tipo: tipos[$('#p-tipo').value],
+      variedad: $('#p-variedad').value || null,
+      tamanio: $('#p-tamano').value || null,
+      gramosCafe: $('#p-gramos').value === ''
+        ? null
+        : Number($('#p-gramos').value),
+      precioBase: Number($('#p-precio-base').value),
+      precioPorGramo: Number($('#p-precio-gramo').value),
+      descripcion: $('#p-descripcion').value || null,
+    };
+  }
 
-    if (detalleProductoPendiente?.vigente()) {
+  function actualizarControlesProducto() {
+    const bloqueado =
+      !puedeAdministrar() || escrituraProducto !== null;
+
+    document.querySelectorAll(
+      '#form-producto input, ' +
+      '#form-producto select, ' +
+      '#form-producto textarea, ' +
+      '#form-producto button, ' +
+      '#tabla-productos button'
+    ).forEach(function (control) {
+      control.disabled = bloqueado;
+    });
+  }
+
+  async function ejecutarEscrituraProducto(
+    documento,
+    variables,
+    confirmado,
+    limpiarAlConfirmar
+  ) {
+    if (
+      !puedeAdministrar() ||
+      vistaActual !== 'productos' ||
+      escrituraProducto
+    ) {
       return;
     }
 
+    const inicio = generacion;
+    const identidad = usuario.id;
+    const version = ++ultimaConsulta;
+
+    const formularioEnviado = JSON.stringify({
+      id: $('#producto-id').value,
+      input: obtenerInputProducto(),
+    });
+
+    const operacion = {};
+    escrituraProducto = operacion;
+
+    let recargar = false;
+
+    actualizarControlesProducto();
+
+    const caja = $('#producto-feedback');
+
+    feedback(caja, 'Guardando cambios…', true);
+
+    function vigente() {
+      return (
+        puedeAdministrar() &&
+        generacion === inicio &&
+        usuario.id === identidad &&
+        vistaActual === 'productos' &&
+        ultimaConsulta === version &&
+        escrituraProducto === operacion
+      );
+    }
+
+    try {
+      const datos = await globalThis.consultar(
+        documento,
+        variables
+      );
+
+      if (!vigente()) return;
+
+      if (!confirmado(datos)) {
+        feedback(
+          caja,
+          'No se pudo confirmar la operación.',
+          false
+        );
+
+        return;
+      }
+
+      const formularioActual = JSON.stringify({
+        id: $('#producto-id').value,
+        input: obtenerInputProducto(),
+      });
+
+      if (
+        limpiarAlConfirmar &&
+        formularioActual === formularioEnviado
+      ) {
+        limpiarFormularioProducto();
+      }
+
+      feedback(
+        caja,
+        'Cambio guardado correctamente.',
+        true
+      );
+
+      recargar = true;
+    } catch (error) {
+      if (!vigente()) return;
+
+      const codigo = error?.extensions?.code;
+
+      if (
+        codigo === 'UNAUTHENTICATED' ||
+        codigo === 'FORBIDDEN'
+      ) {
+        globalThis.sesion.informarError(inicio, error);
+
+        return;
+      }
+
+      if (
+        codigo === 'BAD_USER_INPUT' ||
+        codigo === 'NOT_FOUND'
+      ) {
+        feedback(
+          caja,
+          'La operación fue rechazada.',
+          false
+        );
+      } else {
+        feedback(
+          caja,
+          'No se pudo confirmar la operación. ' +
+          'Verificá el resultado antes de volver a enviarla.',
+          false
+        );
+      }
+    } finally {
+      if (escrituraProducto === operacion) {
+        escrituraProducto = null;
+
+        actualizarControlesProducto();
+
+        const debeRecargar =
+          recargar || recargaProductosPendiente;
+
+        recargaProductosPendiente = false;
+
+        if (
+          debeRecargar &&
+          puedeAdministrar() &&
+          vistaActual === 'productos'
+        ) {
+          cargarProductos();
+        }
+      }
+    }
+  }
+
+  function guardarProducto(evento) {
+    evento.preventDefault();
+
+    if (
+      !puedeAdministrar() ||
+      vistaActual !== 'productos' ||
+      escrituraProducto ||
+      detalleProductoPendiente?.vigente()
+    ) {
+      return;
+    }
+
+    const caja = $('#producto-feedback');
     const errorValidacion = validarFormularioProducto();
 
     if (errorValidacion) {
@@ -843,35 +1036,99 @@
       return;
     }
 
-    var id = $('#producto-id').value;
+    const id = $('#producto-id').value;
+    const datos = obtenerInputProducto();
 
-    var cuerpo = {
-      nombre: $('#p-nombre').value,
-      tipo: $('#p-tipo').value,
-      variedad: $('#p-variedad').value || null,
-      tamano: $('#p-tamano').value || null,
-      gramos: $('#p-gramos').value ? Number($('#p-gramos').value) : null,
-      precio_base: Number($('#p-precio-base').value || 0),
-      precio_por_gramo: Number($('#p-precio-gramo').value || 0),
-      descripcion: $('#p-descripcion').value,
-    };
+    if (!id) {
+      const input = Object.fromEntries(
+        Object.entries(datos).filter(
+          ([, valor]) => valor !== null
+        )
+      );
 
-    var peticion = id ? putJSON('/admin/productos/' + id, cuerpo) : postJSON('/admin/productos', cuerpo);
+      ejecutarEscrituraProducto(
+        `
+          mutation CrearProductoAdmin(
+            $input: NuevoProductoInput!
+          ) {
+            crearProducto(input: $input) {
+              id
+            }
+          }
+        `,
+        { input },
+        resultado =>
+          idProductoValido(resultado?.crearProducto?.id),
+        true
+      );
 
-    alResponder(peticion, function (resp) {
-      if (!resp.ok) {
-        feedback(caja, 'No se pudo guardar: ' + (resp.data.error || 'error desconocido'), false);
+      return;
+    }
+
+    if (
+      !idProductoValido(id) ||
+      !edicionOriginalProducto ||
+      edicionOriginalProducto.id !== id ||
+      edicionOriginalProducto.generacion !== generacion ||
+      edicionOriginalProducto.identidad !== usuario.id
+    ) {
+      feedback(
+        caja,
+        'Seleccioná nuevamente el producto para editar.',
+        false
+      );
+      return;
+    }
+
+    const original = edicionOriginalProducto.input;
+    const input = {};
+
+    for (const [campo, valor] of Object.entries(datos)) {
+      if (valor === original[campo]) continue;
+
+      if (valor === null) {
+        feedback(
+          caja,
+          'El borrado de campos opcionales aún no está habilitado.',
+          false
+        );
         return;
       }
-      feedback(caja, 'Producto guardado correctamente.', true);
-      $('#form-producto').reset();
-      $('#producto-id').value = '';
-      cargarProductos();
-    });
+
+      input[campo] = valor;
+    }
+
+    if (Object.keys(input).length === 0) {
+      feedback(caja, 'No hay cambios para guardar.', false);
+      return;
+    }
+
+    ejecutarEscrituraProducto(
+      `
+        mutation ActualizarProductoAdmin(
+          $id: ID!,
+          $input: ActualizarProductoInput!
+        ) {
+          actualizarProducto(id: $id, input: $input) {
+            id
+          }
+        }
+      `,
+      { id, input },
+      resultado =>
+        resultado?.actualizarProducto?.id === id,
+      true
+    );
   }
 
   function borrarProducto(evento) {
-    if (!puedeAdministrar()) return;
+    if (
+      !puedeAdministrar() ||
+      vistaActual !== 'productos' ||
+      escrituraProducto
+    ) {
+      return;
+    }
 
     const editar = evento.target.closest('[data-editar]');
 
@@ -879,31 +1136,55 @@
       editarProducto(
         editar.getAttribute('data-editar')
       );
-
       return;
     }
 
-    var btn = evento.target.closest('[data-borrar]');
-    if (!btn) return;
-    var id = btn.getAttribute('data-borrar');
-    if (!confirm('¿Borrar el producto #' + id + '?')) return;
+    if (detalleProductoPendiente?.vigente()) return;
 
-    alResponder(api('/admin/productos/' + id, { method: 'DELETE' }), function (resp) {
-      if (!resp.ok) alert('No se pudo borrar: ' + (resp.data.error || 'error'));
-      cargarProductos();
-    });
+    const boton = evento.target.closest('[data-borrar]');
+
+    if (!boton) return;
+
+    const id = boton.getAttribute('data-borrar');
+
+    if (
+      !idProductoValido(id) ||
+      !Object.prototype.hasOwnProperty.call(
+        productosCache,
+        id
+      )
+    ) {
+      return;
+    }
+
+    if (!confirm('¿Borrar el producto #' + id + '?')) {
+      return;
+    }
+
+    ejecutarEscrituraProducto(
+      `
+        mutation EliminarProductoAdmin($id: ID!) {
+          eliminarProducto(id: $id)
+        }
+      `,
+      { id },
+      resultado => resultado?.eliminarProducto === true,
+      false
+    );
   }
 
-  function limpiarFormularioProducto() {
+  function limpiarFormularioProducto(evento) {
+    if (evento && escrituraProducto) return;
+
     ultimaEdicionProducto++;
     detalleProductoPendiente = null;
+    edicionOriginalProducto = null;
 
     $('#form-producto').reset();
     $('#producto-id').value = '';
 
     feedback($('#producto-feedback'), '', true);
   }
-
   /* ---------------------------------------------------------------- upload */
   function subirArchivo(evento) {
     evento.preventDefault();
