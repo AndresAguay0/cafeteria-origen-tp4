@@ -718,3 +718,27 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 **Limitaciones** — No se utilizó PostgreSQL real ni Docker durante estas verificaciones aisladas. Las verificaciones exigidas por AGENTS.md permanecen pendientes de ejecución en un entorno autorizado. La adopción en falla 30 corresponde al integrante C y requiere la acreditación de `reserva-exclusiva-testing`.
 
 **Evidencia** — [Especificación aprobada](openspec/changes/fixtures-usuario-uuid-externo/), [pruebas aisladas](tests/vitest/usuario-exclusivo-uuid-externo.vitest.test.ts) y [documentación del auxiliar](docs/testing-fixtures-exclusivas.md).
+
+## 2026-12-21 · Integrante A (Alesio Fabián Cragno) · Implementación parcial SDD/TDD de catálogo de variedades
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Solicitud y diagnóstico** — Completar `Query.variedades`. El SDL declaraba la consulta, pero faltaba el resolver que necesitaba `frontend-admin` para recuperar productos y variedades juntos en `ConsultarProductosAdmin`. La consulta de variedades había quedado fuera del alcance original de `catalogo-productos`.
+
+**Propuesta del agente** — Elaborar la especificación y aplicar un ciclo RED/GREEN focalizado. En RED, los seis casos fallaron por la ausencia del resolver. En ambas selecciones de CA-5, se comprobó que el error saneado por sí solo no bastaba porque el servicio no había sido invocado.
+
+**Revisión humana** — Los cinco criterios de aceptación se aprobaron mediante el PR #180 (revisión `05cf971`). Se autorizó por separado el trabajo de RED y GREEN en el entorno aislado.
+
+**Decisión adoptada** — Una variedad persistida desconocida se trata como una inconsistencia de datos y produce `INTERNAL_SERVER_ERROR` con el mensaje saneado «Error interno.». En GREEN se implementó el resolver público con una sola llamada a `catalogo.variedades()` por resolución y una guarda de claves propias de `NOTAS_ORIGEN`.
+
+**Resultado verificado** — Pasaron los seis casos nuevos y las 64 regresiones focalizadas. Vitest en Windows registró 1189/1200 pruebas y dos cierres inesperados de workers. La verificación posterior en Docker Linux aprobó 1200/1200 pruebas y 61/61 archivos. Pasaron `npm run typecheck`, `npm run codegen:check` y la validación estricta de OpenSpec.
+
+**Intervención humana** — El 2026-12-21 se acordó con el integrante E conservar la implementación y las pruebas aisladas aprobadas. Las verificaciones con PostgreSQL real y la regresión integral se postergaron hasta completar la migración de tests funcionales y definir el procedimiento de reserva exclusiva.
+
+**Limitaciones** — El seguimiento de OpenSpec permanece en 6/14 tareas. CA-1 conserva evidencia aislada y queda pendiente de verificación integral con PostgreSQL. No hubo escrituras en PostgreSQL.
+
+**Evidencia** — [Seguimiento de catálogo de variedades](openspec/changes/catalogo-variedades/tasks.md).
+
+**Sesión de Codex** — [Implementación parcial SDD/TDD de catálogo de variedades](docs/sesiones/2026-12-21-implementacion-sdd-tdd-catalogo-variedades-abreviada.md).
+
+El original completo se conserva localmente fuera del repositorio.
