@@ -1,34 +1,42 @@
-# Tareas pendientes
+# Cierre documental
+
+HEAD de cierre `a9b4b5e80debd0ef77c931074d6b830089de932e` (dev integrado). Las verificaciones locales se registraron en `%TEMP%/origen-cierre-compatibilidad-20261221-154130`. La acreditación CA-5 fue confirmada posteriormente por C, por lo que se informa por separado y en su orden real.
 
 ## 1. Aprobaciones
 
-- [ ] 1.1 Obtener aprobación grupal del PR de especificación para limites-consulta y registrar el paso spec.
-- [ ] 1.2 Obtener aprobación específica y documentada del posible verde inicial para estas regresiones y acordar la secuencia de commits de prueba según el resultado real. Sin excepción aprobada, detenerse antes de implementar.
+- [x] 1.1 Aprobación grupal de la especificación integrada por PR #134.
+- [x] 1.2 Excepción metodológica de verde inicial aprobada por el grupo y documentada por C en S20.
 
 ## 2. Aislamiento y línea base
 
-- [ ] 2.1 Revisar imports, hooks, controlador efectivo, orden de carga, entorno y rutas de acceso de CA-9 a CA-11 y CA-16 a CA-20. Descartar helpers, acceso a datos y mecanismos de preparación.
-- [ ] 2.2 Definir pruebas de aislamiento para CA-9, CA-11 y CA-16 a CA-20 con dobles inertes en procesos desechables, incluida la captura de excepciones durante importación y cierre.
-- [ ] 2.3 Preparar el auxiliar exclusivo de pruebas y acreditar antes de ejecutar la suite que bloquea todas las vías desde la precarga hasta la salida. Ante incertidumbre detenerse y presentar la alternativa separada para aprobación.
-- [ ] 2.4 Registrar la línea base selectiva del archivo completo bajo bloqueo con cero intentos, incluidos CA-9, CA-10 y CA-11 originales, sin ejecutar otras suites.
+- [x] 2.1 Revisión de imports, hooks, controlador, orden de carga y rutas; no se usan helpers ni preparación en los casos sustituidos.
+- [x] 2.2 Dobles inertes y procesos desechables verifican aislamiento y fallos capturados, con evidencia histórica S20 de 27/27.
+- [x] 2.3 Auxiliar y supervisor integrados. En la validación actual cada modalidad aprobó 27/27 controles; selección y suite completa cerraron con guarda instalada y cero intentos.
+- [x] 2.4 Línea base histórica registrada en S20 sobre `5299c02`: 16/16 y cero intentos. No se atribuye esa ejecución al HEAD de cierre.
 
 ## 3. Regresiones con nombre CA-N por escenario
 
-- [ ] 3.1 Actualizar el test CA-11 en su lugar con el documento real, variables, selección, métricas y dos llamadas diferenciadas. Conservar intacto CA-10.
-- [ ] 3.2 Preparar solo el soporte de pruebas de CA-11 y CA-16 a CA-20 para extracción, detección de divergencias, variables estructuradas, envío exacto, bytes y captura de llamadas con SDL real.
-- [ ] 3.3 Agregar cuatro tests CA-16 para filtros combinados, yo null, login sintético y logout sin efectos.
-- [ ] 3.4 Agregar el test CA-17 de máximos simultáneos y bytes enviados.
-- [ ] 3.5 Agregar el test CA-18 de seguimiento sin sesión con selección pública y datos anidados.
-- [ ] 3.6 Agregar tres tests CA-19 para consulta y publicaciones multibyte y escapable con mediciones independientes.
-- [ ] 3.7 Agregar el test CA-20 para CambiarEstadoBarra con destino EN_PREPARACION.
-- [ ] 3.8 Registrar en cada primera ejecución protegida los casos, resultado real, bytes aplicables y evidencia de aislamiento, sin inventar un rojo ni desactivar protecciones.
-- [ ] 3.9 Analizar cualquier fallo inesperado antes de continuar. Ante defecto real pedir revisión sin modificar producción. Si el criterio es erróneo corregir primero la spec en commit propio. Nunca modificar pruebas válidas para que pasen.
+- [x] 3.1 CA-11 extrae el documento real y comprueba variables, selección, métricas y dos llamadas. CA-10 se conserva.
+- [x] 3.2 Soporte implementado con SDL y transporte HTTP reales; PR #163 corrigió el extractor AST. `4a504db` vinculó pedidos y `9e990c6` vinculó reseñas.
+- [x] 3.3 Cuatro casos CA-16 presentes y aprobados en la selección actual.
+- [x] 3.4 CA-17 presente y aprobado; tamaño actual 1166 bytes.
+- [x] 3.5 CA-18 presente y aprobado; tamaño actual 204 bytes.
+- [x] 3.6 Tres casos CA-19 presentes y aprobados; tamaños actuales 180, 2200 y 1200 bytes.
+- [x] 3.7 CA-20 presente y aprobado; tamaño actual 253 bytes.
+- [x] 3.8 La evidencia original se conserva en S20. La ejecución actual se registra por separado en los logs de cierre y en la nueva sesión. No se fabricó fase roja.
+- [x] 3.9 La corrección del defecto de extracción está respaldada por PR #163 y regresiones. No se observaron fallos en las validaciones actuales.
 
 ## 4. Verificación y evidencia
 
-Mientras siga vigente el bloqueo de la decisión 56, solo podrán ejecutarse verificaciones selectivas cuya independencia de PostgreSQL se haya acreditado previamente. Se podrán registrar avances y resultados como evidencia manteniendo las casillas pendientes. AGENTS.md exige ejecutar npm test antes de marcar cualquier tarea como completada. No ejecutar las baterías completas para satisfacer esa exigencia mientras falte un entorno autorizado. El cambio solo podrá archivarse cuando se hayan completado todas las verificaciones obligatorias.
+Las evidencias históricas y actuales se mantienen diferenciadas por SHA. Los logs de validación actual están en el directorio temporal indicado arriba. CA-5 fue acreditado después de las demás validaciones y se consigna como confirmación posterior de C.
 
-- [ ] 4.1 Verificar selectivamente CA-10, CA-11 y CA-16 a CA-20 y repetir el archivo completo aislado con CA-9. Comprobar casos efectivos, llamadas, respuestas y cero intentos hasta el cierre.
-- [ ] 4.2 Ejecutar typecheck y repetir la validación estricta OpenSpec tras las regresiones.
-- [ ] 4.3 Actualizar posteriormente evidencia y documentación con resultados observados, alcance, limitaciones y bloqueos. Mantener separado verificacion-autorizacion-campos.
-- [ ] 4.4 Solo con entorno autorizado según decisión 56, verificar npm test, npm run test:seguridad y npm run check:security hasta el ✔ y registrar resultados. Respetar la exigencia de npm test antes de tildar tareas.
+- [x] 4.1 Supervisor actual: 27/27 por modalidad; selección 12/12; archivo completo 26/26. Sin fallos, cancelaciones, omisiones ni TODO. La batería de seguridad muestra tres instalaciones y cierres con cero intentos, PID 357, 382 y 411. CA-12 y CA-13 delegados a development fueron confirmados.
+- [x] 4.2 Typecheck de ambos proyectos y OpenSpec estricto aprobados en las validaciones actuales.
+- [x] 4.3 Evidencia actual, SHA, alcance y límites documentados en `SEGURIDAD-GRAPHQL.md`, `USO-DE-IA.md` y la sesión de cierre. Se mantiene separado `verificacion-autorizacion-campos`.
+- [x] 4.4 En el entorno reservado: Node 308/308, Vitest 1157/1157 en 59 archivos, total funcional 1465/1465, seguridad 213/213 y checklist 37/37. No se ejecutó ni se afirma `npm run test:todo`. Advertencias estáticas no bloqueantes: AUTH-13, AUTH-15 y CFG-05.
+
+### Orden y alcance de la evidencia actual
+
+Las validaciones locales de selección, suite completa, reconstrucción, typecheck, funcionales, seguridad y checklist constan en los registros del directorio temporal. Los resultados indicados por C complementan esos registros. Después, C confirmó CA-5 en modo de solo lectura, 1/1, salida 0, sin fallos, cancelaciones, omisiones ni TODO, mensaje «Solo lectura. Reset y seed desactivados.» e identidad del contenedor conservada. No se afirma que CA-5 estuviera acreditado antes de las demás validaciones.
+
+La evidencia de estas tareas no acredita autorización real ni consultas SQL mediante los resolvers sustituidos. La batería de seguridad y CA-5 son verificaciones separadas. El cambio queda listo para revisión documental y posterior archivo conforme al flujo OpenSpec.

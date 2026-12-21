@@ -430,6 +430,22 @@
 
 **Pendientes** — Coordinación de Playwright con la integrante E y cierre formal de las tareas de preparación e integración que aún requieran confirmación.
 
+### 2026-12-21 · Cierre documental de compatibilidad (Fabricio Maida)
+
+**Herramienta utilizada** — OpenAI Codex, en colaboración con C.
+
+**Intervención humana** — C aportó los resultados oficiales de cierre, precisó que CA-5 se acreditó después de las demás validaciones y pidió distinguir esos registros actuales de la evidencia histórica.
+
+**Intervención del agente** — Codex revisó los logs existentes y la auditoría previa. Actualizó el inventario OpenSpec, la documentación de seguridad y esta bitácora, y preparó una sesión de cierre con SHA, métricas y límites de evidencia.
+
+**Decisión adoptada** — Registrar como actual únicamente lo ejecutado sobre `a9b4b5e80debd0ef77c931074d6b830089de932e`. Mantener los resultados históricos de S20 y no atribuir `npm run test:todo` al cierre. Dejar el cambio activo para revisión antes del archivo.
+
+**Resultado verificado** — Los logs del cierre registran 27/27 controles por modalidad del supervisor, selección 12/12, archivo completo 26/26, Node funcional 308/308, Vitest 1157/1157 en 59 archivos, total funcional 1465/1465, seguridad 213/213 y checklist 37/37. Typecheck de ambos proyectos y OpenSpec estricto aprobaron. La guarda PostgreSQL registró tres instalaciones y cierres con cero intentos, PID 357, 382 y 411. C confirmó posteriormente CA-5, 1/1 en solo lectura, con identidad del contenedor conservada.
+
+**Limitaciones** — Los resolvers sustituidos prueban la compatibilidad HTTP y las protecciones de Express y Apollo, no autorización real ni acceso SQL. CA-5 es evidencia independiente de entorno y privilegios. AUTH-13, AUTH-15 y CFG-05 permanecen como avisos no bloqueantes del checklist estático.
+
+**Evidencia** — [Sesión de cierre](docs/sesiones/2026-12-21-cierre-compatibilidad-seguridad-frontend.md) · [Resultados y alcance](SEGURIDAD-GRAPHQL.md#compatibilidad-de-las-operaciones-del-frontend) · Logs locales `%TEMP%/origen-cierre-compatibilidad-20261221-154130`.
+
 ---
 
 ## Integrante E — Ailén Villalba
