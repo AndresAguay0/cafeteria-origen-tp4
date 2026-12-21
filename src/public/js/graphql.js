@@ -96,6 +96,25 @@ globalThis.subirImagen = async function subirImagen(
     throw new Error('No se pudo conectar con el servidor.');
   }
 
+  if (
+    respuesta.status === 401 ||
+    respuesta.status === 403
+  ) {
+    const error = new Error(
+      respuesta.status === 401
+        ? 'La sesión no está autenticada.'
+        : 'No tenés permiso para completar la subida.'
+    );
+
+    error.extensions = {
+      code: respuesta.status === 401
+        ? 'UNAUTHENTICATED'
+        : 'FORBIDDEN',
+    };
+
+    throw error;
+  }
+
   if (respuesta.status !== 201) {
     throw new Error('No se pudo completar la subida.');
   }
@@ -108,8 +127,29 @@ globalThis.subirImagen = async function subirImagen(
     throw new Error('Respuesta inválida del servidor.');
   }
 
-  return {
-    url: cuerpo?.url,
-    bytes: cuerpo?.bytes,
-  };
+  if (
+    cuerpo === null ||
+    typeof cuerpo !== 'object' ||
+    Array.isArray(cuerpo)
+  ) {
+    throw new Error('Respuesta inválida del servidor.');
+  }
+
+  const { url, bytes } = cuerpo;
+
+  const urlValida =
+    typeof url === 'string' &&
+    url === url.trim() &&
+    /^\/uploads\/[0-9a-f]{32}\.(png|jpg|webp)$/.test(url);
+
+  const bytesValidos =
+    Number.isInteger(bytes) &&
+    bytes >= 1 &&
+    bytes <= 716800;
+
+  if (!urlValida || !bytesValidos) {
+    throw new Error('Respuesta inválida del servidor.');
+  }
+
+  return { url, bytes };
 };
