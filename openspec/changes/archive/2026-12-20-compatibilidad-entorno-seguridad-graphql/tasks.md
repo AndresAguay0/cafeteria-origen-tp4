@@ -9,7 +9,7 @@
 ## 2. Pruebas y corrección
 
 - [x] 2.1 Vincular cada CA nuevo a una prueba identificada por CA. Para servidor-graphql CA-29 a CA-32 y limites-consulta CA-21 a CA-24 reutilizar la evidencia suficiente aprobada y cubrir las garantías faltantes. Registrar `test: … (rojo)` si hay una regresión nueva necesaria y reproducible. Sin duplicados, fallos artificiales ni commits vacíos.
-- [ ] 2.2 Implementar la mínima delegación, comprobación de resultado y limpieza para servidor-graphql CA-29 a CA-32 y limites-consulta CA-21 a CA-24. Reutilizar los mecanismos suficientes de Node y del proyecto, sin construir un supervisor general. Conservar nombres, cuerpos, aislamiento y aserciones, y comprobar 413 en la respuesta marcada. Registrar `feat: … (verde)` al verificar el verde.
+- [x] 2.2 Implementar la mínima delegación, comprobación de resultado y limpieza para servidor-graphql CA-29 a CA-32 y limites-consulta CA-21 a CA-24. Reutilizar los mecanismos suficientes de Node y del proyecto, sin construir un supervisor general. Conservar nombres, cuerpos, aislamiento y aserciones, y comprobar 413 en la respuesta marcada. Registrar `feat: … (verde)` al verificar el verde.
 
 ## 3. Verificación específica en entorno acreditado
 
@@ -29,9 +29,9 @@
 - [x] 4.5 Ejecutar `npm run typecheck` y exigir salida 0.
 - [x] 4.6 Revalidar con `openspec validate compatibilidad-entorno-seguridad-graphql --strict`.
 - [x] 4.7 Documentar resultados reales, diferencias con la línea base, evidencia por criterio y cualquier bloqueo sin exponer secretos.
-- [ ] 4.8 Solicitar revisión grupal, integrar tras aprobación y archivar posteriormente mediante OpenSpec.
+- [x] 4.8 Solicitar revisión grupal, integrar tras aprobación y archivar posteriormente mediante OpenSpec.
 
-## Evidencia de validación previa al commit verde
+## Evidencia de validación y cierre
 
 El integrante C ejecutó la línea base y la implementación local sobre `5e382cc7dd2e6830a28566d9e874af0cc8973332`. El PR #157 incorporó la especificación. C confirmó la aprobación grupal para reutilizar los cinco fallos por esperar `development` y recibir `test` como rojo de TDD.
 
@@ -40,4 +40,7 @@ El integrante C ejecutó la línea base y la implementación local sobre `5e382c
 - Servidor CA-31 y límites CA-23 se verificaron con los casos de selección, resultado, fallo y cierre de `compatibilidad-entorno.test.ts` (4/4 incluyendo CA-32). La limpieza comprobada abarca el proceso del archivo iniciado por el runner. Para límites CA-24 se verificaron 14 instalaciones y cierres del protector por ejecución y PID, con cero intentos.
 - Seguridad pasó de 202/207 a 207/207 y Node completo de 514/519 a 523/523, incluidas las cuatro pruebas nuevas. Node funcional mantuvo 308/308. Vitest aprobó 549/549 en 36 archivos en ambos agregados posteriores. El checklist mantuvo 37/37 críticos con tres avisos y ambos proyectos TypeScript pasaron. C confirmó salida 0 en los cinco comandos posteriores.
 
-Se contrastaron los logs 02 a 15 de `origen-testing-validacion-20261220-224801` fuera del repositorio. Quedan pendientes el registro del commit verde y la revisión, integración y archivo del cambio.
+Se contrastaron los logs 02 a 15 de `origen-testing-validacion-20261220-224801` fuera del repositorio. Los totales combinados fueron 1072/1072 en la suite completa y 857/857 en funcionales. Se mantuvieron los avisos AUTH-13, AUTH-15 y CFG-05. La validación estricta global previa de OpenSpec aprobó 40/40.
+
+- 2.2 El commit `17b2076` registró el verde de la implementación.
+- 4.8 C confirmó la aprobación grupal del PR #158 y su integración en `dev` mediante el merge `601f3a8`. OpenSpec consolidó ambos requisitos y archivó el cambio en `openspec/changes/archive/2026-12-20-compatibilidad-entorno-seguridad-graphql/`.
