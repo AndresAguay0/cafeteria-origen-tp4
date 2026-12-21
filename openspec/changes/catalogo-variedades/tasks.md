@@ -2,7 +2,7 @@
 
 ## 1. Preparación y aprobación
 
-- [ ] 1.1 Obtener y registrar la aprobación del equipo para los cinco criterios, incluida la decisión propuesta en CA-5, antes de escribir pruebas o implementar. Identificar la revisión aprobada como etapa `spec:`.
+- [x] 1.1 Obtener y registrar la aprobación del equipo para los cinco criterios, incluida la decisión propuesta en CA-5, antes de escribir pruebas o implementar. Identificar la revisión aprobada como etapa `spec:`.
 - [ ] 1.2 Confirmar la separación entre Vitest sin PostgreSQL y la integración con base dedicada. Registrar las garantías de la decisión 56, reserva y limpieza del README antes de cualquier escritura. Si faltan, dejar pendientes las ejecuciones afectadas.
 
 ## 2. RED — pruebas de aceptación
@@ -10,11 +10,19 @@
 Crear al menos una prueba por criterio con su identificador CA-N en el nombre. Usar el servidor Apollo con el SDL y los resolvers reales. Mantener activas las protecciones de Vitest y restaurar dobles y recursos al terminar.
 
 - [ ] 2.1 CA-1. Comprobar en integración aislada los cuatro productos del escenario, la exclusión del valor nulo, la ausencia de duplicados, la inclusión de Colombia y las notas exactas. En Vitest usar un doble tipado con orden controlado para detectar si el resolver reordena.
-- [ ] 2.2 CA-2. Simular que el servicio entrega una lista vacía y exigir `data.variedades` igual a `[]` sin errores.
-- [ ] 2.3 CA-3. Comparar las respuestas sin sesión y con CLIENTE, MOZO, BARISTA y ADMIN. Exigir el mismo contenido y orden sin errores.
-- [ ] 2.4 CA-4. Ejecutar una sola vez el documento de `ConsultarProductosAdmin` del diseño con sesión ADMIN y límite 50. Comprobar los tres productos activos y las dos variedades en una respuesta sin errores.
-- [ ] 2.5 CA-5. En Vitest devolver desde un doble de `catalogo.variedades()` un nombre válido y otro desconocido, sin persistirlos. Para cada selección verificar la invocación del doble, `data: null` y el error exacto con `INTERNAL_SERVER_ERROR` y «Error interno.». Descartar filtraciones de valores internos, SQL o trazas en toda la respuesta.
-- [ ] 2.6 Ejecutar las pruebas focalizadas y registrar la evidencia de `test: catalogo-variedades (rojo)`. Distinguir fallos del contrato de problemas de entorno. Conservar toda regresión que ya pase.
+- [x] 2.2 CA-2. Simular que el servicio entrega una lista vacía y exigir `data.variedades` igual a `[]` sin errores.
+- [x] 2.3 CA-3. Comparar las respuestas sin sesión y con CLIENTE, MOZO, BARISTA y ADMIN. Exigir el mismo contenido y orden sin errores.
+- [x] 2.4 CA-4. Ejecutar una sola vez el documento de `ConsultarProductosAdmin` del diseño con sesión ADMIN y límite 50. Comprobar los tres productos activos y las dos variedades en una respuesta sin errores.
+- [x] 2.5 CA-5. En Vitest devolver desde un doble de `catalogo.variedades()` un nombre válido y otro desconocido, sin persistirlos. Para cada selección verificar la invocación del doble, `data: null` y el error exacto con `INTERNAL_SERVER_ERROR` y «Error interno.». Descartar filtraciones de valores internos, SQL o trazas en toda la respuesta.
+- [x] 2.6 Ejecutar las pruebas focalizadas y registrar la evidencia de `test: catalogo-variedades (rojo)`. Distinguir fallos del contrato de problemas de entorno. Conservar toda regresión que ya pase.
+
+### Evidencia de preparación y RED
+
+- CA-1 a CA-5 aprobados por el equipo e integrados en `dev` mediante el PR #180 (revisión `05cf971`, etapa `spec: catalogo-variedades`).
+- Vitest usa el guard de PostgreSQL y la restauración de estado configurados en `vitest.config.ts`. La integración dedicada usa `docker-compose.test.yml` y `npm run test:db`, con comprobación de privilegios y activación explícita para reset y seed.
+- Bloqueo PostgreSQL (1.2 y parte de 2.1). `docker compose -f docker-compose.test.yml ps` no pudo resolver la configuración requerida de testing. La reserva en `scripts/e2e/reserva.ts` está sin asignar. No se acreditaron la identidad efectiva, los privilegios, la reserva exclusiva ni las condiciones de limpieza para escritura. Quedan pendientes el escenario de cuatro productos de CA-1 en PostgreSQL y las corridas integrales que escriben, incluido `npm test`. No se abrió una conexión a la base ni se ejecutaron escrituras.
+- RED focalizado en `tests/vitest/catalogo-variedades.vitest.test.ts`. Seis casos fallan por la ausencia de `Query.variedades`. CA-1 comprueba el orden del doble y las notas. CA-2 y CA-3 reciben el error del campo no nulo en vez de los datos esperados. CA-4 invoca el servicio de productos con límite 50 y falla al resolver variedades. En ambas selecciones de CA-5 la respuesta ya coincide con el error saneado, pero el doble registra cero llamadas.
+- Regresiones verdes. 64 pruebas existentes de `frontend-admin-productos.dom.vitest.test.ts`, `base-testing-entornos.vitest.test.ts` y `base-testing-compose.vitest.test.ts`. `npm run typecheck` pasó.
 
 ## 3. GREEN — resolver tipado
 
