@@ -681,6 +681,24 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 
 El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
 
+## 2026-12-21 · Integrante E (Ailén Villalba) · Actualización del README final
+
+**Herramienta utilizada** — ChatGPT.
+
+**Solicitud y diagnóstico** — Actualizar el README para documentar la API GraphQL, las operaciones disponibles y los niveles de pruebas del proyecto.
+
+**Propuesta del agente** — Incorporar ejemplos de las queries y mutaciones, sus permisos, las operaciones exclusivas de testing y los requisitos de aislamiento.
+
+**Revisión humana** — Se contrastaron los ejemplos con el SDL, los resolvers, las rutas de Express y los scripts de ejecución.
+
+**Resultado verificado** — Se validaron estáticamente 29 operaciones distribuidas en nueve bloques GraphQL, sin errores. Se incorporó la evidencia funcional de `probarConexion` proporcionada por el integrante B.
+
+**Intervención humana** — Edición manual de la documentación, validación de ejemplos y coordinación con el integrante A por el resolver pendiente de `variedades`.
+
+**Limitaciones** — No se ejecutaron las operaciones restantes ni los tests integrales durante esta etapa. Se conserva la advertencia sobre las precondiciones de aislamiento.
+
+**Evidencia** — [README actualizado](README.md).
+
 ## 2026-12-21 · Integrante E (Ailén Villalba) · Implementación TDD de fixtures de usuario con UUID externo
 
 **Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
