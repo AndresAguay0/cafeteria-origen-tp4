@@ -55,10 +55,10 @@ async function abrirPanel(
 
   const consultar = vi.fn<
     (documento: string, variables?: object) => Promise<unknown>
-  >().mockImplementation(() => new Promise(() => {}));
+  >().mockImplementation(() => new Promise(() => { }));
 
   const fetch = vi.fn<typeof globalThis.fetch>(
-    () => new Promise<Response>(() => {})
+    () => new Promise<Response>(() => { })
   );
 
   const sesion = {
@@ -76,17 +76,62 @@ async function abrirPanel(
 
   const leerArchivo = vi.fn();
 
-  const lector = vi.fn(function () {
-    return {
-      readAsDataURL: leerArchivo,
-    };
+  const subirImagen = vi.fn<
+    (
+      entrada: object,
+      csrfToken: string
+    ) => Promise<unknown>
+  >();
+
+  subirImagen.mockResolvedValue({
+    url: '/uploads/0123456789abcdef0123456789abcdef.png',
+    bytes: 1,
   });
+
+  type LectorSimulado = {
+    result: string | null;
+    onload: (() => unknown) | null;
+    onerror: (() => unknown) | null;
+    readAsDataURL: typeof leerArchivo;
+    abort: ReturnType<typeof vi.fn>;
+  };
+
+  const lectores: LectorSimulado[] = [];
+
+  const lector = vi.fn(function () {
+    const instancia: LectorSimulado = {
+      result: null,
+      onload: null,
+      onerror: null,
+      readAsDataURL: leerArchivo,
+      abort: vi.fn(),
+    };
+
+    lectores.push(instancia);
+
+    return instancia;
+  });
+
+  function completarLectura(
+    indice = 0,
+    resultado = 'data:image/png;base64,AA=='
+  ) {
+    const instancia = lectores[indice];
+
+    if (!instancia) {
+      throw new Error('No existe el lector solicitado.');
+    }
+
+    instancia.result = resultado;
+    instancia.onload?.();
+  }
 
   const contexto = createContext({
     document: dom,
     location,
     URLSearchParams,
     consultar,
+    subirImagen,
     fetch,
     sesion,
     alert: vi.fn(),
@@ -149,6 +194,9 @@ async function abrirPanel(
     actualizar,
     operaciones,
     leerArchivo,
+    subirImagen,
+    lectores,
+    completarLectura,
   };
 }
 
@@ -243,3 +291,144 @@ test.each([
     );
   }
 );
+
+test('CA-37: obtiene el token por GraphQL antes de subir la imagen', async () => {
+  const vista = await prepararArchivo('foto.png', 1);
+
+  vista.consultar.mockResolvedValueOnce({
+    csrfToken: 'token-csrf-simulado',
+  });
+
+  vista.completarLectura();
+
+  await setImmediate();
+
+  expect(vista.operaciones())
+    .toContain('ObtenerCsrfToken');
+
+  expect(vista.subirImagen)
+    .toHaveBeenCalledTimes(1);
+
+  expect(vista.subirImagen)
+    .toHaveBeenCalledWith(
+      {
+        nombre: 'foto.png',
+        contenidoBase64: 'AA==',
+      },
+      'token-csrf-simulado'
+    );
+
+  expect(vista.fetch)
+    .not.toHaveBeenCalled();
+
+  expect(
+    vista.elemento('#upload-feedback').textContent
+  ).toContain(
+    '/uploads/0123456789abcdef0123456789abcdef.png'
+  );
+
+  expect(
+    vista.elemento('#upload-feedback').textContent
+  ).not.toContain('token-csrf-simulado');
+});
+
+test.each([
+  null,
+  {},
+  { csrfToken: null },
+  { csrfToken: '' },
+  { csrfToken: '   ' },
+  { csrfToken: 123 },
+  { csrfToken: true },
+  { csrfToken: 'token\r\ninvalido' },
+])(
+  'CA-37: impide subir ante una respuesta CSRF inválida %j',
+  async respuesta => {
+    const vista = await prepararArchivo('foto.png', 1);
+
+    vista.consultar.mockResolvedValueOnce(respuesta);
+
+    vista.completarLectura();
+
+    await setImmediate();
+
+    expect(vista.operaciones())
+      .toContain('ObtenerCsrfToken');
+
+    expect(vista.subirImagen)
+      .not.toHaveBeenCalled();
+
+    expect(vista.fetch)
+      .not.toHaveBeenCalled();
+
+    expect(
+      vista.elemento('#upload-feedback').textContent
+    ).toMatch(/token|seguridad|no se pudo/i);
+  }
+);
+
+test('CA-37: no sube ni reintenta si falla la consulta del token', async () => {
+  const vista = await prepararArchivo('foto.png', 1);
+
+  vista.consultar.mockRejectedValueOnce(
+    new Error('Detalle interno confidencial')
+  );
+
+  vista.completarLectura();
+
+  await setImmediate();
+
+  expect(
+    vista.operaciones().filter(
+      nombre => nombre === 'ObtenerCsrfToken'
+    )
+  ).toHaveLength(1);
+
+  expect(vista.subirImagen)
+    .not.toHaveBeenCalled();
+
+  expect(vista.fetch)
+    .not.toHaveBeenCalled();
+
+  const mensaje =
+    vista.elemento('#upload-feedback').textContent;
+
+  expect(mensaje).toMatch(/token|seguridad|no se pudo/i);
+
+  expect(mensaje)
+    .not.toContain('Detalle interno confidencial');
+});
+
+test('CA-37: espera la confirmación del token antes de subir', async () => {
+  const vista = await prepararArchivo('foto.png', 1);
+
+  let resolver!: (valor: unknown) => void;
+
+  vista.consultar.mockImplementationOnce(
+    () => new Promise(resolve => {
+      resolver = resolve;
+    })
+  );
+
+  vista.completarLectura();
+
+  await setImmediate();
+
+  expect(vista.operaciones())
+    .toContain('ObtenerCsrfToken');
+
+  expect(vista.subirImagen)
+    .not.toHaveBeenCalled();
+
+  resolver({
+    csrfToken: 'token-csrf-simulado',
+  });
+
+  await setImmediate();
+
+  expect(vista.subirImagen)
+    .toHaveBeenCalledTimes(1);
+
+  expect(vista.fetch)
+    .not.toHaveBeenCalled();
+});
