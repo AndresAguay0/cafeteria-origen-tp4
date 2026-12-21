@@ -589,3 +589,28 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 **Sesión de Codex** — [Especificación SDD de migración de tests funcionales TP4](docs/sesiones/ailen-spec-migracion-tests-funcionales-tp4-abreviada.md).
 
 El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
+
+
+## 2026-12-21 · Integrante E (Ailén Villalba) · Especificación de corrección de limpieza de pedidos
+
+**Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Resolver una incidencia preexistente detectada durante la auditoría de migración de los tests funcionales del TP4. Los casos CA-19 y CA-20 de `tests/pedidos.test.ts` realizan eliminaciones por cliente o mesa, contradiciendo el requisito de limpieza exclusiva por ID establecido en `limpieza-pedidos-test`.
+
+**Propuesta del agente** — Elaborar un cambio OpenSpec independiente que permita registrar tempranamente los IDs devueltos por la API, acreditar la propiedad de los pedidos, realizar limpiezas parametrizadas y preservar los errores originales. Diseñar una estrategia TDD mediante dobles controlados en memoria, sin ejecutar los selectores de borrado inseguros contra PostgreSQL real.
+
+**Revisión humana** — Se revisaron los contratos existentes, la conservación de las aserciones funcionales, los casos de respuesta inesperada, la preservación de registros anteriores y la compatibilidad estructural con la infraestructura de testing.
+
+**Decisión adoptada** — Reutilizar la capability `limpieza-pedidos-test`, incorporando los criterios CA-4 a CA-10 mediante un cambio independiente. Conservar las regresiones REST hasta su retiro aprobado y mantener el bloqueo de las ejecuciones afectadas hasta integrar ambas correcciones.
+
+**Resultado verificado** — Se generaron `proposal.md`, `design.md`, `tasks.md` y el delta de especificación correspondiente. La validación estricta de OpenSpec fue satisfactoria. No se constató pérdida efectiva de datos.
+
+**Intervención humana** — Coordinación con el integrante A, definición del alcance, revisión de los artefactos, verificación de la infraestructura disponible y exigencia de preservar el aislamiento y los errores funcionales.
+
+**Limitaciones** — No se ejecutaron pruebas funcionales ni de seguridad, no se accedió a PostgreSQL, no se utilizó Docker y no se modificó código de producción ni tests existentes. La implementación y las verificaciones reales quedan condicionadas a la aprobación e integración de la especificación y a la acreditación de las garantías de aislamiento.
+
+**Evidencia** — [Especificación de corrección de limpieza de pedidos](openspec/changes/correccion-limpieza-pedidos-test/).
+
+**Sesión de Codex** — [Especificación SDD de corrección de limpieza de pedidos](docs/sesiones/ailen-spec-correccion-limpieza-pedidos-test-abreviada.md).
+
+El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
