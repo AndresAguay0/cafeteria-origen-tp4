@@ -183,6 +183,7 @@ type Query {
   pedido(id: ID!): Pedido                           # consultable sin login
   resenas(limit: Int = 50): [Resena!]!
   yo: Usuario                                       # null si no hay sesión
+  csrfToken: String
 
   # BARISTA, MOZO, ADMIN
   pedidos(mesaId: Int, estado: EstadoPedido, limit: Int = 50, orden: OrdenPedido = DESC): [Pedido!]!
