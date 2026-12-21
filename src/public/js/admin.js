@@ -89,6 +89,7 @@
   }
 
   function limpiarDatosPrivadosAdmin() {
+    invalidarSubidaImagen();
     sesionPanel = null;
     ultimaConsulta++;
 
@@ -154,6 +155,7 @@
     avisoSesion = aviso;
     generacion = aviso.generacion;
     usuario = aviso.identidad;
+    actualizarControlesSubida();
 
     const fallo = aviso.estado === 'no-verificada';
     const denegado = aviso.motivo === 'FORBIDDEN';
@@ -1593,6 +1595,57 @@
   }
   /* ---------------------------------------------------------------- upload */
 
+  let subidaImagenPendiente = null;
+
+  function actualizarControlesSubida() {
+    const boton = $('#form-upload button[type="submit"]');
+
+    boton.disabled =
+      !puedeAdministrar() ||
+      vistaActual !== 'productos' ||
+      subidaImagenPendiente !== null;
+  }
+
+  function finalizarSubidaImagen(operacion) {
+    if (subidaImagenPendiente !== operacion) return;
+
+    subidaImagenPendiente = null;
+
+    actualizarControlesSubida();
+  }
+
+  function invalidarSubidaImagen() {
+    const operacion = subidaImagenPendiente;
+
+    if (!operacion) return;
+
+    operacion.cancelada = true;
+
+    // Un POST iniciado puede haber producido una escritura.
+    // Conservamos su bloqueo hasta recibir la finalización.
+    if (operacion.fase === 'envio') return;
+
+    finalizarSubidaImagen(operacion);
+
+    if (operacion.fase === 'lectura') {
+      operacion.lector.abort();
+    }
+  }
+
+  function cambiarArchivoImagen() {
+    invalidarSubidaImagen();
+
+    $('#upload-feedback').textContent = '';
+
+    if (subidaImagenPendiente?.fase === 'envio') {
+      feedback(
+        $('#upload-feedback'),
+        'La subida anterior está pendiente de confirmación.',
+        false
+      );
+    }
+  }
+
   const OBTENER_CSRF_TOKEN = `
     query ObtenerCsrfToken {
       csrfToken
@@ -1601,16 +1654,26 @@
 
   function subirArchivo(evento) {
     evento.preventDefault();
-    if (!puedeAdministrar()) return;
 
-    var caja = $('#upload-feedback');
-    var input = $('#archivo-subida');
+    if (
+      !puedeAdministrar() ||
+      vistaActual !== 'productos' ||
+      subidaImagenPendiente
+    ) {
+      return;
+    }
+
+    const caja = $('#upload-feedback');
+    const input = $('#archivo-subida');
+
+    caja.textContent = '';
+
     if (!input.files || !input.files[0]) {
       feedback(caja, 'Elegí un archivo primero.', false);
       return;
     }
 
-    var archivo = input.files[0];
+    const archivo = input.files[0];
 
     if (!/\.(png|jpe?g|webp)$/i.test(archivo.name)) {
       feedback(
@@ -1638,8 +1701,20 @@
     const identidad = usuario.id;
     const lector = new FileReader();
 
+    const operacion = {
+      lector,
+      fase: 'lectura',
+      cancelada: false,
+    };
+
+    subidaImagenPendiente = operacion;
+
+    actualizarControlesSubida();
+
     function vigente() {
       return (
+        subidaImagenPendiente === operacion &&
+        !operacion.cancelada &&
         puedeAdministrar() &&
         generacion === inicio &&
         usuario.id === identidad &&
@@ -1649,23 +1724,25 @@
     }
 
     lector.onload = async function () {
-      if (!vigente()) return;
-
-      const base64 = String(lector.result)
-        .split(',')[1] || '';
-
-      if (!base64) {
-        feedback(
-          caja,
-          'No se pudo leer la imagen.',
-          false
-        );
-        return;
-      }
-
-      let envioIniciado = false;
+      if (operacion.fase !== 'lectura') return;
 
       try {
+        if (!vigente()) return;
+
+        const base64 = String(lector.result)
+          .split(',')[1] || '';
+
+        if (!base64) {
+          feedback(
+            caja,
+            'No se pudo leer la imagen.',
+            false
+          );
+          return;
+        }
+
+        operacion.fase = 'token';
+
         const datos = await globalThis.consultar(
           OBTENER_CSRF_TOKEN
         );
@@ -1687,7 +1764,7 @@
           return;
         }
 
-        envioIniciado = true;
+        operacion.fase = 'envio';
 
         const resultado = await globalThis.subirImagen(
           {
@@ -1719,25 +1796,45 @@
 
         feedback(
           caja,
-          envioIniciado
+          operacion.fase === 'envio'
             ? 'No se pudo confirmar la subida de la imagen.'
             : 'No se pudo obtener el token de seguridad.',
           false
         );
+      } finally {
+        finalizarSubidaImagen(operacion);
       }
     };
 
     lector.onerror = function () {
-      if (!vigente()) return;
+      if (vigente()) {
+        feedback(
+          caja,
+          'No se pudo leer la imagen.',
+          false
+        );
+      }
 
-      feedback(
-        caja,
-        'No se pudo leer la imagen.',
-        false
-      );
+      finalizarSubidaImagen(operacion);
     };
 
-    lector.readAsDataURL(archivo);
+    lector.onabort = function () {
+      finalizarSubidaImagen(operacion);
+    };
+
+    try {
+      lector.readAsDataURL(archivo);
+    } catch {
+      if (vigente()) {
+        feedback(
+          caja,
+          'No se pudo leer la imagen.',
+          false
+        );
+      }
+
+      finalizarSubidaImagen(operacion);
+    }
   }
 
   /* -------------------------------------------------------------- reportes */
@@ -2497,7 +2594,16 @@
 
   /* ------------------------------------------------------------------ tabs */
   function seleccionarVista(vista) {
+    if (
+      vistaActual === 'productos' &&
+      vista !== 'productos'
+    ) {
+      invalidarSubidaImagen();
+    }
+
     vistaActual = vista;
+
+    actualizarControlesSubida();
 
     $$('.tab').forEach(function (tab) {
       tab.classList.toggle(
@@ -2549,7 +2655,15 @@
     $('#tabla-productos').addEventListener('click', borrarProducto);
     $('#form-producto').addEventListener('submit', guardarProducto);
     $('#btn-limpiar-producto').addEventListener('click', limpiarFormularioProducto);
-    $('#form-upload').addEventListener('submit', subirArchivo);
+    $('#form-upload').addEventListener(
+      'submit',
+      subirArchivo
+    );
+
+    $('#archivo-subida').addEventListener(
+      'change',
+      cambiarArchivoImagen
+    );
     $('#form-password').addEventListener('submit', cambiarPassword);
     $('#btn-reporte-variedad').addEventListener('click', consultarVentas);
     $('#tabla-usuarios').addEventListener('change', cambiarRol);
