@@ -67,6 +67,8 @@ Cada prueba citará su CA-N. Separar commits de rojo real y verde. Conservar reg
 | CA-16 a CA-20 | e11f607 | 11fe53c |
 | CA-21 a CA-25 | d4d6a17 | 6abfbcc |
 | CA-26 a CA-30 | d214bf4 | 70ba6b5 |
+| CA-31 a CA-33 | 6dddcb1 | 25d4f07 |
+| CA-34 a CA-35 | fa4ed5c | 89640c5 |
 | CA-36 | b65bcc7 | 85261a3 |
 | CA-37 | 0a075be | 934b52a |
 | CA-38 | b3dd6ab | 63e3f96 |
