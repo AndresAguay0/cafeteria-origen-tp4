@@ -79,8 +79,27 @@ export const consultar = real('app.js', 'consultarPedido', ', { id }', `query Co
   pedido(id: $id) { id estado mesa { numero } items { producto { nombre } cantidad subtotal } total }
 }`);
 
-// frontend-resenas, design.md, consulta y publicación.
-export const resenas = 'query ConsultarResenas($limit: Int!) { resenas(limit: $limit) { autor texto puntaje } }';
-export const publicar = `mutation PublicarResena($texto: String!, $puntaje: Int!) {
-  crearResena(texto: $texto, puntaje: $puntaje) { id }
-}`;
+// frontend-resenas, consulta y publicación. CA-19.
+export const resenas = real(
+  'app.js',
+  'consultaResenas',
+  ', { limit: 50 }',
+  `query ConsultarResenas($limit: Int!) {
+    resenas(limit: $limit) {
+      autor
+      texto
+      puntaje
+    }
+  }`
+);
+
+export const publicar = real(
+  'app.js',
+  'mutacionResena',
+  ', { texto, puntaje: Number(puntajeOriginal), }',
+  `mutation PublicarResena($texto: String!, $puntaje: Int!) {
+    crearResena(texto: $texto, puntaje: $puntaje) {
+      id
+    }
+  }`
+);

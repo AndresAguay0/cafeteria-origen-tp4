@@ -85,6 +85,13 @@ async function abrir() {
       return Promise.resolve({ productos: [] });
     }
 
+    if (
+      nombre === 'ConsultarResenas' &&
+      op?.operation === 'query'
+    ) {
+      return Promise.resolve({ resenas: [] });
+    }
+
     if (nombre === 'CrearPedido') {
       return Promise.resolve({
         crearPedido: {

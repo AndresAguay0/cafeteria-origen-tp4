@@ -1,6 +1,8 @@
 # Uso de IA — Bitácora del equipo
 
-## 2026-12-17 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `catalogo-productos`
+## Integrante A — Alesio Fabián Cragno
+
+### 2026-12-17 · Implementación TDD de `catalogo-productos`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -18,7 +20,7 @@
 
 ---
 
-## 2026-12-18 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `crear-pedido`
+### 2026-12-18 · Implementación TDD de `crear-pedido`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -34,123 +36,9 @@
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-18-implementacion-tdd-crear-pedido-abreviada.md)
 
-> Se recuperaron las sesiones originales de Codex CLI del integrante C. Las versiones abreviadas distinguen mensajes, ejecuciones históricas y resúmenes editoriales. Las fechas corresponden a hitos de Git y el estado de tareas se revisó en `8cb4338`. Las sesiones de documentación S12 y S13 se conservan localmente.
+---
 
-## Integrante C (Fabricio Maida) · Auditoría inicial de las fallas GraphQL 25 a 32
-
-**Herramienta utilizada** — OpenAI Codex.
-
-**Problema detectado** — Para planificar la revisión de las ocho fallas había que distinguir qué controles existían, cuáles tenían pruebas y de cuáles se conservaban resultados.
-
-**Propuesta del agente** — Codex inspeccionó el código, las especificaciones de OpenSpec y los tests. Preparó una primera clasificación de las protecciones y los trabajos pendientes.
-
-**Intervención humana** — El integrante C contrastó la clasificación con los archivos incluidos en `test:seguridad`. Según su revisión de la consigna, cada falla nueva requería al menos un test dentro de esa batería. Encontrar un control en el código dejaba abierta la pregunta de cómo comprobarlo.
-
-**Decisión adoptada** — Priorizar las fallas 32, 25, 28 y 30, en ese orden, y coordinar las verificaciones que dependían de implementaciones de otros integrantes.
-
-**Resultado verificado** — La auditoría produjo un plan de trabajo sin cambios en producción. C confirmó la priorización y el alcance de la sesión.
-
-**Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [Selección de pruebas](package.json) · [Servidor GraphQL archivado](openspec/changes/archive/2026-12-17-servidor-graphql/specs/servidor-graphql/spec.md) · [Síntesis posterior de las ocho fallas](SEGURIDAD-GRAPHQL.md)
-
-## 2026-12-18 · Integrante C (Fabricio Maida) · Falla 32 · Límite del cuerpo HTTP en `POST /graphql`
-
-**Herramienta utilizada** — OpenAI Codex con OpenSpec.
-
-**Problema detectado** — El servidor ya rechazaba cuerpos JSON de más de 100 KiB con HTTP 413, pero exponía el mensaje del parser en un campo `error`. Comprobar solo el estado HTTP habría ocultado el problema.
-
-**Propuesta del agente** — Codex elaboró `limite-body-graphql`, propuso CA-18 a CA-24 de `servidor-graphql` y escribió pruebas con 102399, 102400 y 102401 bytes. Tras identificar la respuesta anterior, implementó un middleware específico para GraphQL.
-
-**Intervención humana** — C fijó el límite inclusivo en 102400 bytes y exigió conservar REST. Pidió registrar el rojo real en un commit separado y mantener las aserciones durante la corrección.
-
-**Decisión adoptada** — Por encima del límite, devolver HTTP 413 con `BAD_USER_INPUT` y el mensaje «Los datos enviados no son válidos.» sin ejecutar resolvers.
-
-**Resultado verificado** — En rojo pasaron 17/21 pruebas específicas y 137/141 de seguridad. Fallaron CA-20 a CA-23 por el contrato de error. El contador de `Query.yo` ya demostraba que el rechazo impedía la ejecución. En verde pasaron 21/21 específicas, 141/141 de seguridad, 472/472 funcionales y 37/37 controles críticos, con `typecheck` sin errores.
-
-**Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [TDD del límite HTTP](docs/sesiones/2026-12-18-implementacion-tdd-limite-body-graphql-abreviada.md) · [Criterios](openspec/changes/archive/2026-12-18-limite-body-graphql/specs/servidor-graphql/spec.md) · [Registro rojo y verde](openspec/changes/archive/2026-12-18-limite-body-graphql/tasks.md) · Especificación `660b684`, rojo `5c219eb`, verde `ba3cd1c` e integración por PR #96 (`7d02376`).
-
-## 2026-12-18 · Integrante C (Fabricio Maida) · Falla 25 · Regresión de introspección en producción
-
-**Herramienta utilizada** — OpenAI Codex con OpenSpec.
-
-**Problema detectado** — Apollo ya deshabilitaba la introspección en producción. Faltaba demostrar que la configuración cambiaba según el entorno y que el servidor seguía atendiendo consultas ordinarias.
-
-**Propuesta del agente** — Codex revisó la configuración, elaboró `introspeccion-produccion` e implementó CA-25 a CA-28. Propuso iniciar un proceso Node por caso para fijar el entorno antes de importar la aplicación y evitar reutilizar una configuración anterior.
-
-**Intervención humana** — C exigió comprobar el rechazo de `__schema` y `__type` en producción, la introspección estándar en desarrollo y una consulta ordinaria válida en producción. El grupo aprobó la excepción de verde inicial.
-
-**Decisión adoptada** — Registrar la regresión tal como se observó, sin desactivar la protección para fabricar un rojo ni crear un commit `feat` vacío.
-
-**Resultado verificado** — Los cuatro casos pasaron desde la primera ejecución con la imagen actualizada. Pasaron 25/25 pruebas específicas, 160/160 de seguridad, 481/481 funcionales y 37/37 controles críticos. `typecheck` terminó sin errores.
-
-**Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Pruebas](tests/seguridad-graphql.test.ts) · [Registro de ejecución](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md) · Especificación `b3bc0c7` por PR #99 y regresión `4c96a19` por PR #101 (`d497732`).
-
-## 2026-12-18 · Integrante C (Fabricio Maida) · Diagnóstico de la imagen Docker antes de probar introspección
-
-**Herramienta utilizada** — OpenAI Codex.
-
-**Problema detectado** — Antes de agregar los cuatro casos de introspección fallaron siete pruebas de Vitest. La selección de Node dentro del contenedor también omitía dos archivos.
-
-**Propuesta del agente** — Codex comparó los scripts de `package.json` locales con los del contenedor y atribuyó la discrepancia a una imagen desactualizada.
-
-**Intervención humana** — C confirmó la diferencia, autorizó reconstruir solo la aplicación y pidió repetir la línea base antes de editar las pruebas.
-
-**Decisión adoptada** — Ejecutar `docker compose up -d --build --no-deps app` y conservar los volúmenes y los datos.
-
-**Resultado verificado** — En `c98de81` pasaron 156/156 pruebas de seguridad y 481/481 funcionales (181 de Node y 300 de Vitest). Los siete fallos dejaron de reproducirse al actualizar la imagen. Esto permitió continuar con la regresión de introspección sin modificar las protecciones GraphQL.
-
-**Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Línea base antes y después de actualizar la imagen](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md). C comunicó la actualización de la imagen y confirmó el comando utilizado y el alcance de la reconstrucción. La sesión no registra la reconstrucción como comando ejecutado por Codex.
-
-## Integrante C (Fabricio Maida) · Falla 28 · Auditoría de costo y paginación
-
-**Herramienta utilizada** — OpenAI Codex.
-
-**Problema detectado** — Que una operación respete el presupuesto de costo deja pendiente comprobar cuántas filas recupera cada colección.
-
-**Propuesta del agente** — Codex revisó el cálculo con límites, variables, fragmentos e introspección. Identificó `LIMIT` parametrizado en productos y reseñas, y señaló las rutas de pedidos que aún dependían de resolvers provisionales.
-
-**Intervención humana** — C revisó qué demostraban los tests con resolvers de prueba. Permitían observar el cálculo de costo, pero faltaba contrastarlo con las consultas SQL reales de pedidos.
-
-**Decisión adoptada** — Reutilizar la especificación de límites y reservar la verificación final para después de la integración de pedidos y DataLoader, a cargo del integrante A.
-
-**Resultado verificado** — Las salidas recuperadas de S08 registran 16/16 pruebas específicas, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y `typecheck` sin errores durante la auditoría. Al corte, [crear pedido](openspec/changes/archive/2026-12-18-crear-pedido/) ya estaba archivado. Seguían pendientes [consulta](openspec/changes/archive/2026-12-19-consulta-pedido/tasks.md), [gestión](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md) y [DataLoader](openspec/changes/archive/2026-12-20-dataloader-pedidos/tasks.md). La verificación integral sigue abierta.
-
-**Evidencia** — [Auditoría de costo](docs/sesiones/2026-12-18-auditoria-costo-graphql-abreviada.md) · [Límites de consulta](openspec/changes/archive/2026-12-17-limites-consulta/specs/limites-consulta/spec.md) · [Pruebas de límites](tests/seguridad-limites-consulta.test.ts) · [Informe de seguridad](SEGURIDAD-GRAPHQL.md).
-
-## 2026-12-18 · Integrante C (Fabricio Maida) · Falla 30 · Autorización por campo y aislamiento de PostgreSQL
-
-**Herramienta utilizada** — OpenAI Codex con OpenSpec.
-
-**Problema detectado** — Faltaba probar por HTTP `Pedido.cliente` y `Mesa.pedidos` al crear un pedido sin sesión y con los roles CLIENTE, MOZO, BARISTA y ADMIN.
-
-**Propuesta del agente** — Codex revisó los controles existentes y redactó `verificacion-autorizacion-campos`. Distribuyó diez escenarios individuales entre CA-24 y CA-29 de `autorizacion`, propuso limpiar solo los registros propios y comprobó la identidad de la conexión mediante consultas de solo lectura.
-
-**Intervención humana** — C exigió sesiones, contexto, SDL y resolvers reales, además de verificar la persistencia y que la respuesta no expusiera datos restringidos. Descartó helpers que pudieran sobrescribir usuarios o borrar registros ajenos y pidió detenerse si faltaba acreditar el aislamiento de la decisión 56.
-
-**Decisión adoptada** — El grupo aprobó la especificación. La comprobación de solo lectura realizada por Codex determinó que el pool apuntaba a la base de desarrollo y tenía permisos efectivos de escritura sobre ella. Se suspendió la implementación hasta que el integrante E acreditara una base y un rol exclusivos de testing.
-
-**Resultado verificado** — Las ejecuciones originales de la auditoría previa (S09) registran 20/20 pruebas de autorización, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y typecheck correcto. Durante el intento bloqueado no se implementaron los nuevos tests, no se ejecutaron baterías ni se efectuaron escrituras. C confirmó después de la sesión que el grupo también había aprobado la excepción de verde inicial. Esa confirmación es personal y no implica que se hayan ejecutado los casos.
-
-**Evidencia** — [Autorización y aislamiento](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) · [Criterios](openspec/changes/verificacion-autorizacion-campos/specs/autorizacion/spec.md) integrados por PR #102 (`adaa0ef`, merge `b22f007`) · [Decisión 56](decisiones.md) · Al corte seguían pendientes las 22 tareas de [verificación](openspec/changes/verificacion-autorizacion-campos/tasks.md) y las 32 de [base-testing](openspec/changes/base-testing/tasks.md).
-
-## 2026-12-18 · Integrante C (Fabricio Maida) · Elaboración y revisión de `SEGURIDAD-GRAPHQL.md`
-
-**Herramienta utilizada** — OpenAI Codex.
-
-**Problema detectado** — La documentación debía explicar las ocho fallas sin confundir la existencia de un control, su cobertura y los resultados de una ejecución concreta.
-
-**Propuesta del agente** — Codex contrastó código, decisiones y especificaciones. Redactó el documento con enlaces relativos, matrices de autorización y tablas de resultados. Detectó cambios con todas las tareas marcadas que todavía figuraban como activos.
-
-**Intervención humana** — C definió el alcance y la estructura, revisó la precisión técnica y las reflexiones, y pidió identificar la procedencia de los resultados históricos. Tras revisar las limitaciones de las fallas 28 y 30, aprobó la primera versión.
-
-**Decisión adoptada** — Dejar explícitas las verificaciones abiertas de pedidos y autorización. En ese momento se registraron como activos `limite-body-graphql` (12/12 tareas) e `introspeccion-produccion` (14/14).
-
-**Resultado verificado** — Se integraron en `dev` siete secciones que cubren las ocho fallas. C confirmó que durante la elaboración se comprobaron 92 enlaces relativos, sin ejecutar baterías ni escribir en PostgreSQL.
-
-**Evidencia** — [Documento integrado](SEGURIDAD-GRAPHQL.md) · Commit `44a200b` y PR #103 (`8cb4338`).
-
-**Actualización posterior** — OpenSpec archivó `limite-body-graphql` e `introspeccion-produccion`. Los requisitos de ambas ampliaciones se consolidaron en [servidor-graphql](openspec/specs/servidor-graphql/spec.md) (CA-18 a CA-28).
-
-## 2026-12-19 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de consulta-pedido y listado compartido de gestion-pedidos
+### 2026-12-19 · Implementación TDD de consulta-pedido y listado compartido de gestion-pedidos
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -168,8 +56,9 @@
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-consulta-y-gestion-pedidos-abreviada.md)
 
+---
 
-## 2026-12-19 · Integrante A (Alesio Fabián Cragno) · Implementación parcial de `cola-barra`
+### 2026-12-19 · Implementación parcial de `cola-barra`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -185,23 +74,9 @@
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-cola-barra-orden-abreviada.md)
 
-## 2026-12-19 · Integrante B (Andrés Aguayo) · Implementación TDD de `limpieza-pedidos-test`
+---
 
-**Herramienta utilizada** — Claude Code con OpenSpec.
-
-**Problema detectado** — Las suites funcionales `pedidos.test.ts` y `reportes.test.ts` dejaban en la base los pedidos que creaban. Durante la implementación apareció un segundo problema: CA-1 pasó en verde sin ejecutar nada. La suite corría en un proceso hijo que heredaba `NODE_TEST_CONTEXT`. Con esa variable, `node --test` avisa «skipping running files» y termina con código 0, y la guarda basada en el código de salida no lo detectó.
-
-**Propuesta del agente** — Claude detuvo la tarea sin marcar 1.3 y señaló que el verde era sospechoso. Propuso ajustar primero `design.md`, punto 5: quitar `NODE_TEST_CONTEXT` del entorno del hijo y exigir en la salida TAP `# tests` mayor que 0 y `# fail 0`. Sugirió como opcional fijar `--test-reporter=tap`.
-
-**Intervención humana** — El integrante B prohibió diagnosticar con `pedidos.test.ts`, porque deja pedidos en la base, y pidió un test trivial dentro del contenedor y fuera del repo. Exigió el cambio de diseño en un commit propio antes de tocar el test. Sumó `--test-reporter=tap` y eligió copiar `process.env` y borrar la clave en lugar de desestructurarla. En la tarea 1.6 eligió borrar los 10 pedidos de prueba de las corridas del change, con backup previo.
-
-**Decisión adoptada** — `correrSuite` pasa al hijo una copia del entorno sin `NODE_TEST_CONTEXT`, con `--test-reporter=tap`, y `assertSuiteEnVerde` exige `# tests` mayor que 0 y `# fail 0`. Las dos suites registran los ids que crean y los borran por id en un `after`, con SQL parametrizado, sin cambiar aserciones ni datos enviados. CA-3 queda como guarda contra una limpieza por cliente o mesa.
-
-**Resultado verificado** — El test trivial confirmó la hipótesis: con la variable, sin salida TAP y código 0; sin ella, `# tests 1`. En rojo (`f877798`), CA-1 y CA-2 fallaron en `assertMismosIds` por pedidos nuevos. CA-3 pasaba desde el rojo porque hoy no se borra nada. En verde (`34854fa`), tras integrar `dev`, pasaron 221 tests de Node en 14 suites, 300 de Vitest en 25 archivos, 160 de seguridad y 37/37 controles críticos, con `typecheck` sin errores. La foto de ids antes y después de `npm test` dio 392 pedidos y 470 ítems, sin filas nuevas ni faltantes.
-
-**Evidencia** — [Sesión de especificación](docs/sesiones/2026-12-18-sdd-limpieza-pedidos-test.txt) · [Sesión de implementación TDD](docs/sesiones/2026-12-19-implementacion-tdd-limpieza-pedidos-test.txt) (PR #114) · [PR #98 — Especificación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/98) · [PR #113 — Implementación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/113) · Especificación `9264688`, ajuste de diseño `3a66795`, rojo `f877798`, verde `34854fa`.
-
-## 2026-12-19 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `gestion-pedidos-transiciones`
+### 2026-12-19 · Implementación TDD de `gestion-pedidos-transiciones`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -221,10 +96,9 @@
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-gestion-pedidos-transiciones-abreviada.md) · [Tareas OpenSpec](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md)
 
-
 ---
 
-## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `dataloader-pedidos`
+### 2026-12-20 · Implementación TDD de `dataloader-pedidos`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -240,76 +114,9 @@
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-implementacion-tdd-dataloader-pedidos-abreviada.md).
 
-## 2026-12-19 · Integrante C (Fabricio Maida) · Auditorías de pedidos y compatibilidad del frontend
-
-**Herramienta utilizada** — OpenAI Codex.
-
-**Problema detectado** — Tras la integración de pedidos, C pidió revisar estáticamente las fallas 28 y 30, recalcular el costo de barra y comparar los documentos reales y previstos con la cobertura disponible.
-
-**Propuesta del agente** — Codex rastreó los cuatro límites hasta SQL y distinguió las pruebas de lectura de los casos pendientes de creación. Detectó que CA-11 conservaba el costo de la barra aunque omitía el orden ascendente y usaba otro nombre de variable.
-
-**Intervención humana** — C mantuvo los seis criterios y diez escenarios de autorización en la instrucción siguiente. Al recibir el segundo informe truncado, pidió continuar desde la comparación de CA-11.
-
-**Decisión adoptada** — Conservar el bloqueo de la decisión 56 y preparar por separado una ampliación de compatibilidad sin acceso a PostgreSQL.
-
-**Resultado verificado** — La inspección en `18fc708` y la comparación en `ecf30c4` documentan profundidad 4, dos alias y costo 802. Quedan pendientes medir las consultas SQL y probar CA-24 a CA-29 sobre `crearPedido`.
-
-**Evidencia** — [S17 · Seguridad de pedidos](docs/sesiones/2026-12-19-auditoria-seguridad-pedidos-abreviada.md) · [S18 · Frontend](docs/sesiones/2026-12-19-auditoria-compatibilidad-frontend-abreviada.md)
-
-## 2026-12-19 · Integrante C (Fabricio Maida) · Especificación de `compatibilidad-seguridad-frontend`
-
-**Herramienta utilizada** — OpenAI Codex.
-
-**Problema detectado** — C pidió definir en OpenSpec cómo detectar cambios en las operaciones legítimas antes de escribir o ejecutar pruebas.
-
-**Propuesta del agente** — Codex elaboró propuesta, diseño, criterios y tareas para actualizar CA-11 y agregar diez escenarios CA-16 a CA-20 con protecciones reales y resolvers sustituidos.
-
-**Intervención humana** — C revisó los cuatro artefactos y pidió precisar el alcance del bloqueo de `pg` y las condiciones de verificación y cierre.
-
-**Decisión adoptada** — Limitar el bloqueo al proceso objetivo, verificar el orden de carga y separar la evidencia selectiva del cierre de tareas.
-
-**Resultado verificado** — OpenSpec estricto validó el cambio. El [PR #134](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/134) integró `89b4bac` mediante `10088b4`. La aprobación del grupo consta en la instrucción inicial de C en S20. La especificación por sí sola no acredita ejecuciones.
-
-**Evidencia** — [S19 · SDD](docs/sesiones/2026-12-19-sdd-compatibilidad-seguridad-frontend-abreviada.md) · [Cambio aprobado](openspec/changes/compatibilidad-seguridad-frontend/proposal.md) · [S20 · Confirmación de C](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md)
-
-## 2026-12-20 · Integrante C (Fabricio Maida) · Regresiones de compatibilidad y revisión preventiva del aislamiento
-
-**Herramienta utilizada** — OpenAI Codex.
-
-**Problema detectado** — C pidió comprobar los documentos, variables, argumentos y cuerpos HTTP sin acceder a PostgreSQL. Según su instrucción, el grupo autorizó el verde inicial porque las protecciones ya existían.
-
-**Propuesta del agente** — Codex preparó el bloqueo de `pg`, extrajo los documentos disponibles mediante AST y usó contratos para los pendientes. En `5299c02` registró 16/16 de base y, con cambios locales, 12/12 selectivos y 26/26 completos al primer intento. No se fabricó una fase roja.
-
-**Intervención humana** — C revisó el informe y los tres archivos. Aprobó las regresiones, sus aserciones y el auxiliar de documentos. Señaló el riesgo del import por efectos laterales y pidió investigar con dobles inertes si la suite podía continuar sin bloqueo.
-
-**Decisión adoptada** — La reproducción negativa fue auténtica. Con precarga, un envoltorio recuperó el módulo inactivo de la caché, llegó a la aplicación simulada y delegó al controlador inerte con salida 0. Codex agregó verificación explícita antes y después de cargar la aplicación y un supervisor manual reproducible, conservando las aserciones.
-
-**Resultado verificado** — En `01264c9` con cambios locales se registraron 27/27 experimentos, 12/12 selectivos y 26/26 del archivo, cero intentos de PostgreSQL en las ejecuciones protegidas, typecheck aprobado y OpenSpec estricto válido. El [PR #141](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/141) integró después `6e2c194` mediante `aff96f5`. Quedan pendientes la batería integral y la base dedicada.
-
-**Evidencia** — [S20 · Implementación del 19 y revisión del 20](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md) · [Supervisor manual](tests/comprobar-aislamiento.cjs) · [Alcance y mediciones](SEGURIDAD-GRAPHQL.md)
-
-
 ---
 
-## 2026-12-20 · Integrante E (Ailén Villalba) · Aislamiento de base-testing
-
-**Herramienta utilizada** — OpenAI Codex con OpenSpec.
-
-**Problema detectado** — Las pruebas unitarias con conexiones simuladas no eran suficientes para demostrar el aislamiento efectivo de PostgreSQL. Además, una conexión a origen_test no permite certificar todos los permisos sobre objetos internos de otras bases de datos.
-
-**Propuesta del agente** — Implementar controles de configuración, identidad efectiva, privilegios, autorización mediante token y transacciones, acompañados de pruebas unitarias y de integración.
-
-**Intervención humana** — Se revisaron los permisos del rol dedicado, se verificó la identidad mediante psql y se ejecutaron manualmente las pruebas contra PostgreSQL 16.16 local. Se distinguió la evidencia de aislamiento local de la validación pendiente en Docker.
-
-**Decisión adoptada** — Mantener una base y un rol exclusivos de testing, exigir NODE_ENV=test y autorización previa, separar las pruebas destructivas mediante activación explícita y preservar el esquema GraphQL de producción.
-
-**Resultado verificado** — Se aprobaron 129/129 pruebas específicas de base-testing y 8/8 pruebas de integración mediante npm run test:db con activación explícita de reset y seed. Se verificaron atomicidad, rollback, idempotencia e invalidación de sesiones. La validación efectiva en Docker permanece pendiente.
-
-**Evidencia** — [Registro de tareas](openspec/changes/base-testing/tasks.md) · [Guía de testing](docs/base-testing.md).
-
----
-
-## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Implementación TDD de `cola-barra`
+### 2026-12-20 · Implementación TDD de `cola-barra`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -327,7 +134,9 @@
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-implementacion-tdd-cola-barra-integracion-abreviada.md)
 
-## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Refactorización de `Pedido.mesa`
+---
+
+### 2026-12-20 · Refactorización de `Pedido.mesa`
 
 **Herramienta utilizada** — OpenAI Codex.
 
@@ -343,7 +152,307 @@
 
 ---
 
-## 2026-12-20 · Integrante E (Ailén Villalba) · Correcciones de base-testing
+### 2026-12-20 · Auditoría de adaptación de pruebas del frontend
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Solicitud y metodología** — A solicitud del integrante B se revisaron los commits de pruebas `de440f4`, `bbfe31a`, `0dd68d6` y `da287bf`. La auditoría inspeccionó los diffs y archivos afectados, reconstruyó mediante el historial Git los contratos OpenSpec vigentes antes de cada cambio y contrastó las modificaciones de mocks, aserciones y transporte con las evidencias disponibles. Se distinguieron los contratos previos de las aclaraciones posteriores.
+
+**Clasificaciones** — `de440f4`: justificado parcialmente. `bbfe31a`: justificado. `0dd68d6`: justificado parcialmente. `da287bf`: justificado.
+
+**Observaciones contractuales y de cobertura** — `de440f4` adapta mocks a `ObtenerCatalogo`; se recomendó aclarar documentalmente qué aserciones de publicación se consideraron preservadas, sin modificar commits históricos. `bbfe31a` acota la comprobación de no publicación automática de CA-24 a la ruta REST y al campo GraphQL de publicación, conforme al contrato. `0dd68d6` habilita la publicación GraphQL expresa respaldada por CA-8, CA-11 y CA-12 de `frontend-resenas`, pero CA-17 de `frontend-sesion` aún conservaba la condición “hasta el relevo”. `da287bf` alinea las expectativas de recuperación del borrador con CA-20, aclarado previamente en `97c5b5f`.
+
+**Estado documental posterior** — La revisión del historial encontró `f319ca6`, que aclaró la integración con `frontend-admin` y modificó CA-16; CA-17 permaneció sin sincronizar y conserva el texto del bloqueo REST. Esa evidencia posterior se distinguió del contrato vigente al tiempo de `0dd68d6`.
+
+**Trazabilidad y resultado** — La inspección no aportó evidencia suficiente para concluir que los cambios de pruebas se hicieran exclusivamente para hacerlas pasar. Las adaptaciones de mocks y transporte se evaluaron según sus contratos y no se trataron por sí solas como incumplimiento de TDD. El equipo aprobó documentar los hallazgos. No se encontró evidencia específica de aprobación humana para cada uno de los cuatro commits.
+
+**Alcance** — Trabajo exclusivamente documental: no se modificaron código, pruebas ni especificaciones y no se ejecutaron tests. No se realizaron commits ni push.
+
+**Evidencia** — [Informe de auditoría](docs/auditoria-adaptacion-tests-frontend.md) · [Sesión abreviada](docs/sesiones/2026-12-20-auditoria-adaptacion-tests-frontend-abreviada.md)
+
+---
+
+## Integrante B — Andrés Aguayo
+
+### 2026-12-19 · Implementación TDD de `limpieza-pedidos-test`
+
+**Herramienta utilizada** — Claude Code con OpenSpec.
+
+**Problema detectado** — Las suites funcionales `pedidos.test.ts` y `reportes.test.ts` dejaban en la base los pedidos que creaban. Durante la implementación apareció un segundo problema: CA-1 pasó en verde sin ejecutar nada. La suite corría en un proceso hijo que heredaba `NODE_TEST_CONTEXT`. Con esa variable, `node --test` avisa «skipping running files» y termina con código 0, y la guarda basada en el código de salida no lo detectó.
+
+**Propuesta del agente** — Claude detuvo la tarea sin marcar 1.3 y señaló que el verde era sospechoso. Propuso ajustar primero `design.md`, punto 5: quitar `NODE_TEST_CONTEXT` del entorno del hijo y exigir en la salida TAP `# tests` mayor que 0 y `# fail 0`. Sugirió como opcional fijar `--test-reporter=tap`.
+
+**Intervención humana** — El integrante B prohibió diagnosticar con `pedidos.test.ts`, porque deja pedidos en la base, y pidió un test trivial dentro del contenedor y fuera del repo. Exigió el cambio de diseño en un commit propio antes de tocar el test. Sumó `--test-reporter=tap` y eligió copiar `process.env` y borrar la clave en lugar de desestructurarla. En la tarea 1.6 eligió borrar los 10 pedidos de prueba de las corridas del change, con backup previo.
+
+**Decisión adoptada** — `correrSuite` pasa al hijo una copia del entorno sin `NODE_TEST_CONTEXT`, con `--test-reporter=tap`, y `assertSuiteEnVerde` exige `# tests` mayor que 0 y `# fail 0`. Las dos suites registran los ids que crean y los borran por id en un `after`, con SQL parametrizado, sin cambiar aserciones ni datos enviados. CA-3 queda como guarda contra una limpieza por cliente o mesa.
+
+**Resultado verificado** — El test trivial confirmó la hipótesis: con la variable, sin salida TAP y código 0; sin ella, `# tests 1`. En rojo (`f877798`), CA-1 y CA-2 fallaron en `assertMismosIds` por pedidos nuevos. CA-3 pasaba desde el rojo porque hoy no se borra nada. En verde (`34854fa`), tras integrar `dev`, pasaron 221 tests de Node en 14 suites, 300 de Vitest en 25 archivos, 160 de seguridad y 37/37 controles críticos, con `typecheck` sin errores. La foto de ids antes y después de `npm test` dio 392 pedidos y 470 ítems, sin filas nuevas ni faltantes.
+
+**Evidencia** — [Sesión de especificación](docs/sesiones/2026-12-18-sdd-limpieza-pedidos-test.txt) · [Sesión de implementación TDD](docs/sesiones/2026-12-19-implementacion-tdd-limpieza-pedidos-test.txt) (PR #114) · [PR #98 — Especificación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/98) · [PR #113 — Implementación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/113) · Especificación `9264688`, ajuste de diseño `3a66795`, rojo `f877798`, verde `34854fa`.
+
+---
+
+## Integrante C — Fabricio Maida
+
+> Se recuperaron las sesiones originales de Codex CLI del integrante C. Las versiones abreviadas distinguen mensajes, ejecuciones históricas y resúmenes editoriales. Las fechas corresponden a hitos de Git y el estado de tareas se revisó en `8cb4338`. Las sesiones de documentación S12 y S13 se conservan localmente.
+
+### Auditoría inicial de las fallas GraphQL 25 a 32
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — Para planificar la revisión de las ocho fallas había que distinguir qué controles existían, cuáles tenían pruebas y de cuáles se conservaban resultados.
+
+**Propuesta del agente** — Codex inspeccionó el código, las especificaciones de OpenSpec y los tests. Preparó una primera clasificación de las protecciones y los trabajos pendientes.
+
+**Intervención humana** — El integrante C contrastó la clasificación con los archivos incluidos en `test:seguridad`. Según su revisión de la consigna, cada falla nueva requería al menos un test dentro de esa batería. Encontrar un control en el código dejaba abierta la pregunta de cómo comprobarlo.
+
+**Decisión adoptada** — Priorizar las fallas 32, 25, 28 y 30, en ese orden, y coordinar las verificaciones que dependían de implementaciones de otros integrantes.
+
+**Resultado verificado** — La auditoría produjo un plan de trabajo sin cambios en producción. C confirmó la priorización y el alcance de la sesión.
+
+**Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [Selección de pruebas](package.json) · [Servidor GraphQL archivado](openspec/changes/archive/2026-12-17-servidor-graphql/specs/servidor-graphql/spec.md) · [Síntesis posterior de las ocho fallas](SEGURIDAD-GRAPHQL.md)
+
+---
+
+### 2026-12-18 · Falla 32 · Límite del cuerpo HTTP en `POST /graphql`
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — El servidor ya rechazaba cuerpos JSON de más de 100 KiB con HTTP 413, pero exponía el mensaje del parser en un campo `error`. Comprobar solo el estado HTTP habría ocultado el problema.
+
+**Propuesta del agente** — Codex elaboró `limite-body-graphql`, propuso CA-18 a CA-24 de `servidor-graphql` y escribió pruebas con 102399, 102400 y 102401 bytes. Tras identificar la respuesta anterior, implementó un middleware específico para GraphQL.
+
+**Intervención humana** — C fijó el límite inclusivo en 102400 bytes y exigió conservar REST. Pidió registrar el rojo real en un commit separado y mantener las aserciones durante la corrección.
+
+**Decisión adoptada** — Por encima del límite, devolver HTTP 413 con `BAD_USER_INPUT` y el mensaje «Los datos enviados no son válidos.» sin ejecutar resolvers.
+
+**Resultado verificado** — En rojo pasaron 17/21 pruebas específicas y 137/141 de seguridad. Fallaron CA-20 a CA-23 por el contrato de error. El contador de `Query.yo` ya demostraba que el rechazo impedía la ejecución. En verde pasaron 21/21 específicas, 141/141 de seguridad, 472/472 funcionales y 37/37 controles críticos, con `typecheck` sin errores.
+
+**Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [TDD del límite HTTP](docs/sesiones/2026-12-18-implementacion-tdd-limite-body-graphql-abreviada.md) · [Criterios](openspec/changes/archive/2026-12-18-limite-body-graphql/specs/servidor-graphql/spec.md) · [Registro rojo y verde](openspec/changes/archive/2026-12-18-limite-body-graphql/tasks.md) · Especificación `660b684`, rojo `5c219eb`, verde `ba3cd1c` e integración por PR #96 (`7d02376`).
+
+---
+
+### 2026-12-18 · Falla 25 · Regresión de introspección en producción
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — Apollo ya deshabilitaba la introspección en producción. Faltaba demostrar que la configuración cambiaba según el entorno y que el servidor seguía atendiendo consultas ordinarias.
+
+**Propuesta del agente** — Codex revisó la configuración, elaboró `introspeccion-produccion` e implementó CA-25 a CA-28. Propuso iniciar un proceso Node por caso para fijar el entorno antes de importar la aplicación y evitar reutilizar una configuración anterior.
+
+**Intervención humana** — C exigió comprobar el rechazo de `__schema` y `__type` en producción, la introspección estándar en desarrollo y una consulta ordinaria válida en producción. El grupo aprobó la excepción de verde inicial.
+
+**Decisión adoptada** — Registrar la regresión tal como se observó, sin desactivar la protección para fabricar un rojo ni crear un commit `feat` vacío.
+
+**Resultado verificado** — Los cuatro casos pasaron desde la primera ejecución con la imagen actualizada. Pasaron 25/25 pruebas específicas, 160/160 de seguridad, 481/481 funcionales y 37/37 controles críticos. `typecheck` terminó sin errores.
+
+**Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Pruebas](tests/seguridad-graphql.test.ts) · [Registro de ejecución](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md) · Especificación `b3bc0c7` por PR #99 y regresión `4c96a19` por PR #101 (`d497732`).
+
+---
+
+### 2026-12-18 · Diagnóstico de la imagen Docker antes de probar introspección
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — Antes de agregar los cuatro casos de introspección fallaron siete pruebas de Vitest. La selección de Node dentro del contenedor también omitía dos archivos.
+
+**Propuesta del agente** — Codex comparó los scripts de `package.json` locales con los del contenedor y atribuyó la discrepancia a una imagen desactualizada.
+
+**Intervención humana** — C confirmó la diferencia, autorizó reconstruir solo la aplicación y pidió repetir la línea base antes de editar las pruebas.
+
+**Decisión adoptada** — Ejecutar `docker compose up -d --build --no-deps app` y conservar los volúmenes y los datos.
+
+**Resultado verificado** — En `c98de81` pasaron 156/156 pruebas de seguridad y 481/481 funcionales (181 de Node y 300 de Vitest). Los siete fallos dejaron de reproducirse al actualizar la imagen. Esto permitió continuar con la regresión de introspección sin modificar las protecciones GraphQL.
+
+**Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Línea base antes y después de actualizar la imagen](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md). C comunicó la actualización de la imagen y confirmó el comando utilizado y el alcance de la reconstrucción. La sesión no registra la reconstrucción como comando ejecutado por Codex.
+
+---
+
+### Falla 28 · Auditoría de costo y paginación
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — Que una operación respete el presupuesto de costo deja pendiente comprobar cuántas filas recupera cada colección.
+
+**Propuesta del agente** — Codex revisó el cálculo con límites, variables, fragmentos e introspección. Identificó `LIMIT` parametrizado en productos y reseñas, y señaló las rutas de pedidos que aún dependían de resolvers provisionales.
+
+**Intervención humana** — C revisó qué demostraban los tests con resolvers de prueba. Permitían observar el cálculo de costo, pero faltaba contrastarlo con las consultas SQL reales de pedidos.
+
+**Decisión adoptada** — Reutilizar la especificación de límites y reservar la verificación final para después de la integración de pedidos y DataLoader, a cargo del integrante A.
+
+**Resultado verificado** — Las salidas recuperadas de S08 registran 16/16 pruebas específicas, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y `typecheck` sin errores durante la auditoría. Al corte, [crear pedido](openspec/changes/archive/2026-12-18-crear-pedido/) ya estaba archivado. Seguían pendientes [consulta](openspec/changes/archive/2026-12-19-consulta-pedido/tasks.md), [gestión](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md) y [DataLoader](openspec/changes/archive/2026-12-20-dataloader-pedidos/tasks.md). La verificación integral sigue abierta.
+
+**Evidencia** — [Auditoría de costo](docs/sesiones/2026-12-18-auditoria-costo-graphql-abreviada.md) · [Límites de consulta](openspec/changes/archive/2026-12-17-limites-consulta/specs/limites-consulta/spec.md) · [Pruebas de límites](tests/seguridad-limites-consulta.test.ts) · [Informe de seguridad](SEGURIDAD-GRAPHQL.md).
+
+---
+
+### 2026-12-18 · Falla 30 · Autorización por campo y aislamiento de PostgreSQL
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — Faltaba probar por HTTP `Pedido.cliente` y `Mesa.pedidos` al crear un pedido sin sesión y con los roles CLIENTE, MOZO, BARISTA y ADMIN.
+
+**Propuesta del agente** — Codex revisó los controles existentes y redactó `verificacion-autorizacion-campos`. Distribuyó diez escenarios individuales entre CA-24 y CA-29 de `autorizacion`, propuso limpiar solo los registros propios y comprobó la identidad de la conexión mediante consultas de solo lectura.
+
+**Intervención humana** — C exigió sesiones, contexto, SDL y resolvers reales, además de verificar la persistencia y que la respuesta no expusiera datos restringidos. Descartó helpers que pudieran sobrescribir usuarios o borrar registros ajenos y pidió detenerse si faltaba acreditar el aislamiento de la decisión 56.
+
+**Decisión adoptada** — El grupo aprobó la especificación. La comprobación de solo lectura realizada por Codex determinó que el pool apuntaba a la base de desarrollo y tenía permisos efectivos de escritura sobre ella. Se suspendió la implementación hasta que el integrante E acreditara una base y un rol exclusivos de testing.
+
+**Resultado verificado** — Las ejecuciones originales de la auditoría previa (S09) registran 20/20 pruebas de autorización, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y typecheck correcto. Durante el intento bloqueado no se implementaron los nuevos tests, no se ejecutaron baterías ni se efectuaron escrituras. C confirmó después de la sesión que el grupo también había aprobado la excepción de verde inicial. Esa confirmación es personal y no implica que se hayan ejecutado los casos.
+
+**Evidencia** — [Autorización y aislamiento](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) · [Criterios](openspec/changes/verificacion-autorizacion-campos/specs/autorizacion/spec.md) integrados por PR #102 (`adaa0ef`, merge `b22f007`) · [Decisión 56](decisiones.md) · Al corte seguían pendientes las 22 tareas de [verificación](openspec/changes/verificacion-autorizacion-campos/tasks.md) y las 32 de [base-testing](openspec/changes/base-testing/tasks.md).
+
+---
+
+### 2026-12-18 · Elaboración y revisión de `SEGURIDAD-GRAPHQL.md`
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — La documentación debía explicar las ocho fallas sin confundir la existencia de un control, su cobertura y los resultados de una ejecución concreta.
+
+**Propuesta del agente** — Codex contrastó código, decisiones y especificaciones. Redactó el documento con enlaces relativos, matrices de autorización y tablas de resultados. Detectó cambios con todas las tareas marcadas que todavía figuraban como activos.
+
+**Intervención humana** — C definió el alcance y la estructura, revisó la precisión técnica y las reflexiones, y pidió identificar la procedencia de los resultados históricos. Tras revisar las limitaciones de las fallas 28 y 30, aprobó la primera versión.
+
+**Decisión adoptada** — Dejar explícitas las verificaciones abiertas de pedidos y autorización. En ese momento se registraron como activos `limite-body-graphql` (12/12 tareas) e `introspeccion-produccion` (14/14).
+
+**Resultado verificado** — Se integraron en `dev` siete secciones que cubren las ocho fallas. C confirmó que durante la elaboración se comprobaron 92 enlaces relativos, sin ejecutar baterías ni escribir en PostgreSQL.
+
+**Evidencia** — [Documento integrado](SEGURIDAD-GRAPHQL.md) · Commit `44a200b` y PR #103 (`8cb4338`).
+
+**Actualización posterior** — OpenSpec archivó `limite-body-graphql` e `introspeccion-produccion`. Los requisitos de ambas ampliaciones se consolidaron en [servidor-graphql](openspec/specs/servidor-graphql/spec.md) (CA-18 a CA-28).
+
+---
+
+### 2026-12-19 · Auditorías de pedidos y compatibilidad del frontend
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — Tras la integración de pedidos, C pidió revisar estáticamente las fallas 28 y 30, recalcular el costo de barra y comparar los documentos reales y previstos con la cobertura disponible.
+
+**Propuesta del agente** — Codex rastreó los cuatro límites hasta SQL y distinguió las pruebas de lectura de los casos pendientes de creación. Detectó que CA-11 conservaba el costo de la barra aunque omitía el orden ascendente y usaba otro nombre de variable.
+
+**Intervención humana** — C mantuvo los seis criterios y diez escenarios de autorización en la instrucción siguiente. Al recibir el segundo informe truncado, pidió continuar desde la comparación de CA-11.
+
+**Decisión adoptada** — Conservar el bloqueo de la decisión 56 y preparar por separado una ampliación de compatibilidad sin acceso a PostgreSQL.
+
+**Resultado verificado** — La inspección en `18fc708` y la comparación en `ecf30c4` documentan profundidad 4, dos alias y costo 802. Quedan pendientes medir las consultas SQL y probar CA-24 a CA-29 sobre `crearPedido`.
+
+**Evidencia** — [S17 · Seguridad de pedidos](docs/sesiones/2026-12-19-auditoria-seguridad-pedidos-abreviada.md) · [S18 · Frontend](docs/sesiones/2026-12-19-auditoria-compatibilidad-frontend-abreviada.md)
+
+---
+
+### 2026-12-19 · Especificación de `compatibilidad-seguridad-frontend`
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — C pidió definir en OpenSpec cómo detectar cambios en las operaciones legítimas antes de escribir o ejecutar pruebas.
+
+**Propuesta del agente** — Codex elaboró propuesta, diseño, criterios y tareas para actualizar CA-11 y agregar diez escenarios CA-16 a CA-20 con protecciones reales y resolvers sustituidos.
+
+**Intervención humana** — C revisó los cuatro artefactos y pidió precisar el alcance del bloqueo de `pg` y las condiciones de verificación y cierre.
+
+**Decisión adoptada** — Limitar el bloqueo al proceso objetivo, verificar el orden de carga y separar la evidencia selectiva del cierre de tareas.
+
+**Resultado verificado** — OpenSpec estricto validó el cambio. El [PR #134](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/134) integró `89b4bac` mediante `10088b4`. La aprobación del grupo consta en la instrucción inicial de C en S20. La especificación por sí sola no acredita ejecuciones.
+
+**Evidencia** — [S19 · SDD](docs/sesiones/2026-12-19-sdd-compatibilidad-seguridad-frontend-abreviada.md) · [Cambio aprobado](openspec/changes/compatibilidad-seguridad-frontend/proposal.md) · [S20 · Confirmación de C](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md)
+
+---
+
+### 2026-12-20 · Regresiones de compatibilidad y revisión preventiva del aislamiento
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — C pidió comprobar los documentos, variables, argumentos y cuerpos HTTP sin acceder a PostgreSQL. Según su instrucción, el grupo autorizó el verde inicial porque las protecciones ya existían.
+
+**Propuesta del agente** — Codex preparó el bloqueo de `pg`, extrajo los documentos disponibles mediante AST y usó contratos para los pendientes. En `5299c02` registró 16/16 de base y, con cambios locales, 12/12 selectivos y 26/26 completos al primer intento. No se fabricó una fase roja.
+
+**Intervención humana** — C revisó el informe y los tres archivos. Aprobó las regresiones, sus aserciones y el auxiliar de documentos. Señaló el riesgo del import por efectos laterales y pidió investigar con dobles inertes si la suite podía continuar sin bloqueo.
+
+**Decisión adoptada** — La reproducción negativa fue auténtica. Con precarga, un envoltorio recuperó el módulo inactivo de la caché, llegó a la aplicación simulada y delegó al controlador inerte con salida 0. Codex agregó verificación explícita antes y después de cargar la aplicación y un supervisor manual reproducible, conservando las aserciones.
+
+**Resultado verificado** — En `01264c9` con cambios locales se registraron 27/27 experimentos, 12/12 selectivos y 26/26 del archivo, cero intentos de PostgreSQL en las ejecuciones protegidas, typecheck aprobado y OpenSpec estricto válido. El [PR #141](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/141) integró después `6e2c194` mediante `aff96f5`. Quedan pendientes la batería integral y la base dedicada.
+
+**Evidencia** — [S20 · Implementación del 19 y revisión del 20](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md) · [Supervisor manual](tests/comprobar-aislamiento.cjs) · [Alcance y mediciones](SEGURIDAD-GRAPHQL.md)
+
+---
+
+## Integrante D — Valentina Vitale
+
+### 2026-12-19 · Implementación TDD de `frontend-resenas`
+
+**Herramienta utilizada** — ChatGPT como asistente conversacional, OpenSpec, Git y Vitest. Implementación y ejecución manual por la integrante D, sin utilizar el agente Codex durante esta etapa.
+
+**Problema detectado** — El formulario utilizaba restricciones HTML incompatibles con el conteo Unicode, conservaba atributos serializables y carecía de publicación GraphQL. Además, se detectaron respuestas públicas obsoletas, dependencias de sesión faltantes y una incompatibilidad entre las pruebas nuevas de privacidad y las regresiones de frontend-sesion.
+
+**Propuesta de la IA** — Migrar progresivamente la consulta y publicación a GraphQL mediante ciclos TDD. Utilizar identificadores independientes de consulta y publicación, un bloqueo lógico de transporte y preservar los borradores en memoria.
+
+**Intervención humana** — La integrante D revisó las propuestas, implementó manualmente los cambios, ejecutó las pruebas, registró commits separados y solicitó la aprobación de las aclaraciones contractuales. Se rechazó una solución que provocaba 13 regresiones de sesión.
+
+**Decisión adoptada** — Mantener separados el borrador protegido y las ediciones pendientes hasta confirmar la misma identidad. La aclaración se aprobó mediante PR #109 antes de adaptar la prueba y aplicar la solución definitiva.
+
+**Resultado verificado** — Se recuperaron las regresiones existentes y se alcanzaron 391/391 pruebas Vitest aprobadas antes del último ciclo de dependencias faltantes. Se mantuvieron las protecciones de validación, privacidad, XSS y concurrencia.
+
+**Pendientes** — Integración real con backend, seguimiento GraphQL de pedidos y ejecución integral en PostgreSQL aislado conforme a la decisión 56.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-frontend-resenas-abreviada.md) · [PR #109](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/109) · Rojo CA-12 `5560faa` · Verde CA-12 `21477d2` · Verde CA-20 `6814d7c` · Verde CA-22 `1e62e92`.
+
+---
+
+### 2026-12-21 · Integración de frontend-admin
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Intervención humana** — Valentina recuperó index.html de dev y pidió integrar cuenta propia, preservar las regresiones de ambas ramas y verificar el resultado con la decisión 56. Reservó la autorización del commit y del push.
+
+**Intervención del agente** — Codex integró el HTML y las pruebas de concurrencia. Recuperó el bloque de CA-26 de HEAD tras detectar una inversión de mensajes durante el merge. Dos casos nuevos de CA-43 reprodujeron el orden incorrecto de argumentos al informar errores de eliminación de reseñas y verificaron la corrección.
+
+**Resultado verificado** — Pasaron 308 funcionales de Node, 1039 pruebas Vitest y 37 controles del checklist. Seguridad registró 187 aprobadas y un fallo por la vinculación pendiente de CrearPedido. Playwright quedó pendiente de reserva autorizada.
+
+**Evidencia** — [Análisis, resolución y verificación](docs/sesiones/2026-12-21-integracion-frontend-admin-abreviada.md)
+
+### 2026-12-21 · Integración final de frontend-resenas
+
+**Herramienta utilizada** — ChatGPT como asistente conversacional.
+
+**Intervención humana** — Valentina resolvió manualmente los conflictos de integración con dev, recuperó el índice de Git tras un corte de electricidad, revisó las propuestas y ejecutó las pruebas y los commits.
+
+**Propuesta de la IA** — Preservar las funcionalidades y regresiones de ambas ramas, reconstruir el índice mediante AUTO_MERGE y vincular los documentos GraphQL reales siguiendo el diseño aprobado.
+
+**Problemas detectados** — La primera regresión integral registró 86 fallos: seis de infraestructura, 78 relacionados con el doble de seguimiento y dos de vinculación de documentos GraphQL.
+
+**Decisión adoptada** — Corregir el entorno de ejecución, adaptar exclusivamente el doble de consultas públicas y completar la extracción de ConsultarResenas y PublicarResena mediante un ciclo RED/GREEN, sin eliminar aserciones ni desactivar las protecciones de seguridad.
+
+**Resultado verificado** — Se aprobaron 1144/1144 pruebas Vitest, 308/308 pruebas Node, 213/213 pruebas de seguridad y 37/37 controles críticos. Codegen y OpenSpec estricto finalizaron correctamente.
+
+**Evidencia** — Merge `9318db1`, RED CA-19 `2baa498`, GREEN CA-19 `9e990c6` y PR #110.
+
+**Pendientes** — Coordinación de Playwright con la integrante E y cierre formal de las tareas de preparación e integración que aún requieran confirmación.
+
+---
+
+## Integrante E — Ailén Villalba
+
+### 2026-12-20 · Aislamiento de base-testing
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — Las pruebas unitarias con conexiones simuladas no eran suficientes para demostrar el aislamiento efectivo de PostgreSQL. Además, una conexión a origen_test no permite certificar todos los permisos sobre objetos internos de otras bases de datos.
+
+**Propuesta del agente** — Implementar controles de configuración, identidad efectiva, privilegios, autorización mediante token y transacciones, acompañados de pruebas unitarias y de integración.
+
+**Intervención humana** — Se revisaron los permisos del rol dedicado, se verificó la identidad mediante psql y se ejecutaron manualmente las pruebas contra PostgreSQL 16.16 local. Se distinguió la evidencia de aislamiento local de la validación pendiente en Docker.
+
+**Decisión adoptada** — Mantener una base y un rol exclusivos de testing, exigir NODE_ENV=test y autorización previa, separar las pruebas destructivas mediante activación explícita y preservar el esquema GraphQL de producción.
+
+**Resultado verificado** — Se aprobaron 129/129 pruebas específicas de base-testing y 8/8 pruebas de integración mediante npm run test:db con activación explícita de reset y seed. Se verificaron atomicidad, rollback, idempotencia e invalidación de sesiones. La validación efectiva en Docker permanece pendiente.
+
+**Evidencia** — [Registro de tareas](openspec/changes/base-testing/tasks.md) · [Guía de testing](docs/base-testing.md).
+
+---
+
+### 2026-12-20 · Correcciones de base-testing
 
 **Herramienta utilizada** — OpenAI Codex y ChatGPT.
 
@@ -369,37 +478,10 @@ revalidación Docker de las correcciones, sin aportar salidas
 detalladas en esta instancia.
 
 **Evidencia** — [PR #149](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/149) · [Registro de tareas](openspec/changes/base-testing/tasks.md).
-## 2026-12-20 · Integrante A (Alesio Fabián Cragno) · Auditoría de adaptación de pruebas del frontend
 
-**Herramienta utilizada** — OpenAI Codex.
+---
 
-**Solicitud y metodología** — A solicitud del integrante B se revisaron los commits de pruebas `de440f4`, `bbfe31a`, `0dd68d6` y `da287bf`. La auditoría inspeccionó los diffs y archivos afectados, reconstruyó mediante el historial Git los contratos OpenSpec vigentes antes de cada cambio y contrastó las modificaciones de mocks, aserciones y transporte con las evidencias disponibles. Se distinguieron los contratos previos de las aclaraciones posteriores.
-
-**Clasificaciones** — `de440f4`: justificado parcialmente. `bbfe31a`: justificado. `0dd68d6`: justificado parcialmente. `da287bf`: justificado.
-
-**Observaciones contractuales y de cobertura** — `de440f4` adapta mocks a `ObtenerCatalogo`; se recomendó aclarar documentalmente qué aserciones de publicación se consideraron preservadas, sin modificar commits históricos. `bbfe31a` acota la comprobación de no publicación automática de CA-24 a la ruta REST y al campo GraphQL de publicación, conforme al contrato. `0dd68d6` habilita la publicación GraphQL expresa respaldada por CA-8, CA-11 y CA-12 de `frontend-resenas`, pero CA-17 de `frontend-sesion` aún conservaba la condición “hasta el relevo”. `da287bf` alinea las expectativas de recuperación del borrador con CA-20, aclarado previamente en `97c5b5f`.
-
-**Estado documental posterior** — La revisión del historial encontró `f319ca6`, que aclaró la integración con `frontend-admin` y modificó CA-16; CA-17 permaneció sin sincronizar y conserva el texto del bloqueo REST. Esa evidencia posterior se distinguió del contrato vigente al tiempo de `0dd68d6`.
-
-**Trazabilidad y resultado** — La inspección no aportó evidencia suficiente para concluir que los cambios de pruebas se hicieran exclusivamente para hacerlas pasar. Las adaptaciones de mocks y transporte se evaluaron según sus contratos y no se trataron por sí solas como incumplimiento de TDD. El equipo aprobó documentar los hallazgos. No se encontró evidencia específica de aprobación humana para cada uno de los cuatro commits.
-
-**Alcance** — Trabajo exclusivamente documental: no se modificaron código, pruebas ni especificaciones y no se ejecutaron tests. No se realizaron commits ni push.
-
-**Evidencia** — [Informe de auditoría](docs/auditoria-adaptacion-tests-frontend.md) · [Sesión abreviada](docs/sesiones/2026-12-20-auditoria-adaptacion-tests-frontend-abreviada.md)
-
-## 2026-12-21 · Integrante D (Valentina Vitale) · Integración de frontend-admin
-
-**Herramienta utilizada** — OpenAI Codex.
-
-**Intervención humana** — Valentina recuperó index.html de dev y pidió integrar cuenta propia, preservar las regresiones de ambas ramas y verificar el resultado con la decisión 56. Reservó la autorización del commit y del push.
-
-**Intervención del agente** — Codex integró el HTML y las pruebas de concurrencia. Recuperó el bloque de CA-26 de HEAD tras detectar una inversión de mensajes durante el merge. Dos casos nuevos de CA-43 reprodujeron el orden incorrecto de argumentos al informar errores de eliminación de reseñas y verificaron la corrección.
-
-**Resultado verificado** — Pasaron 308 funcionales de Node, 1039 pruebas Vitest y 37 controles del checklist. Seguridad registró 187 aprobadas y un fallo por la vinculación pendiente de CrearPedido. Playwright quedó pendiente de reserva autorizada.
-
-**Evidencia** — [Análisis, resolución y verificación](docs/sesiones/2026-12-21-integracion-frontend-admin-abreviada.md)
-
-## 2026-12-21 · Integrante E (Ailén Villalba) · Implementación y validación de Playwright E2E
+### 2026-12-21 · Implementación y validación de Playwright E2E
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec y ChatGPT.
 
@@ -435,7 +517,9 @@ La batería de seguridad obtuvo 187/188 debido a una incompatibilidad del extrac
 Los originales completos se conservan localmente.
 Las versiones abreviadas omiten bloques de actividad de herramientas.
 
-## 2026-12-21 · Integrante E (Ailén Villalba) · Comparación experimental REST vs. GraphQL
+---
+
+### 2026-12-21 · Comparación experimental REST vs. GraphQL
 
 **Herramienta utilizada** — ChatGPT.
 
@@ -455,8 +539,9 @@ Las versiones abreviadas omiten bloques de actividad de herramientas.
 
 **Evidencia** — [Comparación experimental REST vs. GraphQL](REST-VS-GRAPHQL.md) y [capturas de DevTools](docs/evidencias/rest-vs-graphql/).
 
-## 2026-12-21 · Integrante E (Ailén Villalba) · Fixtures exclusivas para la adaptación de pruebas TP4
+---
 
+### 2026-12-21 · Fixtures exclusivas para la adaptación de pruebas TP4
 **Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
 
 **Solicitud y diagnóstico** — Resolver la dependencia de usuarios compartidos y limpiezas generales detectada durante la adaptación de las pruebas de seguridad a GraphQL.

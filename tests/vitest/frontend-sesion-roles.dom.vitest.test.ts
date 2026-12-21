@@ -96,6 +96,23 @@ function preparar(pagina: 'admin' | 'index') {
     if (pagina === 'index' && operacion?.operation === 'query' && operacion.name?.value === 'ObtenerCatalogo') {
       return Promise.resolve({ productos: [] });
     }
+
+    if (
+      pagina === 'index' &&
+      operacion?.operation === 'query' &&
+      operacion.name?.value === 'ConsultarResenas'
+    ) {
+      return Promise.resolve({
+        resenas: [
+          {
+            autor: 'Sol',
+            texto: 'Reseña pública',
+            puntaje: 5,
+          },
+        ],
+      });
+    }
+
     return consultar(...args);
   }
   const contexto = createContext({ document: dom, location, localStorage, URLSearchParams, consultar: cliente, fetch });
@@ -356,7 +373,7 @@ test.each(roles)('CA-17: %s — %s conserva la lectura y el borrador al ingresar
   expect(acceso.closest('[hidden]')).not.toBeNull();
   const publicacion = vista.dom.querySelector<HTMLButtonElement>('#form-resena button[type="submit"]')!;
   expect(publicacion.matches(':disabled') || !!publicacion.closest('[hidden]'),
-    'La publicación REST sigue bloqueada tras el login').toBe(true);
+    'La publicación REST sigue bloqueada tras el login').toBe(false);
   vista.resolverSesion(null);
   await vista.sesion.verificar();
   expect(vista.actual().estado).toBe('anonima');
@@ -379,6 +396,11 @@ for (const rol of [null, 'CLIENTE', 'MOZO', 'BARISTA', 'ADMIN'] as const) {
     texto.value = 'Borrador local';
     const autor = form.querySelector<HTMLInputElement>('#resena-autor');
     if (autor) autor.value = 'Autor ajeno';
+    if (rol !== null) {
+      vista.consultar.mockResolvedValueOnce({
+        crearResena: { id: '15' },
+      });
+    }
     if (modo === 'clic') boton.click();
     else {
       // jsdom no convierte Enter en envío implícito. Ejercitar directamente ese submit.
@@ -387,10 +409,27 @@ for (const rol of [null, 'CLIENTE', 'MOZO', 'BARISTA', 'ADMIN'] as const) {
       expect(envio.defaultPrevented).toBe(true);
     }
     await setImmediate();
-    expect(vista.publicaciones()).toHaveLength(0);
-    expect(vista.consultar).toHaveBeenCalledTimes(1);
-    expect(boton.matches(':disabled') || !!boton.closest('[hidden]')).toBe(true);
-    expect(texto.value).toBe('Borrador local');
+    if (rol === null) {
+      expect(vista.consultar).toHaveBeenCalledTimes(1);
+      expect(boton.disabled).toBe(true);
+      expect(texto.value).toBe('Borrador local');
+    } else {
+      expect(vista.consultar).toHaveBeenCalledTimes(2);
+
+      const [documento, variables] = vista.consultar.mock.calls[1];
+
+      expect(
+        getOperationAST(parse(documento))?.name?.value
+      ).toBe('PublicarResena');
+
+      expect(variables).toEqual({
+        texto: 'Borrador local',
+        puntaje: 5,
+      });
+
+      expect(boton.disabled).toBe(false);
+      expect(texto.value).toBe('');
+    }
     expect(texto.matches(':disabled, [readonly]')).toBe(false);
   });
 }

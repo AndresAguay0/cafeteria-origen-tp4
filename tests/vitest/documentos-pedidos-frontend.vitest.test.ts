@@ -87,3 +87,36 @@ test.each([
     ).toThrow(AssertionError);
   }
 );
+
+test('CA-19: utiliza el documento real ConsultarResenas sin reformatearlo', async () => {
+  const documentos = await import('../documentos-frontend');
+
+  expect(documentos.resenas).toBe(
+    literalReal('consultaResenas')
+  );
+});
+
+test('CA-19: utiliza el documento real PublicarResena sin reformatearlo', async () => {
+  const documentos = await import('../documentos-frontend');
+
+  expect(documentos.publicar).toBe(
+    literalReal('mutacionResena')
+  );
+});
+
+test.each([
+  'consultaResenas',
+  'mutacionResena',
+])(
+  'CA-19: reconoce el documento vinculado %s',
+  nombre => {
+    const documento = literalReal(nombre);
+
+    const fuente =
+      `const ${nombre} = ${JSON.stringify(documento)};`;
+
+    expect(() =>
+      nodosJavaScript('app.js', fuente)
+    ).not.toThrow();
+  }
+);

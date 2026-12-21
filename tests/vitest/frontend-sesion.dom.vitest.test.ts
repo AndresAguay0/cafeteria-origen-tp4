@@ -21,7 +21,7 @@ function preparar(pagina: 'index' | 'admin' = 'admin') {
   const dom = new DOMParser().parseFromString(leer(pagina + '.html'), 'text/html');
   const consultar = vi.fn<(operacion: string, variables?: object) => Promise<unknown>>();
   // Las cargas REST quedan pendientes, sin tráfico ni datos reales.
-  const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise<Response>(() => {}));
+  const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise<Response>(() => { }));
   function cliente(...args: Parameters<typeof consultar>) {
     const operacion = getOperationAST(parse(args[0]));
 
@@ -47,6 +47,14 @@ function preparar(pagina: 'index' | 'admin' = 'admin') {
       operacion.name?.value === 'ObtenerCatalogo'
     ) {
       return Promise.resolve({ productos: [] });
+    }
+
+    if (
+      pagina === 'index' &&
+      operacion?.operation === 'query' &&
+      operacion.name?.value === 'ConsultarResenas'
+    ) {
+      return Promise.resolve({ resenas: [] });
     }
 
     return consultar(...args);
