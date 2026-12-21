@@ -398,3 +398,39 @@ detalladas en esta instancia.
 **Resultado verificado** — Pasaron 308 funcionales de Node, 1039 pruebas Vitest y 37 controles del checklist. Seguridad registró 187 aprobadas y un fallo por la vinculación pendiente de CrearPedido. Playwright quedó pendiente de reserva autorizada.
 
 **Evidencia** — [Análisis, resolución y verificación](docs/sesiones/2026-12-21-integracion-frontend-admin-abreviada.md)
+
+## 2026-12-21 · Integrante E (Ailén Villalba) · Implementación y validación de Playwright E2E
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Implementar dos recorridos E2E reales, correspondientes a cliente y barista, con preparación automática, aislamiento de PostgreSQL y supervisión de procesos.
+
+**Propuesta del agente** — Codex preparó las fases roja y verde de la infraestructura, los adaptadores de integración, las regresiones de CA-6 y los recorridos sobre las interfaces reales.
+
+**Revisión humana** — Se exigió conservar las aserciones existentes, verificar el destino antes de escribir y confirmar la terminación de los procesos propios antes de liberar el bloqueo. Se rechazó habilitar permanentemente la reserva local.
+
+**Decisión adoptada** — Utilizar PostgreSQL dedicado, Chromium real, reset y seed antes de cada recorrido y supervisión de procesos propios en Windows. La integración con el frontend se verificó primero en una rama temporal.
+
+**Resultado verificado** — Los recorridos CA-11 y CA-12 aprobaron individualmente, juntos y en orden inverso.
+En etapas previas se registraron 176 pruebas aisladas aprobadas. La regresión final obtuvo 846/846 pruebas Vitest y 307/308 pruebas funcionales, con el fallo preexistente del ping en Windows.
+
+La batería de seguridad obtuvo 187/188 debido a una incompatibilidad del extractor de documentos GraphQL, comunicada al equipo. No se modificaron las pruebas para ocultar el fallo.
+
+**Intervención humana** — Las ejecuciones reales, las comprobaciones de PostgreSQL, los merges y parte de la documentación se realizaron manualmente con asistencia de ChatGPT.
+
+**Limitaciones** — Quedan pendientes la validación final de Docker, la regresión de seguridad y el cierre formal de OpenSpec.
+
+**Evidencia** — [Validación local](docs/sesiones/ailen-playwright-e2e-validacion-local-final.md) · [Guía Playwright](docs/playwright-e2e.md) · [PR #164](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/164).
+
+**Sesiones abreviadas de Codex:**
+
+- [Especificación](docs/sesiones/ailen-spec-playwright-e2e-abreviada.md).
+- [TDD rojo](docs/sesiones/ailen-tdd-playwright-e2e-infra-rojo-abreviada.md).
+- [TDD verde](docs/sesiones/ailen-tdd-playwright-e2e-infra-verde-abreviada.md).
+- [Integración](docs/sesiones/ailen-tdd-playwright-e2e-integracion-verde-chat-abreviada.md).
+- [Supervisión de procesos](docs/sesiones/ailen-playwright-e2e-ca6-arbol-chat-abreviada.md).
+- [Verificación de lectura](docs/sesiones/ailen-playwright-e2e-lectura-chat-abreviada.md).
+- [Recorridos funcionales](docs/sesiones/ailen-playwright-e2e-recorridos-chat-abreviada.md).
+
+Los originales completos se conservan localmente.
+Las versiones abreviadas omiten bloques de actividad de herramientas.
