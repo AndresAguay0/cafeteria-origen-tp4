@@ -71,4 +71,39 @@ describe('CA-11 y CA-16 a CA-20: envoltura del transporte GraphQL', () => {
     const fuente = consultar.replace(envioGraphQL, "return await fetch('/graphql', prepararOpciones(opciones));");
     expect(() => extraer(fuente)).toThrow(AssertionError);
   });
+
+  test('rechaza un parámetro fetch que sombrea el transporte', () => {
+    const fuente = consultar.replace('variables = {}', 'variables = {}, fetch = async () => null');
+    expect(() => extraer(fuente)).toThrow(AssertionError);
+  });
+
+  test('rechaza un fetch declarado en el ámbito externo', () => {
+    const fuente = 'const fetch = async () => null;\n' + consultar;
+    expect(() => extraer(fuente)).toThrow(AssertionError);
+  });
+
+  test('rechaza un parámetro JSON que sustituye al serializador', () => {
+    const fuente = consultar.replace('variables = {}', 'variables = {}, JSON = { stringify: () => "{}" }');
+    expect(() => extraer(fuente)).toThrow(AssertionError);
+  });
+
+  test('rechaza un JSON declarado en el ámbito externo', () => {
+    const fuente = 'const JSON = { stringify: () => "{}" };\n' + consultar;
+    expect(() => extraer(fuente)).toThrow(AssertionError);
+  });
+
+  test('rechaza la reasignación de variables antes de serializar', () => {
+    const fuente = consultar.replace('const opciones', 'variables = {};\n    const opciones');
+    expect(() => extraer(fuente)).toThrow(AssertionError);
+  });
+
+  test('rechaza la reasignación de operacion antes de serializar', () => {
+    const fuente = consultar.replace('const opciones', 'operacion = "otra";\n    const opciones');
+    expect(() => extraer(fuente)).toThrow(AssertionError);
+  });
+
+  test('rechaza la sustitución posterior de globalThis.consultar con Object.assign', () => {
+    const fuente = consultar + '\nObject.assign(globalThis, { consultar: async () => null });';
+    expect(() => extraer(fuente)).toThrow(AssertionError);
+  });
 });
