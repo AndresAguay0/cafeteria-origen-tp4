@@ -279,3 +279,10 @@ El apunte es explícito: **se observa y se defiende, no se automatiza**.
 ## 7. Entregables del alumno
 
 Copiar el link del repositorio en [`Documento de Google Sheet`](https://docs.google.com/spreadsheets/d/1pDqMmQXn5BgECrv8xF_jXD2uE_Iyz9xq38HmnOxnvBU/edit?gid=0#gid=0)
+
+## Infraestructura de testing
+
+- [Configuración de PostgreSQL aislado y reset/seed](docs/base-testing.md).
+- [Instalación y ejecución de pruebas E2E con Playwright](docs/playwright-e2e.md).
+
+Las pruebas E2E requieren una base descartable y una reserva explícitamente autorizada. No deben ejecutarse sobre bases de desarrollo o producción.
