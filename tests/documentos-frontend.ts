@@ -71,13 +71,13 @@ export const iniciar = real('sesion.js', 'iniciarSesion', ', { usuario, contrase
   }`);
 export const cerrar = real('sesion.js', 'cerrarSesion', '', 'mutation CerrarSesion { logout }');
 
-// frontend-carrito-pedidos, CA-12 y CA-21. Sustituir por extracción al integrar el cliente.
-export const crear = `mutation CrearPedido($input: NuevoPedidoInput!) {
+// frontend-carrito-pedidos, CA-12 y CA-21.
+export const crear = real('app.js', 'crearPedido', ', { input }', `mutation CrearPedido($input: NuevoPedidoInput!) {
   crearPedido(input: $input) { id estado total mesa { numero } }
-}`;
-export const consultar = `query ConsultarPedido($id: ID!) {
+}`);
+export const consultar = real('app.js', 'consultarPedido', ', { id }', `query ConsultarPedido($id: ID!) {
   pedido(id: $id) { id estado mesa { numero } items { producto { nombre } cantidad subtotal } total }
-}`;
+}`);
 
 // frontend-resenas, design.md, consulta y publicación.
 export const resenas = 'query ConsultarResenas($limit: Int!) { resenas(limit: $limit) { autor texto puntaje } }';
