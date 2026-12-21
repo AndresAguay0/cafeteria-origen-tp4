@@ -133,6 +133,14 @@
     $('#admin-user').textContent = '';
     $('#panel-bienvenida').textContent = 'Panel';
     productosCache = {};
+    pedidosCache.clear();
+    pedidosVigentes = false;
+    identidadLecturaPedidos = null;
+    recargaPedidosPendiente = false;
+
+    edicionOriginalProducto = null;
+    detalleProductoPendiente = null;
+    ultimaEdicionProducto++;
     panel.querySelectorAll('form').forEach(function (form) { form.reset(); });
     $('#producto-id').value = '';
     $('#reporte-variedad').value = '';
@@ -388,6 +396,49 @@
 
   /* --------------------------------------------------------------- pedidos */
 
+  const transicionesPedido = {
+    PENDIENTE: ['EN_PREPARACION', 'CANCELADO'],
+    EN_PREPARACION: ['LISTO'],
+    LISTO: ['ENTREGADO'],
+    ENTREGADO: [],
+    CANCELADO: [],
+  };
+
+  const etiquetasAccionesPedido = {
+    EN_PREPARACION: 'Comenzar preparación',
+    CANCELADO: 'Cancelar',
+    LISTO: 'Marcar como listo',
+    ENTREGADO: 'Entregar',
+  };
+
+  let pedidosCache = new Map();
+  let pedidosVigentes = false;
+  let identidadLecturaPedidos = null;
+  let escrituraPedido = null;
+  let recargaPedidosPendiente = false;
+
+  function accionesPermitidasPedido(estado) {
+    return Object.prototype.hasOwnProperty.call(
+      transicionesPedido,
+      estado
+    )
+      ? transicionesPedido[estado]
+      : [];
+  }
+
+  function actualizarControlesPedidos() {
+    const bloqueado =
+      !puedeAdministrar() ||
+      !pedidosVigentes ||
+      escrituraPedido !== null;
+
+    document.querySelectorAll(
+      '#tabla-pedidos button[data-estado]'
+    ).forEach(function (boton) {
+      boton.disabled = bloqueado;
+    });
+  }
+
   function tablaPedidos(filas, conAcciones) {
     var fragmento = document.createDocumentFragment();
 
@@ -419,6 +470,10 @@
     filas.forEach(function (p) {
       var tr = document.createElement('tr');
 
+      if (conAcciones) {
+        tr.setAttribute('data-pedido-id', String(p.id));
+      }
+
       function agregarCelda(valor, clase) {
         var td = document.createElement('td');
         td.textContent = valor == null ? '' : String(valor);
@@ -442,20 +497,27 @@
       agregarCelda(new Date(p.creado_en).toLocaleString('es-AR'));
 
       if (conAcciones) {
-        var tdAcciones = agregarCelda('');
-        var select = document.createElement('select');
-        select.className = 'sel-estado';
-        select.setAttribute('data-pedido', String(p.id));
+        const tdAcciones = agregarCelda('');
 
-        ['abierto', 'preparando', 'listo', 'entregado'].forEach(function (estado) {
-          var opcion = document.createElement('option');
-          opcion.value = estado;
-          opcion.textContent = estado;
-          opcion.selected = estado === p.estado;
-          select.appendChild(opcion);
-        });
+        accionesPermitidasPedido(p.estado)
+          .forEach(function (destino) {
+            const boton = document.createElement('button');
 
-        tdAcciones.appendChild(select);
+            boton.type = 'button';
+            boton.className = 'btn btn-ghost';
+
+            boton.textContent =
+              etiquetasAccionesPedido[destino];
+
+            boton.setAttribute('data-pedido', String(p.id));
+            boton.setAttribute('data-estado', destino);
+
+            boton.disabled =
+              !pedidosVigentes ||
+              escrituraPedido !== null;
+
+            tdAcciones.appendChild(boton);
+          });
       }
 
       tbody.appendChild(tr);
@@ -466,24 +528,284 @@
   }
 
   function cargarPedidos() {
-    if (!puedeAdministrar()) return;
-    alResponder(api('/pedidos'), function (resp) {
-      var pedidos = resp.data.pedidos || [];
-      $('#tabla-pedidos').replaceChildren(tablaPedidos(pedidos, true));
+    if (
+      !puedeAdministrar() ||
+      vistaActual !== 'pedidos'
+    ) {
+      return;
+    }
+
+    if (escrituraPedido) {
+      recargaPedidosPendiente = true;
+      return;
+    }
+
+    pedidosVigentes = false;
+    actualizarControlesPedidos();
+
+    consultarVista(
+      'pedidos',
+      `
+        query ConsultarPedidosAdmin($limit: Int!) {
+          pedidos(limit: $limit) {
+            id
+            mesa { numero }
+            cliente
+            estado
+            total
+            creadoEn
+          }
+        }
+      `,
+      { limit: 50 },
+      function (datos) {
+        const pedidos = datos.pedidos;
+
+        const validos =
+          Array.isArray(pedidos) &&
+          pedidos.length <= 50 &&
+          new Set(pedidos.map(p => p?.id)).size === pedidos.length &&
+          pedidos.every(p =>
+            p &&
+            idProductoValido(p.id) &&
+            Object.prototype.hasOwnProperty.call(
+              transicionesPedido,
+              p.estado
+            ) &&
+            (
+              p.mesa === null ||
+              (
+                Number.isInteger(p.mesa?.numero) &&
+                p.mesa.numero > 0
+              )
+            ) &&
+            (
+              p.cliente === null ||
+              typeof p.cliente === 'string'
+            ) &&
+            Number.isInteger(p.total) &&
+            p.total >= 0 &&
+            typeof p.creadoEn === 'string' &&
+            !Number.isNaN(
+              new Date(p.creadoEn).getTime()
+            )
+          );
+
+        if (!validos) {
+          throw new Error('Listado de pedidos inválido.');
+        }
+
+        pedidosCache = new Map(
+          pedidos.map(p => [p.id, p])
+        );
+
+        identidadLecturaPedidos =
+          generacion + ':' + usuario.id;
+
+        pedidosVigentes = true;
+
+        const filas = pedidos.map(function (p) {
+          return {
+            ...p,
+            mesa: p.mesa?.numero ?? 'Retiro por barra',
+            creado_en: p.creadoEn,
+          };
+        });
+
+        $('#tabla-pedidos').replaceChildren(
+          tablaPedidos(filas, true)
+        );
+
+        actualizarControlesPedidos();
+      }
+    );
+  }
+
+  function invalidarResumenYReportes() {
+    [
+      ['resumen', 'resumen'],
+      ['reportes', 'reportes'],
+      ['reportes', 'ventas'],
+    ].forEach(function ([vista, canal]) {
+      consultasPorCanal[canal] =
+        (consultasPorCanal[canal] || 0) + 1;
+
+      estadoConsulta(vista, canal).textContent =
+        'Datos desactualizados. Volvé a consultar.';
     });
   }
 
-  function cambiarEstado(evento) {
-    if (!puedeAdministrar()) return;
-    var select = evento.target.closest('.sel-estado');
-    if (!select) return;
-    var id = select.getAttribute('data-pedido');
-    alResponder(patchJSON('/pedidos/' + id + '/estado', { estado: select.value }), function (resp) {
-      if (!resp.ok) {
-        alert('No se pudo cambiar el estado: ' + (resp.data.error || 'error'));
+  async function cambiarEstado(evento) {
+    if (
+      !puedeAdministrar() ||
+      vistaActual !== 'pedidos' ||
+      !pedidosVigentes ||
+      escrituraPedido ||
+      identidadLecturaPedidos !==
+        generacion + ':' + usuario.id
+    ) {
+      return;
+    }
+
+    const boton = evento.target.closest(
+      '[data-pedido][data-estado]'
+    );
+
+    if (!boton || boton.disabled) return;
+
+    const id = boton.getAttribute('data-pedido');
+    const destino = boton.getAttribute('data-estado');
+    const pedido = pedidosCache.get(id);
+
+    if (
+      !pedido ||
+      !accionesPermitidasPedido(pedido.estado)
+        .includes(destino)
+    ) {
+      return;
+    }
+
+    const inicio = generacion;
+    const identidad = usuario.id;
+    const navegacion = ultimaConsulta;
+
+    if (destino === 'CANCELADO') {
+      if (!confirm('¿Cancelar el pedido #' + id + '?')) {
+        return;
       }
-      cargarPedidos();
-    });
+    }
+
+    if (
+      !puedeAdministrar() ||
+      generacion !== inicio ||
+      usuario.id !== identidad ||
+      ultimaConsulta !== navegacion ||
+      vistaActual !== 'pedidos' ||
+      !pedidosVigentes ||
+      escrituraPedido ||
+      pedidosCache.get(id) !== pedido ||
+      boton.getAttribute('data-estado') !== destino ||
+      boton.getAttribute('data-pedido') !== id ||
+      !accionesPermitidasPedido(pedido.estado)
+        .includes(destino)
+    ) {
+      return;
+    }
+
+    const operacion = {};
+    escrituraPedido = operacion;
+    pedidosVigentes = false;
+
+    const version = ++ultimaConsulta;
+
+    actualizarControlesPedidos();
+
+    const mensaje = estadoConsulta(
+      'pedidos',
+      'mutacion-pedidos'
+    );
+
+    mensaje.textContent = 'Actualizando pedido…';
+
+    let recargar = false;
+
+    function vigente() {
+      return (
+        puedeAdministrar() &&
+        generacion === inicio &&
+        usuario.id === identidad &&
+        vistaActual === 'pedidos' &&
+        ultimaConsulta === version &&
+        escrituraPedido === operacion
+      );
+    }
+
+    try {
+      const datos = await globalThis.consultar(
+        `
+          mutation CambiarEstadoAdmin(
+            $id: ID!,
+            $estado: EstadoPedido!
+          ) {
+            cambiarEstadoPedido(
+              id: $id,
+              estado: $estado
+            ) {
+              id
+              estado
+            }
+          }
+        `,
+        {
+          id,
+          estado: destino,
+        }
+      );
+
+      if (!vigente()) return;
+
+      const resultado = datos?.cambiarEstadoPedido;
+
+      if (
+        resultado?.id !== id ||
+        resultado?.estado !== destino
+      ) {
+        mensaje.textContent =
+          'No se pudo confirmar el cambio del pedido.';
+      } else {
+        mensaje.textContent =
+          'Estado actualizado correctamente.';
+
+        invalidarResumenYReportes();
+      }
+
+      recargar = true;
+    } catch (error) {
+      if (!vigente()) return;
+
+      const codigo = error?.extensions?.code;
+
+      if (
+        codigo === 'UNAUTHENTICATED' ||
+        codigo === 'FORBIDDEN'
+      ) {
+        globalThis.sesion.informarError(inicio, error);
+        return;
+      }
+
+      if (
+        codigo === 'BAD_USER_INPUT' ||
+        codigo === 'NOT_FOUND'
+      ) {
+        mensaje.textContent =
+          'El cambio fue rechazado. ' +
+          'Se actualizará el estado del pedido.';
+      } else {
+        mensaje.textContent =
+          'No se pudo confirmar el cambio del pedido.';
+      }
+
+      recargar = true;
+    } finally {
+      if (escrituraPedido === operacion) {
+        escrituraPedido = null;
+
+        actualizarControlesPedidos();
+
+        const debeRecargar =
+          recargar || recargaPedidosPendiente;
+
+        recargaPedidosPendiente = false;
+
+        if (
+          debeRecargar &&
+          puedeAdministrar() &&
+          vistaActual === 'pedidos'
+        ) {
+          cargarPedidos();
+        }
+      }
+    }
   }
 
   /* ------------------------------------------------------------- productos */
@@ -1712,7 +2034,7 @@
       cargarVistaActual
     );
     $('#tabs').addEventListener('click', activarTab);
-    $('#tabla-pedidos').addEventListener('change', cambiarEstado);
+    $('#tabla-pedidos').addEventListener('click', cambiarEstado);
     $('#tabla-productos').addEventListener('click', borrarProducto);
     $('#form-producto').addEventListener('submit', guardarProducto);
     $('#btn-limpiar-producto').addEventListener('click', limpiarFormularioProducto);
