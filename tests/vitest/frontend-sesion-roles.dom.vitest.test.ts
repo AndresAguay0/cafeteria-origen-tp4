@@ -28,14 +28,37 @@ type Sesion = {
 
 // Observar los controles de la página real sin deducir permisos del rol.
 function accionesDePedidos(dom: Document) {
-  const controles = Array.from(dom.querySelectorAll<HTMLElement>('button, a, select, [role="button"]'))
-    .filter(nodo => !nodo.closest('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]') &&
-      !nodo.matches(':disabled'));
-  const nombre = (nodo: HTMLElement) => nodo.getAttribute('aria-label') || nodo.textContent || '';
+  const controles = Array.from(
+    dom.querySelectorAll<HTMLElement>(
+      'button, a, select, [role="button"]'
+    )
+  ).filter(nodo =>
+    !nodo.closest(
+      '[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]'
+    ) &&
+    !nodo.matches(':disabled')
+  );
+
+  const nombre = (nodo: HTMLElement) =>
+    nodo.getAttribute('aria-label') ||
+    nodo.textContent ||
+    '';
+
   const consulta = controles.find(nodo =>
-    nodo.matches('[data-vista="pedidos"]') || /pedidos|cola de barra/i.test(nombre(nodo)));
+    nodo.matches('[data-vista="pedidos"]') ||
+    /pedidos|cola de barra/i.test(nombre(nodo))
+  );
+
   const cambio = controles.find(nodo =>
-    nodo.matches('.sel-estado') || /cambiar estado|marcar .*listo|preparar pedido/i.test(nombre(nodo)));
+    nodo.matches('.sel-estado') ||
+    nodo.matches(
+      '#tabla-pedidos button[data-pedido][data-estado]'
+    ) ||
+    /cambiar estado|marcar .*listo|preparar pedido/i.test(
+      nombre(nodo)
+    )
+  );
+
   return { consulta, cambio };
 }
 
@@ -48,6 +71,15 @@ const datosPanel = {
   producto: { nombre: 'Más vendido del panel', unidades: 3 },
   masVendido: { nombre: 'Más vendido del panel', unidades: 3 },
 };
+
+const pedidosPanelGraphQL = datosPanel.pedidos.map(p => ({
+  id: p.id,
+  mesa: null,
+  cliente: p.cliente,
+  estado: 'PENDIENTE',
+  total: p.total,
+  creadoEn: p.creado_en,
+}));
 
 function preparar(pagina: 'admin' | 'index') {
   const leer = (ruta: string) => readFileSync(resolve('src/public', ruta), 'utf8');
@@ -148,6 +180,10 @@ test.each(roles)('%s: %s solo accede al panel y sus cargas si es ADMIN', async (
               unidades: 3,
             },
           ],
+        };
+      case 'ConsultarPedidosAdmin':
+        return {
+          pedidos: pedidosPanelGraphQL,
         };
       default:
         throw new Error('Consulta inesperada.');
@@ -268,6 +304,21 @@ test.each([
   const sinAcceso = { consulta: undefined, cambio: undefined };
   expect(accionesDePedidos(vista.dom)).toEqual(sinAcceso);
   vista.consultar.mockResolvedValueOnce({ login: cuenta(rol) });
+  if (consultarPedidos) {
+    vista.consultar
+      .mockResolvedValueOnce({
+        facturacion: {
+          facturado: 100,
+          pedidos: 1,
+        },
+        masVendido: datosPanel.masVendido,
+        cantidadVendidaPorTipo: [],
+        pedidos: pedidosPanelGraphQL,
+      })
+      .mockResolvedValueOnce({
+        pedidos: pedidosPanelGraphQL,
+      });
+  }
   await vista.sesion.iniciar('luna', randomUUID());
   await setImmediate();
   expect(vista.actual().identidad?.rol).toBe(rol);
