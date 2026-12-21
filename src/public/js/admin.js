@@ -486,6 +486,30 @@
   }
 
   /* ------------------------------------------------------------- productos */
+  const tiposProducto = {
+    EXPRESO: { valor: 'espresso', etiqueta: 'Espresso' },
+    FILTRADO: { valor: 'filtrado', etiqueta: 'Filtrado' },
+    PASTELERIA: { valor: 'pasteleria', etiqueta: 'Pastelería' },
+  };
+
+  function tipoConocido(tipo) {
+    return Object.prototype.hasOwnProperty.call(
+      tiposProducto,
+      tipo
+    );
+  }
+
+  function idProductoValido(id) {
+    return (
+      typeof id === 'string' &&
+      /^[1-9]\d*$/.test(id) &&
+      Number(id) <= 2147483647
+    );
+  }
+
+  let ultimaEdicionProducto = 0;
+  let detalleProductoPendiente = null;
+
   // reemplacé innerHTML por createElement y textContent
   // para evitar la ejecución de código HTML o JavaScript malicioso.
   // mantuve la estructura de la tabla y el botón Borrar.
@@ -493,19 +517,19 @@
     consultarVista(
       'productos',
       `
-      query ConsultarProductosAdmin($limit: Int!) {
-        productos(limit: $limit) {
-          id
-          nombre
-          tipo
-          variedad { nombre }
-          precio
+        query ConsultarProductosAdmin($limit: Int!) {
+          productos(limit: $limit) {
+            id
+            nombre
+            tipo
+            variedad { nombre }
+            precio
+          }
+          variedades {
+            nombre
+          }
         }
-        variedades {
-          nombre
-        }
-      }
-    `,
+      `,
       { limit: 50 },
       function (datos) {
         if (
@@ -515,79 +539,310 @@
           throw new Error('Catálogo inválido.');
         }
 
-        var productos = datos.productos;
-        productosCache = {};
+        const selector = $('#p-variedad');
+        const variedadAnterior = selector.value;
 
-        var tabla = $('#tabla-productos');
-        tabla.replaceChildren();
+        selector.replaceChildren();
 
-        // Encabezado de la tabla
-        var thead = document.createElement('thead');
-        var filaEncabezado = document.createElement('tr');
+        const opcionVacia = document.createElement('option');
+        opcionVacia.value = '';
+        opcionVacia.textContent = '—';
 
-        ['#', 'Nombre', 'Tipo', 'Origen', 'Precio', 'Acciones'].forEach(function (titulo) {
-          var th = document.createElement('th');
-          th.textContent = titulo;
+        selector.appendChild(opcionVacia);
 
-          if (titulo === 'Precio') {
-            th.className = 'num';
-          }
+        datos.variedades.forEach(function (variedad) {
+          const opcion = document.createElement('option');
 
-          filaEncabezado.appendChild(th);
+          opcion.value = variedad.nombre;
+          opcion.textContent = variedad.nombre;
+
+          selector.appendChild(opcion);
         });
 
-        thead.appendChild(filaEncabezado);
+        selector.value = variedadAnterior;
+
+        productosCache = {};
+
+        const tabla = $('#tabla-productos');
+        tabla.replaceChildren();
+
+        const thead = document.createElement('thead');
+        const encabezado = document.createElement('tr');
+
+        ['#', 'Nombre', 'Tipo', 'Origen', 'Precio', 'Acciones']
+          .forEach(function (titulo) {
+            const th = document.createElement('th');
+            th.textContent = titulo;
+
+            if (titulo === 'Precio') {
+              th.className = 'num';
+            }
+
+            encabezado.appendChild(th);
+          });
+
+        thead.appendChild(encabezado);
         tabla.appendChild(thead);
 
-        // Cuerpo de la tabla
-        var tbody = document.createElement('tbody');
+        const tbody = document.createElement('tbody');
 
-        productos.forEach(function (p) {
+        datos.productos.forEach(function (p) {
           productosCache[p.id] = p;
 
-          var fila = document.createElement('tr');
+          const fila = document.createElement('tr');
 
           function agregarCelda(valor, clase) {
-            var td = document.createElement('td');
-            td.textContent = valor == null ? '' : String(valor);
+            const td = document.createElement('td');
 
-            if (clase) {
-              td.className = clase;
-            }
+            td.textContent = valor == null
+              ? ''
+              : String(valor);
+
+            if (clase) td.className = clase;
 
             fila.appendChild(td);
           }
 
           agregarCelda(p.id);
           agregarCelda(p.nombre);
-          agregarCelda(p.tipo);
-          agregarCelda(p.variedad?.nombre || '—');
+
+          agregarCelda(
+            tipoConocido(p.tipo)
+              ? tiposProducto[p.tipo].etiqueta
+              : p.tipo
+          );
+
+          agregarCelda(p.variedad?.nombre ?? '—');
           agregarCelda(money(p.precio), 'num');
 
-          // Botón Borrar
-          var tdAcciones = document.createElement('td');
-          var boton = document.createElement('button');
+          const acciones = document.createElement('td');
 
-          boton.className = 'link-danger';
-          boton.textContent = 'Borrar';
-          boton.setAttribute('data-borrar', String(p.id));
+          const editar = document.createElement('button');
+          editar.type = 'button';
+          editar.textContent = 'Editar';
+          editar.className = 'btn btn-ghost';
+          editar.setAttribute('data-editar', String(p.id));
 
-          tdAcciones.appendChild(boton);
-          fila.appendChild(tdAcciones);
+          const borrar = document.createElement('button');
+          borrar.type = 'button';
+          borrar.className = 'link-danger';
+          borrar.textContent = 'Borrar';
+          borrar.setAttribute('data-borrar', String(p.id));
 
+          acciones.appendChild(editar);
+          acciones.appendChild(borrar);
+
+          fila.appendChild(acciones);
           tbody.appendChild(fila);
         });
 
         tabla.appendChild(tbody);
-      });
+      }
+    );
   }
 
+  async function editarProducto(id) {
+    if (
+      !puedeAdministrar() ||
+      vistaActual !== 'productos' ||
+      !idProductoValido(id)
+    ) {
+      return;
+    }
+
+    const solicitud = ++ultimaEdicionProducto;
+    const inicio = generacion;
+    const identidad = usuario.id;
+    const consultaVista = ultimaConsulta;
+    const caja = $('#producto-feedback');
+
+    function vigente() {
+      return (
+        puedeAdministrar() &&
+        generacion === inicio &&
+        usuario.id === identidad &&
+        vistaActual === 'productos' &&
+        consultaVista === ultimaConsulta &&
+        solicitud === ultimaEdicionProducto
+      );
+    }
+
+    const operacion = { vigente };
+    detalleProductoPendiente = operacion;
+
+    feedback(caja, 'Cargando producto…', true);
+
+    try {
+      const datos = await globalThis.consultar(
+        `
+          query ConsultarProductoEdicion($id: ID!) {
+            producto(id: $id) {
+              id
+              nombre
+              tipo
+              variedad { nombre }
+              tamanio
+              gramosCafe
+              precioBase
+              precioPorGramo
+              descripcion
+            }
+          }
+        `,
+        { id }
+      );
+
+      if (!vigente()) return;
+
+      const p = datos?.producto;
+
+      const enteroValido = valor =>
+        Number.isInteger(valor) &&
+        valor >= 0 &&
+        valor <= 2147483647;
+
+      const detalleValido =
+        p &&
+        p.id === id &&
+        typeof p.nombre === 'string' &&
+        p.nombre.trim() !== '' &&
+        tipoConocido(p.tipo) &&
+        (
+          p.variedad === null ||
+          typeof p.variedad?.nombre === 'string'
+        ) &&
+        (
+          p.tamanio === null ||
+          typeof p.tamanio === 'string'
+        ) &&
+        (
+          p.gramosCafe === null ||
+          enteroValido(p.gramosCafe)
+        ) &&
+        enteroValido(p.precioBase) &&
+        enteroValido(p.precioPorGramo) &&
+        (
+          p.descripcion === null ||
+          typeof p.descripcion === 'string'
+        );
+
+      if (!detalleValido) {
+        throw new Error('Detalle inválido.');
+      }
+
+      $('#producto-id').value = p.id;
+      $('#p-nombre').value = p.nombre;
+      $('#p-tipo').value = tiposProducto[p.tipo].valor;
+      $('#p-variedad').value = p.variedad?.nombre ?? '';
+      $('#p-tamano').value = p.tamanio ?? '';
+      $('#p-gramos').value = p.gramosCafe ?? '';
+      $('#p-precio-base').value = p.precioBase;
+      $('#p-precio-gramo').value = p.precioPorGramo;
+      $('#p-descripcion').value = p.descripcion ?? '';
+
+      feedback(caja, '', true);
+    } catch (error) {
+      if (!vigente()) return;
+
+      feedback(
+        caja,
+        'No se pudo cargar el detalle del producto.',
+        false
+      );
+
+      const codigo = error?.extensions?.code;
+
+      if (
+        codigo === 'UNAUTHENTICATED' ||
+        codigo === 'FORBIDDEN'
+      ) {
+        globalThis.sesion.informarError(inicio, error);
+      }
+    } finally {
+      if (detalleProductoPendiente === operacion) {
+        detalleProductoPendiente = null;
+      }
+    }
+  }
+
+  function validarFormularioProducto() {
+    const nombre = $('#p-nombre').value.trim();
+    const tipo = $('#p-tipo').value;
+
+    if (!nombre) {
+      return 'Ingresá el nombre del producto.';
+    }
+
+    if (!['espresso', 'filtrado', 'pasteleria'].includes(tipo)) {
+      return 'Seleccioná un tipo válido.';
+    }
+
+    const campos = [
+      {
+        selector: '#p-precio-base',
+        etiqueta: 'Precio base',
+        opcional: false,
+        minimo: 1,
+        maximo: 99999999,
+      },
+      {
+        selector: '#p-precio-gramo',
+        etiqueta: 'Precio por gramo',
+        opcional: false,
+        minimo: 0,
+        maximo: 99999999,
+      },
+      {
+        selector: '#p-gramos',
+        etiqueta: 'Gramos',
+        opcional: true,
+        minimo: 0,
+        maximo: 2147483647,
+      },
+    ];
+
+    for (const campo of campos) {
+      const valor = $(campo.selector).value;
+
+      if (valor === '' && campo.opcional) {
+        continue;
+      }
+
+      if (valor === '') {
+        return campo.etiqueta + ': campo obligatorio.';
+      }
+
+      const numero = Number(valor);
+
+      if (
+        !Number.isInteger(numero) ||
+        numero < campo.minimo ||
+        numero > campo.maximo
+      ) {
+        return campo.etiqueta + ': valor inválido.';
+      }
+    }
+
+    return null;
+  }
 
   function guardarProducto(evento) {
     evento.preventDefault();
     if (!puedeAdministrar()) return;
 
     var caja = $('#producto-feedback');
+
+    if (detalleProductoPendiente?.vigente()) {
+      return;
+    }
+
+    const errorValidacion = validarFormularioProducto();
+
+    if (errorValidacion) {
+      feedback(caja, errorValidacion, false);
+      return;
+    }
+
     var id = $('#producto-id').value;
 
     var cuerpo = {
@@ -617,6 +872,17 @@
 
   function borrarProducto(evento) {
     if (!puedeAdministrar()) return;
+
+    const editar = evento.target.closest('[data-editar]');
+
+    if (editar) {
+      editarProducto(
+        editar.getAttribute('data-editar')
+      );
+
+      return;
+    }
+
     var btn = evento.target.closest('[data-borrar]');
     if (!btn) return;
     var id = btn.getAttribute('data-borrar');
@@ -629,8 +895,13 @@
   }
 
   function limpiarFormularioProducto() {
+    ultimaEdicionProducto++;
+    detalleProductoPendiente = null;
+
     $('#form-producto').reset();
     $('#producto-id').value = '';
+
+    feedback($('#producto-feedback'), '', true);
   }
 
   /* ---------------------------------------------------------------- upload */
