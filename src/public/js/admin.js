@@ -2702,8 +2702,8 @@
         codigo === 'FORBIDDEN'
       ) {
         globalThis.sesion.informarError(
-          error,
-          operacion.generacion
+          operacion.generacion,
+          error
         );
       }
 
