@@ -39,8 +39,8 @@ Cada prueba citará su CA-N. Separar commits de rojo real y verde. Conservar reg
 
 ## 8. Ciclo TDD 7 — Cuenta y moderación propuestas
 
-- [ ] 8.1 Rojo — CA-31, CA-32, CA-33, CA-34, CA-35. Probar los escenarios en DOM con dobles y registrar los fallos reales de las funcionalidades nuevas.
-- [ ] 8.2 Verde — CA-31, CA-32, CA-33, CA-34, CA-35. Implementar lo mínimo para integrar únicamente las propuestas aprobadas de cuenta y moderación y ejecutar las regresiones.
+- [x] 8.1 Rojo — CA-31, CA-32, CA-33, CA-34, CA-35. Probar los escenarios en DOM con dobles y registrar los fallos reales de las funcionalidades nuevas.
+- [x] 8.2 Verde — CA-31, CA-32, CA-33, CA-34, CA-35. Implementar lo mínimo para integrar únicamente las propuestas aprobadas de cuenta y moderación y ejecutar las regresiones.
 
 ## 9. Ciclo TDD 8 — Herramientas
 
