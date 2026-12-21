@@ -656,3 +656,27 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 **Sesión de Codex** — [Especificación SDD de reserva exclusiva de testing](docs/sesiones/ailen-spec-reserva-exclusiva-testing-abreviada.md).
 
 El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
+
+## 2026-12-21 · Integrante E (Ailén Villalba) · Especificación de fixtures de usuario con UUID externo
+
+**Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Resolver la incompatibilidad contractual entre conUsuarioExclusivo y el diseño aprobado de la falla 30, que requiere una marca UUID común por caso y rol.
+
+**Propuesta del agente** — Incorporar un tercer argumento opcional `{ uuid }`, conservando la generación aleatoria existente cuando no se proporciona y manteniendo las garantías de propiedad, colisiones, recuperación y limpieza.
+
+**Revisión humana** — Se revisaron la interfaz propuesta, las restricciones del username, la retrocompatibilidad y la separación de responsabilidades con la reserva exclusiva de testing.
+
+**Decisión adoptada** — Ampliar la capability `testing-infrastructure` mediante un cambio OpenSpec independiente, sin implementar los escenarios de seguridad correspondientes al integrante C.
+
+**Resultado verificado** — Se generaron cuatro artefactos OpenSpec con nueve criterios de aceptación, CA-14 a CA-22. La validación estricta de OpenSpec fue satisfactoria.
+
+**Intervención humana** — Coordinación con el integrante C, delimitación del alcance y revisión de la propuesta y sus garantías de aislamiento.
+
+**Limitaciones** — No se modificó código ni pruebas existentes. No se ejecutaron suites, PostgreSQL ni Docker. La implementación queda condicionada a la aprobación grupal.
+
+**Evidencia** — [Especificación de fixtures de usuario con UUID externo](openspec/changes/fixtures-usuario-uuid-externo/).
+
+**Sesión de Codex** — [Especificación SDD de fixtures con UUID externo](docs/sesiones/ailen-spec-fixtures-usuario-uuid-externo-abreviada.md).
+
+El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
