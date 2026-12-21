@@ -1,45 +1,27 @@
 import { randomUUID } from 'node:crypto';
-import { expect, it, vi } from 'vitest';
-import { borrarUsuarioDePrueba, crearUsuarioDePrueba } from '../helpers';
+import { afterEach, expect, it, vi } from 'vitest';
+import { conUsuarioExclusivo } from '../usuario-exclusivo';
 
-// Aislar también el hook de cierre y el login implícito del helper anterior.
-vi.mock('node:test', () => ({ after: vi.fn() }));
-vi.mock('../../src/app', () => ({ default: {} }));
-vi.mock('../../src/inicializar', () => ({ inicializarBase: vi.fn() }));
-vi.mock('supertest', () => ({ default: { agent: () => ({
-  get: async () => ({ status: 404 }),
-  post: () => ({ send: async () => ({ status: 200 }) }),
-}) } }));
 vi.mock('bcryptjs', () => ({ default: { hash: async () => 'hash-simulado' } }));
 
 type Fila = { id: number; username: string };
 type Consulta = (sql: string, valores?: unknown[]) => Promise<{ rows: Fila[]; rowCount: number }>;
 type Cliente = { query: Consulta; release(): void };
 const dobles = vi.hoisted(() => ({
+  destino: { host: '127.0.0.1', port: 5432, database: 'origen_test', user: 'origen_test_app' },
   query: vi.fn<Consulta>(),
   connect: vi.fn<() => Promise<Cliente>>(),
   validar: vi.fn(),
   verificar: vi.fn(),
 }));
-vi.mock('../../src/db', () => ({ query: dobles.query, pool: { connect: dobles.connect } }));
+vi.mock('../../src/db', () => ({ query: dobles.query, pool: { options: dobles.destino, connect: dobles.connect } }));
 vi.mock('../../src/testing/arranque', () => ({ validarEntornoTesting: dobles.validar }));
 vi.mock('../../src/testing/aislamiento', () => ({ verificarPrivilegiosTesting: dobles.verificar }));
 
-// Línea base del rojo. Sustituir únicamente este adaptador por el import en verde.
-type Caso = (usuario: Fila & { password: string }) => Promise<void>;
-async function conUsuarioExclusivo(rol: 'barista' | 'admin', caso: Caso) {
-  const username = randomUUID();
-  const password = randomUUID();
-  const { id } = await crearUsuarioDePrueba(username, password, rol);
-  if (id === null) throw new Error('Alta sin id');
-  try {
-    await caso({ id, username, password });
-  } finally {
-    await borrarUsuarioDePrueba(username);
-  }
-}
+afterEach(() => { vi.unstubAllEnvs(); });
 
 function escenario() {
+  vi.stubEnv('DB_PORT', String(dobles.destino.port));
   const filas = new Map<number, Fila>();
   const eventos: string[] = [];
   const opciones = {
@@ -94,10 +76,10 @@ function escenario() {
   dobles.query.mockImplementation(ejecutar);
   dobles.validar.mockImplementation(() => {
     eventos.push('configuración');
-    return { database: 'origen_test', usuario: 'origen_test_app' };
+    return { host: dobles.destino.host, database: 'origen_test', usuario: 'origen_test_app' };
   });
   dobles.connect.mockImplementation(async () => {
-    const cliente = { query: vi.fn(ejecutar), release: vi.fn() };
+    const cliente = { ...dobles.destino, query: vi.fn(ejecutar), release: vi.fn() };
     return cliente;
   });
   dobles.verificar.mockResolvedValue(undefined);
