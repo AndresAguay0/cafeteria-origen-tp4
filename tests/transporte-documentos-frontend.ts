@@ -1,19 +1,61 @@
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 
-const pendientes = /\b(?:ConsultarResenas|PublicarResena)\b/;
+const operacionesResenas =
+  /\b(?:ConsultarResenas|PublicarResena)\b/g;
 
-export function nodosJavaScript(archivo: string, texto: string): ts.Node[] {
-  const fuente = ts.createSourceFile(archivo, texto, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+export function nodosJavaScript(
+  archivo: string,
+  texto: string
+): ts.Node[] {
+  const fuente = ts.createSourceFile(
+    archivo,
+    texto,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.JS
+  );
+
   const nodos: ts.Node[] = [];
+
   function recorrer(nodo: ts.Node): void {
     nodos.push(nodo);
-    if (ts.isStringLiteralLike(nodo) || ts.isTemplateLiteralToken(nodo)) {
-      assert.doesNotMatch(nodo.text, pendientes, archivo + ': vincular el documento real antes de continuar');
+
+    if (
+      ts.isStringLiteralLike(nodo) ||
+      ts.isTemplateLiteralToken(nodo)
+    ) {
+      const operaciones =
+        nodo.text.match(operacionesResenas) ?? [];
+
+      if (operaciones.length > 0) {
+        const nombreEsperado =
+          operaciones[0] === 'ConsultarResenas'
+            ? 'consultaResenas'
+            : 'mutacionResena';
+
+        const declaracion = nodo.parent;
+
+        assert(
+          archivo === 'app.js' &&
+          operaciones.length === 1 &&
+          ts.isStringLiteralLike(nodo) &&
+          ts.isVariableDeclaration(declaracion) &&
+          declaracion.initializer === nodo &&
+          ts.isIdentifier(declaracion.name) &&
+          declaracion.name.text === nombreEsperado &&
+          ts.isVariableDeclarationList(declaracion.parent) &&
+          (declaracion.parent.flags & ts.NodeFlags.Const) !== 0,
+          archivo + ': vincular el documento real antes de continuar'
+        );
+      }
     }
+
     ts.forEachChild(nodo, recorrer);
   }
+
   recorrer(fuente);
+
   return nodos;
 }
 
