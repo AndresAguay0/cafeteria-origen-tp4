@@ -1,6 +1,7 @@
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 
+import { estadoPedidoABase } from '../../estadosPedido';
 import { claveIntentos } from '../../middleware/limiteLogin';
 import * as catalogo from '../../services/catalogo.service';
 import type { DatosProductoEntrada } from '../../services/catalogo.service';
@@ -11,7 +12,8 @@ import * as sesion from '../../services/sesion.service';
 import * as usuarios from '../../services/usuarios.service';
 import type { Comentario, Usuario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
 import type { Contexto } from '../contexto';
-import type { MutationCrearPedidoArgs, Pedido, Producto } from '../generated/types';
+import type { MutationCambiarEstadoPedidoArgs, MutationCrearPedidoArgs, Pedido, Producto } from '../generated/types';
+import { pedidoAGraphQL } from './pedido';
 import { productoAGraphQL, productoGuardadoAGraphQL, tipoCatalogo } from './producto';
 import { normalizarRol, requerirRol, requerirSesion } from '../seguridad';
 import { traducirDatosInvalidos, validar } from '../validacion';
@@ -170,7 +172,19 @@ function aDatosProducto(input: EntradaProducto): DatosProductoEntrada {
 const esquemaProbarConexion = z.object({ host: z.enum(conexion.SERVIDORES_PERMITIDOS) });
 
 export const Mutation = {
-  async crearPedido(_: unknown, { input }: MutationCrearPedidoArgs): Promise<Pedido> {
+  async cambiarEstadoPedido(_: unknown, args: MutationCambiarEstadoPedidoArgs, ctx: Contexto) {
+    requerirRol(ctx, 'BARISTA', 'ADMIN');
+    const id = validar(esquemaId, args.id);
+    const estado = estadoPedidoABase(args.estado);
+    const cambio = await traducirDatosInvalidos(() => pedidos.cambiarEstadoDesdeGraphQL(id, estado));
+    if (!cambio) {
+      throw new GraphQLError('Pedido no encontrado.', { extensions: { code: 'NOT_FOUND' } });
+    }
+    ctx.loaders.invalidarPedidosPorMesa(cambio.pedido.mesa, estado, cambio.estadoAnterior);
+    return pedidoAGraphQL(cambio);
+  },
+
+  async crearPedido(_: unknown, { input }: MutationCrearPedidoArgs, ctx: Contexto): Promise<Pedido> {
     const datos = validar(esquemaPedido, input);
     const resultado = await pedidos.crearDesdeGraphQL(datos);
     if (!resultado) {
@@ -180,6 +194,7 @@ export const Mutation = {
     }
     const { pedido } = resultado;
     if (pedido.estado !== 'abierto') throw new Error('Estado inicial inesperado.');
+    ctx.loaders.invalidarPedidosPorMesa(pedido.mesa, pedido.estado);
     const total = Number(pedido.total);
     return {
       id: String(pedido.id),

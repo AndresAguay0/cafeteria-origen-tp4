@@ -148,3 +148,48 @@ La infraestructura SHALL permitir conexión a PostgreSQL local y al servicio Doc
 - **AND** se conservan las suites funcionales y de seguridad existentes
 - **AND** typecheck y codegen check finalizan correctamente
 - **AND** la estrategia está documentada para PostgreSQL local y Docker.
+
+### Requirement: Limpieza final de la integración destructiva
+
+La suite destructiva autorizada SHALL intentar restaurar el estado lógico de CA-9 al terminar, incluso si falla una prueba. Solo se considerará restaurada la base cuando tanto `resetear` como `sembrar` confirmen éxito, en ese orden.
+
+#### Scenario: CA-16 Limpieza tras ejecución exitosa
+
+- **GIVEN** la suite destructiva autorizada ha modificado datos de testing
+- **WHEN** todas las pruebas terminan correctamente
+- **THEN** se ejecuta y espera `resetear` y, tras su éxito, `sembrar` antes de detener Apollo o cerrar el pool
+- **AND** al confirmar ambas operaciones quedan únicamente los productos activos de `CATALOGO` con sus valores originales y las dos cuentas de CA-9 con sus nombres, roles y credenciales configurados
+- **AND** quedan vacías `pedidos`, `pedido_items` y `comentarios`, y las sesiones previas al reset dejan de ser válidas.
+
+#### Scenario: CA-17 Limpieza tras fallo de una prueba
+
+- **GIVEN** la suite destructiva autorizada ha comenzado y dispone de los recursos para ejecutar las mutaciones
+- **WHEN** falla una prueba o una aserción
+- **THEN** se intenta la misma limpieza de CA-16 antes de detener Apollo o cerrar el pool
+- **AND** si ambas operaciones tienen éxito se alcanza el mismo estado final de CA-16
+- **AND** el fallo original permanece visible y la ejecución termina con error incluso si la restauración tiene éxito.
+
+#### Scenario: CA-18 Autorización de cada operación de limpieza
+
+- **GIVEN** la suite destructiva inicia la limpieza final
+- **WHEN** intenta ejecutar cada mutación
+- **THEN** reutiliza las operaciones autorizadas de testing con la configuración explícita y el token exigidos por CA-1 a CA-4
+- **AND** cada operación comprueba identidad y privilegios efectivos en la misma conexión que realizará sus escrituras
+- **AND** un rechazo impide las escrituras de esa operación y si falla el reset se omite el seed
+- **AND** no se utiliza SQL de limpieza alternativo ni se eluden las guardas.
+
+#### Scenario: CA-19 Exclusión de la limpieza destructiva
+
+- **GIVEN** `TEST_BASE_TESTING_RESET_SEED` está ausente o vale `0`, la configuración es inválida o CA-5 falla
+- **WHEN** termina `test:db`
+- **THEN** no se ejecuta ninguna operación destructiva de limpieza
+- **AND** el modo de solo lectura conserva el resultado de CA-5 y una configuración inválida o un fallo de CA-5 producen una salida con error.
+
+#### Scenario: CA-20 Fallo de la limpieza final
+
+- **GIVEN** la suite destructiva intenta la limpieza tras pruebas exitosas o fallidas
+- **WHEN** falla `resetear` o `sembrar`, o falta la confirmación de éxito de alguna operación ejecutada
+- **THEN** se informa qué operación falló, la base queda señalada como no restaurada y la ejecución termina con error
+- **AND** si hubo un fallo de prueba se informa también el fallo original, distinguible del de limpieza
+- **AND** se intenta detener Apollo y cerrar el pool aunque falle la limpieza
+- **AND** los diagnósticos no exponen credenciales, tokens, SQL, trazas ni detalles internos.

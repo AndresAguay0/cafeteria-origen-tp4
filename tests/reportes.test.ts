@@ -1,22 +1,34 @@
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import * as db from '../src/db';
+import { sesiones } from '../src/middleware/sesion';
 import { agente, prepararBase, postConToken, productoPorNombre } from './helpers';
 
 describe('Reportes', () => {
   const pedidosCreados: number[] = [];
+  // Sesión ADMIN para leer /api/reportes (change autorizacion-reportes-rest).
+  const sidAdmin = crypto.randomUUID();
+  const cookieAdmin = `sid=${sidAdmin}`;
 
   before(async () => {
     await prepararBase();
+    sesiones.set(sidAdmin, {
+      usuario: { id: 9005, username: 'rep_rest_admin', nombre: 'Admin de prueba', rol: 'admin' },
+      csrfToken: 'token-prueba',
+      creadaEn: Date.now(),
+      expiraEn: Date.now() + 60_000,
+    });
   });
 
   after(async () => {
+    sesiones.delete(sidAdmin);
     if (pedidosCreados.length === 0) return;
     await db.query('DELETE FROM pedidos WHERE id = ANY($1::int[])', [pedidosCreados]);
   });
 
   test('GET /api/reportes/facturacion devuelve el total facturado', async () => {
-    const res = await agente().get('/api/reportes/facturacion');
+    const res = await agente().get('/api/reportes/facturacion').set('Cookie', cookieAdmin);
     assert.equal(res.status, 200);
     assert.equal(typeof Number(res.body.facturado), 'number');
     assert.equal(typeof Number(res.body.pedidos), 'number');
@@ -24,7 +36,7 @@ describe('Reportes', () => {
 
   test('la facturación crece al crear un pedido', async () => {
     const brasil = await productoPorNombre('Espresso Pocillo Brasil'); // $5020
-    const antes = await agente().get('/api/reportes/facturacion');
+    const antes = await agente().get('/api/reportes/facturacion').set('Cookie', cookieAdmin);
 
     const pedido = await postConToken(agente(), '/api/pedidos', {
       mesa: '9',
@@ -41,7 +53,7 @@ describe('Reportes', () => {
       `el total del pedido está mal calculado (${pedido.body.total})`
     );
 
-    const despues = await agente().get('/api/reportes/facturacion');
+    const despues = await agente().get('/api/reportes/facturacion').set('Cookie', cookieAdmin);
     const antesTotal = Number(antes.body.facturado);
     const despuesTotal = Number(despues.body.facturado);
 
@@ -59,13 +71,13 @@ describe('Reportes', () => {
   });
 
   test('GET /api/reportes/cantidad-vendida agrupa por tipo', async () => {
-    const res = await agente().get('/api/reportes/cantidad-vendida');
+    const res = await agente().get('/api/reportes/cantidad-vendida').set('Cookie', cookieAdmin);
     assert.equal(res.status, 200);
     assert.equal(typeof res.body.cantidadVendida, 'object');
   });
 
   test('GET /api/reportes/mas-vendido devuelve el producto más vendido', async () => {
-    const res = await agente().get('/api/reportes/mas-vendido');
+    const res = await agente().get('/api/reportes/mas-vendido').set('Cookie', cookieAdmin);
     assert.equal(res.status, 200);
     if (res.body.producto) {
       assert.ok(res.body.producto.nombre);
@@ -74,7 +86,9 @@ describe('Reportes', () => {
   });
 
   test('GET /api/reportes/ventas-por-variedad filtra por origen', async () => {
-    const res = await agente().get('/api/reportes/ventas-por-variedad?variedad=Brasil');
+    const res = await agente()
+      .get('/api/reportes/ventas-por-variedad?variedad=Brasil')
+      .set('Cookie', cookieAdmin);
     assert.equal(res.status, 200);
     assert.ok(Array.isArray(res.body.ventas));
   });

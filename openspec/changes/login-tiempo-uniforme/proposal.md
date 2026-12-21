@@ -28,5 +28,5 @@ Ninguna. Los requisitos de `sesion` sobre el login inválido (código y mensaje 
 ## Impact
 
 - Código: `src/services/usuarios.service.ts` (`autenticar` y el hash ficticio).
-- Test nuevo: `tests/seguridad-login-tiempo.test.ts`, en `test:seguridad`, en un archivo aparte porque provoca logins fallidos. Se agrega a las selecciones `security` (de 14 a 15) y `root` (de 37 a 38) de `tests/vitest/fixtures/approved-node-selections.json` en el mismo PR.
+- Test nuevo: `tests/seguridad-login-tiempo.test.ts`, en `test:seguridad`, en un archivo aparte porque provoca logins fallidos. Se agrega a las selecciones `security` (de 15 a 16) y `root` (de 41 a 42) de `tests/vitest/fixtures/approved-node-selections.json` en el mismo PR.
 - **Toca la autenticación y los errores del login: revisar.**

@@ -259,6 +259,17 @@ a  { color: var(--terracota); }
 }
 .summary-total strong { font-family: var(--serif); font-size: 1.5rem; color: var(--terracota); }
 
+.tracking { display: grid; grid-template-columns: 1fr 1.25fr; gap: 1.6rem; margin-bottom: 3rem; }
+.tracking-intro h2 { margin-bottom: .5rem; }
+.tracking-body { min-width: 0; overflow-wrap: anywhere; }
+.tracking form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.tracking .field { flex: 1 1 12rem; min-width: 0; margin: 0; }
+.tracking .field input { min-width: 0; }
+.tracking .summary-list li { gap: 1rem; }
+.tracking .summary-list li span:last-child { white-space: nowrap; }
+#seguimiento-detalle h3 { margin: 1.25rem 0 .5rem; }
+#seguimiento-detalle .summary-list { margin-top: 1rem; }
+
 /* ============================== RESEÑAS ============================== */
 .reviews-layout { display: grid; grid-template-columns: .8fr 1.2fr; gap: 1.6rem; align-items: start; }
 .reviews-list { display: flex; flex-direction: column; gap: .8rem; }
@@ -328,7 +339,7 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ============================== RESPONSIVE ============================== */
 @media (max-width: 900px) {
-  .hero-inner, .order-layout, .reviews-layout, .two-col { grid-template-columns: 1fr; }
+  .hero-inner, .order-layout, .reviews-layout, .two-col, .tracking { grid-template-columns: 1fr; }
   .hero-art { order: -1; min-height: 260px; }
   .summary-card { position: static; }
   .footer-inner { flex-direction: column; }
@@ -339,4 +350,43 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
   .nav a:not(.nav-admin) { display: none; }
   .hero-stats { gap: 1.4rem; }
   .filters { flex-direction: column; align-items: stretch; }
+}
+
+/* Pantalla de barra */
+
+.pagina-barra .barra-contenedor {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.pagina-barra .barra-encabezado {
+  padding: 24px;
+}
+
+.pagina-barra .barra-columnas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.pagina-barra .barra-columna {
+  min-width: 0;
+}
+
+.pagina-barra .barra-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.pagina-barra [hidden] {
+  display: none !important;
+}
+
+@media (max-width: 768px) {
+  .pagina-barra .barra-columnas {
+    grid-template-columns: 1fr;
+  }
 }

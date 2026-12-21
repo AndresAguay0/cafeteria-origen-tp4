@@ -1,3 +1,9 @@
+import './aislar-pg.cjs';
+import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { getOperationAST, parse, visit, type GraphQLResolveInfo } from 'graphql';
+import type { Contexto } from '../src/graphql/contexto';
+import * as documentos from './documentos-frontend';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, describe } from 'node:test';
@@ -5,7 +11,14 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { GraphQLError, getIntrospectionQuery } from 'graphql';
 
-import app, { crearApp } from '../src/app';
+import { enDesarrollo, verificarEntrada } from './entorno-seguridad';
+
+verificarEntrada(__filename);
+// Un import estático de app ejecutaría crearApp antes de comprobar la precarga.
+const verificarAislamiento: () => void = require('./aislar-pg.cjs');
+verificarAislamiento();
+const { default: app, crearApp } = require('../src/app') as typeof import('../src/app');
+verificarAislamiento();
 
 /**
  * Límites de profundidad y costo de /graphql (change limites-consulta, dec. 49).
@@ -63,7 +76,8 @@ function appDePrueba(): AppDePrueba {
   return { servidor, ejecuciones: () => contador };
 }
 
-type Variables = Record<string, string | number | null>;
+type Valor = string | number | boolean | null | Valor[] | { [clave: string]: Valor };
+type Variables = Record<string, Valor>;
 
 function enviar(servidor: App, query: string, variables: Variables = {}) {
   return request(servidor).post('/graphql').send({ query, variables });
@@ -183,18 +197,76 @@ const CONSULTAS_PANEL: readonly Caso[] = [
   },
 ];
 
-// ---------- Consulta de la barra (design de frontend-barra) ----------
+// ---------- Compatibilidad HTTP del frontend ----------
 
-const CONSULTAR_BARRA = `
-  query ConsultarBarra($estadoPendiente: EstadoPedido!, $estadoPreparacion: EstadoPedido!, $limit: Int!) {
-    pendientes: pedidos(estado: $estadoPendiente, limit: $limit) {
-      id estado mesa { numero } items { cantidad producto { nombre } }
-    }
-    enPreparacion: pedidos(estado: $estadoPreparacion, limit: $limit) {
-      id estado mesa { numero } items { cantidad producto { nombre } }
-    }
+interface Raiz {
+  campo: string;
+  alias?: string;
+  argumentos: Variables;
+  respuesta: Valor;
+}
+
+async function comprobar(query: string, variables: Variables, ...raices: Raiz[]) {
+  const operacion = getOperationAST(parse(query));
+  assert(operacion?.name);
+  const nombre = operacion.name.value;
+  const llamadas: unknown[] = [];
+  const datos = Object.fromEntries(raices.map(r => [r.alias ?? r.campo, r.respuesta]));
+  const cuerpo = JSON.stringify({ query, variables });
+  const bytes = Buffer.byteLength(cuerpo, 'utf8');
+  assert(bytes <= 102400);
+
+  function resolver(_: unknown, args: unknown, contexto: Contexto, info: GraphQLResolveInfo) {
+    const clave = String(info.path.key);
+    llamadas.push({
+      campo: info.fieldName, clave, variables: info.variableValues, argumentos: args,
+      longitud: contexto.req.headers['content-length'], cookie: contexto.req.headers.cookie,
+      usuario: contexto.usuario,
+    });
+    return datos[clave];
   }
-`;
+
+  const tipo = operacion.operation === 'query' ? 'Query' : 'Mutation';
+  const servidor = crearApp({
+    typeDefs: ESQUEMA,
+    resolvers: { [tipo]: Object.fromEntries(raices.map(r => [r.campo, resolver])) },
+  });
+  const res = await request(servidor).post('/graphql').type('application/json').send(cuerpo);
+  assert.equal(res.status, 200);
+  assert(!Object.hasOwn(res.body, 'errors'));
+  assert.deepEqual(res.body.data, datos);
+  assert.equal(llamadas.length, raices.length);
+  // GraphQL crea objetos sin prototipo. Normalizar sin volver a serializar el body.
+  const observadas = structuredClone(llamadas);
+  for (const { campo, alias, argumentos } of raices) {
+    const clave = alias ?? campo;
+    const esperada = { campo, clave, variables, argumentos, longitud: String(bytes),
+      cookie: undefined, usuario: null };
+    // No incluir las credenciales efímeras en el diagnóstico de una discrepancia.
+    assert(observadas.some(llamada => isDeepStrictEqual(llamada, esperada)), nombre + ': ' + clave);
+  }
+  console.log(nombre, bytes, '/ 102400 bytes');
+}
+
+function comprobarMetricasBarra(limit: number) {
+  let nivel = 0;
+  let profundidad = 0;
+  let alias = 0;
+  let costo = 0;
+  visit(parse(documentos.barra), {
+    Field: {
+      enter(campo) {
+        nivel++;
+        profundidad = Math.max(profundidad, nivel);
+        if (campo.alias) alias++;
+        // En esta selección solo las dos raíces pedidos multiplican por limit.
+        costo += nivel === 1 ? 1 : limit;
+      },
+      leave() { nivel--; },
+    },
+  });
+  assert.deepEqual({ profundidad, alias, costo }, { profundidad: 4, alias: 2, costo: 802 });
+}
 
 describe('Seguridad · Límites de consulta', () => {
   // ---------- Profundidad ----------
@@ -343,23 +415,99 @@ describe('Seguridad · Límites de consulta', () => {
     }
   });
 
-  test('CA-11: la consulta de la barra pasa los dos límites', async () => {
-    const { servidor, ejecuciones } = appDePrueba();
+  test('CA-11: ConsultarBarra acepta las dos columnas en orden ASC', async () => {
+    const variables = { estadoPendientes: 'PENDIENTE', estadoPreparacion: 'EN_PREPARACION', limit: 50 };
+    comprobarMetricasBarra(variables.limit);
+    function columna(alias: string, estado: string, id: string): Raiz {
+      return {
+        campo: 'pedidos', alias, argumentos: { estado, orden: 'ASC', limit: 50 },
+        respuesta: [{ id, estado, mesa: { numero: 1 },
+          items: [{ cantidad: 2, producto: { nombre: 'Café' } }] }],
+      };
+    }
+    await comprobar(documentos.barra, variables,
+      columna('pendientes', 'PENDIENTE', '1'), columna('enPreparacion', 'EN_PREPARACION', '2'));
+  });
 
-    const res = await enviar(servidor, CONSULTAR_BARRA, {
-      estadoPendiente: 'PENDIENTE',
-      estadoPreparacion: 'EN_PREPARACION',
-      limit: 50,
+  test('CA-16: ObtenerCatalogo con filtros combinados', async () => {
+    const filtro = { tipo: 'EXPRESO', origen: 'Brasil', texto: 'café' };
+    await comprobar(documentos.catalogo, { filtro }, {
+      campo: 'productos', argumentos: { filtro, limit: 50 },
+      respuesta: [{ id: '1', nombre: 'Café', tipo: 'EXPRESO', tamanio: 'Chico',
+        variedad: { nombre: 'Brasil' }, descripcion: 'Intenso', precio: 100 }],
     });
+  });
 
-    assert.deepEqual(errores(res.body), []);
-    assert.equal(res.status, 200);
-    assert.equal(ejecuciones(), 2, 'se ejecutan las dos listas');
+  test('CA-16: ConsultarSesion sin cookie devuelve yo null', async () => {
+    await comprobar(documentos.sesion, {}, { campo: 'yo', argumentos: {}, respuesta: null });
+  });
+
+  test('CA-16: IniciarSesion con credenciales efímeras', async () => {
+    const variables = { usuario: randomUUID(), contrasena: randomUUID() };
+    await comprobar(documentos.iniciar, variables, {
+      campo: 'login', argumentos: variables,
+      respuesta: { id: '1', usuario: 'simulado', nombre: 'Prueba', rol: 'CLIENTE' },
+    });
+  });
+
+  test('CA-16: CerrarSesion sin efectos reales', async () => {
+    await comprobar(documentos.cerrar, {}, { campo: 'logout', argumentos: {}, respuesta: true });
+  });
+
+  test('CA-17: CrearPedido con los máximos simultáneos', async () => {
+    const input = {
+      mesaId: 20, cliente: 'A'.repeat(100),
+      items: Array.from({ length: 20 }, (_, i) => ({ productoId: String(2147483628 + i), cantidad: 20 })),
+    };
+    await comprobar(documentos.crear, { input }, {
+      campo: 'crearPedido', argumentos: { input },
+      respuesta: { id: '1', estado: 'PENDIENTE', total: 400, mesa: { numero: 20 } },
+    });
+  });
+
+  test('CA-18: ConsultarPedido sin sesión con selección pública', async () => {
+    await comprobar(documentos.consultar, { id: '1' }, {
+      campo: 'pedido', argumentos: { id: '1' },
+      respuesta: { id: '1', estado: 'PENDIENTE', mesa: { numero: 1 },
+        items: [{ producto: { nombre: 'Café' }, cantidad: 2, subtotal: 200 }], total: 200 },
+    });
+  });
+
+  test('CA-19: ConsultarResenas con límite 50', async () => {
+    await comprobar(documentos.resenas, { limit: 50 }, {
+      campo: 'resenas', argumentos: { limit: 50 },
+      respuesta: [{ autor: 'Prueba', texto: 'Excelente', puntaje: 5 }],
+    });
+  });
+
+  async function publicar(texto: string) {
+    assert.equal([...texto].length, 500);
+    const variables = { texto, puntaje: 5 };
+    await comprobar(documentos.publicar, variables, {
+      campo: 'crearResena', argumentos: variables, respuesta: { id: '1' },
+    });
+  }
+
+  test('CA-19: PublicarResena con 500 puntos de código U+1F600', async () => {
+    await publicar('\u{1F600}'.repeat(500));
+  });
+
+  test('CA-19: PublicarResena con 250 pares de comilla y barra inversa', async () => {
+    const texto = '"\\'.repeat(250);
+    assert.equal(Buffer.byteLength(JSON.stringify(texto).slice(1, -1), 'utf8'), 1000);
+    await publicar(texto);
+  });
+
+  test('CA-20: CambiarEstadoBarra de pendiente a EN_PREPARACION', async () => {
+    const variables = { id: '1', estado: 'EN_PREPARACION' };
+    await comprobar(documentos.cambiar, variables, {
+      campo: 'cambiarEstadoPedido', argumentos: variables, respuesta: variables,
+    });
   });
 
   // ---------- Introspección ----------
 
-  test('CA-12: la consulta estándar de introspección pasa los dos límites', async () => {
+  test('CA-12: la consulta estándar de introspección pasa los dos límites', enDesarrollo(__filename, async () => {
     assert.equal(process.env.NODE_ENV, 'development', 'el test necesita NODE_ENV development');
     const { servidor } = appDePrueba();
 
@@ -367,9 +515,9 @@ describe('Seguridad · Límites de consulta', () => {
 
     assert.deepEqual(errores(res.body), []);
     assert.equal(res.body.data?.__schema?.queryType?.name, 'Query');
-  });
+  }));
 
-  test('CA-13: agregar introspección no evita los límites', async () => {
+  test('CA-13: agregar introspección no evita los límites', enDesarrollo(__filename, async () => {
     assert.equal(process.env.NODE_ENV, 'development', 'el test necesita NODE_ENV development');
     const { servidor, ejecuciones } = appDePrueba();
     const introspeccion = '__schema { queryType { name } }';
@@ -382,7 +530,7 @@ describe('Seguridad · Límites de consulta', () => {
       { profunda: 'BAD_USER_INPUT', costosa: 'TOO_MANY_REQUESTS' }
     );
     assert.equal(ejecuciones(), 0, 'no se ejecuta ningún campo');
-  });
+  }));
 
   // ---------- Mensajes ----------
 

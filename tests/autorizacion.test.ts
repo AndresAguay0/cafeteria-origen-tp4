@@ -5,6 +5,7 @@ import { GraphQLError } from 'graphql';
 
 import { sesiones } from '../src/middleware/sesion';
 import { crearContexto } from '../src/graphql/contexto';
+import { crearCargadoresPedidos } from '../src/graphql/loaders';
 import type { Contexto } from '../src/graphql/contexto';
 import { requerirSesion, requerirRol, tieneRol, formatError } from '../src/graphql/seguridad';
 import type { Rol, UsuarioSesion } from '../src/tipos';
@@ -61,7 +62,7 @@ test('Requisito Operaciones con sesión y cualquier rol: el contexto tiene el us
 
 /** Contexto armado a mano, sin pasar por crearContexto. */
 function contexto(usuario: UsuarioSesion | null): Contexto {
-  return { usuario, req: peticion(), res: respuesta };
+  return { usuario, csrfToken: null, req: peticion(), res: respuesta, loaders: crearCargadoresPedidos() };
 }
 
 test('Requisito Operaciones con sesión y cualquier rol: requerirSesion lanza UNAUTHENTICATED sin sesión', () => {

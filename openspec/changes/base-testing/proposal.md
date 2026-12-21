@@ -11,6 +11,7 @@ Las pruebas de integración y E2E necesitan datos reproducibles sin poder modifi
 - Proveer procedimientos compatibles con PostgreSQL local y un compose de testing aislado que no publique el puerto de PostgreSQL.
 - Mantener Vitest bloqueado de PostgreSQL y separar explícitamente los tests de integración reales.
 - Documentar credenciales por entorno, preparación, comandos y límites de seguridad.
+- Ampliación CA-16 a CA-20 aprobada formalmente por Fabricio Maida en el PR #149 (`198f558`). La suite destructiva puede dejar datos de rollback incompatibles con las pruebas funcionales posteriores. Al terminar, incluso ante fallos, deberá ejecutar `resetear` y luego `sembrar` antes de cerrar los recursos. Solo el éxito de ambas operaciones acredita la restauración. Se conservan `inicializarBase()`, las aserciones existentes y el modo de solo lectura.
 
 ## Capabilities
 

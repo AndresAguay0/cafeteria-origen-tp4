@@ -2,6 +2,7 @@ import type { Mock } from 'vitest';
 import { vi } from 'vitest';
 
 import type { Contexto } from '../../../src/graphql/contexto';
+import { crearCargadoresPedidos } from '../../../src/graphql/loaders';
 import express from 'express';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
@@ -36,14 +37,15 @@ export function crearContextoMock(opciones?: ContextoMockOptions): Contexto {
     throw new Error('Express no capturó el contexto del request de prueba.');
   }
 
-  const contexto: Contexto = {
+  opciones?.configurarReq?.(contextoCapturado.req);
+  opciones?.configurarRes?.(contextoCapturado.res);
+  return {
     usuario: opciones?.usuario ?? null,
+    csrfToken: contextoCapturado.req.sesion?.csrfToken ?? null,
     req: contextoCapturado.req,
     res: contextoCapturado.res,
+    loaders: crearCargadoresPedidos(),
   };
-  opciones?.configurarReq?.(contexto.req);
-  opciones?.configurarRes?.(contexto.res);
-  return contexto;
 }
 
 export function crearMockFetch(): Mock<typeof fetch> {

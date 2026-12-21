@@ -21,9 +21,25 @@ function preparar(pagina: 'index' | 'admin' = 'admin') {
   const dom = new DOMParser().parseFromString(leer(pagina + '.html'), 'text/html');
   const consultar = vi.fn<(operacion: string, variables?: object) => Promise<unknown>>();
   // Las cargas REST quedan pendientes, sin tráfico ni datos reales.
-  const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise<Response>(() => {}));
+  const fetch = vi.fn<typeof globalThis.fetch>(() => new Promise<Response>(() => { }));
   function cliente(...args: Parameters<typeof consultar>) {
     const operacion = getOperationAST(parse(args[0]));
+
+    if (
+      pagina === 'admin' &&
+      operacion?.operation === 'query' &&
+      operacion.name?.value === 'ConsultarResumenAdmin'
+    ) {
+      return Promise.resolve({
+        facturacion: {
+          facturado: 0,
+          pedidos: 0,
+        },
+        masVendido: null,
+        cantidadVendidaPorTipo: [],
+        pedidos: [],
+      });
+    }
 
     if (
       pagina === 'index' &&

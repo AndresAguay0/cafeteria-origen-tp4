@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { createContext, runInContext } from 'node:vm';
-import { parse } from 'graphql';
+import { getOperationAST, parse } from 'graphql';
 import { expect, test, vi } from 'vitest';
 
 const cuenta = { id: '7', usuario: 'luna', nombre: 'Lucía', rol: 'ADMIN' };
@@ -45,7 +45,47 @@ async function abrir(pagina: 'admin' | 'index', autenticada = true) {
       productos: [], pedidos: [],
     });
   });
-  const contexto = createContext({ document: dom, location, localStorage, URLSearchParams, Headers, consultar, fetch });
+
+  function cliente(...args: Parameters<typeof consultar>) {
+    const operacion = getOperationAST(parse(args[0]));
+
+    if (pagina === 'admin' && operacion?.operation === 'query') {
+      if (operacion.name?.value === 'ConsultarResumenAdmin') {
+        return Promise.resolve({
+          facturacion: {
+            facturado: 0,
+            pedidos: 0,
+          },
+          masVendido: null,
+          cantidadVendidaPorTipo: [],
+          pedidos: [],
+        });
+      }
+
+      if (operacion.name?.value === 'ConsultarUsuariosAdmin') {
+        return Promise.resolve({
+          usuarios: [{
+            id: '7',
+            usuario: cuenta.usuario,
+            nombre: privado,
+            rol: 'ADMIN',
+          }],
+        });
+      }
+    }
+
+    return consultar(...args);
+  }
+
+  const contexto = createContext({
+    document: dom,
+    location,
+    localStorage,
+    URLSearchParams,
+    Headers,
+    consultar: cliente,
+    fetch,
+  });
   runInContext('globalThis.window = globalThis', contexto);
   for (const archivo of ['sesion', pagina === 'admin' ? 'admin' : 'app']) {
     runInContext(leer('js/' + archivo + '.js'), contexto, { filename: archivo + '.js' });
@@ -59,7 +99,16 @@ async function abrir(pagina: 'admin' | 'index', autenticada = true) {
   expect(actual().estado).toBe(autenticada ? 'autenticada' : 'anonima');
   if (pagina === 'admin' && autenticada) {
     expect(visible('vista-panel')).toBe(true);
-    expect(elemento('tabla-usuarios').textContent).toContain(privado);
+
+    dom.querySelector<HTMLButtonElement>(
+      '[data-vista="usuarios"]'
+    )!.click();
+
+    await setImmediate();
+
+    expect(
+      elemento('tabla-usuarios').textContent
+    ).toContain(privado);
   }
   const texto = () => elemento('resena-texto') as HTMLTextAreaElement;
   if (pagina === 'index') {

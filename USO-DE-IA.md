@@ -1,6 +1,8 @@
 # Uso de IA — Bitácora del equipo
 
-## 2026-12-17 · Integrante A · Implementación TDD de `catalogo-productos`
+## Integrante A — Alesio Fabián Cragno
+
+### 2026-12-17 · Implementación TDD de `catalogo-productos`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -18,7 +20,7 @@
 
 ---
 
-## 2026-12-18 · Integrante A · Implementación TDD de `crear-pedido`
+### 2026-12-18 · Implementación TDD de `crear-pedido`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -34,9 +36,167 @@
 
 **Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-18-implementacion-tdd-crear-pedido-abreviada.md)
 
+---
+
+### 2026-12-19 · Implementación TDD de consulta-pedido y listado compartido de gestion-pedidos
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — El test HTTP de CA-17 conservaba un RED histórico: antes de conectar el listado compartido, las seis combinaciones de dos mesas y tres roles autorizados devolvían el historial vacío.
+
+**Decisión humana** — El integrante A aprobó separar el trabajo en ramas para adelantar el listado real de gestion-pedidos, integrarlo luego en consulta-pedido y preservar el test HTTP y su evidencia RED. También autorizó solo el refactor mínimo para habilitar inyección tipada en pruebas.
+
+**Resolución** — Query.pedidos y Mesa.pedidos reutilizan el listado real compartido. CA-17 pasó por HTTP para BARISTA, MOZO y ADMIN en ambas mesas. El RED histórico de 8c8f085 se conserva como referencia.
+
+**Problema experimental** — En CA-13, el fixture capturaba conexion.query.bind(conexion) antes de instalar el espía en Client.prototype.query. La comparación experimental devolvió la misma fila desde PostgreSQL, pero el espía detectó cero consultas con bind y una con redirección dinámica; el control aislado verificó el parámetro 2001.
+
+**Corrección** — Se cambió únicamente la redirección del fixture para llamar dinámicamente a conexion.query, preservando escenarios y aserciones.
+
+**Resultado verificado** — Consulta-pedido completó 13/13 tareas; gestion-pedidos quedó parcial, con 7/18. Las verificaciones finales aprobaron 218 pruebas Node, 300 Vitest, 160 de seguridad y los 37/37 controles críticos.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-consulta-y-gestion-pedidos-abreviada.md)
+
+---
+
+### 2026-12-19 · Implementación parcial de `cola-barra`
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Decisión humana** — Para desbloquear el trabajo de D, el integrante A autorizó adelantar las secciones 2 y 3 de `cola-barra` sin esperar a D ni a DataLoader, dejando pendiente la coordinación de la selección de campos de CA-6. Se confirmaron integrados los PR #61 de `cola-barra` y #63 de los ajustes contractuales de `gestion-pedidos`.
+
+**Ciclo RED/GREEN del contrato GraphQL** — En RED, CA-1 identificó la falta de `orden` en el SDL; CA-2 verificó el rechazo de valores inválidos; y CA-7 confirmó permisos y ausencia de llamadas al servicio para accesos no autorizados. En GREEN se agregó `OrdenPedido` con `ASC` y `DESC` solo a `Query.pedidos`, se regeneraron los tipos con GraphQL Code Generator, se normalizaron omisión y `null` a `DESC` y se propagó el valor al contrato del servicio. Se conservó `requerirRol` antes de delegar y `Mesa.pedidos` sin el argumento.
+
+**Ciclo RED/GREEN del ordenamiento SQL** — En RED, CA-3 y CA-4 observaron resultados incorrectos para `ASC`, y CA-5 confirmó la dirección descendente fija existente. En GREEN, el servicio selecciona consultas SQL constantes con `ORDER BY id ASC` o `ORDER BY id DESC`; nunca interpola la entrada. Mesa conserva `DESC`. Los filtros de mesa y estado y el límite siguen parametrizados, aplicados antes del corte, y la autorización y compatibilidad REST se conservaron.
+
+**Resultado verificado** — En PostgreSQL aislado con Docker pasaron 247 pruebas Node, 300 Vitest y 160 de seguridad. El checklist cerró con 37/37 controles críticos. También pasaron `typecheck` y `codegen:check`. `cola-barra` quedó en 7/12 tareas.
+
+**Pendiente** — Coordinar con D la integración de CA-6, incorporar y medir DataLoader y completar la sección 4.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-cola-barra-orden-abreviada.md)
+
+---
+
+### 2026-12-19 · Implementación TDD de `gestion-pedidos-transiciones`
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Alcance autorizado** — El integrante A aprobó por separado las tareas 4.1 RED, 4.2 GREEN y las tareas 5.1 a 5.5, además de las verificaciones de integración 6.1 a 6.4. Se respetó el límite de cada aprobación y se detuvo el trabajo para revisión al completar cada tramo.
+
+**Autorización y validación** — `cambiarEstadoPedido` usa los tipos generados, aplica `requerirRol` para BARISTA y ADMIN antes de validar el ID con Zod y delegar, y reutiliza el mapeo bidireccional de estados. Las pruebas de GREEN verificaron la delegación con un doble tipado y un control positivo. No se habilitaron escrituras simuladas en producción.
+
+**Ciclos RED/GREEN de transiciones** — RED probó el pedido ausente, los cuatro cambios permitidos, los 21 pares rechazados, estados de origen desconocidos y la conservación del detalle e importes históricos. GREEN conectó la mutación al servicio real: transacción, `SELECT FOR UPDATE` e identificadores/estados parametrizados, validación antes de escribir, actualización solo del estado, carga del detalle con la misma conexión, `COMMIT` al completar y `ROLLBACK` ante fallos, con liberación segura de la conexión.
+
+**Concurrencia y rollback** — CA-24 lanzó dos solicitudes GraphQL reales, con sesiones y conexiones independientes, sobre el mismo pedido. PostgreSQL observó ambas conexiones esperando simultáneamente por el bloqueo de la fila; hubo exactamente un éxito y un `BAD_USER_INPUT`, y persistió solo el estado ganador. CA-25 y CA-26 verificaron con el servicio real la parametrización, el rollback observado desde otra conexión, liberación del bloqueo y conexión, y errores saneados. En RED se distinguió que el servicio aún no ejecutaba SQL, sin atribuirle un rollback real.
+
+**Diagnóstico del entorno PostgreSQL** — Una corrida falló porque los permisos se habían concedido a `origen_test` en lugar del usuario dedicado existente `origen_test_runner`. El diagnóstico repitió la preparación aislada, comprobó identidad y permisos efectivos antes de las suites y confirmó que el usuario solo accedía a `origen_test`. Con esa preparación, `npm test` aprobó; el problema anterior era de infraestructura de permisos, no una regresión confirmada.
+
+**Resultado verificado** — OpenSpec strict validó el cambio con **18/18 tareas completas**. Las verificaciones finales registraron **298 pruebas Node**, **300 Vitest**, **160 de seguridad** y **37/37 controles críticos**. El typecheck previamente aprobado seguía vigente. No se hicieron commits ni push.
+
+**Riesgo REST pendiente** — GET REST puede exponer datos de clientes y PATCH puede eludir la autorización y las transiciones de GraphQL. El riesgo quedó documentado para revisión y corrección o retiro por separado.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-gestion-pedidos-transiciones-abreviada.md) · [Tareas OpenSpec](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md)
+
+---
+
+### 2026-12-20 · Implementación TDD de `dataloader-pedidos`
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Decisiones humanas** — Alesio Fabián Cragno autorizó cada fase RED/GREEN por separado, aprobó incorporar DataLoader como dependencia de producción y exigió conservar las aserciones, el SDL y las especificaciones aprobadas. Pidió registrar los comportamientos existentes como regresiones verdes, sin fabricar fallos, y verificar con PostgreSQL aislado y usuario dedicado conforme a la decisión 56. Ante la cobertura faltante de invalidación al crear pedidos con mesa, se detuvo 7.1; luego autorizó la regresión adicional, revisó su resultado y aprobó retomar las verificaciones finales.
+
+**Ciclos RED/GREEN y regresiones** — CA-1 y CA-2 expusieron la ausencia de cargadores por solicitud. CA-3 y CA-4 detectaron lecturas por clave en lugar de lotes; CA-5 conservó la derivación de mesa y el retiro sin SQL adicional. Para CA-8 a CA-12 se mantuvieron las regresiones de autorización, privacidad, validación y saneamiento, y se corrigió el producto histórico inexistente mediante un `Error` individual en su posición, conservando los resultados válidos y el rechazo general ante fallas de lectura. Los tres RED de CA-6 y CA-7 pasaron al agrupar pedidos por mesa. CA-13 ya pasó como regresión verde. CA-14 detectó listas obsoletas tras el segundo cambio de estado y pasó después de implementar la invalidación selectiva.
+
+**Agrupamiento SQL y caché** — Se incorporó DataLoader con tres cargadores tipados creados en `crearContexto` para cada solicitud, sin instancias ni cachés globales o por sesión. Los servicios comparten consultas parametrizadas por lote para ítems y productos históricos, respetando claves repetidas, orden y huecos. `Mesa.pedidos` usa una clave compuesta por mesa, estado y límite efectivos y agrupa mesas con iguales filtros y límites, con límite independiente por partición y orden numérico descendente. Se reutilizan los datos del padre y se conservan importes históricos, productos inactivos en pedidos, catálogo público de activos, contratos REST y transacciones.
+
+**Autorización e invalidación** — Los resolvers conservan autorización y validación antes de cargar, incluso con caché precargada, y la privacidad de `Pedido.cliente`. Los errores mantienen códigos, mensajes saneados y propagación de `null`. Tras confirmar `COMMIT`, se invalidan exclusivamente las variantes afectadas de `pedidosPorMesa` en la solicitud actual: todos sus límites, sin filtro y con los estados anterior y nuevo. El estado anterior proviene de la fila bloqueada, sin consulta adicional. Se conservan otras mesas y estados, la caché ante rechazo o rollback y las respuestas ya resueltas. CA-14 confirmó la recarga de nueve claves y la segunda respuesta actualizada en una operación con dos mutaciones. La regresión adicional de creación con mesa verificó el resolver real, la invalidación tras confirmar, la recarga de listas generales y `PENDIENTE` y la conservación de claves ajenas.
+
+**Resultado verificado** — Se completaron **15/15 tareas** y los 14 criterios. Pasaron **307 pruebas Node**, **390 Vitest**, **175 pruebas de seguridad** y **37/37 controles críticos**, además de `typecheck`, `codegen:check` y `openspec validate dataloader-pedidos --strict`. La operación `MedirPedidos` devolvió la respuesta completa de **20 pedidos y 60 ítems en exactamente tres consultas SQL**: pedidos, ítems y productos, sin lecturas por fila. El contador se calibró antes de medir y no se excluyeron sentencias durante la solicitud. Los logs se conservaron fuera del repositorio y se verificó la limpieza de los recursos temporales.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-implementacion-tdd-dataloader-pedidos-abreviada.md).
+
+---
+
+### 2026-12-20 · Implementación TDD de `cola-barra`
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Decisiones humanas y contrato** — Se respetaron las autorizaciones humanas por tarea y se dejó 1.2 pendiente hasta recibir la confirmación explícita de D. D confirmó el contrato de frontend-barra en el PR #124: alias `pendientes` y `enPreparacion`, orden `ASC`, límite de 50 pedidos por estado y selección de ID, estado, mesa, ítems y nombre de producto. No se requirieron cambios contractuales.
+
+**Integración CA-6** — La operación real `ConsultarBarra` se ejecutó por HTTP con 51 pedidos `PENDIENTE` y 51 `EN_PREPARACION`. Cada alias devolvió los 50 pedidos más antiguos de su estado en orden numérico ascendente y con las relaciones seleccionadas correctas.
+
+**Ciclo RED/GREEN de rendimiento** — RED registró seis sentencias SQL frente al objetivo de cuatro. GREEN coordinó las lecturas de cabeceras por solicitud y redujo el total a cuatro: dos de cabeceras, una tanda de ítems para ambos alias y una tanda de productos. CA-13 de DataLoader conservó tres sentencias SQL.
+
+**Regresiones y seguridad** — Se agregó la regresión de dos lecturas en la misma tanda, una exitosa y otra fallida, verificando que cada una conserve su resultado o error original. Se conservaron permisos, validaciones, filtros y errores independientes, resolución bajo demanda, límites, invalidación de DataLoader después del `COMMIT` y regresiones de gestión y consulta. CA-11 verificó dos alias, profundidad 4 y costo 802.
+
+**Resultado verificado** — `npm test` aprobó 308 pruebas Node y 391 Vitest; la batería de seguridad aprobó 207 pruebas; el checklist registró 37/37 controles críticos. Pasaron `typecheck` y `codegen:check`. Quedaron pendientes tres controles recomendados: `AUTH-13`, `AUTH-15` y `CFG-05`. OpenSpec validó `cola-barra` con 12/12 tareas completas.
+
+**Aislamiento de pruebas** — Las verificaciones se ejecutaron en Docker con PostgreSQL aislado y usuario dedicado según la decisión 56. Los recursos Docker temporales propios se retiraron y los logs quedaron fuera del repositorio.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-implementacion-tdd-cola-barra-integracion-abreviada.md)
+
+---
+
+### 2026-12-20 · Refactorización de `Pedido.mesa`
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Solicitud y diagnóstico** — El integrante B solicitó incorporar un resolver explícito para `Pedido.mesa`. El diagnóstico comprobó que `cabeceraAGraphQL` ya construye `mesa` y `null` para retiro, `pedidoAGraphQL` conserva esa cabecera y `Mutation.crearPedido` entrega la mesa en el padre. El contrato aprobado de DataLoader CA-5 exige conservar el número de mesa y `null` para retiro sin SQL adicional ni cargas.
+
+**Decisión humana y cambio** — Tras revisar el diagnóstico y la línea de base GREEN, se aprobó una refactorización bajo el contrato existente, sin provocar RED artificial. En `Pedido` se incorporó el resolver explícito en cuatro líneas, devolviendo `padre.mesa` mediante el `PedidoAdaptado` existente. Se conservaron el comportamiento, SDL, contratos, adaptadores y pruebas existentes.
+
+**Comparación y resultado verificado** — La línea de base y las verificaciones posteriores conservaron 308 pruebas Node y 391 Vitest aprobadas. Después del cambio pasaron 207 pruebas de seguridad, los controles críticos quedaron en 37/37, y `typecheck` y `codegen:check` fueron aprobados. CA-5 mantuvo cero SQL adicional y cero cargas de DataLoader; CA-13 ejecutó tres consultas SQL y CA-6 de cola-barra, cuatro. Las regresiones de creación, gestión, autorización anidada e invalidación de DataLoader permanecieron en verde.
+
+**Aislamiento de pruebas** — La línea de base y las verificaciones posteriores usaron PostgreSQL temporal aislado, base `origen_test` y rol dedicado `origen_test_runner`, verificados antes de ejecutar las suites conforme a la decisión 56. Se retiraron únicamente los recursos Docker temporales propios.
+
+**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-20-refactor-pedido-mesa-resolver-abreviada.md)
+
+---
+
+### 2026-12-20 · Auditoría de adaptación de pruebas del frontend
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Solicitud y metodología** — A solicitud del integrante B se revisaron los commits de pruebas `de440f4`, `bbfe31a`, `0dd68d6` y `da287bf`. La auditoría inspeccionó los diffs y archivos afectados, reconstruyó mediante el historial Git los contratos OpenSpec vigentes antes de cada cambio y contrastó las modificaciones de mocks, aserciones y transporte con las evidencias disponibles. Se distinguieron los contratos previos de las aclaraciones posteriores.
+
+**Clasificaciones** — `de440f4`: justificado parcialmente. `bbfe31a`: justificado. `0dd68d6`: justificado parcialmente. `da287bf`: justificado.
+
+**Observaciones contractuales y de cobertura** — `de440f4` adapta mocks a `ObtenerCatalogo`; se recomendó aclarar documentalmente qué aserciones de publicación se consideraron preservadas, sin modificar commits históricos. `bbfe31a` acota la comprobación de no publicación automática de CA-24 a la ruta REST y al campo GraphQL de publicación, conforme al contrato. `0dd68d6` habilita la publicación GraphQL expresa respaldada por CA-8, CA-11 y CA-12 de `frontend-resenas`, pero CA-17 de `frontend-sesion` aún conservaba la condición “hasta el relevo”. `da287bf` alinea las expectativas de recuperación del borrador con CA-20, aclarado previamente en `97c5b5f`.
+
+**Estado documental posterior** — La revisión del historial encontró `f319ca6`, que aclaró la integración con `frontend-admin` y modificó CA-16; CA-17 permaneció sin sincronizar y conserva el texto del bloqueo REST. Esa evidencia posterior se distinguió del contrato vigente al tiempo de `0dd68d6`.
+
+**Trazabilidad y resultado** — La inspección no aportó evidencia suficiente para concluir que los cambios de pruebas se hicieran exclusivamente para hacerlas pasar. Las adaptaciones de mocks y transporte se evaluaron según sus contratos y no se trataron por sí solas como incumplimiento de TDD. El equipo aprobó documentar los hallazgos. No se encontró evidencia específica de aprobación humana para cada uno de los cuatro commits.
+
+**Alcance** — Trabajo exclusivamente documental: no se modificaron código, pruebas ni especificaciones y no se ejecutaron tests. No se realizaron commits ni push.
+
+**Evidencia** — [Informe de auditoría](docs/auditoria-adaptacion-tests-frontend.md) · [Sesión abreviada](docs/sesiones/2026-12-20-auditoria-adaptacion-tests-frontend-abreviada.md)
+
+---
+
+## Integrante B — Andrés Aguayo
+
+### 2026-12-19 · Implementación TDD de `limpieza-pedidos-test`
+
+**Herramienta utilizada** — Claude Code con OpenSpec.
+
+**Problema detectado** — Las suites funcionales `pedidos.test.ts` y `reportes.test.ts` dejaban en la base los pedidos que creaban. Durante la implementación apareció un segundo problema: CA-1 pasó en verde sin ejecutar nada. La suite corría en un proceso hijo que heredaba `NODE_TEST_CONTEXT`. Con esa variable, `node --test` avisa «skipping running files» y termina con código 0, y la guarda basada en el código de salida no lo detectó.
+
+**Propuesta del agente** — Claude detuvo la tarea sin marcar 1.3 y señaló que el verde era sospechoso. Propuso ajustar primero `design.md`, punto 5: quitar `NODE_TEST_CONTEXT` del entorno del hijo y exigir en la salida TAP `# tests` mayor que 0 y `# fail 0`. Sugirió como opcional fijar `--test-reporter=tap`.
+
+**Intervención humana** — El integrante B prohibió diagnosticar con `pedidos.test.ts`, porque deja pedidos en la base, y pidió un test trivial dentro del contenedor y fuera del repo. Exigió el cambio de diseño en un commit propio antes de tocar el test. Sumó `--test-reporter=tap` y eligió copiar `process.env` y borrar la clave en lugar de desestructurarla. En la tarea 1.6 eligió borrar los 10 pedidos de prueba de las corridas del change, con backup previo.
+
+**Decisión adoptada** — `correrSuite` pasa al hijo una copia del entorno sin `NODE_TEST_CONTEXT`, con `--test-reporter=tap`, y `assertSuiteEnVerde` exige `# tests` mayor que 0 y `# fail 0`. Las dos suites registran los ids que crean y los borran por id en un `after`, con SQL parametrizado, sin cambiar aserciones ni datos enviados. CA-3 queda como guarda contra una limpieza por cliente o mesa.
+
+**Resultado verificado** — El test trivial confirmó la hipótesis: con la variable, sin salida TAP y código 0; sin ella, `# tests 1`. En rojo (`f877798`), CA-1 y CA-2 fallaron en `assertMismosIds` por pedidos nuevos. CA-3 pasaba desde el rojo porque hoy no se borra nada. En verde (`34854fa`), tras integrar `dev`, pasaron 221 tests de Node en 14 suites, 300 de Vitest en 25 archivos, 160 de seguridad y 37/37 controles críticos, con `typecheck` sin errores. La foto de ids antes y después de `npm test` dio 392 pedidos y 470 ítems, sin filas nuevas ni faltantes.
+
+**Evidencia** — [Sesión de especificación](docs/sesiones/2026-12-18-sdd-limpieza-pedidos-test.txt) · [Sesión de implementación TDD](docs/sesiones/2026-12-19-implementacion-tdd-limpieza-pedidos-test.txt) (PR #114) · [PR #98 — Especificación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/98) · [PR #113 — Implementación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/113) · Especificación `9264688`, ajuste de diseño `3a66795`, rojo `f877798`, verde `34854fa`.
+
+---
+
+## Integrante C — Fabricio Maida
+
 > Se recuperaron las sesiones originales de Codex CLI del integrante C. Las versiones abreviadas distinguen mensajes, ejecuciones históricas y resúmenes editoriales. Las fechas corresponden a hitos de Git y el estado de tareas se revisó en `8cb4338`. Las sesiones de documentación S12 y S13 se conservan localmente.
 
-## Integrante C · Auditoría inicial de las fallas GraphQL 25 a 32
+### Auditoría inicial de las fallas GraphQL 25 a 32
 
 **Herramienta utilizada** — OpenAI Codex.
 
@@ -52,7 +212,9 @@
 
 **Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [Selección de pruebas](package.json) · [Servidor GraphQL archivado](openspec/changes/archive/2026-12-17-servidor-graphql/specs/servidor-graphql/spec.md) · [Síntesis posterior de las ocho fallas](SEGURIDAD-GRAPHQL.md)
 
-## 2026-12-18 · Integrante C · Falla 32 · Límite del cuerpo HTTP en `POST /graphql`
+---
+
+### 2026-12-18 · Falla 32 · Límite del cuerpo HTTP en `POST /graphql`
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -68,7 +230,9 @@
 
 **Evidencia** — [Auditoría y SDD](docs/sesiones/2026-12-18-sdd-limite-body-graphql-abreviada.md) · [TDD del límite HTTP](docs/sesiones/2026-12-18-implementacion-tdd-limite-body-graphql-abreviada.md) · [Criterios](openspec/changes/archive/2026-12-18-limite-body-graphql/specs/servidor-graphql/spec.md) · [Registro rojo y verde](openspec/changes/archive/2026-12-18-limite-body-graphql/tasks.md) · Especificación `660b684`, rojo `5c219eb`, verde `ba3cd1c` e integración por PR #96 (`7d02376`).
 
-## 2026-12-18 · Integrante C · Falla 25 · Regresión de introspección en producción
+---
+
+### 2026-12-18 · Falla 25 · Regresión de introspección en producción
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -84,7 +248,9 @@
 
 **Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Pruebas](tests/seguridad-graphql.test.ts) · [Registro de ejecución](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md) · Especificación `b3bc0c7` por PR #99 y regresión `4c96a19` por PR #101 (`d497732`).
 
-## 2026-12-18 · Integrante C · Diagnóstico de la imagen Docker antes de probar introspección
+---
+
+### 2026-12-18 · Diagnóstico de la imagen Docker antes de probar introspección
 
 **Herramienta utilizada** — OpenAI Codex.
 
@@ -100,7 +266,9 @@
 
 **Evidencia** — [Introspección y Docker](docs/sesiones/2026-12-18-seguridad-introspeccion-produccion-abreviada.md) · [Línea base antes y después de actualizar la imagen](openspec/changes/archive/2026-12-18-introspeccion-produccion/tasks.md). C comunicó la actualización de la imagen y confirmó el comando utilizado y el alcance de la reconstrucción. La sesión no registra la reconstrucción como comando ejecutado por Codex.
 
-## Integrante C · Falla 28 · Auditoría de costo y paginación
+---
+
+### Falla 28 · Auditoría de costo y paginación
 
 **Herramienta utilizada** — OpenAI Codex.
 
@@ -112,11 +280,13 @@
 
 **Decisión adoptada** — Reutilizar la especificación de límites y reservar la verificación final para después de la integración de pedidos y DataLoader, a cargo del integrante A.
 
-**Resultado verificado** — Las salidas recuperadas de S08 registran 16/16 pruebas específicas, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y `typecheck` sin errores durante la auditoría. Al corte, [crear pedido](openspec/changes/archive/2026-12-18-crear-pedido/) ya estaba archivado. Seguían pendientes [consulta](openspec/changes/consulta-pedido/tasks.md), [gestión](openspec/changes/gestion-pedidos/tasks.md) y [DataLoader](openspec/changes/dataloader-pedidos/tasks.md). La verificación integral sigue abierta.
+**Resultado verificado** — Las salidas recuperadas de S08 registran 16/16 pruebas específicas, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y `typecheck` sin errores durante la auditoría. Al corte, [crear pedido](openspec/changes/archive/2026-12-18-crear-pedido/) ya estaba archivado. Seguían pendientes [consulta](openspec/changes/archive/2026-12-19-consulta-pedido/tasks.md), [gestión](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md) y [DataLoader](openspec/changes/archive/2026-12-20-dataloader-pedidos/tasks.md). La verificación integral sigue abierta.
 
 **Evidencia** — [Auditoría de costo](docs/sesiones/2026-12-18-auditoria-costo-graphql-abreviada.md) · [Límites de consulta](openspec/changes/archive/2026-12-17-limites-consulta/specs/limites-consulta/spec.md) · [Pruebas de límites](tests/seguridad-limites-consulta.test.ts) · [Informe de seguridad](SEGURIDAD-GRAPHQL.md).
 
-## 2026-12-18 · Integrante C · Falla 30 · Autorización por campo y aislamiento de PostgreSQL
+---
+
+### 2026-12-18 · Falla 30 · Autorización por campo y aislamiento de PostgreSQL
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
 
@@ -132,7 +302,9 @@
 
 **Evidencia** — [Autorización y aislamiento](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) · [Criterios](openspec/changes/verificacion-autorizacion-campos/specs/autorizacion/spec.md) integrados por PR #102 (`adaa0ef`, merge `b22f007`) · [Decisión 56](decisiones.md) · Al corte seguían pendientes las 22 tareas de [verificación](openspec/changes/verificacion-autorizacion-campos/tasks.md) y las 32 de [base-testing](openspec/changes/base-testing/tasks.md).
 
-## 2026-12-18 · Integrante C · Elaboración y revisión de `SEGURIDAD-GRAPHQL.md`
+---
+
+### 2026-12-18 · Elaboración y revisión de `SEGURIDAD-GRAPHQL.md`
 
 **Herramienta utilizada** — OpenAI Codex.
 
@@ -152,7 +324,63 @@
 
 ---
 
-## 2026-12-19 · Integrante D · Implementación TDD de `frontend-resenas`
+### 2026-12-19 · Auditorías de pedidos y compatibilidad del frontend
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — Tras la integración de pedidos, C pidió revisar estáticamente las fallas 28 y 30, recalcular el costo de barra y comparar los documentos reales y previstos con la cobertura disponible.
+
+**Propuesta del agente** — Codex rastreó los cuatro límites hasta SQL y distinguió las pruebas de lectura de los casos pendientes de creación. Detectó que CA-11 conservaba el costo de la barra aunque omitía el orden ascendente y usaba otro nombre de variable.
+
+**Intervención humana** — C mantuvo los seis criterios y diez escenarios de autorización en la instrucción siguiente. Al recibir el segundo informe truncado, pidió continuar desde la comparación de CA-11.
+
+**Decisión adoptada** — Conservar el bloqueo de la decisión 56 y preparar por separado una ampliación de compatibilidad sin acceso a PostgreSQL.
+
+**Resultado verificado** — La inspección en `18fc708` y la comparación en `ecf30c4` documentan profundidad 4, dos alias y costo 802. Quedan pendientes medir las consultas SQL y probar CA-24 a CA-29 sobre `crearPedido`.
+
+**Evidencia** — [S17 · Seguridad de pedidos](docs/sesiones/2026-12-19-auditoria-seguridad-pedidos-abreviada.md) · [S18 · Frontend](docs/sesiones/2026-12-19-auditoria-compatibilidad-frontend-abreviada.md)
+
+---
+
+### 2026-12-19 · Especificación de `compatibilidad-seguridad-frontend`
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — C pidió definir en OpenSpec cómo detectar cambios en las operaciones legítimas antes de escribir o ejecutar pruebas.
+
+**Propuesta del agente** — Codex elaboró propuesta, diseño, criterios y tareas para actualizar CA-11 y agregar diez escenarios CA-16 a CA-20 con protecciones reales y resolvers sustituidos.
+
+**Intervención humana** — C revisó los cuatro artefactos y pidió precisar el alcance del bloqueo de `pg` y las condiciones de verificación y cierre.
+
+**Decisión adoptada** — Limitar el bloqueo al proceso objetivo, verificar el orden de carga y separar la evidencia selectiva del cierre de tareas.
+
+**Resultado verificado** — OpenSpec estricto validó el cambio. El [PR #134](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/134) integró `89b4bac` mediante `10088b4`. La aprobación del grupo consta en la instrucción inicial de C en S20. La especificación por sí sola no acredita ejecuciones.
+
+**Evidencia** — [S19 · SDD](docs/sesiones/2026-12-19-sdd-compatibilidad-seguridad-frontend-abreviada.md) · [Cambio aprobado](openspec/changes/compatibilidad-seguridad-frontend/proposal.md) · [S20 · Confirmación de C](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md)
+
+---
+
+### 2026-12-20 · Regresiones de compatibilidad y revisión preventiva del aislamiento
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Problema detectado** — C pidió comprobar los documentos, variables, argumentos y cuerpos HTTP sin acceder a PostgreSQL. Según su instrucción, el grupo autorizó el verde inicial porque las protecciones ya existían.
+
+**Propuesta del agente** — Codex preparó el bloqueo de `pg`, extrajo los documentos disponibles mediante AST y usó contratos para los pendientes. En `5299c02` registró 16/16 de base y, con cambios locales, 12/12 selectivos y 26/26 completos al primer intento. No se fabricó una fase roja.
+
+**Intervención humana** — C revisó el informe y los tres archivos. Aprobó las regresiones, sus aserciones y el auxiliar de documentos. Señaló el riesgo del import por efectos laterales y pidió investigar con dobles inertes si la suite podía continuar sin bloqueo.
+
+**Decisión adoptada** — La reproducción negativa fue auténtica. Con precarga, un envoltorio recuperó el módulo inactivo de la caché, llegó a la aplicación simulada y delegó al controlador inerte con salida 0. Codex agregó verificación explícita antes y después de cargar la aplicación y un supervisor manual reproducible, conservando las aserciones.
+
+**Resultado verificado** — En `01264c9` con cambios locales se registraron 27/27 experimentos, 12/12 selectivos y 26/26 del archivo, cero intentos de PostgreSQL en las ejecuciones protegidas, typecheck aprobado y OpenSpec estricto válido. El [PR #141](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/141) integró después `6e2c194` mediante `aff96f5`. Quedan pendientes la batería integral y la base dedicada.
+
+**Evidencia** — [S20 · Implementación del 19 y revisión del 20](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md) · [Supervisor manual](tests/comprobar-aislamiento.cjs) · [Alcance y mediciones](SEGURIDAD-GRAPHQL.md)
+
+---
+
+## Integrante D — Valentina Vitale
+
+### 2026-12-19 · Implementación TDD de `frontend-resenas`
 
 **Herramienta utilizada** — ChatGPT como asistente conversacional, OpenSpec, Git y Vitest. Implementación y ejecución manual por la integrante D, sin utilizar el agente Codex durante esta etapa.
 
@@ -172,55 +400,101 @@
 
 ---
 
-## 2026-12-19 · Integrante A · Implementación TDD de consulta-pedido y listado compartido de gestion-pedidos
+### 2026-12-21 · Integración de frontend-admin
 
-**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+**Herramienta utilizada** — OpenAI Codex.
 
-**Problema detectado** — El test HTTP de CA-17 conservaba un RED histórico: antes de conectar el listado compartido, las seis combinaciones de dos mesas y tres roles autorizados devolvían el historial vacío.
+**Intervención humana** — Valentina recuperó index.html de dev y pidió integrar cuenta propia, preservar las regresiones de ambas ramas y verificar el resultado con la decisión 56. Reservó la autorización del commit y del push.
 
-**Decisión humana** — El integrante A aprobó separar el trabajo en ramas para adelantar el listado real de gestion-pedidos, integrarlo luego en consulta-pedido y preservar el test HTTP y su evidencia RED. También autorizó solo el refactor mínimo para habilitar inyección tipada en pruebas.
+**Intervención del agente** — Codex integró el HTML y las pruebas de concurrencia. Recuperó el bloque de CA-26 de HEAD tras detectar una inversión de mensajes durante el merge. Dos casos nuevos de CA-43 reprodujeron el orden incorrecto de argumentos al informar errores de eliminación de reseñas y verificaron la corrección.
 
-**Resolución** — Query.pedidos y Mesa.pedidos reutilizan el listado real compartido. CA-17 pasó por HTTP para BARISTA, MOZO y ADMIN en ambas mesas. El RED histórico de 8c8f085 se conserva como referencia.
+**Resultado verificado** — Pasaron 308 funcionales de Node, 1039 pruebas Vitest y 37 controles del checklist. Seguridad registró 187 aprobadas y un fallo por la vinculación pendiente de CrearPedido. Playwright quedó pendiente de reserva autorizada.
 
-**Problema experimental** — En CA-13, el fixture capturaba conexion.query.bind(conexion) antes de instalar el espía en Client.prototype.query. La comparación experimental devolvió la misma fila desde PostgreSQL, pero el espía detectó cero consultas con bind y una con redirección dinámica; el control aislado verificó el parámetro 2001.
-
-**Corrección** — Se cambió únicamente la redirección del fixture para llamar dinámicamente a conexion.query, preservando escenarios y aserciones.
-
-**Resultado verificado** — Consulta-pedido completó 13/13 tareas; gestion-pedidos quedó parcial, con 7/18. Las verificaciones finales aprobaron 218 pruebas Node, 300 Vitest, 160 de seguridad y los 37/37 controles críticos.
-
-**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-consulta-y-gestion-pedidos-abreviada.md)
-
-
-## 2026-12-19 · Integrante A · Implementación parcial de `cola-barra`
-
-**Herramienta utilizada** — OpenAI Codex con OpenSpec.
-
-**Decisión humana** — Para desbloquear el trabajo de D, el integrante A autorizó adelantar las secciones 2 y 3 de `cola-barra` sin esperar a D ni a DataLoader, dejando pendiente la coordinación de la selección de campos de CA-6. Se confirmaron integrados los PR #61 de `cola-barra` y #63 de los ajustes contractuales de `gestion-pedidos`.
-
-**Ciclo RED/GREEN del contrato GraphQL** — En RED, CA-1 identificó la falta de `orden` en el SDL; CA-2 verificó el rechazo de valores inválidos; y CA-7 confirmó permisos y ausencia de llamadas al servicio para accesos no autorizados. En GREEN se agregó `OrdenPedido` con `ASC` y `DESC` solo a `Query.pedidos`, se regeneraron los tipos con GraphQL Code Generator, se normalizaron omisión y `null` a `DESC` y se propagó el valor al contrato del servicio. Se conservó `requerirRol` antes de delegar y `Mesa.pedidos` sin el argumento.
-
-**Ciclo RED/GREEN del ordenamiento SQL** — En RED, CA-3 y CA-4 observaron resultados incorrectos para `ASC`, y CA-5 confirmó la dirección descendente fija existente. En GREEN, el servicio selecciona consultas SQL constantes con `ORDER BY id ASC` o `ORDER BY id DESC`; nunca interpola la entrada. Mesa conserva `DESC`. Los filtros de mesa y estado y el límite siguen parametrizados, aplicados antes del corte, y la autorización y compatibilidad REST se conservaron.
-
-**Resultado verificado** — En PostgreSQL aislado con Docker pasaron 247 pruebas Node, 300 Vitest y 160 de seguridad. El checklist cerró con 37/37 controles críticos. También pasaron `typecheck` y `codegen:check`. `cola-barra` quedó en 7/12 tareas.
-
-**Pendiente** — Coordinar con D la integración de CA-6, incorporar y medir DataLoader y completar la sección 4.
-
-**Evidencia** — [Sesión abreviada](docs/sesiones/2026-12-19-implementacion-tdd-cola-barra-orden-abreviada.md)
-
-## 2026-12-19 · Integrante B (Andrés Aguayo) · Implementación TDD de `limpieza-pedidos-test`
-
-**Herramienta utilizada** — Claude Code con OpenSpec.
-
-**Problema detectado** — Las suites funcionales `pedidos.test.ts` y `reportes.test.ts` dejaban en la base los pedidos que creaban. Durante la implementación apareció un segundo problema: CA-1 pasó en verde sin ejecutar nada. La suite corría en un proceso hijo que heredaba `NODE_TEST_CONTEXT`. Con esa variable, `node --test` avisa «skipping running files» y termina con código 0, y la guarda basada en el código de salida no lo detectó.
-
-**Propuesta del agente** — Claude detuvo la tarea sin marcar 1.3 y señaló que el verde era sospechoso. Propuso ajustar primero `design.md`, punto 5: quitar `NODE_TEST_CONTEXT` del entorno del hijo y exigir en la salida TAP `# tests` mayor que 0 y `# fail 0`. Sugirió como opcional fijar `--test-reporter=tap`.
-
-**Intervención humana** — El integrante B prohibió diagnosticar con `pedidos.test.ts`, porque deja pedidos en la base, y pidió un test trivial dentro del contenedor y fuera del repo. Exigió el cambio de diseño en un commit propio antes de tocar el test. Sumó `--test-reporter=tap` y eligió copiar `process.env` y borrar la clave en lugar de desestructurarla. En la tarea 1.6 eligió borrar los 10 pedidos de prueba de las corridas del change, con backup previo.
-
-**Decisión adoptada** — `correrSuite` pasa al hijo una copia del entorno sin `NODE_TEST_CONTEXT`, con `--test-reporter=tap`, y `assertSuiteEnVerde` exige `# tests` mayor que 0 y `# fail 0`. Las dos suites registran los ids que crean y los borran por id en un `after`, con SQL parametrizado, sin cambiar aserciones ni datos enviados. CA-3 queda como guarda contra una limpieza por cliente o mesa.
-
-**Resultado verificado** — El test trivial confirmó la hipótesis: con la variable, sin salida TAP y código 0; sin ella, `# tests 1`. En rojo (`f877798`), CA-1 y CA-2 fallaron en `assertMismosIds` por pedidos nuevos. CA-3 pasaba desde el rojo porque hoy no se borra nada. En verde (`34854fa`), tras integrar `dev`, pasaron 221 tests de Node en 14 suites, 300 de Vitest en 25 archivos, 160 de seguridad y 37/37 controles críticos, con `typecheck` sin errores. La foto de ids antes y después de `npm test` dio 392 pedidos y 470 ítems, sin filas nuevas ni faltantes.
-
-**Evidencia** — [Sesión de especificación](docs/sesiones/2026-12-18-sdd-limpieza-pedidos-test.txt) · [Sesión de implementación TDD](docs/sesiones/2026-12-19-implementacion-tdd-limpieza-pedidos-test.txt) (PR #114) · [PR #98 — Especificación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/98) · [PR #113 — Implementación](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/113) · Especificación `9264688`, ajuste de diseño `3a66795`, rojo `f877798`, verde `34854fa`.
+**Evidencia** — [Análisis, resolución y verificación](docs/sesiones/2026-12-21-integracion-frontend-admin-abreviada.md)
 
 ---
+
+## Integrante E — Ailén Villalba
+
+### 2026-12-20 · Aislamiento de base-testing
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Problema detectado** — Las pruebas unitarias con conexiones simuladas no eran suficientes para demostrar el aislamiento efectivo de PostgreSQL. Además, una conexión a origen_test no permite certificar todos los permisos sobre objetos internos de otras bases de datos.
+
+**Propuesta del agente** — Implementar controles de configuración, identidad efectiva, privilegios, autorización mediante token y transacciones, acompañados de pruebas unitarias y de integración.
+
+**Intervención humana** — Se revisaron los permisos del rol dedicado, se verificó la identidad mediante psql y se ejecutaron manualmente las pruebas contra PostgreSQL 16.16 local. Se distinguió la evidencia de aislamiento local de la validación pendiente en Docker.
+
+**Decisión adoptada** — Mantener una base y un rol exclusivos de testing, exigir NODE_ENV=test y autorización previa, separar las pruebas destructivas mediante activación explícita y preservar el esquema GraphQL de producción.
+
+**Resultado verificado** — Se aprobaron 129/129 pruebas específicas de base-testing y 8/8 pruebas de integración mediante npm run test:db con activación explícita de reset y seed. Se verificaron atomicidad, rollback, idempotencia e invalidación de sesiones. La validación efectiva en Docker permanece pendiente.
+
+**Evidencia** — [Registro de tareas](openspec/changes/base-testing/tasks.md) · [Guía de testing](docs/base-testing.md).
+
+---
+
+### 2026-12-20 · Correcciones de base-testing
+
+**Herramienta utilizada** — OpenAI Codex y ChatGPT.
+
+**Problemas detectados** — La revisión Docker del integrante C
+detectó permisos insuficientes para tablas temporales, datos
+residuales tras la integración destructiva y ausencia de
+preparar.sql dentro de la imagen de aplicación.
+
+**Intervención humana** — Se revisaron las propuestas, se
+aprobaron los criterios CA-16 a CA-20 y se supervisaron los
+ciclos TDD sin relajar las restricciones de aislamiento ni
+modificar las aserciones funcionales existentes.
+
+**Decisión adoptada** — Conceder TEMPORARY exclusivamente sobre
+origen_test al rol dedicado, reutilizar resetear y sembrar para
+la limpieza final y copiar individualmente preparar.sql al
+Dockerfile compartido.
+
+**Resultado verificado** — 549/549 pruebas Vitest aprobadas,
+typecheck, codegen:check y OpenSpec estricto satisfactorios.
+El integrante C comunicó resultados favorables de la
+revalidación Docker de las correcciones, sin aportar salidas
+detalladas en esta instancia.
+
+**Evidencia** — [PR #149](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/149) · [Registro de tareas](openspec/changes/base-testing/tasks.md).
+
+---
+
+### 2026-12-21 · Implementación y validación de Playwright E2E
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Implementar dos recorridos E2E reales, correspondientes a cliente y barista, con preparación automática, aislamiento de PostgreSQL y supervisión de procesos.
+
+**Propuesta del agente** — Codex preparó las fases roja y verde de la infraestructura, los adaptadores de integración, las regresiones de CA-6 y los recorridos sobre las interfaces reales.
+
+**Revisión humana** — Se exigió conservar las aserciones existentes, verificar el destino antes de escribir y confirmar la terminación de los procesos propios antes de liberar el bloqueo. Se rechazó habilitar permanentemente la reserva local.
+
+**Decisión adoptada** — Utilizar PostgreSQL dedicado, Chromium real, reset y seed antes de cada recorrido y supervisión de procesos propios en Windows. La integración con el frontend se verificó primero en una rama temporal.
+
+**Resultado verificado** — Los recorridos CA-11 y CA-12 aprobaron individualmente, juntos y en orden inverso.
+En etapas previas se registraron 176 pruebas aisladas aprobadas. La regresión final obtuvo 846/846 pruebas Vitest y 307/308 pruebas funcionales, con el fallo preexistente del ping en Windows.
+
+La batería de seguridad obtuvo 187/188 debido a una incompatibilidad del extractor de documentos GraphQL, comunicada al equipo. No se modificaron las pruebas para ocultar el fallo.
+
+**Intervención humana** — Las ejecuciones reales, las comprobaciones de PostgreSQL, los merges y parte de la documentación se realizaron manualmente con asistencia de ChatGPT.
+
+**Limitaciones** — Quedan pendientes la validación final de Docker, la regresión de seguridad y el cierre formal de OpenSpec.
+
+**Evidencia** — [Validación local](docs/sesiones/ailen-playwright-e2e-validacion-local-final.md) · [Guía Playwright](docs/playwright-e2e.md) · [PR #164](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/164).
+
+**Sesiones abreviadas de Codex:**
+
+- [Especificación](docs/sesiones/ailen-spec-playwright-e2e-abreviada.md).
+- [TDD rojo](docs/sesiones/ailen-tdd-playwright-e2e-infra-rojo-abreviada.md).
+- [TDD verde](docs/sesiones/ailen-tdd-playwright-e2e-infra-verde-abreviada.md).
+- [Integración](docs/sesiones/ailen-tdd-playwright-e2e-integracion-verde-chat-abreviada.md).
+- [Supervisión de procesos](docs/sesiones/ailen-playwright-e2e-ca6-arbol-chat-abreviada.md).
+- [Verificación de lectura](docs/sesiones/ailen-playwright-e2e-lectura-chat-abreviada.md).
+- [Recorridos funcionales](docs/sesiones/ailen-playwright-e2e-recorridos-chat-abreviada.md).
+
+Los originales completos se conservan localmente.
+Las versiones abreviadas omiten bloques de actividad de herramientas.

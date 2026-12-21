@@ -69,7 +69,10 @@ export function crearResolversQuery({ obtenerDetalle, listarPedidos }: Dependenc
     ...otrasConsultas,
     pedidos(_: unknown, args: QueryPedidosArgs, ctx: Contexto) {
       requerirRol(ctx, 'BARISTA', 'MOZO', 'ADMIN');
-      return delegarListado(listarPedidos, { ...args, orden: args.orden ?? 'DESC' });
+      return delegarListado(
+        filtros => ctx.loaders.leerListadoRaiz(() => listarPedidos(filtros)),
+        { ...args, orden: args.orden ?? 'DESC' },
+      );
     },
 
     async pedido(_: unknown, { id }: QueryPedidoArgs) {
@@ -110,6 +113,7 @@ const otrasConsultas = {
 
   /** Usuario de la sesión, o `null` si no hay sesión, venció o no existe (dec. 6). */
   yo: (_padre: unknown, _args: unknown, ctx: Contexto): UsuarioSesion | null => ctx.usuario,
+  csrfToken: (_padre: unknown, _args: unknown, ctx: Contexto): string | null => ctx.csrfToken,
 
   /** Reseñas de la más nueva a la más vieja. Es pública: no controla la sesión. */
   resenas: async (_padre: unknown, args: unknown): Promise<Comentario[]> => {
