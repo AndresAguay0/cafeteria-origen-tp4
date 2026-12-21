@@ -62,7 +62,7 @@ test('Requisito Operaciones con sesión y cualquier rol: el contexto tiene el us
 
 /** Contexto armado a mano, sin pasar por crearContexto. */
 function contexto(usuario: UsuarioSesion | null): Contexto {
-  return { usuario, req: peticion(), res: respuesta, loaders: crearCargadoresPedidos() };
+  return { usuario, csrfToken: null, req: peticion(), res: respuesta, loaders: crearCargadoresPedidos() };
 }
 
 test('Requisito Operaciones con sesión y cualquier rol: requerirSesion lanza UNAUTHENTICATED sin sesión', () => {
