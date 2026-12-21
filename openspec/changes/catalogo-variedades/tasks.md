@@ -37,6 +37,13 @@ Crear al menos una prueba por criterio con su identificador CA-N en el nombre. U
 - La verificación posterior en Docker Linux usó la revisión `16ee512`. Vitest aprobó 1200/1200 pruebas y 61/61 archivos, con código de salida `0`. Se ejecutaron y aprobaron los 8/8 casos de `ca-6-8-runner-aggregation` y los 3/3 de `ca-10-state-restoration`. El contenedor se ejecutó sin red y con el guard de PostgreSQL activo. Los cierres observados en Windows no se reprodujeron en Linux. Su causa exacta sigue sin determinarse.
 - Siguen pendientes el escenario de CA-1 con los cuatro productos en PostgreSQL y las comprobaciones integrales que lo incluyen. La reserva continúa sin asignar y no hubo escrituras.
 
+### Coordinación con E — 2026-12-21
+
+- Se acordó conservar la implementación y las pruebas aisladas aprobadas.
+- Permanecen pendientes las verificaciones con PostgreSQL real y la regresión integral hasta completar la migración de tests funcionales y definir el procedimiento de reserva exclusiva.
+- Evidencia aislada conservada: seis casos de aceptación aprobados, 64 regresiones focalizadas aprobadas, Vitest en Docker Linux con 1200/1200 pruebas y 61/61 archivos aprobados, `npm run typecheck` y `npm run codegen:check` aprobados, y OpenSpec strict válido.
+- CA-1 integral y las tareas que dependen de PostgreSQL siguen pendientes. Esta coordinación no completa tareas parcialmente verificadas.
+
 ## 4. Regresiones funcionales y de seguridad
 
 - [ ] 4.1 Ejecutar `npm run test:vitest` y comprobar las regresiones del panel. En el entorno aislado habilitado ejecutar `npm test` y la integración de CA-1 de forma explícita si queda fuera del agregador. Verificar catálogo GraphQL, autorización y respuesta REST de variedades como lista de nombres dentro de `variedades`.
