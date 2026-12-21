@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 
-const pendientes = /\b(?:CrearPedido|ConsultarPedido|ConsultarResenas|PublicarResena)\b/;
+const pendientes = /\b(?:ConsultarResenas|PublicarResena)\b/;
 
 export function nodosJavaScript(archivo: string, texto: string): ts.Node[] {
   const fuente = ts.createSourceFile(archivo, texto, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
