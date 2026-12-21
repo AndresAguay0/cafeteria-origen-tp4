@@ -698,3 +698,23 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 **Limitaciones** — No se ejecutaron las operaciones restantes ni los tests integrales durante esta etapa. Se conserva la advertencia sobre las precondiciones de aislamiento.
 
 **Evidencia** — [README actualizado](README.md).
+
+## 2026-12-21 · Integrante E (Ailén Villalba) · Implementación TDD de fixtures de usuario con UUID externo
+
+**Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Implementar la especificación aprobada en el PR #177, incorporando un UUID externo opcional al auxiliar `conUsuarioExclusivo` y conservando las garantías existentes de aislamiento y propiedad.
+
+**Propuesta del agente** — Aplicar TDD mediante pruebas aisladas de los criterios CA-14 a CA-22. Incorporar la validación del UUID antes de adquirir una conexión, reutilizando el flujo existente de alta, recuperación y limpieza.
+
+**Revisión humana** — Se revisaron los cambios, las pruebas, la retrocompatibilidad, las restricciones del UUID, las operaciones parametrizadas y la preservación de las guardas de seguridad.
+
+**Decisión adoptada** — Conservar la implementación mínima, sin incorporar dependencias ni modificar consumidores existentes. Tras la revisión REFACTOR, se determinó que no eran necesarios cambios adicionales de código.
+
+**Resultado verificado** — La fase RED registró 49 pruebas: 32 aprobadas y 17 fallidas, con fallos contractuales correspondientes a CA-15, CA-16 y CA-17. La suite preexistente conservó sus 13 pruebas aprobadas. Se registró el commit RED (`3fb0095`). Posteriormente, la fase GREEN obtuvo 50 pruebas aprobadas en dos suites de Vitest, sin fallos, y se registró el commit GREEN (`4dd1f5a`). La compilación TypeScript de Vitest y la validación estricta de OpenSpec fueron satisfactorias.
+
+**Intervención humana** — Revisión de los cambios, ejecución manual de comandos, validación de las suites aisladas, creación de commits y actualización de la documentación.
+
+**Limitaciones** — No se utilizó PostgreSQL real ni Docker durante estas verificaciones aisladas. Las verificaciones exigidas por AGENTS.md permanecen pendientes de ejecución en un entorno autorizado. La adopción en falla 30 corresponde al integrante C y requiere la acreditación de `reserva-exclusiva-testing`.
+
+**Evidencia** — [Especificación aprobada](openspec/changes/fixtures-usuario-uuid-externo/), [pruebas aisladas](tests/vitest/usuario-exclusivo-uuid-externo.vitest.test.ts) y [documentación del auxiliar](docs/testing-fixtures-exclusivas.md).

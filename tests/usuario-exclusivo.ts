@@ -42,9 +42,34 @@ function errorDeFixture(error: unknown, etapa: string): unknown {
 /** El caso debe retirar sus sesiones y demás dependencias antes de devolver el control. */
 export async function conUsuarioExclusivo(
   rol: Rol,
-  caso: (usuario: UsuarioExclusivo) => Promise<void>
+  caso: (usuario: UsuarioExclusivo) => Promise<void>,
+  opciones?: Readonly<{ uuid: string }>
 ): Promise<void> {
-  const username = 'fx_' + randomBytes(14).toString('hex');
+  let username: string;
+
+  if (opciones === undefined) {
+    username = 'fx_' + randomBytes(14).toString('hex');
+  } else {
+    const formatoUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+    if (
+      typeof opciones !== 'object' ||
+      opciones === null ||
+      Array.isArray(opciones) ||
+      typeof opciones.uuid !== 'string' ||
+      opciones.uuid.length !== 36 ||
+      !formatoUuid.test(opciones.uuid)
+    ) {
+      throw new Error('UUID externo de prueba inválido.');
+    }
+
+    username = 'fx_' + opciones.uuid;
+  }
+
+  if (username.length > 39) {
+    throw new Error('Longitud de la marca de prueba inválida.');
+  }
   const password = randomBytes(24).toString('base64url');
   const hash = await bcrypt.hash(password, 12);
   const errores: unknown[] = [];
