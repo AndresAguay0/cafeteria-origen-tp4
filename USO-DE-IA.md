@@ -434,3 +434,27 @@ La batería de seguridad obtuvo 187/188 debido a una incompatibilidad del extrac
 
 Los originales completos se conservan localmente.
 Las versiones abreviadas omiten bloques de actividad de herramientas.
+
+## 2026-12-21 · Integrante E (Ailén Villalba) · Fixtures exclusivas para la adaptación de pruebas TP4
+
+**Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Resolver la dependencia de usuarios compartidos y limpiezas generales detectada durante la adaptación de las pruebas de seguridad a GraphQL.
+
+**Propuesta del agente** — Implementar un auxiliar reutilizable de usuarios exclusivos, utilizando las guardas y conexiones de la infraestructura de testing existente.
+
+**Revisión humana** — Se exigió verificar la propiedad antes de eliminar registros, rechazar colisiones, validar privilegios antes de escribir y conservar los errores originales y de limpieza.
+
+**Decisión adoptada** — Separar la infraestructura de testing, correspondiente al integrante E, de la adaptación de los casos de seguridad, correspondiente al integrante C.
+
+**Resultado verificado** — Fase roja con 12 pruebas fallidas y 1 aprobada. Fase verde con 13/13 pruebas aprobadas. Regresión Vitest de 859/859 pruebas. Validación manual satisfactoria con PostgreSQL real, sin reset ni seed y sin conexiones residuales.
+
+**Intervención humana** — Revisión de las aserciones, autorización de las fases TDD, comprobación del entorno PostgreSQL y ejecución de las verificaciones reales desde Git Bash con asistencia de ChatGPT.
+
+**Limitaciones** — La adaptación de las suites de seguridad, su regresión conjunta y la validación Docker permanecen pendientes.
+
+**Evidencia** — [Documentación del auxiliar](docs/testing-fixtures-exclusivas.md) · Commits `12eb565` y `3cbcf53`.
+
+**Sesión de Codex** — [Implementación TDD de fixtures exclusivas](docs/sesiones/ailen-tdd-testing-fixtures-exclusivas-abreviada.md).
+
+El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
