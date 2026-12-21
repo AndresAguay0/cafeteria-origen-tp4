@@ -45,3 +45,12 @@ La integración real de `yo` requiere el endpoint y el resolver de B. Coordinarl
     - Typecheck, codegen:check, OpenSpec estricto y git diff --check aprobados.
 
 - [ ] 6.7 Coordinar la integración con frontend-admin CA-37 y CA-38 y migracion-csrf-token-graphql CA-30.
+
+## 7. Operaciones administrativas constantes (C.2)
+
+- [ ] 7.1 Rojo — CA-18. Verificar que R3 y R4 detecten las 13 operaciones inline de `admin.js`. Confirmar que R5 preserve las huellas originales de los 16 documentos y sus vínculos en `63fd2da` y que R6 mantenga la protección de imágenes (CA-1, CA-13 y CA-17).
+- [ ] 7.2 Verde — CA-18. Extraer las 13 operaciones a constantes sin cambiar documentos, variables, consumidores, permisos, concurrencia ni manejo de errores. Verificar R3–R6, las pruebas del panel y el extractor de documentos reales.
+
+### Pendiente grupal de cierre (C.1)
+
+En la ejecución exploratoria fallaron R1–R4 y pasaron R5 y R6. Por acuerdo del equipo, R1 y R2 se difieren al cierre general. El integrante que termine último sus tareas de implementación e integración será responsable de retirar los helpers y las rutas REST heredadas y de verificar con R1 y R2 que solo `graphql.js` use `fetch`. Se conserva la excepción protegida `POST /api/admin/imagenes` de la decisión 17. Este pendiente grupal queda fuera de CA-18.
