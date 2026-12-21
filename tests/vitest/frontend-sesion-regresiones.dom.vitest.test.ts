@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { createContext, runInContext } from 'node:vm';
 import { expect, test, vi } from 'vitest';
+import { getOperationAST, parse } from 'graphql';
 
 type Sesion = {
   suscribir(receptor: (aviso: { estado: string }) => void): () => void;
@@ -45,29 +46,118 @@ test('CA-1: verificar desde el primer aviso comparte la consulta inicial', async
 });
 
 test('CA-5: una respuesta tardía de usuarios no repone datos privados tras perder la verificación', async () => {
-  const { sesion, consultar, fetch, dom, iniciarPanel } = preparar();
-  consultar.mockResolvedValueOnce({
-    yo: { id: '9', usuario: 'luna', nombre: 'Lucía', rol: 'ADMIN' },
-  }).mockRejectedValueOnce(new Error('No se pudo conectar con el servidor.'));
+  const {
+    sesion,
+    consultar,
+    fetch,
+    dom,
+    iniciarPanel,
+  } = preparar();
 
-  let entregar!: (respuesta: Response) => void;
-  const usuarios = new Promise<Response>(resolve => { entregar = resolve; });
-  fetch.mockImplementation(url =>
-    String(url) === '/api/admin/usuarios' ? usuarios : new Promise<Response>(() => {})
-  );
+  let entregar!: (respuesta: unknown) => void;
+
+  const usuarios = new Promise<unknown>(resolve => {
+    entregar = resolve;
+  });
+
+  let verificaciones = 0;
+
+  consultar.mockImplementation(async documento => {
+    const nombre =
+      getOperationAST(parse(documento))?.name?.value;
+
+    if (nombre === 'ConsultarSesion') {
+      verificaciones++;
+
+      if (verificaciones === 1) {
+        return {
+          yo: {
+            id: '9',
+            usuario: 'luna',
+            nombre: 'Lucía',
+            rol: 'ADMIN',
+          },
+        };
+      }
+
+      throw new Error(
+        'No se pudo conectar con el servidor.'
+      );
+    }
+
+    if (nombre === 'ConsultarResumenAdmin') {
+      return {
+        facturacion: {
+          facturado: 0,
+          pedidos: 0,
+        },
+        masVendido: null,
+        cantidadVendidaPorTipo: [],
+        pedidos: [],
+      };
+    }
+
+    if (nombre === 'ConsultarUsuariosAdmin') {
+      return usuarios;
+    }
+
+    throw new Error('Operación inesperada.');
+  });
+
   iniciarPanel();
+
   await setImmediate();
-  expect(fetch.mock.calls.some(([url]) => String(url) === '/api/admin/usuarios')).toBe(true);
-  const panel = dom.querySelector<HTMLElement>('#vista-panel');
+
+  const panel =
+    dom.querySelector<HTMLElement>('#vista-panel');
+
   expect(panel?.hidden).toBe(false);
 
-  await sesion.verificar();
-  expect(panel?.hidden).toBe(true);
-  expect(dom.querySelector<HTMLElement>('#reintentar-sesion')?.hidden).toBe(false);
-  const privado = 'usuario-privado-anterior';
-  entregar(Response.json({ usuarios: [{ id: 4, username: privado, rol: 'cliente' }] }));
-  // Dejar terminar la lectura del JSON y los callbacks del panel antes de inspeccionar el DOM.
+  dom.querySelector<HTMLButtonElement>(
+    '[data-vista="usuarios"]'
+  )!.click();
+
   await setImmediate();
-  expect(dom.querySelector('#tabla-usuarios')?.textContent).not.toContain(privado);
+
+  const operaciones = consultar.mock.calls.map(
+    ([documento]) =>
+      getOperationAST(parse(documento))?.name?.value
+  );
+
+  expect(operaciones).toEqual([
+    'ConsultarSesion',
+    'ConsultarResumenAdmin',
+    'ConsultarUsuariosAdmin',
+  ]);
+
+  expect(fetch).not.toHaveBeenCalled();
+
+  await sesion.verificar();
+
+  expect(panel?.hidden).toBe(true);
+
+  expect(
+    dom.querySelector<HTMLElement>(
+      '#reintentar-sesion'
+    )?.hidden
+  ).toBe(false);
+
+  const privado = 'usuario-privado-anterior';
+
+  entregar({
+    usuarios: [{
+      id: '4',
+      usuario: privado,
+      nombre: privado,
+      rol: 'CLIENTE',
+    }],
+  });
+
+  await setImmediate();
+
+  expect(
+    dom.querySelector('#tabla-usuarios')?.textContent
+  ).not.toContain(privado);
+
   expect(panel?.hidden).toBe(true);
 });

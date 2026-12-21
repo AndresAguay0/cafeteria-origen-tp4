@@ -49,6 +49,23 @@
     </form>
   </section>
 
+  <section id="vista-cuenta" class="card" hidden>
+    <h3>Cambiar mi contraseña</h3>
+
+    <form id="form-password" novalidate>
+      <label class="field">
+        <span>Nueva contraseña</span>
+        <input type="password" id="nueva-password" autocomplete="new-password" required disabled>
+      </label>
+
+      <button type="submit" class="btn btn-primary" disabled>
+        Actualizar contraseña
+      </button>
+
+      <p class="form-feedback" id="password-feedback" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
   <!-- ===================== HERO ===================== -->
   <section class="hero">
     <div class="wrap hero-inner">
@@ -303,6 +320,7 @@
 
 <script src="/js/graphql.js"></script>
 <script src="/js/sesion.js"></script>
+<script src="/js/cuenta.js"></script>
 <script src="/js/app.js"></script>
 </body>
 </html>

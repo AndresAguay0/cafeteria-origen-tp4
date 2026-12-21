@@ -28,14 +28,37 @@ type Sesion = {
 
 // Observar los controles de la página real sin deducir permisos del rol.
 function accionesDePedidos(dom: Document) {
-  const controles = Array.from(dom.querySelectorAll<HTMLElement>('button, a, select, [role="button"]'))
-    .filter(nodo => !nodo.closest('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]') &&
-      !nodo.matches(':disabled'));
-  const nombre = (nodo: HTMLElement) => nodo.getAttribute('aria-label') || nodo.textContent || '';
+  const controles = Array.from(
+    dom.querySelectorAll<HTMLElement>(
+      'button, a, select, [role="button"]'
+    )
+  ).filter(nodo =>
+    !nodo.closest(
+      '[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]'
+    ) &&
+    !nodo.matches(':disabled')
+  );
+
+  const nombre = (nodo: HTMLElement) =>
+    nodo.getAttribute('aria-label') ||
+    nodo.textContent ||
+    '';
+
   const consulta = controles.find(nodo =>
-    nodo.matches('[data-vista="pedidos"]') || /pedidos|cola de barra/i.test(nombre(nodo)));
+    nodo.matches('[data-vista="pedidos"]') ||
+    /pedidos|cola de barra/i.test(nombre(nodo))
+  );
+
   const cambio = controles.find(nodo =>
-    nodo.matches('.sel-estado') || /cambiar estado|marcar .*listo|preparar pedido/i.test(nombre(nodo)));
+    nodo.matches('.sel-estado') ||
+    nodo.matches(
+      '#tabla-pedidos button[data-pedido][data-estado]'
+    ) ||
+    /cambiar estado|marcar .*listo|preparar pedido/i.test(
+      nombre(nodo)
+    )
+  );
+
   return { consulta, cambio };
 }
 
@@ -48,6 +71,15 @@ const datosPanel = {
   producto: { nombre: 'Más vendido del panel', unidades: 3 },
   masVendido: { nombre: 'Más vendido del panel', unidades: 3 },
 };
+
+const pedidosPanelGraphQL = datosPanel.pedidos.map(p => ({
+  id: p.id,
+  mesa: null,
+  cliente: p.cliente,
+  estado: 'PENDIENTE',
+  total: p.total,
+  creadoEn: p.creado_en,
+}));
 
 function preparar(pagina: 'admin' | 'index') {
   const leer = (ruta: string) => readFileSync(resolve('src/public', ruta), 'utf8');
@@ -90,7 +122,73 @@ test.each(roles)('%s: %s solo accede al panel y sus cargas si es ADMIN', async (
   const vista = preparar('admin');
   let confirmar!: (datos: unknown) => void;
   vista.consultar.mockReturnValueOnce(new Promise(resolve => { confirmar = resolve; }));
-  vista.consultar.mockResolvedValue(datosPanel);
+  vista.consultar.mockImplementation(async documento => {
+    const nombre =
+      getOperationAST(parse(documento))?.name?.value;
+
+    switch (nombre) {
+      case 'ConsultarResumenAdmin':
+        return {
+          facturacion: {
+            facturado: 100,
+            pedidos: 1,
+          },
+          masVendido: datosPanel.masVendido,
+          cantidadVendidaPorTipo: [],
+          pedidos: [{
+            id: '5',
+            mesa: null,
+            cliente: 'Pedido del panel',
+            estado: 'PENDIENTE',
+            total: 100,
+            creadoEn: '2026-01-01',
+          }],
+        };
+
+      case 'ConsultarUsuariosAdmin':
+        return {
+          usuarios: datosPanel.usuarios.map(u => ({
+            id: u.id,
+            usuario: u.usuario,
+            nombre: u.nombre,
+            rol: 'ADMIN',
+          })),
+        };
+
+      case 'ConsultarProductosAdmin':
+        return {
+          productos: datosPanel.productos.map(p => ({
+            id: p.id,
+            nombre: p.nombre,
+            tipo: 'EXPRESO',
+            variedad: null,
+            precio: p.precio,
+          })),
+          variedades: [],
+        };
+      case 'ConsultarReportesAdmin':
+        return {
+          facturacion: {
+            facturado: 100,
+            pedidos: 1,
+          },
+          ticketPromedio: 100,
+          masVendido: datosPanel.masVendido,
+          cantidadVendidaPorTipo: [
+            {
+              tipo: 'EXPRESO',
+              unidades: 3,
+            },
+          ],
+        };
+      case 'ConsultarPedidosAdmin':
+        return {
+          pedidos: pedidosPanelGraphQL,
+        };
+      default:
+        throw new Error('Consulta inesperada.');
+    }
+  });
   vista.fetch.mockImplementation(async () => Response.json(datosPanel));
   vista.iniciarPagina();
   const panel = vista.dom.getElementById('vista-panel')!;
@@ -103,12 +201,64 @@ test.each(roles)('%s: %s solo accede al panel y sus cargas si es ADMIN', async (
   expect(vista.actual().identidad).toMatchObject({ rol });
   expect(panel.hidden).toBe(rol !== 'ADMIN');
   if (rol === 'ADMIN') {
-    await vi.waitFor(() => {
-      expect(panel.querySelector('#tabla-usuarios')?.textContent).toContain('Persona del panel');
-      expect(panel.querySelector('#tabla-productos')?.textContent).toContain('Café del panel');
-      expect(panel.querySelector('#tabla-pedidos')?.textContent).toContain('Pedido del panel');
-      expect(panel.querySelector('#kpis-reportes')?.textContent).toContain('Más vendido del panel');
-    });
+    expect(
+      vista.consultar.mock.calls.map(([documento]) =>
+        getOperationAST(parse(documento))?.name?.value
+      )
+    ).toEqual([
+      'ConsultarSesion',
+      'ConsultarResumenAdmin',
+    ]);
+
+    expect(vista.fetch).not.toHaveBeenCalled();
+
+    expect(
+      panel.querySelector('#kpis')?.textContent
+    ).toContain('Más vendido del panel');
+
+    expect(
+      panel.querySelector('#tabla-ultimos')?.textContent
+    ).toContain('Pedido del panel');
+
+    async function abrirPestana(
+      nombre: string,
+      selector: string,
+      contenido: string
+    ) {
+      vista.dom.querySelector<HTMLButtonElement>(
+        `[data-vista="${nombre}"]`
+      )!.click();
+
+      await vi.waitFor(() => {
+        expect(
+          panel.querySelector(selector)?.textContent
+        ).toContain(contenido);
+      });
+    }
+
+    await abrirPestana(
+      'usuarios',
+      '#tabla-usuarios',
+      'Persona del panel'
+    );
+
+    await abrirPestana(
+      'productos',
+      '#tabla-productos',
+      'Café del panel'
+    );
+
+    await abrirPestana(
+      'pedidos',
+      '#tabla-pedidos',
+      'Pedido del panel'
+    );
+
+    await abrirPestana(
+      'reportes',
+      '#kpis-reportes',
+      'Más vendido del panel'
+    );
   } else {
     expect(vista.fetch).not.toHaveBeenCalled();
     expect(vista.consultar).toHaveBeenCalledTimes(1);
@@ -154,6 +304,21 @@ test.each([
   const sinAcceso = { consulta: undefined, cambio: undefined };
   expect(accionesDePedidos(vista.dom)).toEqual(sinAcceso);
   vista.consultar.mockResolvedValueOnce({ login: cuenta(rol) });
+  if (consultarPedidos) {
+    vista.consultar
+      .mockResolvedValueOnce({
+        facturacion: {
+          facturado: 100,
+          pedidos: 1,
+        },
+        masVendido: datosPanel.masVendido,
+        cantidadVendidaPorTipo: [],
+        pedidos: pedidosPanelGraphQL,
+      })
+      .mockResolvedValueOnce({
+        pedidos: pedidosPanelGraphQL,
+      });
+  }
   await vista.sesion.iniciar('luna', randomUUID());
   await setImmediate();
   expect(vista.actual().identidad?.rol).toBe(rol);

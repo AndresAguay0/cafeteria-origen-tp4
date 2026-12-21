@@ -387,6 +387,18 @@ detalladas en esta instancia.
 
 **Evidencia** — [Informe de auditoría](docs/auditoria-adaptacion-tests-frontend.md) · [Sesión abreviada](docs/sesiones/2026-12-20-auditoria-adaptacion-tests-frontend-abreviada.md)
 
+## 2026-12-21 · Integrante D (Valentina Vitale) · Integración de frontend-admin
+
+**Herramienta utilizada** — OpenAI Codex.
+
+**Intervención humana** — Valentina recuperó index.html de dev y pidió integrar cuenta propia, preservar las regresiones de ambas ramas y verificar el resultado con la decisión 56. Reservó la autorización del commit y del push.
+
+**Intervención del agente** — Codex integró el HTML y las pruebas de concurrencia. Recuperó el bloque de CA-26 de HEAD tras detectar una inversión de mensajes durante el merge. Dos casos nuevos de CA-43 reprodujeron el orden incorrecto de argumentos al informar errores de eliminación de reseñas y verificaron la corrección.
+
+**Resultado verificado** — Pasaron 308 funcionales de Node, 1039 pruebas Vitest y 37 controles del checklist. Seguridad registró 187 aprobadas y un fallo por la vinculación pendiente de CrearPedido. Playwright quedó pendiente de reserva autorizada.
+
+**Evidencia** — [Análisis, resolución y verificación](docs/sesiones/2026-12-21-integracion-frontend-admin-abreviada.md)
+
 ## 2026-12-21 · Integrante E (Ailén Villalba) · Implementación y validación de Playwright E2E
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec y ChatGPT.

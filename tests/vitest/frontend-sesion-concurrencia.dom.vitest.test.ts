@@ -109,6 +109,22 @@ async function abrir(pagina: 'admin' | 'index', yo: typeof cuenta | null) {
     const nombre = operacion?.name?.value;
 
     if (
+      pagina === 'admin' &&
+      operacion?.operation === 'query' &&
+      nombre === 'ConsultarResumenAdmin'
+    ) {
+      return Promise.resolve({
+        facturacion: {
+          facturado: 0,
+          pedidos: 0,
+        },
+        masVendido: null,
+        cantidadVendidaPorTipo: [],
+        pedidos: [],
+      });
+    }
+
+    if (
       pagina === 'index' &&
       operacion?.operation === 'query' &&
       nombre === 'ObtenerCatalogo'
@@ -908,62 +924,80 @@ for (const op of ['login', 'logout']) {
 type Vista = Awaited<ReturnType<typeof abrir>>;
 
 function consultaPrivada(v: Vista) {
-  const espera = diferir<Response>();
+  const panel = v.el('form-conexion')
+    .closest('[data-panel]')!;
 
-  v.fetch.mockReturnValueOnce(
-    espera.promesa,
-  );
+  const nombre = panel.getAttribute('data-panel');
 
-  v.campo('conexion-host').value =
-    'ejemplo.test';
+  v.dom.querySelector<HTMLButtonElement>(
+    `[data-vista="${nombre}"]`
+  )!.click();
+
+  const espera = diferir<unknown>();
+
+  v.consultar.mockReturnValueOnce(espera.promesa);
+
+  v.campo('conexion-host').value = 'ejemplo.test';
 
   v.enviar('form-conexion');
 
-  expect(
-    v.fetch.mock.calls.at(-1)?.[0],
-  ).toBe('/api/admin/probar-conexion');
+  expect(v.consultar.mock.calls.at(-1)?.[0])
+    .toContain('ProbarConexionAdmin');
 
-  expect(
-    v.el('salida-conexion').textContent,
-  ).toContain('Probando');
+  expect(v.consultar.mock.calls.at(-1)?.[1])
+    .toEqual({ host: 'ejemplo.test' });
+
+  expect(v.fetch).not.toHaveBeenCalled();
+
+  expect(v.el('salida-conexion').textContent)
+    .toContain('Probando');
 
   return espera;
 }
 
-function respuesta(exito: boolean) {
-  return exito
-    ? Response.json({
-        salida: 'Resultado de la consulta',
-      })
-    : Response.json(
-        { error: 'Error de la consulta' },
-        { status: 403 },
-      );
+function respuestaConexion(salida: string) {
+  return {
+    probarConexion: {
+      comando: 'ping ejemplo.test',
+      salida,
+      error: null,
+    },
+  };
+}
+
+function finalizarPrivada(
+  espera: ReturnType<typeof consultaPrivada>,
+  exito: boolean,
+  codigo = 'BAD_USER_INPUT'
+) {
+  if (exito) {
+    espera.resolver(
+      respuestaConexion('Resultado de la consulta')
+    );
+  } else {
+    espera.rechazar(
+      error(codigo, 'Error de la consulta')
+    );
+  }
 }
 
 for (const exito of [true, false]) {
   const tipo = exito ? 'éxito' : 'error';
 
-  test(
-    'CA-26: el panel sí presenta el ' + tipo + ' privado vigente',
-    async () => {
-      const v = await abrir('admin', cuenta);
+  test('CA-26: el panel sí presenta el ' + tipo + ' privado vigente', async () => {
+    const v = await abrir('admin', cuenta);
 
-      consultaPrivada(v).resolver(
-        respuesta(exito),
-      );
+    finalizarPrivada(consultaPrivada(v), exito);
 
-      await setImmediate();
+    await setImmediate();
 
-      expect(
-        v.el('salida-conexion').textContent,
-      ).toContain(
+    expect(v.el('salida-conexion').textContent)
+      .toContain(
         exito
           ? 'Resultado de la consulta'
-          : 'Error de la consulta',
+          : 'No se pudo realizar la prueba de conexión.'
       );
-    },
-  );
+  });
 
   for (const cambio of [
     'cierre',
@@ -1036,7 +1070,7 @@ for (const exito of [true, false]) {
         const consultas =
           v.consultar.mock.calls.length;
 
-        vieja.resolver(respuesta(exito));
+        finalizarPrivada(vieja, exito, 'FORBIDDEN');
 
         await setImmediate();
 
@@ -1068,9 +1102,7 @@ for (const exito of [true, false]) {
 
         if (vigente) {
           vigente.resolver(
-            Response.json({
-              salida: 'Respuesta vigente',
-            }),
+            respuestaConexion('Respuesta vigente'),
           );
 
           await setImmediate();
@@ -1146,9 +1178,7 @@ for (const resultado of ['éxito', 'error']) {
       const pantalla = v.dom.body.innerHTML;
 
       // Hay una respuesta privada real pendiente incluso si se bloquea yo en origen.
-      privada.resolver(
-        respuesta(resultado === 'éxito'),
-      );
+      finalizarPrivada(privada, resultado === 'éxito', 'FORBIDDEN');
 
       if (
         v.consultar.mock.calls.some(

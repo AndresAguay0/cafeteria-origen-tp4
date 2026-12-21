@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { createContext, runInContext } from 'node:vm';
-import { parse, print, visit } from 'graphql';
+import { getOperationAST, parse, print, visit } from 'graphql';
 import { expect, test, vi } from 'vitest';
 
 type Pagina = 'index' | 'admin';
@@ -66,8 +66,31 @@ async function preparar(pagina: Pagina) {
   const registros = vi.fn();
   const recargar = vi.fn();
   const escrituras = vi.spyOn(Storage.prototype, 'setItem');
+
+  function cliente(...args: Parameters<typeof consultar>) {
+    const operacion = getOperationAST(parse(args[0]));
+
+    if (
+      pagina === 'admin' &&
+      operacion?.operation === 'query' &&
+      operacion.name?.value === 'ConsultarResumenAdmin'
+    ) {
+      return Promise.resolve({
+        facturacion: {
+          facturado: 0,
+          pedidos: 0,
+        },
+        masVendido: null,
+        cantidadVendidaPorTipo: [],
+        pedidos: [],
+      });
+    }
+
+    return consultar(...args);
+  }
+
   const contexto = createContext({
-    document: dom, location: { search: '', reload: recargar }, URLSearchParams, fetch, consultar,
+    document: dom, location: { search: '', reload: recargar }, URLSearchParams, fetch, consultar: cliente,
     localStorage, sessionStorage,
     console: { log: registros, error: registros, info: registros, debug: registros, warn: registros },
   });
