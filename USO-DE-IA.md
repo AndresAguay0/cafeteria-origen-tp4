@@ -448,6 +448,16 @@
 
 **Pendientes** — Coordinación de Playwright con la integrante E y cierre formal de las tareas de preparación e integración que aún requieran confirmación.
 
+### 2026-12-21 · CA-18 de cliente-graphql · Operaciones constantes del panel
+
+**Intervención humana** — Valentina informó que se reprodujo el ciclo RED/GREEN tras un corte eléctrico y aportó el resultado de Vitest (1198/1198).
+
+**Intervención del agente** — OpenAI Codex consultó el historial de Git y documentó las pruebas R3–R6 del commit RED `811bd69` y la extracción de 13 operaciones GraphQL a constantes en el commit GREEN `e106495`.
+
+**Pendientes** — Verificar el entorno con Node 22 y ejecutar `npm test`. Las tareas 7.1 y 7.2 siguen abiertas.
+
+**Evidencia** — [Sesión abreviada de CA-18](docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md)
+
 ---
 
 ## Integrante E — Ailén Villalba
