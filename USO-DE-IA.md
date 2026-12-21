@@ -378,6 +378,24 @@
 
 ---
 
+### 2026-12-21 · Cierre documental de compatibilidad (Fabricio Maida)
+
+**Herramienta utilizada** — OpenAI Codex, en colaboración con C.
+
+**Intervención humana** — C aportó los resultados oficiales de cierre, precisó que CA-5 se acreditó después de las demás validaciones y pidió distinguir esos registros actuales de la evidencia histórica.
+
+**Intervención del agente** — Codex revisó los logs existentes y la auditoría previa. Actualizó el inventario OpenSpec, la documentación de seguridad y esta bitácora, y preparó una sesión de cierre con SHA, métricas y límites de evidencia.
+
+**Decisión adoptada** — Registrar como actual únicamente lo ejecutado sobre `a9b4b5e80debd0ef77c931074d6b830089de932e`. Mantener los resultados históricos de S20 y no atribuir `npm run test:todo` al cierre. Dejar el cambio activo para revisión antes del archivo.
+
+**Resultado verificado** — Los logs del cierre registran 27/27 controles por modalidad del supervisor, selección 12/12, archivo completo 26/26, Node funcional 308/308, Vitest 1157/1157 en 59 archivos, total funcional 1465/1465, seguridad 213/213 y checklist 37/37. Typecheck de ambos proyectos y OpenSpec estricto aprobaron. La guarda PostgreSQL registró tres instalaciones y cierres con cero intentos, PID 357, 382 y 411. C confirmó posteriormente CA-5, 1/1 en solo lectura, con identidad del contenedor conservada.
+
+**Limitaciones** — Los resolvers sustituidos prueban la compatibilidad HTTP y las protecciones de Express y Apollo, no autorización real ni acceso SQL. CA-5 es evidencia independiente de entorno y privilegios. AUTH-13, AUTH-15 y CFG-05 permanecen como avisos no bloqueantes del checklist estático.
+
+**Evidencia** — [Sesión de cierre](docs/sesiones/2026-12-21-cierre-compatibilidad-seguridad-frontend.md) · [Resultados y alcance](SEGURIDAD-GRAPHQL.md#compatibilidad-de-las-operaciones-del-frontend) · Logs locales `%TEMP%/origen-cierre-compatibilidad-20261221-154130`.
+
+---
+
 ## Integrante D — Valentina Vitale
 
 ### 2026-12-19 · Implementación TDD de `frontend-resenas`
@@ -429,22 +447,6 @@
 **Evidencia** — Merge `9318db1`, RED CA-19 `2baa498`, GREEN CA-19 `9e990c6` y PR #110.
 
 **Pendientes** — Coordinación de Playwright con la integrante E y cierre formal de las tareas de preparación e integración que aún requieran confirmación.
-
-### 2026-12-21 · Cierre documental de compatibilidad (Fabricio Maida)
-
-**Herramienta utilizada** — OpenAI Codex, en colaboración con C.
-
-**Intervención humana** — C aportó los resultados oficiales de cierre, precisó que CA-5 se acreditó después de las demás validaciones y pidió distinguir esos registros actuales de la evidencia histórica.
-
-**Intervención del agente** — Codex revisó los logs existentes y la auditoría previa. Actualizó el inventario OpenSpec, la documentación de seguridad y esta bitácora, y preparó una sesión de cierre con SHA, métricas y límites de evidencia.
-
-**Decisión adoptada** — Registrar como actual únicamente lo ejecutado sobre `a9b4b5e80debd0ef77c931074d6b830089de932e`. Mantener los resultados históricos de S20 y no atribuir `npm run test:todo` al cierre. Dejar el cambio activo para revisión antes del archivo.
-
-**Resultado verificado** — Los logs del cierre registran 27/27 controles por modalidad del supervisor, selección 12/12, archivo completo 26/26, Node funcional 308/308, Vitest 1157/1157 en 59 archivos, total funcional 1465/1465, seguridad 213/213 y checklist 37/37. Typecheck de ambos proyectos y OpenSpec estricto aprobaron. La guarda PostgreSQL registró tres instalaciones y cierres con cero intentos, PID 357, 382 y 411. C confirmó posteriormente CA-5, 1/1 en solo lectura, con identidad del contenedor conservada.
-
-**Limitaciones** — Los resolvers sustituidos prueban la compatibilidad HTTP y las protecciones de Express y Apollo, no autorización real ni acceso SQL. CA-5 es evidencia independiente de entorno y privilegios. AUTH-13, AUTH-15 y CFG-05 permanecen como avisos no bloqueantes del checklist estático.
-
-**Evidencia** — [Sesión de cierre](docs/sesiones/2026-12-21-cierre-compatibilidad-seguridad-frontend.md) · [Resultados y alcance](SEGURIDAD-GRAPHQL.md#compatibilidad-de-las-operaciones-del-frontend) · Logs locales `%TEMP%/origen-cierre-compatibilidad-20261221-154130`.
 
 ---
 
@@ -579,3 +581,30 @@ Las versiones abreviadas omiten bloques de actividad de herramientas.
 **Sesión de Codex** — [Implementación TDD de fixtures exclusivas](docs/sesiones/ailen-tdd-testing-fixtures-exclusivas-abreviada.md).
 
 El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
+
+## 2026-12-21 · Integrante E (Ailén Villalba) · Especificación de migración de tests funcionales TP4
+
+**Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Auditar las pruebas funcionales originales del TP4 REST y determinar su equivalencia con las pruebas GraphQL existentes, identificando aserciones y comportamientos pendientes de migración.
+
+**Propuesta del agente** — Elaborar una especificación OpenSpec con una matriz individual de trazabilidad de los 28 casos originales y siete criterios de aceptación para completar las ocho pruebas con cobertura pendiente.
+
+**Revisión humana** — Se contrastaron los tests originales, las suites GraphQL, las especificaciones aprobadas y las decisiones de diseño. Se exigió preservar los roles, los precios originales, los importes de pedidos, la privacidad y el aislamiento de los datos.
+
+**Decisión adoptada** — Completar primero la especificación, conservar las regresiones REST durante la transición y separar los cambios de infraestructura y seguridad que requieran coordinación con otros integrantes.
+
+**Hallazgo adicional** — Se identificó una incidencia preexistente en la limpieza de las regresiones REST CA-19 y CA-20 de pedidos, cuyos selectores no cumplen la identificación exclusiva por ID establecida en `limpieza-pedidos-test`. Su resolución queda pendiente de un cambio independiente.
+
+**Resultado verificado** — Auditoría estática de 28 casos: 17 equivalencias GraphQL existentes, ocho casos pendientes y tres contratos HTTP conservados. Se generaron `proposal.md`, `design.md`, `tasks.md` y una especificación con siete criterios de aceptación. La validación estricta de OpenSpec fue satisfactoria.
+
+**Intervención humana** — Definición del alcance, revisión de la trazabilidad, autorización de la continuación exclusiva en SDD y exigencia de mantener los bloqueos de aislamiento y limpieza.
+
+**Limitaciones** — No se ejecutaron pruebas funcionales ni de seguridad, no se modificó código de producción y no se utilizaron PostgreSQL ni Docker durante esta etapa. La implementación queda condicionada a la aprobación grupal y a la resolución de los bloqueos documentados.
+
+**Evidencia** — [Especificación de migración funcional](openspec/changes/migracion-tests-funcionales-tp4/).
+
+**Sesión de Codex** — [Especificación SDD de migración de tests funcionales TP4](docs/sesiones/ailen-spec-migracion-tests-funcionales-tp4-abreviada.md).
+
+El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
+
