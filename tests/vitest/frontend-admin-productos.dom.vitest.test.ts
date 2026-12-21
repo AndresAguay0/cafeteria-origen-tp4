@@ -74,6 +74,8 @@ async function abrirPanel(
     informarError: vi.fn(),
   };
 
+  const confirmar = vi.fn().mockReturnValue(true);
+
   const contexto = createContext({
     document: dom,
     location,
@@ -82,7 +84,7 @@ async function abrirPanel(
     fetch,
     sesion,
     alert: vi.fn(),
-    confirm: vi.fn().mockReturnValue(true),
+    confirm: confirmar,
   });
 
   runInContext(
@@ -135,6 +137,7 @@ async function abrirPanel(
     consultar,
     fetch,
     sesion,
+    confirmar,
     elemento,
     abrirPestana,
     actualizar,
@@ -508,4 +511,406 @@ test('CA-15: limpiar invalida el detalle pendiente y vuelve al alta', async () =
 
   expect(vista.campo('#producto-id').value).toBe('');
   expect(vista.campo('#p-nombre').value).toBe('');
+});
+
+function completarAlta(
+  vista: Awaited<ReturnType<typeof abrirProductos>>
+) {
+  vista.campo('#p-nombre').value = 'Café nuevo';
+  vista.campo('#p-tipo').value = 'espresso';
+  vista.campo('#p-variedad').value = 'Brasil';
+  vista.campo('#p-tamano').value = 'Mediano';
+  vista.campo('#p-gramos').value = '18';
+  vista.campo('#p-precio-base').value = '2500';
+  vista.campo('#p-precio-gramo').value = '0';
+  vista.campo('#p-descripcion').value = 'Especialidad';
+}
+
+function variablesOperacion(
+  vista: Awaited<ReturnType<typeof abrirProductos>>,
+  nombre: string
+) {
+  const llamada = vista.consultar.mock.calls.find(
+    ([documento]) =>
+      getOperationAST(parse(documento))?.name?.value === nombre
+  );
+
+  expect(llamada).toBeDefined();
+
+  return llamada?.[1];
+}
+
+test('CA-16: crea un producto mediante GraphQL y confirma un ID válido', async () => {
+  const vista = await abrirProductos();
+
+  completarAlta(vista);
+
+  vista.consultar
+    .mockResolvedValueOnce({
+      crearProducto: { id: '40' },
+    })
+    .mockResolvedValueOnce(catalogo);
+
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(
+    variablesOperacion(vista, 'CrearProductoAdmin')
+  ).toEqual({
+    input: {
+      nombre: 'Café nuevo',
+      tipo: 'EXPRESO',
+      variedad: 'Brasil',
+      tamanio: 'Mediano',
+      gramosCafe: 18,
+      precioBase: 2500,
+      precioPorGramo: 0,
+      descripcion: 'Especialidad',
+    },
+  });
+
+  expect(vista.operaciones().slice(-2)).toEqual([
+    'CrearProductoAdmin',
+    'ConsultarProductosAdmin',
+  ]);
+
+  expect(vista.campo('#p-nombre').value).toBe('');
+
+  expect(
+    vista.elemento('#producto-feedback').textContent
+  ).toMatch(/guardad|cread|confirmad/i);
+
+  expect(vista.fetch).not.toHaveBeenCalled();
+});
+
+test.each([
+  null,
+  {},
+  { id: '' },
+  { id: 40 },
+  { id: '0' },
+  { id: '2147483648' },
+])(
+  'CA-16: rechaza una confirmación inválida de creación: %j',
+  async resultado => {
+    const vista = await abrirProductos();
+
+    completarAlta(vista);
+
+    vista.consultar.mockResolvedValueOnce({
+      crearProducto: resultado,
+    });
+
+    vista.enviar();
+
+    await setImmediate();
+
+    expect(vista.operaciones().slice(-1)).toEqual([
+      'CrearProductoAdmin',
+    ]);
+
+    expect(vista.campo('#p-nombre').value)
+      .toBe('Café nuevo');
+
+    expect(
+      vista.elemento('#producto-feedback').textContent
+    ).toMatch(/no se pudo confirmar|inciert/i);
+
+    expect(vista.fetch).not.toHaveBeenCalled();
+  }
+);
+
+test('CA-17: actualiza solamente los cambios y conserva el cero solicitado', async () => {
+  const vista = await abrirProductos();
+
+  vista.consultar.mockResolvedValueOnce({
+    producto: detalleProducto,
+  });
+
+  vista.editar('12');
+
+  await setImmediate();
+
+  vista.campo('#p-nombre').value = 'Espresso actualizado';
+  vista.campo('#p-precio-gramo').value = '0';
+
+  vista.consultar
+    .mockResolvedValueOnce({
+      actualizarProducto: { id: '12' },
+    })
+    .mockResolvedValueOnce(catalogo);
+
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(
+    variablesOperacion(vista, 'ActualizarProductoAdmin')
+  ).toEqual({
+    id: '12',
+    input: {
+      nombre: 'Espresso actualizado',
+      precioPorGramo: 0,
+    },
+  });
+
+  expect(vista.campo('#producto-id').value).toBe('');
+  expect(vista.fetch).not.toHaveBeenCalled();
+});
+
+test('CA-17: no confirma una edición si el servidor devuelve otro ID', async () => {
+  const vista = await abrirProductos();
+
+  vista.consultar.mockResolvedValueOnce({
+    producto: detalleProducto,
+  });
+
+  vista.editar('12');
+
+  await setImmediate();
+
+  vista.campo('#p-nombre').value = 'Borrador actualizado';
+
+  vista.consultar.mockResolvedValueOnce({
+    actualizarProducto: { id: '999' },
+  });
+
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(vista.operaciones().slice(-1)).toEqual([
+    'ActualizarProductoAdmin',
+  ]);
+
+  expect(vista.campo('#producto-id').value).toBe('12');
+  expect(vista.campo('#p-nombre').value)
+    .toBe('Borrador actualizado');
+
+  expect(
+    vista.elemento('#producto-feedback').textContent
+  ).toMatch(/no se pudo confirmar|inciert/i);
+});
+
+test('CA-18: cancelar la eliminación no envía una mutación', async () => {
+  const vista = await abrirProductos();
+
+  vista.confirmar.mockReturnValue(false);
+
+  const cantidad = vista.consultar.mock.calls.length;
+
+  vista.elemento<HTMLButtonElement>(
+    '[data-borrar="12"]'
+  ).click();
+
+  await setImmediate();
+
+  expect(vista.confirmar).toHaveBeenCalledTimes(1);
+  expect(vista.consultar).toHaveBeenCalledTimes(cantidad);
+  expect(vista.fetch).not.toHaveBeenCalled();
+});
+
+test('CA-18: aceptar elimina mediante GraphQL una sola vez', async () => {
+  const vista = await abrirProductos();
+
+  vista.consultar
+    .mockResolvedValueOnce({
+      eliminarProducto: true,
+    })
+    .mockResolvedValueOnce({
+      ...catalogo,
+      productos: catalogo.productos.filter(
+        p => p.id !== '12'
+      ),
+    });
+
+  vista.elemento<HTMLButtonElement>(
+    '[data-borrar="12"]'
+  ).click();
+
+  await setImmediate();
+
+  expect(
+    variablesOperacion(vista, 'EliminarProductoAdmin')
+  ).toEqual({ id: '12' });
+
+  expect(vista.operaciones().slice(-2)).toEqual([
+    'EliminarProductoAdmin',
+    'ConsultarProductosAdmin',
+  ]);
+
+  expect(
+    vista.dom.querySelector('[data-borrar="12"]')
+  ).toBeNull();
+
+  expect(vista.fetch).not.toHaveBeenCalled();
+});
+
+test.each([false, null, 'true', 1])(
+  'CA-18: no confirma la eliminación con resultado %j',
+  async resultado => {
+    const vista = await abrirProductos();
+
+    vista.consultar.mockResolvedValueOnce({
+      eliminarProducto: resultado,
+    });
+
+    vista.elemento<HTMLButtonElement>(
+      '[data-borrar="12"]'
+    ).click();
+
+    await setImmediate();
+
+    expect(vista.operaciones().slice(-1)).toEqual([
+      'EliminarProductoAdmin',
+    ]);
+
+    expect(
+      vista.dom.querySelector('[data-borrar="12"]')
+    ).not.toBeNull();
+
+    expect(vista.fetch).not.toHaveBeenCalled();
+  }
+);
+
+test('CA-19: conserva la confirmación si falla la recarga del catálogo', async () => {
+  const vista = await abrirProductos();
+
+  completarAlta(vista);
+
+  const listadoAnterior =
+    vista.elemento('#tabla-productos').textContent;
+
+  vista.consultar
+    .mockResolvedValueOnce({
+      crearProducto: { id: '40' },
+    })
+    .mockRejectedValueOnce(
+      new Error('Sin conexión')
+    );
+
+  vista.enviar();
+
+  await setImmediate();
+
+  expect(vista.campo('#p-nombre').value).toBe('');
+
+  expect(
+    vista.elemento('#producto-feedback').textContent
+  ).toMatch(/guardad|cread|confirmad/i);
+
+  expect(
+    vista.elemento('#tabla-productos').textContent
+  ).toBe(listadoAnterior);
+
+  expect(
+    vista.elemento('[data-panel="productos"]').textContent
+  ).toMatch(/desactualiz/i);
+
+  expect(
+    vista.operaciones().filter(
+      nombre => nombre === 'CrearProductoAdmin'
+    )
+  ).toHaveLength(1);
+});
+
+test.each([
+  'BAD_USER_INPUT',
+  'NOT_FOUND',
+  'INTERNAL_SERVER_ERROR',
+  'RED',
+])(
+  'CA-20: conserva el borrador ante %s sin repetir la escritura',
+  async codigo => {
+    const vista = await abrirProductos();
+
+    completarAlta(vista);
+
+    const error = new Error('Operación rechazada.');
+
+    vista.consultar.mockRejectedValueOnce(
+      codigo === 'RED'
+        ? new Error('Sin conexión')
+        : Object.assign(error, {
+            extensions: { code: codigo },
+          })
+    );
+
+    vista.enviar();
+
+    await setImmediate();
+
+    expect(vista.campo('#p-nombre').value)
+      .toBe('Café nuevo');
+
+    expect(vista.campo('#p-precio-base').value)
+      .toBe('2500');
+
+    const mensaje =
+      vista.elemento('#producto-feedback').textContent;
+
+    if (
+      codigo === 'BAD_USER_INPUT' ||
+      codigo === 'NOT_FOUND'
+    ) {
+      expect(mensaje).not.toMatch(
+        /no se pudo confirmar|inciert/i
+      );
+
+      expect(mensaje).not.toBe('');
+    } else {
+      expect(mensaje).toMatch(
+        /no se pudo confirmar|inciert/i
+      );
+    }
+
+    expect(
+      vista.operaciones().filter(
+        nombre => nombre === 'CrearProductoAdmin'
+      )
+    ).toHaveLength(1);
+
+    expect(vista.fetch).not.toHaveBeenCalled();
+  }
+);
+
+test('CA-41: impide duplicar el alta o eliminar durante una escritura de producto', async () => {
+  const vista = await abrirProductos();
+
+  completarAlta(vista);
+
+  let entregar!: (datos: unknown) => void;
+
+  vista.consultar.mockReturnValueOnce(
+    new Promise<unknown>(resolve => {
+      entregar = resolve;
+    })
+  );
+
+  vista.enviar();
+  vista.enviar();
+
+  vista.elemento<HTMLButtonElement>(
+    '[data-borrar="12"]'
+  ).dispatchEvent(
+    new MouseEvent('click', { bubbles: true })
+  );
+
+  expect(
+    vista.operaciones().filter(
+      nombre => nombre === 'CrearProductoAdmin'
+    )
+  ).toHaveLength(1);
+
+  expect(vista.operaciones())
+    .not.toContain('EliminarProductoAdmin');
+
+  vista.consultar.mockResolvedValueOnce(catalogo);
+
+  entregar({
+    crearProducto: { id: '40' },
+  });
+
+  await setImmediate();
 });
