@@ -2,7 +2,41 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { lanzar } from '../../scripts/e2e/lanzador';
-import { escenario, otro } from './integracion';
+import { escenario as escenarioBase, otro } from './integracion';
+import type { Resultado } from '../../scripts/e2e/contratos';
+
+// El escenario base sin composición sigue disponible para probar adaptadores incompletos.
+function escenario(...args: Parameters<typeof escenarioBase>) {
+  const e = escenarioBase(...args);
+  const servidor = diferido();
+  const navegador = diferido();
+  e.opciones.fin = { servidor: servidor.promise, navegador: navegador.promise };
+  const control = {
+    ...e.control,
+    async iniciar() {
+      const proceso = await e.control.iniciar();
+      return { ...proceso, async cerrar() { await proceso.cerrar(); servidor.resolve(); } };
+    },
+    async navegador(...params: Parameters<typeof e.control.navegador>) {
+      const proceso = await e.control.navegador(...params);
+      return { ...proceso, async cerrar() { await proceso.cerrar(); navegador.resolve(); } };
+    },
+    enviar: e.enviar,
+    casos: [{
+      get origen() { return e.opciones.destino; },
+      async contexto() {
+        e.pasos.push('contexto');
+        return { async cerrar() { e.pasos.push('cerrar contexto'); } };
+      },
+      async recorrer() { e.pasos.push('recorrer'); },
+    }],
+    registrarResultado(resultado: Resultado) {
+      e.resultados.push(resultado);
+      e.expuesto.push(resultado);
+    },
+  };
+  return { ...e, control };
+}
 
 test('CA-7 CA-10: el lanzador prepara los casos seleccionados aunque el navegador no prepare datos', async () => {
   const e = escenario();
@@ -18,7 +52,12 @@ test('CA-7 CA-10: el lanzador prepara los casos seleccionados aunque el navegado
       async recorrer() { e.pasos.push(nombre); },
     })),
     async navegador() {
-      return { async ejecutar() { return 0; }, async cerrar() {} };
+      const fin = diferido();
+      return {
+        fin: fin.promise,
+        async ejecutar() { return 0; },
+        async cerrar() { await e.opciones.cierre('navegador'); fin.resolve(); },
+      };
     },
   };
   const resultado = await lanzar(control);
@@ -38,10 +77,9 @@ test('CA-5: otra invocación antes del primer reset no llega al transporte ni li
   let salida = -1;
   primera.control.navegador = async (...args) => {
     const navegador = await abrir(...args);
-    return { ...navegador, async ejecutar(signal) {
-      salida = (await lanzar(segunda.control)).salida;
-      return navegador.ejecutar(signal);
-    } };
+    // Competir tras abrir el navegador y antes del primer POST automático.
+    salida = (await lanzar(segunda.control)).salida;
+    return navegador;
   };
   assert.equal((await lanzar(primera.control)).salida, 0);
   assert.ok(salida > 0);

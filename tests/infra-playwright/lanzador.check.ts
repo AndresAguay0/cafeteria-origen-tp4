@@ -8,6 +8,12 @@ import { lanzar } from '../../scripts/e2e/lanzador';
 import { pausa } from './pausa';
 
 const marca = () => randomBytes(32).toString('hex');
+function terminacion() {
+  let confirmar!: () => void;
+  const fin = new Promise<void>(resolve => { confirmar = resolve; });
+  return { fin, confirmar };
+}
+
 function escenario(bloqueo = { ocupado: false }, esperar: (paso: string) => Promise<void> = async () => {}) {
   const secretos = {
     DB_PASSWORD: marca(), SESSION_SECRET: marca(), TEST_RESET_TOKEN: marca(),
@@ -16,7 +22,31 @@ function escenario(bloqueo = { ocupado: false }, esperar: (paso: string) => Prom
   const pasos: string[] = [];
   const interrumpir = new AbortController();
   const expuesto: unknown[] = [];
-  const control: Control = {
+  const servidor = terminacion();
+  const navegador = terminacion();
+  const actividad = {
+    async ejecutar() { pasos.push('casos'); await esperar('casos'); return 0; },
+  };
+  const caso = {
+    async contexto() { return { async cerrar() {} }; },
+    async recorrer() {
+      if (await actividad.ejecutar() !== 0) throw new Error('Caso fallido');
+    },
+  };
+  const control: Control & { casos: typeof caso[]; enviar: typeof fetch } = {
+    casos: [caso],
+    async enviar(url, opciones) {
+      const solicitud = new Request(url, opciones);
+      const cuerpo: unknown = await solicitud.json();
+      if (!cuerpo || typeof cuerpo !== 'object' || !('query' in cuerpo) ||
+          typeof cuerpo.query !== 'string') return new Response(null, { status: 400 });
+      const { query } = cuerpo;
+      const etapa = /\b(resetear|sembrar)\b/.exec(query)?.[1];
+      if (!etapa || solicitud.headers.get('X-Test-Token') !== secretos.TEST_RESET_TOKEN) {
+        return new Response(null, { status: 403 });
+      }
+      return Response.json({ data: { [etapa]: true } });
+    },
     entorno: { NODE_ENV: 'test', DB_HOST: '127.0.0.1', DB_PORT: '5432',
       DB_NAME: 'origen_test', DB_USER: 'origen_test_app', ...secretos },
     puertoAutorizado: 5432, origen: 'http://127.0.0.1:45001',
@@ -24,6 +54,7 @@ function escenario(bloqueo = { ocupado: false }, esperar: (paso: string) => Prom
     async conectar() {
       pasos.push('conectar');
       return {
+        perdida: new AbortController().signal,
         async validar() { pasos.push('validar'); await esperar('validar'); return true; },
         async bloquear() {
           pasos.push('bloquear');
@@ -38,7 +69,15 @@ function escenario(bloqueo = { ocupado: false }, esperar: (paso: string) => Prom
     },
     async iniciar() {
       pasos.push('iniciar');
-      return { listo: Promise.resolve(true), async cerrar() { pasos.push('detener'); await esperar('detener'); } };
+      return {
+        listo: Promise.resolve(true), origen: control.origen,
+        caida: new AbortController().signal, fin: servidor.fin,
+        async cerrar() {
+          pasos.push('detener');
+          await esperar('detener');
+          servidor.confirmar();
+        },
+      };
     },
     async consultar(url, opciones) {
       pasos.push('sonda');
@@ -50,12 +89,17 @@ function escenario(bloqueo = { ocupado: false }, esperar: (paso: string) => Prom
       expuesto.push(env, args);
       pasos.push('abrir');
       return {
-        async ejecutar() { pasos.push('casos'); await esperar('casos'); return 0; },
-        async cerrar() { pasos.push('cerrar'); await esperar('cerrar'); },
+        fin: navegador.fin,
+        ejecutar: actividad.ejecutar,
+        async cerrar() {
+          pasos.push('cerrar');
+          await esperar('cerrar');
+          navegador.confirmar();
+        },
       };
     },
   };
-  return { control, pasos, secretos, expuesto, interrumpir };
+  return { control, pasos, secretos, expuesto, interrumpir, actividad };
 }
 
 const campos = Object.keys(escenario().control.entorno).filter(campo => campo !== 'EXTRA');
@@ -144,14 +188,13 @@ test('CA-5: la segunda invocación no arranca ni libera el bloqueo de la primera
   const bloqueo = { ocupado: false };
   const primera = escenario(bloqueo);
   const segunda = escenario(bloqueo);
-  const abrir = primera.control.navegador;
   let segundaSalida: number | undefined;
   let retenido = false;
-  primera.control.navegador = async (...args) => ({ ...await abrir(...args), async ejecutar() {
+  primera.actividad.ejecutar = async () => {
     segundaSalida = (await lanzar(segunda.control)).salida;
     retenido = bloqueo.ocupado;
     return 0;
-  } });
+  };
   const resultado = await lanzar(primera.control);
   assert.deepEqual(segunda.pasos, ['conectar', 'validar', 'bloquear', 'desconectar']);
   assert.ok(retenido && segundaSalida && segundaSalida > 0);
@@ -161,14 +204,13 @@ test('CA-5: la segunda invocación no arranca ni libera el bloqueo de la primera
 
 for (const modo of ['éxito', 'fallo', 'excepción', 'interrupción']) {
   test('CA-6: salida y cierre tras ' + modo, async () => {
-    const { control, pasos, interrumpir } = escenario();
-    const abrir = control.navegador;
-    control.navegador = async (...args) => ({ ...await abrir(...args), async ejecutar() {
+    const { control, pasos, interrumpir, actividad } = escenario();
+    actividad.ejecutar = async () => {
       pasos.push('casos');
       if (modo === 'interrupción') interrumpir.abort();
       if (modo === 'excepción') throw new Error('fallo controlado');
       return modo === 'fallo' ? 1 : 0;
-    } });
+    };
     const resultado = await lanzar(control);
     assert.deepEqual(pasos, ['conectar', 'validar', 'bloquear', 'iniciar', 'sonda',
       'abrir', 'casos', 'cerrar', 'detener', 'liberar', 'desconectar']);

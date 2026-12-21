@@ -1,5 +1,28 @@
 # Playwright E2E · rojo complementario de 2.1 y 2.2
 
+## Línea de base tras adecuar los dobles
+
+Rama feat/playwright-e2e-impl, HEAD ab3806c. Alcance limitado a las fixtures autorizadas antes de implementar 3.1 y 3.2.
+
+| Archivo en tests/infra-playwright | Adecuación y motivo |
+| --- | --- |
+| preparacion.check.ts | La fixture de llamadas directas proporciona el origen verificado y una señal activa. Los casos de respuestas inválidas mantienen así las precondiciones para alcanzar el transporte simulado. |
+| lanzador.check.ts | El doble de conexión expone perdida y el servidor identifica su origen y expone caida. Cada fin se resuelve al terminar su cierre, incluidas las esperas controladas. Se agregaron un transporte en memoria y un caso con contexto propio. La actividad que simula concurrencia, fallo, excepción o interrupción se observa también desde recorrer. Se conservan los estímulos de puerto ocupado y falta de señal. |
+| integracion.check.ts | La fixture local suministra casos y enviar sin alterar el escenario base incompleto que usa composicion.check.ts. El destino solicitado se lee de opciones.destino para conservar la prueba de sustitución. registrarResultado propone observar el resultado del controlador automático para seguir comprobando FORBIDDEN y diagnósticos. La fixture no fabrica ese resultado. |
+| integracion.check.ts | Se añadieron confirmaciones de salida asociadas al cierre de ambos procesos y del navegador del caso de dos recorridos. Las pruebas de error conservan el control manual de fin. La invocación competidora se inicia al abrir el navegador, antes del primer POST, sin reenviar una llamada que perdía el origen verificado. |
+
+El origen de la preparación automática debe proceder de la verificación del lanzador. No se inyectó una confirmación por defecto en el adaptador incompleto. El lanzador actual sigue llamando a ejecutar y aún no consume la composición automática. Las regresiones que detectan ese desvío continúan en rojo. No se modificaron integracion.ts, composicion.check.ts ni la implementación.
+
+| Verificación | Resultado | Salida |
+| --- | --- | --- |
+| node tests/infra-playwright/ejecutar.cjs fuera del sandbox por el ENOMEM previo de tsx, dos pases | En ambos 144 pruebas, 122 aprobadas, 22 ERR_ASSERTION, cero canceladas, omitidas o pendientes | 1 |
+| npm.cmd run typecheck inicial | TS2322 en el nuevo doble de transporte por tratar el JSON desconocido como tipado | 1 |
+| npm.cmd run typecheck tras validar la forma del JSON | Ambos proyectos aprobados | 0 |
+| Comparación mediante AST de TypeScript con HEAD | Idénticas las 167 llamadas assert.* y las 38 expresiones de nombre de test, incluidas las parametrizadas que generan las 144 pruebas | 0 |
+| git diff --check | Sin errores. Git avisó de una futura conversión LF a CRLF en integracion.check.ts | 0 |
+
+Sin PostgreSQL, Docker, Chromium, mutaciones reales ni commits. Las pruebas de listado y salida usan señuelos sin navegador. Queda pendiente la revisión humana previa al verde.
+
 ## Revisión adicional de salida y composición
 
 Se conservaron las 131 pruebas y sus aserciones. Se agregaron 13 regresiones aisladas en dos archivos. El primer pase con diez nuevas dio 122/141 y salida 1. Tras cubrir también la ausencia simultánea de casos y transporte y las llamadas directas al controlador, `node tests/infra-playwright/ejecutar.cjs` fuera del sandbox dio **122 aprobadas y 22 rojas sobre 144**, salida 1. Persisten las nueve rojas anteriores y fallan las trece nuevas por ERR_ASSERTION. Cero canceladas, omitidas o pendientes. `npm.cmd run typecheck` terminó con salida 0 en ambos pases.

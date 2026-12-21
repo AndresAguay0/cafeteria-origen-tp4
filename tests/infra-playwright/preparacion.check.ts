@@ -16,8 +16,9 @@ function fixture(responder = exito) {
   const pasos: string[] = [];
   const solicitudes: Request[] = [];
   const cuerpos: string[] = [];
-  const caso: Caso<Estado> = {
-    token, origen: 'http://127.0.0.1:45001',
+  const origenVerificado = 'http://127.0.0.1:45001';
+  const caso: Caso<Estado> & { origenVerificado: string; signal: AbortSignal } = {
+    token, origen: origenVerificado, origenVerificado, signal: new AbortController().signal,
     async enviar(url, opciones) {
       const request = new Request(url, opciones);
       solicitudes.push(request);
