@@ -563,3 +563,29 @@ Las versiones abreviadas omiten bloques de actividad de herramientas.
 **Sesión de Codex** — [Implementación TDD de fixtures exclusivas](docs/sesiones/ailen-tdd-testing-fixtures-exclusivas-abreviada.md).
 
 El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
+
+## 2026-12-21 · Integrante E (Ailén Villalba) · Especificación de migración de tests funcionales TP4
+
+**Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Auditar las pruebas funcionales originales del TP4 REST y determinar su equivalencia con las pruebas GraphQL existentes, identificando aserciones y comportamientos pendientes de migración.
+
+**Propuesta del agente** — Elaborar una especificación OpenSpec con una matriz individual de trazabilidad de los 28 casos originales y siete criterios de aceptación para completar las ocho pruebas con cobertura pendiente.
+
+**Revisión humana** — Se contrastaron los tests originales, las suites GraphQL, las especificaciones aprobadas y las decisiones de diseño. Se exigió preservar los roles, los precios originales, los importes de pedidos, la privacidad y el aislamiento de los datos.
+
+**Decisión adoptada** — Completar primero la especificación, conservar las regresiones REST durante la transición y separar los cambios de infraestructura y seguridad que requieran coordinación con otros integrantes.
+
+**Hallazgo adicional** — Se identificó una incidencia preexistente en la limpieza de las regresiones REST CA-19 y CA-20 de pedidos, cuyos selectores no cumplen la identificación exclusiva por ID establecida en `limpieza-pedidos-test`. Su resolución queda pendiente de un cambio independiente.
+
+**Resultado verificado** — Auditoría estática de 28 casos: 17 equivalencias GraphQL existentes, ocho casos pendientes y tres contratos HTTP conservados. Se generaron `proposal.md`, `design.md`, `tasks.md` y una especificación con siete criterios de aceptación. La validación estricta de OpenSpec fue satisfactoria.
+
+**Intervención humana** — Definición del alcance, revisión de la trazabilidad, autorización de la continuación exclusiva en SDD y exigencia de mantener los bloqueos de aislamiento y limpieza.
+
+**Limitaciones** — No se ejecutaron pruebas funcionales ni de seguridad, no se modificó código de producción y no se utilizaron PostgreSQL ni Docker durante esta etapa. La implementación queda condicionada a la aprobación grupal y a la resolución de los bloqueos documentados.
+
+**Evidencia** — [Especificación de migración funcional](openspec/changes/migracion-tests-funcionales-tp4/).
+
+**Sesión de Codex** — [Especificación SDD de migración de tests funcionales TP4](docs/sesiones/ailen-spec-migracion-tests-funcionales-tp4-abreviada.md).
+
+El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
