@@ -2455,21 +2455,6 @@
     }
   }
 
-  function cambiarPassword(evento) {
-    evento.preventDefault();
-    if (!puedeAdministrar()) return;
-
-    var caja = $('#password-feedback');
-    alResponder(postJSON('/admin/cambiar-contrasena', { nueva: $('#nueva-password').value }), function (resp) {
-      if (!resp.ok) {
-        feedback(caja, 'No se pudo cambiar: ' + (resp.data.error || 'error desconocido'), false);
-        return;
-      }
-      feedback(caja, 'Contraseña actualizada.', true);
-      $('#nueva-password').value = '';
-    });
-  }
-
   /* ----------------------------------------------------------- herramientas */
   let conexionPendiente = null;
 
@@ -2664,7 +2649,6 @@
       'change',
       cambiarArchivoImagen
     );
-    $('#form-password').addEventListener('submit', cambiarPassword);
     $('#btn-reporte-variedad').addEventListener('click', consultarVentas);
     $('#tabla-usuarios').addEventListener('change', cambiarRol);
     $('#form-conexion').addEventListener('submit', probarConexion);

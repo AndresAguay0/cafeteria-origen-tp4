@@ -51,6 +51,23 @@
       </section>
 
       <!-- ============ PANEL ============ -->
+      <section id="vista-cuenta" class="card" hidden>
+        <h3>Cambiar mi contraseña</h3>
+
+        <form id="form-password" novalidate>
+          <label class="field">
+            <span>Nueva contraseña</span>
+            <input type="password" id="nueva-password" autocomplete="new-password" required disabled>
+          </label>
+
+          <button type="submit" class="btn btn-primary" disabled>
+            Actualizar contraseña
+          </button>
+
+          <p class="form-feedback" id="password-feedback" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
       <section id="vista-panel" hidden>
 
         <div class="panel-head">
@@ -208,15 +225,6 @@
               <table id="tabla-usuarios"></table>
             </div>
           </div>
-          <div class="card">
-            <h3>Cambiar mi contraseña</h3>
-            <form id="form-password" novalidate>
-              <label class="field"><span>Nueva contraseña</span><input type="password" id="nueva-password"
-                  required></label>
-              <button type="submit" class="btn btn-primary">Actualizar contraseña</button>
-              <p class="form-feedback" id="password-feedback"></p>
-            </form>
-          </div>
         </div>
 
         <!-- ---------- HERRAMIENTAS ---------- -->
@@ -243,6 +251,7 @@
 
   <script src="/js/graphql.js"></script>
   <script src="/js/sesion.js"></script>
+  <script src="/js/cuenta.js"></script>
   <script src="/js/admin.js"></script>
 </body>
 
