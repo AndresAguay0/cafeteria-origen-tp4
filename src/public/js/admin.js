@@ -322,9 +322,19 @@
     } catch (error) {
       if (!vigente()) return;
 
-      mensaje.textContent = vista === 'productos'
-        ? 'No se pudieron cargar los datos. Catálogo desactualizado.'
-        : 'No se pudieron cargar los datos.';
+      if (vista === 'productos') {
+        mensaje.textContent =
+          'No se pudieron cargar los datos. Catálogo desactualizado.';
+      } else if (
+        vista === 'pedidos' &&
+        $('#tabla-pedidos tbody')
+      ) {
+        mensaje.textContent =
+          'No se pudieron cargar los datos. Listado desactualizado.';
+      } else {
+        mensaje.textContent =
+          'No se pudieron cargar los datos.';
+      }
 
       const codigo = error?.extensions?.code;
 
@@ -562,6 +572,17 @@
     return fragmento;
   }
 
+  function advertirLimite(vista, cantidad) {
+    const mensaje = estadoConsulta(
+      vista,
+      'limite-' + vista
+    );
+
+    mensaje.textContent = cantidad === 50
+      ? 'Se muestran 50 registros. Puede haber más resultados.'
+      : '';
+  }
+
   function cargarPedidos() {
     if (
       !puedeAdministrar() ||
@@ -629,6 +650,8 @@
         if (!validos) {
           throw new Error('Listado de pedidos inválido.');
         }
+
+        advertirLimite('pedidos', pedidos.length);
 
         pedidosCache = new Map(
           pedidos.map(p => [p.id, p])
@@ -900,12 +923,38 @@
       `,
       { limit: 50 },
       function (datos) {
-        if (
-          !Array.isArray(datos.productos) ||
-          !Array.isArray(datos.variedades)
-        ) {
+        const validos =
+          Array.isArray(datos.productos) &&
+          datos.productos.length <= 50 &&
+          Array.isArray(datos.variedades) &&
+          new Set(
+            datos.productos.map(p => p?.id)
+          ).size === datos.productos.length &&
+          datos.productos.every(p =>
+            p &&
+            idProductoValido(p.id) &&
+            typeof p.nombre === 'string' &&
+            tipoConocido(p.tipo) &&
+            (
+              p.variedad === null ||
+              typeof p.variedad?.nombre === 'string'
+            ) &&
+            Number.isInteger(p.precio) &&
+            p.precio >= 0 &&
+            p.precio <= 2147483647
+          ) &&
+          datos.variedades.every(v =>
+            v && typeof v.nombre === 'string'
+          );
+
+        if (!validos) {
           throw new Error('Catálogo inválido.');
         }
+
+        advertirLimite(
+          'productos',
+          datos.productos.length
+        );
 
         const selector = $('#p-variedad');
         const variedadAnterior = selector.value;
