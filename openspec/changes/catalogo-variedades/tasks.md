@@ -29,6 +29,13 @@ Crear al menos una prueba por criterio con su identificador CA-N en el nombre. U
 - [ ] 3.1 CA-1 a CA-4. Registrar el resolver público con los tipos generados. Mapear una llamada a `catalogo.variedades()` mediante `NOTAS_ORIGEN`, preservando orden, filtros y contrato REST. Comprobar los cuatro criterios y el tipado estricto.
 - [ ] 3.2 CA-5. Comprobar cada clave propia antes de indexar y dejar que `formatError` sanee la inconsistencia. Reejecutar CA-1 a CA-5 sin alterar las pruebas para hacerlas pasar y registrar la evidencia de `feat: catalogo-variedades (verde)`.
 
+### Evidencia de GREEN sin PostgreSQL
+
+- El resolver público llama una vez a `catalogo.variedades()` y devuelve objetos del tipo generado `Variedad` en el orden del servicio. La guarda comprueba claves propias de `NOTAS_ORIGEN` antes de acceder a la descripción.
+- Pasaron los seis casos del catálogo y las 64 regresiones focalizadas. En ambas selecciones de CA-5 la prueba confirmó una llamada al servicio y la respuesta saneada `INTERNAL_SERVER_ERROR` con «Error interno.». Pasaron `npm run typecheck`, `npm run codegen:check`, `openspec validate catalogo-variedades --strict` y `git diff --check`.
+- `npm run test:vitest` obtuvo 1189 de 1200 pruebas aprobadas (59 de 61 archivos) y terminó con dos errores de workers de Windows (código 3221226505) en las suites `ca-6-8-runner-aggregation` y `ca-10-state-restoration`. La repetición con `--maxWorkers=2` obtuvo el mismo resultado.
+- Siguen pendientes el escenario de CA-1 con los cuatro productos en PostgreSQL y las comprobaciones integrales que lo incluyen. La reserva continúa sin asignar y no hubo escrituras.
+
 ## 4. Regresiones funcionales y de seguridad
 
 - [ ] 4.1 Ejecutar `npm run test:vitest` y comprobar las regresiones del panel. En el entorno aislado habilitado ejecutar `npm test` y la integración de CA-1 de forma explícita si queda fuera del agregador. Verificar catálogo GraphQL, autorización y respuesta REST de variedades como lista de nombres dentro de `variedades`.
