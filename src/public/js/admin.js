@@ -88,6 +88,56 @@
     globalThis.sesion.iniciar($('#login-usuario').value, $('#login-password').value);
   }
 
+  function limpiarDatosPrivadosAdmin() {
+    sesionPanel = null;
+    ultimaConsulta++;
+
+    limpiarUsuarios();
+
+    productosCache = {};
+
+    pedidosCache.clear();
+    pedidosVigentes = false;
+    identidadLecturaPedidos = null;
+    recargaPedidosPendiente = false;
+
+    edicionOriginalProducto = null;
+    detalleProductoPendiente = null;
+    ultimaEdicionProducto++;
+    recargaProductosPendiente = false;
+
+    conexionPendiente = null;
+
+    const panel = $('#vista-panel');
+
+    panel.querySelectorAll('form')
+      .forEach(function (form) {
+        form.reset();
+      });
+
+    $('#producto-id').value = '';
+    $('#reporte-variedad').value = '';
+    $('#reporte-desde').value = '';
+    $('#reporte-hasta').value = '';
+
+    $('#reportes-periodo').textContent = '';
+    $('#ventas-periodo').textContent = '';
+
+    $('#conexion-host').value = '';
+    $('#conexion-host').disabled = false;
+
+    $('#form-conexion button[type="submit"]')
+      .disabled = false;
+
+    consultasPorCanal = {};
+
+    panel.querySelectorAll(
+      'table, .kpi-grid, .output, .form-feedback, .estado-consulta'
+    ).forEach(function (nodo) {
+      nodo.replaceChildren();
+    });
+  }
+
   function mostrarSesion(aviso) {
     if (
       !avisoSesion ||
@@ -98,21 +148,13 @@
       aviso.operacion ||
       aviso.motivo === 'FORBIDDEN'
     ) {
-      limpiarUsuarios();
-
-      conexionPendiente = null;
-
-      $('#salida-conexion').textContent = '';
-      $('#conexion-host').value = '';
-      $('#conexion-host').disabled = false;
-
-      $('#form-conexion button[type="submit"]')
-        .disabled = false;
+      limpiarDatosPrivadosAdmin();
     }
 
     avisoSesion = aviso;
     generacion = aviso.generacion;
     usuario = aviso.identidad;
+
     const fallo = aviso.estado === 'no-verificada';
     const denegado = aviso.motivo === 'FORBIDDEN';
     const mutando = aviso.operacion === 'iniciar' || aviso.operacion === 'cerrar';
@@ -146,37 +188,9 @@
       return;
     }
 
-    sesionPanel = null;
-    ultimaConsulta++;
-
-    const panel = $('#vista-panel');
-    panel.hidden = true;
+    $('#vista-panel').hidden = true;
     $('#admin-user').textContent = '';
     $('#panel-bienvenida').textContent = 'Panel';
-    productosCache = {};
-    pedidosCache.clear();
-    pedidosVigentes = false;
-    identidadLecturaPedidos = null;
-    recargaPedidosPendiente = false;
-
-    edicionOriginalProducto = null;
-    detalleProductoPendiente = null;
-    ultimaEdicionProducto++;
-    panel.querySelectorAll('form').forEach(function (form) { form.reset(); });
-    $('#producto-id').value = '';
-    $('#reporte-variedad').value = '';
-    $('#reporte-desde').value = '';
-    $('#reporte-hasta').value = '';
-
-    $('#reportes-periodo').textContent = '';
-    $('#ventas-periodo').textContent = '';
-
-    consultasPorCanal = {};
-    panel.querySelectorAll(
-      'table, .kpi-grid, .output, .form-feedback, .estado-consulta'
-    ).forEach(function (nodo) {
-      nodo.replaceChildren();
-    });
   }
 
   function mostrarPanel() {
