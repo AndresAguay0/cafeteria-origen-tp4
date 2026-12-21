@@ -34,7 +34,8 @@ const admin: Identidad = {
 
 async function abrirPanel(
   estado = 'autenticada',
-  rol = 'ADMIN'
+  rol = 'ADMIN',
+  transporteReal = false
 ) {
   const dom = new DOMParser().parseFromString(
     leer('admin.html'),
@@ -154,6 +155,43 @@ async function abrirPanel(
     contexto
   );
 
+  if (transporteReal) {
+    runInContext(leer('js/graphql.js'), contexto, {
+      filename: 'graphql.js',
+    });
+
+    const consultarReal = contexto.consultar as (
+      documento: string,
+      variables?: object
+    ) => Promise<unknown>;
+
+    const subirImagenReal = contexto.subirImagen as (
+      entrada: object,
+      csrfToken: string
+    ) => Promise<unknown>;
+
+    consultar.mockImplementation(
+      (documento, variables) => {
+        const nombre =
+          getOperationAST(parse(documento))?.name?.value;
+
+        if (nombre === 'ObtenerCsrfToken') {
+          return consultarReal(documento, variables);
+        }
+
+        return new Promise(() => {});
+      }
+    );
+
+    subirImagen.mockImplementation(
+      (entrada, csrfToken) =>
+        subirImagenReal(entrada, csrfToken)
+    );
+
+    contexto.consultar = consultar;
+    contexto.subirImagen = subirImagen;
+  }
+
   runInContext(leer('js/admin.js'), contexto, {
     filename: 'admin.js',
   });
@@ -213,10 +251,14 @@ async function abrirPanel(
 
 async function prepararArchivo(
   nombre: string,
-  tamanio: number
+  tamanio: number,
+  transporteReal = false
 ) {
-  const vista = await abrirPanel();
-
+  const vista = await abrirPanel(
+    'autenticada',
+    'ADMIN',
+    transporteReal
+  );
   vista.abrirPestana('productos');
 
   const archivo = new File(
@@ -770,4 +812,114 @@ test('CA-38: una operación obsoleta no libera el bloqueo de otra', async () => 
     .toHaveBeenCalledTimes(1);
 
   expect(boton.disabled).toBe(false);
+});
+
+test('CA-37: integra el panel con el transporte real de imágenes', async () => {
+  const vista = await prepararArchivo(
+    'foto.png',
+    1,
+    true
+  );
+
+  vista.fetch
+    .mockResolvedValueOnce(
+      Response.json({
+        data: {
+          csrfToken: 'token-integracion',
+        },
+      })
+    )
+    .mockResolvedValueOnce(
+      Response.json(
+        {
+          mensaje: 'Archivo subido.',
+          url: '/uploads/0123456789abcdef0123456789abcdef.png',
+          bytes: 1,
+        },
+        { status: 201 }
+      )
+    );
+
+  vista.completarLectura();
+
+  await setImmediate();
+
+  expect(vista.fetch)
+    .toHaveBeenCalledTimes(2);
+
+  const [rutaToken, opcionesToken] =
+    vista.fetch.mock.calls[0];
+
+  expect(rutaToken).toBe('/graphql');
+
+  expect(opcionesToken?.method).toBe('POST');
+
+  const consulta = JSON.parse(
+    String(opcionesToken?.body)
+  );
+
+  expect(
+    getOperationAST(parse(consulta.query))?.name?.value
+  ).toBe('ObtenerCsrfToken');
+
+  expect(consulta.variables).toEqual({});
+
+  const [rutaImagen, opcionesImagen] =
+    vista.fetch.mock.calls[1];
+
+  expect(rutaImagen)
+    .toBe('/api/admin/imagenes');
+
+  expect(opcionesImagen?.method)
+    .toBe('POST');
+
+  expect(opcionesImagen?.credentials)
+    .toBe('same-origin');
+
+  const headers = new Headers(
+    opcionesImagen?.headers
+  );
+
+  expect(headers.get('x-csrf-token'))
+    .toBe('token-integracion');
+
+  expect(
+    JSON.parse(String(opcionesImagen?.body))
+  ).toEqual({
+    nombre: 'foto.png',
+    contenidoBase64: 'AA==',
+  });
+
+  expect(
+    vista.elemento('#upload-feedback').textContent
+  ).toContain('/uploads/');
+});
+
+test('CA-37: el transporte real omite el POST de imágenes si el token es nulo', async () => {
+  const vista = await prepararArchivo(
+    'foto.png',
+    1,
+    true
+  );
+
+  vista.fetch.mockResolvedValueOnce(
+    Response.json({
+      data: {
+        csrfToken: null,
+      },
+    })
+  );
+
+  vista.completarLectura();
+
+  await setImmediate();
+
+  expect(vista.fetch)
+    .toHaveBeenCalledTimes(1);
+
+  expect(vista.fetch.mock.calls[0][0])
+    .toBe('/graphql');
+
+  expect(vista.subirImagen)
+    .not.toHaveBeenCalled();
 });
