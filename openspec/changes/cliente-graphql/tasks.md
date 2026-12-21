@@ -27,3 +27,21 @@ Cada criterio tendrá al menos una prueba cuyo nombre empiece con su CA-N. Regis
 - [ ] 5.1 Verificar que `npm test` incluye los doce criterios, que `npm run test:seguridad` pasa y que `npm run check:security` termina en ✔. Registrar resultados en el PR y señalar para revisión sesión, validación de respuestas y manejo de errores.
 
 La integración real de `yo` requiere el endpoint y el resolver de B. Coordinarla en la migración de sesión. La revisión de `textContent`, del estado de cada pantalla y de las excepciones REST corresponde a las migraciones posteriores.
+
+## 6. Ampliación del transporte para imágenes
+
+- [x] 6.1 Validar y obtener aprobación de la ampliación documental de cliente-graphql antes de modificar pruebas o implementación.
+
+- [x] 6.2 Rojo — CA-13, CA-14 y CA-17. Verificar las funciones globales autorizadas, ruta fija, método POST, encabezados, credenciales, campos permitidos y bloqueo de solicitudes sin token válido. Adaptar CA-1 al contrato aprobado.
+
+- [x] 6.3 Verde — CA-13, CA-14 y CA-17. Implementar subirImagen en graphql.js sin modificar el comportamiento de consultar.
+
+- [x] 6.4 Rojo — CA-15 y CA-16. Probar confirmaciones válidas, respuestas inválidas, rechazos HTTP, errores de red y ausencia de reintentos automáticos.
+
+- [x] 6.5 Verde — CA-15 y CA-16. Implementar la validación de respuestas y el tratamiento seguro de errores REST.
+
+- [x] 6.6 Verificar CA-1 a CA-17, TypeScript, OpenSpec estricto y las regresiones del cliente GraphQL.
+    - Evidencia: 102/102 pruebas de cliente-graphql y 595/595 pruebas Vitest aprobadas en 37 archivos.
+    - Typecheck, codegen:check, OpenSpec estricto y git diff --check aprobados.
+
+- [ ] 6.7 Coordinar la integración con frontend-admin CA-37 y CA-38 y migracion-csrf-token-graphql CA-30.

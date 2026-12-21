@@ -221,6 +221,7 @@ export type ProductoMasVendido = {
 export type Query = {
   __typename?: 'Query';
   cantidadVendidaPorTipo: Array<CantidadPorTipo>;
+  csrfToken?: Maybe<Scalars['String']['output']>;
   facturacion: Facturacion;
   masVendido?: Maybe<ProductoMasVendido>;
   pedido?: Maybe<Pedido>;
@@ -544,6 +545,7 @@ export type ProductoMasVendidoResolvers<ContextType = Contexto, ParentType exten
 
 export type QueryResolvers<ContextType = Contexto, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
   cantidadVendidaPorTipo?: Resolver<Array<ResolversTypes['CantidadPorTipo']>, ParentType, ContextType, Partial<QueryCantidadVendidaPorTipoArgs>>;
+  csrfToken?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   facturacion?: Resolver<ResolversTypes['Facturacion'], ParentType, ContextType, Partial<QueryFacturacionArgs>>;
   masVendido?: Resolver<Maybe<ResolversTypes['ProductoMasVendido']>, ParentType, ContextType, Partial<QueryMasVendidoArgs>>;
   pedido?: Resolver<Maybe<ResolversTypes['Pedido']>, ParentType, ContextType, RequireFields<QueryPedidoArgs, 'id'>>;

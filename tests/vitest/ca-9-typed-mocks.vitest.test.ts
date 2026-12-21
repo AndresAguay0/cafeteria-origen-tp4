@@ -147,6 +147,8 @@ describe('CA-9: mocks reutilizables tipados', () => {
     const second: Contexto = crearContextoMock();
     expect(first.usuario).toEqual(usuario);
     expect(second.usuario).toBeNull();
+    expect(first.csrfToken).toBe('fixture-token');
+    expect(second.csrfToken).toBeNull();
     expect(first).not.toBe(second);
     expect(first.req).not.toBe(second.req);
     expect(first.res).not.toBe(second.res);
