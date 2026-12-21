@@ -38,18 +38,21 @@ export async function disponible(control: { consultar: typeof fetch; plazoMs: nu
   }
 }
 
+export class FinNoConfirmado extends Error {}
 
 export async function detener(proceso: { cerrar(): Promise<void>; fin?: Promise<void> }) {
   try {
     await proceso.cerrar();
   } finally {
     if (!(proceso.fin instanceof Promise)) throw new Error();
-    await proceso.fin;
+    try { await proceso.fin; } catch { throw new FinNoConfirmado(); }
   }
 }
 
 export async function lanzar<T extends Contexto>(control: Entrada<T>): Promise<Resultado> {
   const cierres: Array<[string, () => Promise<void>]> = [];
+  const fallos: string[] = [];
+  let confirmado = true;
   let etapa = 'configuracion';
   let resultado: Resultado = { salida: 1, etapa };
   let signal = control.signal;
@@ -117,15 +120,34 @@ export async function lanzar<T extends Contexto>(control: Entrada<T>): Promise<R
       control.registrarResultado?.({ ...resultado });
       if (resultado.salida !== 0) break;
     }
-  } catch {
+  } catch (error) {
     resultado = { salida: 1, etapa };
-  }
-  for (const [paso, cerrar] of cierres.reverse()) {
-    try {
-      await cerrar();
-    } catch {
-      if (resultado.salida === 0) resultado = { salida: 1, etapa: paso };
+    if (error instanceof FinNoConfirmado) {
+      confirmado = false;
+      fallos.push('cierre sin confirmar (' + etapa + ')');
     }
   }
-  return signal.aborted ? { salida: 1, etapa: 'interrupcion' } : resultado;
+  for (const [paso, cerrar] of cierres.reverse()) {
+    // Desconectar también suelta el bloqueo de sesión. Ante pérdida definitiva
+    // del observador, conservar el cliente y su vigilancia para intervención.
+    if (!confirmado && (paso === 'liberar' || paso === 'desconectar')) continue;
+    try {
+      await cerrar();
+    } catch (error) {
+      if (error instanceof FinNoConfirmado) {
+        confirmado = false;
+        fallos.push('cierre sin confirmar (' + paso + ')');
+      } else {
+        fallos.push('fallo de cierre (' + paso + ')');
+      }
+    }
+  }
+  if (signal.aborted) fallos.unshift('interrupcion');
+  if (!confirmado) {
+    resultado.bloqueoOperativo = true;
+    fallos.push('bloqueo operativo: no reiniciar hasta verificar el árbol y la sesión');
+  }
+  if (!fallos.length) return resultado;
+  if (resultado.etapa) fallos.unshift(resultado.etapa);
+  return { ...resultado, salida: 1, etapa: fallos.join(' + ') };
 }

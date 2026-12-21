@@ -3,6 +3,7 @@ export interface Resultado {
   salida: number;
   etapa?: string;
   codigo?: string;
+  bloqueoOperativo?: boolean;
 }
 
 export interface Control {

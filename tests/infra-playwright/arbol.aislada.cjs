@@ -17,7 +17,7 @@ function cargar(ruta, dobles = {}) {
     const js = ts.transpileModule(readFileSync(archivo, 'utf8'), {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
     }).outputText;
-    codigo.set(archivo, compileFunction(js, ['require', 'exports', '__dirname'], { filename: archivo }));
+    codigo.set(archivo, compileFunction(js, ['require', 'exports', '__dirname', 'module', 'process'], { filename: archivo }));
   }
   function importar(id) {
     if (Object.hasOwn(dobles, id)) return dobles[id];
@@ -30,15 +30,39 @@ function cargar(ruta, dobles = {}) {
     return 'cli-senuelo';
   };
   const exportado = {};
-  codigo.get(archivo)(importar, exportado, dirname(archivo));
+  codigo.get(archivo)(importar, exportado, dirname(archivo), { exports: exportado }, dobles['node:process'] ?? process);
   return exportado;
 }
 
 const { lanzar } = cargar('../../scripts/e2e/lanzador');
 const { escenario } = cargar('./integracion');
 
+test('CA-6: una marca previa impide reiniciar sin retirarla ni crear temporales', async () => {
+  const operaciones = [];
+  const { ejecutar } = cargar('../../scripts/e2e/comando', {
+    'node:process': { env: { ...escenario().env, PORT: '45001' } },
+    './reserva': { reserva: { puerto: 5432, archivos: ['aislado.e2e.ts'] } },
+    'node:os': { tmpdir: () => __dirname },
+    'node:fs': {
+      lstatSync: () => ({ isDirectory: () => true, isFile: () => true }),
+      mkdirSync(ruta) {
+        operaciones.push(ruta);
+        throw Object.assign(new Error(), { code: 'EEXIST' });
+      },
+      rmdirSync: () => operaciones.push('retirar'),
+      mkdtempSync: () => operaciones.push('temporal'),
+    },
+  });
+  const resultado = await ejecutar([], new AbortController().signal);
+  assert.equal(resultado.salida, 1);
+  assert.equal(resultado.bloqueoOperativo, true);
+  assert.match(resultado.etapa, /bloqueo operativo local/);
+  assert.deepEqual(operaciones, [resolve(__dirname, '../../.e2e-en-curso')]);
+});
+
 function senuelo(rol, trabajador = false) {
-  const hijo = fork(join(__dirname, 'senuelo.cjs'), [rol, trabajador ? 'si' : 'no'], {
+  const modo = trabajador === 'tardio' ? 'tardio' : trabajador ? 'si' : 'no';
+  const hijo = fork(join(__dirname, 'senuelo.cjs'), [rol, modo], {
     env: { SystemRoot: process.env.SystemRoot }, execArgv: [], silent: true, windowsHide: true,
   });
   const fin = once(hijo, 'close');
@@ -74,11 +98,13 @@ async function observar(arbol, modo) {
   let cli, navegador, pid, abierto;
   const adaptador = cargar('../../scripts/e2e/playwright', {
     'node:child_process': {
+      // El supervisor nativo observa a los señuelos. Solo el CLI se sustituye.
+      execFile: require('node:child_process').execFile,
       spawn(bin, args) {
         assert.equal(bin, process.execPath);
         assert.equal(args[0], 'cli-senuelo');
         assert.ok(!args.includes('--list'));
-        cli = senuelo(modo, arbol === 'CLI');
+        cli = senuelo(modo, arbol === 'tardio' ? 'tardio' : arbol === 'CLI');
         return cli.hijo;
       },
     },
@@ -124,7 +150,7 @@ async function observar(arbol, modo) {
         const ejecucion = adaptador.ejecutarPlaywright('aislado.e2e.ts', e.control.origen,
           {}, signal, abierto.servidor);
         const trabajador = await cli.listo;
-        if (arbol === 'CLI') pid = trabajador;
+        if (arbol === 'CLI' || arbol === 'tardio') pid = trabajador;
         if (modo === 'interrupcion') corte.abort();
         await ejecucion;
       },
@@ -157,6 +183,89 @@ async function observar(arbol, modo) {
   }
 }
 
+test('CA-6: FinNoConfirmado conserva la sesión y su bloqueo con un descendiente vivo',
+  { timeout: 15000 }, async () => {
+    const reserva = {};
+    const e = escenario(reserva);
+    const padre = senuelo('navegador', true);
+    const pid = await padre.listo;
+    const anticipados = [];
+    let dedicada;
+    let titular;
+    let vivoAlRechazar = false;
+    let desconectada = false;
+    const control = {
+      ...e.control, enviar: e.enviar,
+      async conectar() {
+        dedicada = await e.control.conectar();
+        return {
+          ...dedicada,
+          async liberar() {
+            anticipados.push('liberar');
+            await dedicada.liberar();
+          },
+          async cerrar() {
+            await dedicada.cerrar();
+            desconectada = true;
+            // PostgreSQL suelta los advisory locks de la sesión al desconectar.
+            if (reserva.titular === titular) delete reserva.titular;
+            anticipados.push('desconectar');
+          },
+        };
+      },
+      async navegador() {
+        titular = reserva.titular;
+        const fin = padre.fin.then(() => {
+          vivoAlRechazar = vivo(pid);
+          throw new Error('Árbol sin confirmar');
+        });
+        fin.catch(() => {});
+        return { fin, cerrar: padre.cerrar };
+      },
+      casos: [{ async contexto() { return { async cerrar() {} }; }, async recorrer() {} }],
+    };
+    try {
+      const resultado = await lanzar(control);
+      assert.ok(resultado.salida > 0);
+      assert.match(resultado.etapa, /cierre sin confirmar/);
+      assert.equal(resultado.bloqueoOperativo, true);
+      assert.match(resultado.etapa, /bloqueo operativo/);
+      assert.ok(titular && padre.hijo.exitCode === 0);
+      assert.ok(vivoAlRechazar);
+      // El observador nunca emitió una confirmación posterior.
+      const segunda = await escenario(reserva).control.conectar();
+      try {
+        assert.ok(await segunda.validar());
+        const adquirio = await segunda.bloquear();
+        if (adquirio) await segunda.liberar();
+        assert.deepEqual({ anticipados, desconectada, adquirio, retenido: reserva.titular === titular },
+          { anticipados: [], desconectada: false, adquirio: false, retenido: true });
+      } finally { await segunda.cerrar(); }
+    } finally {
+      await padre.cerrar();
+      await esperarSalida(pid);
+      if (dedicada && !desconectada) {
+        if (reserva.titular === titular) await dedicada.liberar();
+        await dedicada.cerrar();
+      }
+    }
+  });
+
+test('CA-6: tras el plazo conserva el bloqueo hasta confirmar y luego libera y desconecta',
+  { timeout: 30000 }, async t => {
+    const aviso = t.mock.method(console, 'error', () => {});
+    const { resultado, muestras } = await observar('tardio', 'fallo');
+    assert.match(resultado.etapa, /recorrido/);
+    assert.equal(resultado.salida, 1);
+    assert.ok(!resultado.bloqueoOperativo);
+    assert.ok(aviso.mock.calls.some(llamada => /bloqueo operativo/i.test(llamada.arguments[0])));
+    assert.deepEqual(muestras, [
+      { paso: 'liberar', ocupado: true, vivo: false },
+      { paso: 'desconectar', ocupado: false, vivo: false },
+      { paso: 'retorno', ocupado: false, vivo: false },
+    ]);
+  });
+
 for (const modo of ['exito', 'fallo', 'interrupcion']) {
   test('CA-6: el proceso ajeno responde tras ' + modo, { timeout: 20000 }, async () => {
     const { resultado } = await observar('sin trabajador', modo);
@@ -177,8 +286,11 @@ for (const modo of ['exito', 'fallo', 'interrupcion']) {
   }
 
   test('CA-6: comunica el cierre sin confirmar incluso tras ' + modo, { timeout: 20000 }, async () => {
-    const { resultado } = await observar('sin confirmacion', modo);
+    const { resultado, muestras } = await observar('sin confirmacion', modo);
     assert.ok(resultado.salida > 0);
     assert.match(resultado.etapa ?? '', /cerrar|cierre/i);
+    if (modo === 'fallo') assert.match(resultado.etapa, /recorrido/);
+    if (modo === 'interrupcion') assert.match(resultado.etapa, /interrupcion/);
+    assert.ok(!muestras.some(muestra => muestra.paso === 'liberar'));
   });
 }

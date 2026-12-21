@@ -21,8 +21,11 @@ function anunciar(pid) {
   });
 }
 
-if (conTrabajador === 'si') {
-  const hijo = spawn(process.execPath, [join(__dirname, '../verificacion-e2e/procesos.cjs'), 'trabajador'], {
+if (conTrabajador === 'si' || conTrabajador === 'tardio') {
+  const args = conTrabajador === 'tardio'
+    ? ['-e', 'setTimeout(() => {}, 13000)']
+    : [join(__dirname, '../verificacion-e2e/procesos.cjs'), 'trabajador'];
+  const hijo = spawn(process.execPath, args, {
     detached: true, windowsHide: true, stdio: 'ignore', env: { SystemRoot: process.env.SystemRoot },
   });
   hijo.once('error', () => process.exit(6));

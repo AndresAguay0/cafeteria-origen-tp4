@@ -1,9 +1,9 @@
-import { lstatSync, mkdtempSync, rmSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, rmdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { validarEntornoTesting } from '../../src/testing/arranque';
 import type { Resultado } from './contratos';
-import { lanzar } from './lanzador';
+import { FinNoConfirmado, lanzar } from './lanzador';
 import { reserva } from './reserva';
 import { configuracionValida } from './validacion';
 
@@ -17,6 +17,19 @@ function temporal() {
       if (!actual.isDirectory() || actual.ino !== identidad.ino || actual.dev !== identidad.dev) throw new Error();
       rmSync(ruta, { recursive: true, maxRetries: 3 });
     },
+  };
+}
+
+// Exclusión local adicional si muere el controlador y PostgreSQL suelta la sesión.
+// Una ejecución posterior nunca borra la marca que encontró al arrancar.
+function reservarEjecucion() {
+  const ruta = resolve(__dirname, '../../.e2e-en-curso');
+  mkdirSync(ruta);
+  const propia = lstatSync(ruta, { bigint: true });
+  return () => {
+    const actual = lstatSync(ruta, { bigint: true });
+    if (!actual.isDirectory() || actual.ino !== propia.ino || actual.dev !== propia.dev) throw new Error();
+    rmdirSync(ruta);
   };
 }
 
@@ -55,16 +68,23 @@ export async function ejecutar(args: string[], signal: AbortSignal): Promise<Res
       Object.keys(env).some(k => /^PG/i.test(k))) return { salida: 1, etapa: 'configuracion' };
 
   signal.throwIfAborted();
-  const salida = temporal();
+  const base = resolve(__dirname, '../../tests/e2e');
+  if (!lstatSync(base, { throwIfNoEntry: false })?.isDirectory() ||
+      !seleccion.every(archivo => lstatSync(join(base, archivo), { throwIfNoEntry: false })?.isFile())) {
+    return { salida: 1, etapa: 'seleccion' };
+  }
+  let levantarMarca: () => void;
+  try { levantarMarca = reservarEjecucion(); } catch {
+    return { salida: 1, bloqueoOperativo: true, etapa: 'bloqueo operativo local (.e2e-en-curso)' };
+  }
+  let resultado: Resultado = { salida: 1, etapa: 'seleccion' };
+  let salida: ReturnType<typeof temporal> | undefined;
   try {
-    const base = resolve(__dirname, '../../tests/e2e');
-    const entorno = sistema(salida.ruta);
+    const directorio = temporal();
+    salida = directorio;
+    const entorno = sistema(directorio.ruta);
     const { abrirNavegador, ejecutarPlaywright } = await import('./playwright');
     for (const archivo of seleccion) {
-      if (!lstatSync(base, { throwIfNoEntry: false })?.isDirectory() ||
-          !lstatSync(join(base, archivo), { throwIfNoEntry: false })?.isFile()) {
-        return { salida: 1, etapa: 'seleccion' };
-      }
       await ejecutarPlaywright(archivo, origen, entorno, signal);
     }
     const { conectar } = await import('./bloqueo');
@@ -79,7 +99,7 @@ export async function ejecutar(args: string[], signal: AbortSignal): Promise<Res
         await ejecutarPlaywright(archivo, origen, sistema(contexto.ruta), activa, navegador.servidor);
       },
     }));
-    return await lanzar({
+    resultado = await lanzar({
       ...configuracion, signal, casos,
       async conectar() {
         bloqueo = await conectar(configuracion.entorno);
@@ -95,11 +115,22 @@ export async function ejecutar(args: string[], signal: AbortSignal): Promise<Res
         return servidor.enviar(url, init);
       },
       async navegador() {
-        navegador = await abrirNavegador(entorno, salida.ruta);
+        navegador = await abrirNavegador(entorno, directorio.ruta);
         return navegador;
       },
     });
-  } finally { await salida.cerrar(); }
+  } catch (error) {
+    const etapa = signal.aborted ? 'interrupcion' : 'seleccion';
+    resultado = error instanceof FinNoConfirmado
+      ? { salida: 1, bloqueoOperativo: true, etapa: etapa + ' + cierre sin confirmar (listado) + bloqueo operativo' }
+      : { salida: 1, etapa };
+  }
+  if (resultado.bloqueoOperativo) return resultado;
+  try { await salida?.cerrar(); levantarMarca(); } catch {
+    return { ...resultado, salida: 1, bloqueoOperativo: true,
+      etapa: [resultado.etapa, 'fallo de cierre (salida) + bloqueo operativo local'].filter(Boolean).join(' + ') };
+  }
+  return resultado;
 }
 
 if (require.main === module) {

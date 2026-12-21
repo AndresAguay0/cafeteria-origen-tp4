@@ -65,7 +65,10 @@ export async function prepararYRecorrer<T>(caso: Caso<T>): Promise<Resultado> {
       signal.throwIfAborted();
       etapa = 'cerrar';
     } finally {
-      await contexto.cerrar();
+      try { await contexto.cerrar(); } catch {
+        etapa = etapa === 'recorrido' ? 'recorrido + fallo de cierre (contexto)' : 'fallo de cierre (contexto)';
+        throw new Error();
+      }
     }
     return { salida: 0 };
   } catch {
