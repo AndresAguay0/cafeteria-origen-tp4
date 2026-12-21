@@ -1592,6 +1592,13 @@
     feedback($('#producto-feedback'), '', true);
   }
   /* ---------------------------------------------------------------- upload */
+
+  const OBTENER_CSRF_TOKEN = `
+    query ObtenerCsrfToken {
+      csrfToken
+    }
+  `;
+
   function subirArchivo(evento) {
     evento.preventDefault();
     if (!puedeAdministrar()) return;
@@ -1627,21 +1634,108 @@
       return;
     }
 
-    var lector = new FileReader();
+    const inicio = generacion;
+    const identidad = usuario.id;
+    const lector = new FileReader();
 
-    lector.onload = siSigueVigente(function () {
-      var base64 = String(lector.result).split(',')[1] || '';
-      alResponder(postJSON('/admin/subir-archivo', {
-        nombre: archivo.name,
-        contenidoBase64: base64,
-      }), function (resp) {
-        if (!resp.ok) {
-          feedback(caja, 'No se pudo subir: ' + (resp.data.error || 'error desconocido'), false);
+    function vigente() {
+      return (
+        puedeAdministrar() &&
+        generacion === inicio &&
+        usuario.id === identidad &&
+        vistaActual === 'productos' &&
+        input.files?.[0] === archivo
+      );
+    }
+
+    lector.onload = async function () {
+      if (!vigente()) return;
+
+      const base64 = String(lector.result)
+        .split(',')[1] || '';
+
+      if (!base64) {
+        feedback(
+          caja,
+          'No se pudo leer la imagen.',
+          false
+        );
+        return;
+      }
+
+      let envioIniciado = false;
+
+      try {
+        const datos = await globalThis.consultar(
+          OBTENER_CSRF_TOKEN
+        );
+
+        if (!vigente()) return;
+
+        const token = datos?.csrfToken;
+
+        if (
+          typeof token !== 'string' ||
+          !token.trim() ||
+          /[\u0000-\u001f\u007f-\u009f]/.test(token)
+        ) {
+          feedback(
+            caja,
+            'No se pudo obtener un token de seguridad válido.',
+            false
+          );
           return;
         }
-        feedback(caja, 'Archivo subido a ' + resp.data.url, true);
-      });
-    });
+
+        envioIniciado = true;
+
+        const resultado = await globalThis.subirImagen(
+          {
+            nombre: archivo.name,
+            contenidoBase64: base64,
+          },
+          token
+        );
+
+        if (!vigente()) return;
+
+        feedback(
+          caja,
+          'Archivo subido a ' + resultado.url,
+          true
+        );
+      } catch (error) {
+        if (!vigente()) return;
+
+        const codigo = error?.extensions?.code;
+
+        if (
+          codigo === 'UNAUTHENTICATED' ||
+          codigo === 'FORBIDDEN'
+        ) {
+          globalThis.sesion.informarError(inicio, error);
+          return;
+        }
+
+        feedback(
+          caja,
+          envioIniciado
+            ? 'No se pudo confirmar la subida de la imagen.'
+            : 'No se pudo obtener el token de seguridad.',
+          false
+        );
+      }
+    };
+
+    lector.onerror = function () {
+      if (!vigente()) return;
+
+      feedback(
+        caja,
+        'No se pudo leer la imagen.',
+        false
+      );
+    };
 
     lector.readAsDataURL(archivo);
   }
