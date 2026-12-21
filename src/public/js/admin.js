@@ -99,6 +99,15 @@
       aviso.motivo === 'FORBIDDEN'
     ) {
       limpiarUsuarios();
+
+      conexionPendiente = null;
+
+      $('#salida-conexion').textContent = '';
+      $('#conexion-host').value = '';
+      $('#conexion-host').disabled = false;
+
+      $('#form-conexion button[type="submit"]')
+        .disabled = false;
     }
 
     avisoSesion = aviso;
@@ -2185,32 +2194,125 @@
   }
 
   /* ----------------------------------------------------------- herramientas */
-  function probarConexion(evento) {
-    evento.preventDefault();
-    if (!puedeAdministrar()) return;
+  let conexionPendiente = null;
 
-    var salida = $('#salida-conexion');
+  async function probarConexion(evento) {
+    evento.preventDefault();
+
+    const formulario = $('#form-conexion');
+
+    const panel = formulario.closest('[data-panel]');
+    const vista = panel.getAttribute('data-panel');
+
+    if (
+      !puedeAdministrar() ||
+      vistaActual !== vista ||
+      conexionPendiente
+    ) {
+      return;
+    }
+
+    const entrada = $('#conexion-host');
+    const salida = $('#salida-conexion');
+    const boton = formulario.querySelector(
+      'button[type="submit"]'
+    );
+
+    const host = entrada.value.trim();
+
+    if (!host) {
+      salida.textContent =
+        'Ingresá el servidor del proveedor.';
+      return;
+    }
+
+    const inicio = generacion;
+    const identidad = String(usuario.id);
+    const navegacion = ultimaConsulta;
+
+    const operacion = {};
+    conexionPendiente = operacion;
+
+    boton.disabled = true;
+    entrada.disabled = true;
+
     salida.textContent = 'Probando…';
 
-    alResponder(postJSON('/admin/probar-conexion', { host: $('#conexion-host').value }), function (resp) {
-      if (!resp.ok) {
-        salida.textContent = 'Error: ' + (resp.data.error || 'desconocido');
+    function vigente() {
+      return (
+        puedeAdministrar() &&
+        generacion === inicio &&
+        String(usuario.id) === identidad &&
+        vistaActual === vista &&
+        ultimaConsulta === navegacion &&
+        conexionPendiente === operacion
+      );
+    }
+
+    try {
+      const datos = await globalThis.consultar(
+        `
+          mutation ProbarConexionAdmin($host: String!) {
+            probarConexion(host: $host) {
+              comando
+              salida
+              error
+            }
+          }
+        `,
+        { host }
+      );
+
+      if (!vigente()) return;
+
+      const resultado = datos?.probarConexion;
+
+      if (
+        !resultado ||
+        typeof resultado.comando !== 'string' ||
+        (
+          resultado.salida !== null &&
+          typeof resultado.salida !== 'string'
+        ) ||
+        (
+          resultado.error !== null &&
+          typeof resultado.error !== 'string'
+        )
+      ) {
+        salida.textContent =
+          'No se pudo validar el resultado de conexión.';
         return;
       }
-      salida.textContent =
-        '$ ' + resp.data.comando + '\n\n' +
-        (resp.data.salida || '') +
-        (resp.data.error ? '\n[stderr]\n' + resp.data.error : '');
-    });
-  }
 
-  function verDiagnostico() {
-    if (!puedeAdministrar()) return;
-    var salida = $('#salida-diagnostico');
-    salida.textContent = 'Cargando…';
-    alResponder(api('/_diagnostico'), function (resp) {
-      salida.textContent = JSON.stringify(resp.data, null, 2);
-    });
+      salida.textContent =
+        '$ ' + resultado.comando + '\n\n' +
+        (resultado.salida ?? '') +
+        (
+          resultado.error
+            ? '\n[stderr]\n' + resultado.error
+            : ''
+        );
+    } catch (error) {
+      if (!vigente()) return;
+
+      salida.textContent =
+        'No se pudo realizar la prueba de conexión.';
+
+      const codigo = error?.extensions?.code;
+
+      if (
+        codigo === 'UNAUTHENTICATED' ||
+        codigo === 'FORBIDDEN'
+      ) {
+        globalThis.sesion.informarError(inicio, error);
+      }
+    } finally {
+      if (conexionPendiente === operacion) {
+        conexionPendiente = null;
+        boton.disabled = false;
+        entrada.disabled = false;
+      }
+    }
   }
 
   /* ------------------------------------------------------------------ tabs */
@@ -2272,7 +2374,6 @@
     $('#btn-reporte-variedad').addEventListener('click', consultarVentas);
     $('#tabla-usuarios').addEventListener('change', cambiarRol);
     $('#form-conexion').addEventListener('submit', probarConexion);
-    $('#btn-diagnostico').addEventListener('click', verDiagnostico);
 
     $('#reintentar-sesion').addEventListener('click', globalThis.sesion.verificar);
     globalThis.sesion.suscribir(mostrarSesion);
