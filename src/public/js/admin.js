@@ -89,6 +89,18 @@
   }
 
   function mostrarSesion(aviso) {
+    if (
+      !avisoSesion ||
+      aviso.generacion !== generacion ||
+      String(aviso.identidad?.id) !== String(usuario?.id) ||
+      aviso.estado !== 'autenticada' ||
+      aviso.identidad?.rol !== 'ADMIN' ||
+      aviso.operacion ||
+      aviso.motivo === 'FORBIDDEN'
+    ) {
+      limpiarUsuarios();
+    }
+
     avisoSesion = aviso;
     generacion = aviso.generacion;
     usuario = aviso.identidad;
@@ -642,7 +654,7 @@
       !pedidosVigentes ||
       escrituraPedido ||
       identidadLecturaPedidos !==
-        generacion + ':' + usuario.id
+      generacion + ':' + usuario.id
     ) {
       return;
     }
@@ -1836,7 +1848,138 @@
 
   /* -------------------------------------------------------------- usuarios */
 
+  const rolesUsuarios = [
+    'CLIENTE',
+    'MOZO',
+    'BARISTA',
+    'ADMIN',
+  ];
+
+  let usuariosCache = new Map();
+  let usuariosVigentes = false;
+  let escrituraUsuario = null;
+  let recargaUsuariosPendiente = false;
+
+  function limpiarUsuarios() {
+    usuariosCache.clear();
+    usuariosVigentes = false;
+    recargaUsuariosPendiente = false;
+
+    $('#tabla-usuarios').replaceChildren();
+
+    $$('[data-panel="usuarios"] .estado-consulta')
+      .forEach(function (nodo) {
+        nodo.textContent = '';
+      });
+  }
+
+  function actualizarControlesUsuarios() {
+    $$('#tabla-usuarios .sel-rol').forEach(function (select) {
+      select.disabled = (
+        !puedeAdministrar() ||
+        !usuariosVigentes ||
+        Boolean(escrituraUsuario) ||
+        select.getAttribute('data-usuario') ===
+        String(usuario?.id)
+      );
+    });
+  }
+
+  function presentarUsuarios() {
+    const tabla = $('#tabla-usuarios');
+
+    tabla.replaceChildren();
+
+    const thead = document.createElement('thead');
+    const encabezado = document.createElement('tr');
+
+    ['#', 'Usuario', 'Nombre', 'Rol', 'Acciones']
+      .forEach(function (titulo) {
+        const th = document.createElement('th');
+        th.textContent = titulo;
+        encabezado.appendChild(th);
+      });
+
+    thead.appendChild(encabezado);
+    tabla.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+
+    usuariosCache.forEach(function (u) {
+      const fila = document.createElement('tr');
+
+      function agregarCelda(valor) {
+        const td = document.createElement('td');
+        td.textContent = valor == null ? '' : String(valor);
+        fila.appendChild(td);
+        return td;
+      }
+
+      agregarCelda(u.id);
+      agregarCelda(u.usuario);
+      agregarCelda(u.nombre);
+
+      const tdRol = agregarCelda('');
+      const badge = document.createElement('span');
+
+      badge.className = 'badge';
+      badge.textContent = u.rol.toLowerCase();
+
+      if (u.rol === 'ADMIN') {
+        badge.classList.add('badge-admin');
+      }
+
+      tdRol.appendChild(badge);
+
+      const tdAcciones = agregarCelda('');
+
+      if (String(u.id) === String(usuario.id)) {
+        tdAcciones.textContent = 'Tu cuenta';
+      } else {
+        const select = document.createElement('select');
+
+        select.className = 'sel-rol';
+        select.setAttribute('data-usuario', u.id);
+
+        select.setAttribute(
+          'aria-label',
+          'Cambiar rol de ' + u.usuario
+        );
+
+        rolesUsuarios.forEach(function (rol) {
+          const opcion = document.createElement('option');
+
+          opcion.value = rol;
+          opcion.textContent = rol.toLowerCase();
+          opcion.selected = rol === u.rol;
+
+          select.appendChild(opcion);
+        });
+
+        tdAcciones.appendChild(select);
+      }
+
+      tbody.appendChild(fila);
+    });
+
+    tabla.appendChild(tbody);
+
+    actualizarControlesUsuarios();
+  }
+
   function cargarUsuarios() {
+    if (!puedeAdministrar() || vistaActual !== 'usuarios') {
+      return;
+    }
+
+    if (escrituraUsuario) {
+      recargaUsuariosPendiente = true;
+      return;
+    }
+
+    usuariosVigentes = false;
+    actualizarControlesUsuarios();
+
     consultarVista(
       'usuarios',
       `
@@ -1855,89 +1998,175 @@
           throw new Error('Listado inválido.');
         }
 
-        var usuarios = datos.usuarios.map(function (u) {
-          return {
-            ...u,
-            username: u.usuario,
-            rol: u.rol.toLowerCase(),
-          };
-        });
-        var tabla = $('#tabla-usuarios');
+        const nuevos = new Map();
 
-        tabla.replaceChildren();
-
-        var thead = document.createElement('thead');
-        var encabezado = document.createElement('tr');
-
-        ['#', 'Usuario', 'Nombre', 'Rol', 'Acciones'].forEach(function (titulo) {
-          var th = document.createElement('th');
-          th.textContent = titulo;
-          encabezado.appendChild(th);
-        });
-
-        thead.appendChild(encabezado);
-        tabla.appendChild(thead);
-
-        var tbody = document.createElement('tbody');
-
-        usuarios.forEach(function (u) {
-          var fila = document.createElement('tr');
-
-          function agregarCelda(valor) {
-            var td = document.createElement('td');
-            td.textContent = valor == null ? '' : String(valor);
-            fila.appendChild(td);
-            return td;
+        for (const u of datos.usuarios) {
+          if (
+            !u ||
+            !idProductoValido(u.id) ||
+            typeof u.usuario !== 'string' ||
+            typeof u.nombre !== 'string' ||
+            !rolesUsuarios.includes(u.rol) ||
+            nuevos.has(u.id)
+          ) {
+            throw new Error('Usuario inválido.');
           }
 
-          agregarCelda(u.id);
-          agregarCelda(u.username);
-          agregarCelda(u.nombre);
-
-          var tdRol = agregarCelda('');
-          var badge = document.createElement('span');
-          badge.className = 'badge';
-
-          if (u.rol === 'admin') {
-            badge.classList.add('badge-admin');
-          }
-
-          badge.textContent = u.rol;
-          tdRol.appendChild(badge);
-
-          var tdAcciones = agregarCelda('');
-          var select = document.createElement('select');
-
-          select.className = 'sel-rol';
-          select.setAttribute('data-usuario', String(u.id));
-
-          ['cliente', 'mozo', 'barista', 'admin'].forEach(function (rol) {
-            var opcion = document.createElement('option');
-            opcion.value = rol;
-            opcion.textContent = rol;
-            opcion.selected = rol === u.rol;
-            select.appendChild(opcion);
+          nuevos.set(u.id, {
+            id: u.id,
+            usuario: u.usuario,
+            nombre: u.nombre,
+            rol: u.rol,
           });
+        }
 
-          tdAcciones.appendChild(select);
-          tbody.appendChild(fila);
-        });
+        usuariosCache = nuevos;
+        usuariosVigentes = true;
 
-        tabla.appendChild(tbody);
-      });
+        presentarUsuarios();
+      }
+    );
   }
 
+  async function cambiarRol(evento) {
+    const select = evento.target.closest('.sel-rol');
 
-  function cambiarRol(evento) {
-    if (!puedeAdministrar()) return;
-    var select = evento.target.closest('.sel-rol');
     if (!select) return;
-    var id = select.getAttribute('data-usuario');
 
-    alResponder(putJSON('/admin/usuarios/' + id, { rol: select.value }), function (resp) {
-      if (!resp.ok) alert('No se pudo actualizar: ' + (resp.data.error || 'error'));
-      cargarUsuarios();
-    });
+    const id = select.getAttribute('data-usuario');
+    const destino = select.value;
+    const registro = usuariosCache.get(id);
+
+    if (registro) {
+      select.value = registro.rol;
+    }
+
+    if (
+      !puedeAdministrar() ||
+      vistaActual !== 'usuarios' ||
+      !usuariosVigentes ||
+      escrituraUsuario ||
+      !registro ||
+      !idProductoValido(id) ||
+      String(id) === String(usuario.id) ||
+      !rolesUsuarios.includes(destino) ||
+      destino === registro.rol ||
+      select.disabled ||
+      !$('#tabla-usuarios').contains(select)
+    ) {
+      return;
+    }
+
+    const inicio = generacion;
+    const identidad = String(usuario.id);
+    const version = ++ultimaConsulta;
+
+    const operacion = {};
+    escrituraUsuario = operacion;
+
+    actualizarControlesUsuarios();
+
+    const mensaje = estadoConsulta(
+      'usuarios',
+      'escrituraUsuarios'
+    );
+
+    mensaje.textContent = 'Guardando cambio de rol…';
+
+    function vigente() {
+      return (
+        puedeAdministrar() &&
+        generacion === inicio &&
+        String(usuario.id) === identidad &&
+        vistaActual === 'usuarios' &&
+        ultimaConsulta === version &&
+        escrituraUsuario === operacion
+      );
+    }
+
+    try {
+      const datos = await globalThis.consultar(
+        `
+          mutation CambiarRolAdmin(
+            $usuarioId: ID!
+            $rol: Rol!
+          ) {
+            cambiarRol(
+              usuarioId: $usuarioId
+              rol: $rol
+            ) {
+              id
+              rol
+            }
+          }
+        `,
+        {
+          usuarioId: id,
+          rol: destino,
+        }
+      );
+
+      if (!vigente()) return;
+
+      const confirmado = datos?.cambiarRol;
+
+      if (
+        !confirmado ||
+        confirmado.id !== id ||
+        confirmado.rol !== destino
+      ) {
+        usuariosVigentes = false;
+
+        mensaje.textContent =
+          'No se pudo confirmar el cambio. Actualizá el listado.';
+
+        return;
+      }
+
+      registro.rol = confirmado.rol;
+
+      presentarUsuarios();
+
+      mensaje.textContent = 'Rol actualizado correctamente.';
+    } catch (error) {
+      if (!vigente()) return;
+
+      const codigo = error?.extensions?.code;
+
+      usuariosVigentes = false;
+
+      if (
+        codigo === 'UNAUTHENTICATED' ||
+        codigo === 'FORBIDDEN'
+      ) {
+        limpiarUsuarios();
+        globalThis.sesion.informarError(inicio, error);
+      } else if (
+        codigo === 'BAD_USER_INPUT' ||
+        codigo === 'NOT_FOUND'
+      ) {
+        mensaje.textContent =
+          'Cambio rechazado. Actualizá el listado.';
+      } else {
+        mensaje.textContent =
+          'No se pudo confirmar el cambio. Actualizá el listado.';
+      }
+    } finally {
+      if (escrituraUsuario === operacion) {
+        escrituraUsuario = null;
+
+        actualizarControlesUsuarios();
+
+        if (
+          recargaUsuariosPendiente &&
+          puedeAdministrar() &&
+          vistaActual === 'usuarios'
+        ) {
+          recargaUsuariosPendiente = false;
+          cargarUsuarios();
+        }
+      }
+    }
   }
 
   function cambiarPassword(evento) {
