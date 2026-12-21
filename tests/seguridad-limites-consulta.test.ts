@@ -11,6 +11,9 @@ import assert from 'node:assert/strict';
 import request from 'supertest';
 import { GraphQLError, getIntrospectionQuery } from 'graphql';
 
+import { enDesarrollo, verificarEntrada } from './entorno-seguridad';
+
+verificarEntrada(__filename);
 // Un import estático de app ejecutaría crearApp antes de comprobar la precarga.
 const verificarAislamiento: () => void = require('./aislar-pg.cjs');
 verificarAislamiento();
@@ -504,7 +507,7 @@ describe('Seguridad · Límites de consulta', () => {
 
   // ---------- Introspección ----------
 
-  test('CA-12: la consulta estándar de introspección pasa los dos límites', async () => {
+  test('CA-12: la consulta estándar de introspección pasa los dos límites', enDesarrollo(__filename, async () => {
     assert.equal(process.env.NODE_ENV, 'development', 'el test necesita NODE_ENV development');
     const { servidor } = appDePrueba();
 
@@ -512,9 +515,9 @@ describe('Seguridad · Límites de consulta', () => {
 
     assert.deepEqual(errores(res.body), []);
     assert.equal(res.body.data?.__schema?.queryType?.name, 'Query');
-  });
+  }));
 
-  test('CA-13: agregar introspección no evita los límites', async () => {
+  test('CA-13: agregar introspección no evita los límites', enDesarrollo(__filename, async () => {
     assert.equal(process.env.NODE_ENV, 'development', 'el test necesita NODE_ENV development');
     const { servidor, ejecuciones } = appDePrueba();
     const introspeccion = '__schema { queryType { name } }';
@@ -527,7 +530,7 @@ describe('Seguridad · Límites de consulta', () => {
       { profunda: 'BAD_USER_INPUT', costosa: 'TOO_MANY_REQUESTS' }
     );
     assert.equal(ejecuciones(), 0, 'no se ejecuta ningún campo');
-  });
+  }));
 
   // ---------- Mensajes ----------
 

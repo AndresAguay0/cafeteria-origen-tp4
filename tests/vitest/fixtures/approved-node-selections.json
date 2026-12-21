@@ -61,6 +61,7 @@
     "tests/catalogo-seguridad.test.ts",
     "tests/cola-barra-contrato.test.ts",
     "tests/cola-barra-listado.test.ts",
+    "tests/compatibilidad-entorno.test.ts",
     "tests/consulta-pedido-detalle.test.ts",
     "tests/consulta-pedido-http.test.ts",
     "tests/consulta-pedido-mesa.test.ts",
