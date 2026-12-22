@@ -25,3 +25,24 @@ Los dobles de drenaje deben implementar el contrato
 PuertosDrenaje completo, incluidas las señales de pérdida.
 No deben sustituirse por objetos vacíos mediante
 conversiones forzadas de tipos.
+
+### Selección y cierre del piloto Docker
+
+El piloto admite únicamente `tests/integration/catalogo-variedades.integration.test.ts`
+para el escenario CA-1 «devuelve variedades distintas con descripción», acordado
+con A. La selección del bootstrap identifica el archivo. El lanzador de
+integración debe restringir la ejecución al caso acordado. La prueba de Vitest
+de catálogo queda en su recorrido aislado. El piloto no habilita reset ni seed.
+La prueba de integración y sus datos de caso corresponden a A.
+
+El supervisor de cierre es el único que puede retirar atómicamente la revisión
+propia. La composición le entrega la marca y la sesión del recorrido y consume
+su resultado sin releer el registro para decidir otro retiro. Una marca creada
+por otra ejecución después del retiro confirmado no cambia ese resultado.
+
+Si la suite falla y el resultado de su trabajo no está acreditado, la
+composición debe comunicar la incertidumbre al cierre antes de que este pueda
+retirar la marca. Debe bloquear trabajo nuevo y drenar los recursos alcanzables.
+El cierre de recursos y un catálogo sin actividad no resuelven por sí solos
+la incertidumbre de la suite. La marca persiste y el fallo original se
+propaga después del intento de drenaje, conforme a CA-11, CA-12 y CA-13.
