@@ -1,6 +1,6 @@
-import type { PerfilTesting, RutaTesting } from '../../src/testing/reserva-exclusiva';
+import { entradaCoincide, evidenciaDockerCoincide, identificadorExplicito, type InventarioDocker, type PerfilTesting, type RutaTesting } from '../../src/testing/reserva-exclusiva';
 import type { MarcaPersistente, ControlRecorrido, PuertosDrenaje, ResultadoCierre, SupervisorCierreReserva, RegistroCierreReserva } from './cierre-reserva';
-import type { EntradaParticipante, EfectosBootstrap, SalidaBootstrap, SolicitudParticipante } from './bootstrap-reserva';
+import { arrancarParticipante, type EntradaParticipante, type EfectosBootstrap, type SalidaBootstrap, type SolicitudParticipante } from './bootstrap-reserva';
 import type { RegistroReserva } from './reserva-exclusiva';
 import type { SesionControlVerificable } from './sesion-control';
 
@@ -13,11 +13,11 @@ export interface ContextoPilotoDocker {
 }
 
 export interface PuertosSupervisorPilotoDocker {
-  inspeccionar(perfil: PerfilDocker): Promise<import('../../src/testing/reserva-exclusiva').InventarioDocker>;
+  inspeccionar(perfil: PerfilDocker): Promise<InventarioDocker>;
   readonly registro: RegistroReserva & RegistroCierreReserva;
   conectarControl(
     perfil: PerfilDocker,
-    inventario: import('../../src/testing/reserva-exclusiva').InventarioDocker,
+    inventario: InventarioDocker,
   ): Promise<SesionControlVerificable>;
   participante(contexto: ContextoPilotoDocker): {
     readonly entrada: EntradaParticipante;
@@ -46,8 +46,142 @@ export interface ResultadoPilotoDocker {
 // Punto de composición aislado: los adaptadores operativos se entregan por puertos.
 // El esqueleto permanece no operativo hasta completar la fase GREEN.
 export async function ejecutarPilotoDocker(
-  _solicitud: SolicitudPilotoDocker,
-  _puertos: PuertosSupervisorPilotoDocker,
+  solicitud: SolicitudPilotoDocker,
+  puertos: PuertosSupervisorPilotoDocker,
 ): Promise<ResultadoPilotoDocker> {
-  throw new Error('La composición del supervisor piloto Docker aún no está implementada.');
+  const { ejecucion, perfil, ruta, plazoCierreMs } = solicitud;
+  const rutaSuite = 'tests/vitest/catalogo-variedades.vitest.test.ts';
+  if (!identificadorExplicito(ejecucion) || !entradaCoincide(perfil, ruta) ||
+      solicitud.solicitud.ejecucion !== ejecucion ||
+      solicitud.solicitud.destino.instancia !== perfil.destino.instancia ||
+      solicitud.solicitud.destino.base !== perfil.destino.base ||
+      solicitud.solicitud.seleccion.length !== 1 || solicitud.solicitud.seleccion[0] !== rutaSuite ||
+      solicitud.solicitud.capacidades.some(capacidad => capacidad === 'preparar' || capacidad === 'escuchar')) {
+    return { admitida: false, etapa: 'perfil' };
+  }
+
+  let inventario: InventarioDocker;
+  try {
+    inventario = await puertos.inspeccionar(perfil);
+  } catch {
+    return { admitida: false, etapa: 'perfil' };
+  }
+  if (!evidenciaDockerCoincide(perfil, inventario)) return { admitida: false, etapa: 'perfil' };
+
+  let marca: MarcaPersistente;
+  try {
+    if (await puertos.registro.intentarCrear(perfil.destino, ejecucion) !== true) {
+      return { admitida: false, etapa: 'registro' };
+    }
+    const propia = await puertos.registro.leer(perfil.destino);
+    if (!propia || propia.ejecucion !== ejecucion ||
+        propia.destino.instancia !== perfil.destino.instancia || propia.destino.base !== perfil.destino.base ||
+        !identificadorExplicito(propia.revision)) return { admitida: false, etapa: 'registro' };
+    marca = propia;
+  } catch {
+    return { admitida: false, etapa: 'registro' };
+  }
+
+  let sesion: SesionControlVerificable;
+  try {
+    sesion = await puertos.conectarControl(perfil, inventario);
+    if (sesion.perdida.aborted || await sesion.validarDestino(perfil.destino) !== true) {
+      try { await sesion.cerrar(); } catch { /* La marca persiste ante cierre incierto. */ }
+      return { admitida: false, etapa: 'control' };
+    }
+    if (await sesion.intentarBloqueo([0x454245, 1]) !== true || sesion.perdida.aborted) {
+      try { await sesion.cerrar(); } catch { /* La marca persiste ante cierre incierto. */ }
+      return { admitida: false, etapa: 'bloqueo' };
+    }
+    await sesion.verificarBloqueo();
+    if (sesion.perdida.aborted) return { admitida: false, etapa: 'bloqueo' };
+  } catch {
+    return { admitida: false, etapa: 'control' };
+  }
+
+  const contexto: ContextoPilotoDocker = Object.freeze({ marca, sesion, solicitud: solicitud.solicitud });
+  let bootstrap: SalidaBootstrap;
+  let falloSuite: unknown;
+  let huboFalloSuite = false;
+  try {
+    const configurado = puertos.participante(contexto);
+    const canal = configurado.efectos.canal;
+    const efectos: EfectosBootstrap = {
+      ...(canal ? { canal: { ...canal, desconexion: AbortSignal.any([canal.desconexion, sesion.perdida]) } } : {}),
+      async instalarGuarda(participante) {
+        if (sesion.perdida.aborted) throw new Error('La reserva se perdió antes de instalar la guarda.');
+        await sesion.verificarBloqueo();
+        await configurado.efectos.instalarGuarda(participante);
+        if (sesion.perdida.aborted) throw new Error('La reserva se perdió durante la instalación de la guarda.');
+      },
+      async cargarSuite(seleccion) {
+        if (sesion.perdida.aborted) throw new Error('La reserva se perdió antes de cargar la suite.');
+        await sesion.verificarBloqueo();
+        if (seleccion.length !== 1 || seleccion[0] !== rutaSuite) {
+          throw new Error('La selección del piloto no está autorizada.');
+        }
+        try {
+          await configurado.efectos.cargarSuite(seleccion);
+        } catch (error: unknown) {
+          falloSuite = error;
+          huboFalloSuite = true;
+          throw error;
+        }
+        if (sesion.perdida.aborted) throw new Error('La reserva se perdió durante la ejecución de la suite.');
+      },
+    };
+    const entrada: EntradaParticipante = { ...configurado.entrada, solicitud: solicitud.solicitud };
+    bootstrap = await arrancarParticipante(entrada, efectos);
+  } catch (error: unknown) {
+    falloSuite = error;
+    huboFalloSuite = true;
+    bootstrap = { codigoSalida: 1 };
+  }
+
+  let cierre: ResultadoCierre = { estado: 'retenida' };
+  try {
+    const recorrido = puertos.recorrido(contexto);
+    if (recorrido.marca.ejecucion !== marca.ejecucion || recorrido.marca.revision !== marca.revision ||
+        recorrido.marca.destino.instancia !== marca.destino.instancia || recorrido.marca.destino.base !== marca.destino.base) {
+      return { admitida: false, bootstrap, cierre, etapa: 'cierre' };
+    }
+    const recursos = puertos.drenaje(contexto);
+    const senalCierre = AbortSignal.any([recursos.supervisorPerdido, sesion.perdida]);
+    const drenaje: PuertosDrenaje = {
+      ...recursos,
+      supervisorPerdido: senalCierre,
+      sesion: {
+        bloqueoPerdido: AbortSignal.any([recursos.sesion.bloqueoPerdido, sesion.perdida]),
+        async liberarBloqueo(cancelacion) {
+          if (cancelacion?.aborted || sesion.perdida.aborted) return 'incierto';
+          await sesion.liberarBloqueo();
+          return 'confirmado';
+        },
+        async cerrar(cancelacion) {
+          if (cancelacion?.aborted || sesion.perdida.aborted) return 'incierto';
+          await sesion.cerrar();
+          return 'confirmado';
+        },
+      },
+    };
+    cierre = await puertos.cierre.drenar(recorrido, plazoCierreMs, drenaje);
+    if (cierre.estado === 'liberada' && !huboFalloSuite && !sesion.perdida.aborted) {
+      // El cierre concreto puede haber retirado ya la marca dentro del drenaje.
+      const observada = await puertos.registro.leer(marca.destino);
+      if (observada) {
+        const propia = observada.ejecucion === marca.ejecucion && observada.revision === marca.revision &&
+          observada.destino.instancia === marca.destino.instancia && observada.destino.base === marca.destino.base;
+        if (!propia || !await puertos.registro.retirarSiCoincide(marca)) cierre = { estado: 'retenida' };
+      }
+    } else if (huboFalloSuite) {
+      cierre = { estado: 'retenida' };
+    }
+  } catch {
+    cierre = { estado: 'retenida' };
+  }
+
+  if (huboFalloSuite) throw falloSuite;
+  if (bootstrap.codigoSalida !== 0) return { admitida: false, bootstrap, cierre, etapa: 'bootstrap' };
+  return { admitida: cierre.estado === 'liberada', bootstrap, cierre,
+    ...(cierre.estado === 'retenida' ? { etapa: 'cierre' as const } : {}) };
 }
