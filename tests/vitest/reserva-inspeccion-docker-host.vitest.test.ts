@@ -140,6 +140,18 @@ const incompatibles: readonly (readonly [string, Partial<typeof respuestas>])[] 
   }) }],
   ['publicaciones sin evidencia', { postgres: json({ ...postgres, Ports: undefined }) }],
   ['alias con varias direcciones', { resolucion: salida(`${ip} STREAM db-test\n172.28.0.9 STREAM db-test\n`) }],
+  ['PostgreSQL también está conectado a una red ajena', { postgres: json({
+    ...postgres, Networks: { ...postgres.Networks, ajena: { NetworkID: 'red-ajena', IPAddress: '172.29.0.2' } },
+  }) }],
+  ['control también está conectado a una red ajena', { control: json({
+    ...supervisor, Networks: { ...supervisor.Networks, ajena: { NetworkID: 'red-ajena', IPAddress: '172.29.0.3' } },
+  }) }],
+  ['PostgreSQL tiene otra publicación aunque 5432/tcp siga privado', { postgres: json({
+    ...postgres, Ports: { ...postgres.Ports, '5433/tcp': [{ HostIp: '127.0.0.1', HostPort: '15433' }] },
+  }) }],
+  ['control publica un puerto en el host', { control: json({
+    ...supervisor, Ports: { '3000/tcp': [{ HostIp: '127.0.0.1', HostPort: '13000' }] },
+  }) }],
   ['IP resuelta distinta a la observada en el contenedor', { resolucion: salida('172.28.0.9 STREAM db-test\n') }],
   ['IP del contenedor ausente aunque el alias resuelva', { postgres: json({ ...postgres, ...conexion('') }) }],
 ];
