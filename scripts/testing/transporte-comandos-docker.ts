@@ -1,10 +1,14 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import type { TransporteComandosDocker } from './inspeccion-docker-host';
+import type { PerfilTesting } from '../../src/testing/reserva-exclusiva';
 
 export interface ConfiguracionTransporteDocker {
   readonly contexto: string;
   readonly daemonId: string;
+  readonly recursos?: Pick<Extract<PerfilTesting, { tipo: 'docker' }>, 'contenedor' | 'red' | 'volumen' | 'ruta'> & {
+    readonly control: string;
+  };
   readonly timeoutMs?: number;
   readonly maxSalidaBytes?: number;
   readonly cancelacion?: AbortSignal;

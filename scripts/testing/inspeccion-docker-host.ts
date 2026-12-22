@@ -49,7 +49,12 @@ interface VolumenObservado {
 
 const plantillaProyecto = '{{json (index .Labels "com.docker.compose.project")}}';
 const plantillaProyectoContenedor = '{{json (index .Config.Labels "com.docker.compose.project")}}';
-const camposContenedor = `{"Id":{{json .Id}},"Proyecto":${plantillaProyectoContenedor},"Running":{{json .State.Running}},"NetworkMode":{{json .HostConfig.NetworkMode}},"Networks":{{json .NetworkSettings.Networks}},"Ports":{{json .NetworkSettings.Ports}}}`;
+export const formatosInspeccionDocker = {
+  contenedor: `{"Id":{{json .Id}},"Proyecto":${plantillaProyectoContenedor},"Running":{{json .State.Running}},"NetworkMode":{{json .HostConfig.NetworkMode}},"Networks":{{json .NetworkSettings.Networks}},"Ports":{{json .NetworkSettings.Ports}}}`,
+  red: `{"Id":{{json .Id}},"Proyecto":${plantillaProyecto},"Internal":{{json .Internal}},"Containers":{{json .Containers}}}`,
+  volumen: `{"Name":{{json .Name}},"Proyecto":${plantillaProyecto}}`,
+  montaje: '{{range .Mounts}}{{if and (eq .Type "volume") (eq .Destination "/var/lib/postgresql/data")}}{{println .Name}}{{end}}{{end}}',
+} as const;
 
 function objetoJson<T>(texto: string): T | undefined {
   try {
@@ -111,14 +116,11 @@ export async function inspeccionarDockerHost(
     if (daemon !== perfil.daemon) return {};
 
     const [postgresTexto, controlTexto, redTexto, volumenTexto, montajeTexto, usuariosTexto] = await Promise.all([
-      ejecutar(['container', 'inspect', '--format', camposContenedor, perfil.contenedor]),
-      ejecutar(['container', 'inspect', '--format', camposContenedor, control]),
-      ejecutar(['network', 'inspect', '--format',
-        `{"Id":{{json .Id}},"Proyecto":${plantillaProyecto},"Internal":{{json .Internal}},"Containers":{{json .Containers}}}`, perfil.red]),
-      ejecutar(['volume', 'inspect', '--format', `{"Name":{{json .Name}},"Proyecto":${plantillaProyecto}}`, perfil.volumen]),
-      ejecutar(['container', 'inspect', '--format',
-        '{{range .Mounts}}{{if and (eq .Type "volume") (eq .Destination "/var/lib/postgresql/data")}}{{println .Name}}{{end}}{{end}}',
-        perfil.contenedor]),
+      ejecutar(['container', 'inspect', '--format', formatosInspeccionDocker.contenedor, perfil.contenedor]),
+      ejecutar(['container', 'inspect', '--format', formatosInspeccionDocker.contenedor, control]),
+      ejecutar(['network', 'inspect', '--format', formatosInspeccionDocker.red, perfil.red]),
+      ejecutar(['volume', 'inspect', '--format', formatosInspeccionDocker.volumen, perfil.volumen]),
+      ejecutar(['container', 'inspect', '--format', formatosInspeccionDocker.montaje, perfil.contenedor]),
       ejecutar(['container', 'ls', '--all', '--no-trunc', '--filter', `volume=${perfil.volumen}`, '--format', '{{.ID}}']),
     ]);
     if (!postgresTexto || !controlTexto || !redTexto || !volumenTexto || !montajeTexto || !usuariosTexto) return {};
