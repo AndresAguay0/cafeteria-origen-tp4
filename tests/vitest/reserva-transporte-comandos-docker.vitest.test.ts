@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const spawnMock = vi.hoisted(() => vi.fn());
 vi.mock('node:child_process', () => ({ spawn: spawnMock }));
@@ -28,10 +28,13 @@ function procesoSimulado() {
 
 async function cargarTransporte() {
   vi.resetModules();
-  spawnMock.mockReset();
   vi.doMock('node:child_process', () => ({ spawn: spawnMock }));
   return import('../../scripts/testing/transporte-comandos-docker');
 }
+
+beforeEach(() => {
+  spawnMock.mockReset();
+});
 
 afterEach(() => {
   vi.useRealTimers();
