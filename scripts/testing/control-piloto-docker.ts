@@ -1,0 +1,350 @@
+import type { Readable, Writable } from 'node:stream';
+import { platform } from 'node:process';
+import { fork, type ChildProcess } from 'node:child_process';
+import { readFile, readdir } from 'node:fs/promises';
+import { lookup } from 'node:dns/promises';
+import { setTimeout as esperar } from 'node:timers/promises';
+import { stop as detenerEsbuild } from 'esbuild';
+import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
+import { acreditarParticipante, type IdentidadProceso, type SolicitudParticipante } from './bootstrap-reserva';
+import { seleccionPilotoDocker } from './supervisor-piloto-docker';
+import { conectarSesionControl, type SesionControlVerificable } from './sesion-control';
+import { abrirSondaPostgresPreflight, crearPuertosPgSondaPreflight } from './sonda-postgres-preflight';
+import { crearPuertosPostgresSesionControl } from './transporte-postgres-sesion-control';
+
+const maxMensaje = 32 * 1024;
+const clave = [0x454245, 1] as const;
+
+function fallo(): Error {
+  return new Error('El canal del control piloto no pudo confirmarse.');
+}
+
+export function objeto(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
+}
+
+export async function* mensajesPiloto(entrada: Readable): AsyncGenerator<unknown> {
+  entrada.setEncoding('utf8');
+  let pendiente = '';
+  for await (const fragmento of entrada) {
+    if (typeof fragmento !== 'string') throw fallo();
+    const lineas = fragmento.split('\n');
+    for (let i = 0; i < lineas.length; i++) {
+      pendiente += lineas[i];
+      if (Buffer.byteLength(pendiente) > maxMensaje) throw fallo();
+      if (i === lineas.length - 1) break;
+      yield JSON.parse(pendiente) as unknown;
+      pendiente = '';
+    }
+  }
+  if (pendiente !== '') throw fallo();
+}
+
+export function escribirPiloto(salida: Writable, mensaje: object): Promise<void> {
+  const texto = JSON.stringify(mensaje);
+  if (Buffer.byteLength(texto) > maxMensaje) return Promise.reject(fallo());
+  return new Promise((resolve, reject) => salida.write(texto + '\n', error => error ? reject(fallo()) : resolve()));
+}
+
+async function identidadLinux(pid: number): Promise<IdentidadProceso> {
+  const stat = await readFile(`/proc/${pid}/stat`, 'utf8');
+  const campos = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+  if (!stat.startsWith(`${pid} (`) || !/^\d+$/.test(campos[19]) || campos[0] === 'Z') throw fallo();
+  return { pid, inicio: campos[19] };
+}
+
+const propositos = ['preparacion', 'peticion', 'persistencia', 'limpieza'];
+
+async function ejecutarHijoPiloto() {
+  if (!process.send) throw fallo();
+  const perdido = new AbortController();
+  const enviar = (mensaje: object) => process.send?.(mensaje, error => { if (error) perdido.abort(); });
+  process.once('disconnect', () => perdido.abort());
+  const configuracion = await new Promise<unknown>((resolve, reject) => {
+    process.once('message', resolve);
+    perdido.signal.addEventListener('abort', () => reject(fallo()), { once: true });
+  });
+  if (!objeto(configuracion) || configuracion.tipo !== 'ejecutar' || !objeto(configuracion.solicitud) ||
+      !objeto(configuracion.inventario)) throw fallo();
+  const solicitud = configuracion.solicitud as unknown as SolicitudParticipante;
+  const inventario: InventarioDocker = configuracion.inventario;
+  const identidad = await identidadLinux(process.pid);
+  const ruta = inventario.ruta;
+  if (solicitud.proceso.pid !== identidad.pid || solicitud.proceso.inicio !== identidad.inicio ||
+      !ruta || !process.env.DB_PASSWORD) throw fallo();
+
+  const pendientes = new Map<number, (valido: boolean) => void>();
+  let id = 0;
+  process.on('message', (mensaje: unknown) => {
+    if (!objeto(mensaje) || typeof mensaje.id !== 'number' || !pendientes.has(mensaje.id)) {
+      perdido.abort();
+      return;
+    }
+    pendientes.get(mensaje.id)?.(mensaje.autorizado === true);
+    pendientes.delete(mensaje.id);
+  });
+  perdido.signal.addEventListener('abort', () => {
+    for (const responder of pendientes.values()) responder(false);
+    pendientes.clear();
+  }, { once: true });
+  function autorizar(proposito: string) {
+    if (perdido.signal.aborted) return Promise.resolve(false);
+    const correlacion = ++id;
+    return new Promise<boolean>(resolve => {
+      const reloj = setTimeout(() => perdido.abort(), 5000);
+      pendientes.set(correlacion, valido => { clearTimeout(reloj); resolve(valido); });
+      enviar({ id: correlacion, proposito });
+    });
+  }
+  const { ejecutarParticipanteCatalogoPostgres } = await import('./caso-piloto-catalogo');
+  await ejecutarParticipanteCatalogoPostgres({ solicitud, entorno: process.env }, {
+    desconexion: perdido.signal,
+    async solicitar() {
+      return await autorizar('acreditar') ? { aceptada: true, participante: solicitud } : { aceptada: false };
+    },
+  }, inventario, process.env.DB_PASSWORD, {
+    contexto: { ejecucion: solicitud.ejecucion, participante: String(process.pid), destino: solicitud.destino, ruta, usuario: 'origen_test_app' },
+    acreditarParticipante: () => autorizar('vigencia'),
+    puertos: {
+      sesion: {
+        perdida: perdido.signal,
+        invalidar: () => perdido.abort(),
+        async comprobar({ proposito }) { return await autorizar(proposito) ? 'vigente' : 'denegado'; },
+      },
+      retenerBarrera: () => perdido.abort(),
+      diagnosticar() { /* El resultado fallido se devuelve sin SQL, filas ni secretos. */ },
+    },
+  });
+  if (perdido.signal.aborted) throw fallo();
+}
+
+// La entrada procede del proceso del host unido a stdin mediante Docker. El
+// servicio no escucha en la red y no acepta comandos SQL ni credenciales por RPC.
+export async function servirControlPiloto(entrada: Readable, salida: Writable, entorno: NodeJS.ProcessEnv): Promise<void> {
+  const passwordExplicita = entorno.DB_PASSWORD;
+  if (entorno.NODE_ENV !== 'test' || entorno.DB_USER !== 'origen_test_app' ||
+    entorno.DB_NAME !== 'origen_test' || entorno.DB_PORT !== '5432' || entorno.DB_HOST !== 'db-test' ||
+    !passwordExplicita || passwordExplicita.trim() !== passwordExplicita) throw fallo();
+  const password: string = passwordExplicita;
+
+  let sesion: SesionControlVerificable | undefined;
+  let sondeado: string | undefined;
+  let inventarioAcreditado: InventarioDocker | undefined;
+  let siguiente = 1;
+  let cerrado = false;
+  let hijo: ChildProcess | undefined;
+  let salidaHijo: Promise<{ codigo: number | null; senal: NodeJS.Signals | null }> | undefined;
+  let finHijo: Awaited<typeof salidaHijo>;
+  let solicitudHijo: SolicitudParticipante | undefined;
+  let ejecutando = false;
+  let trabajoBloqueado = false;
+  let drenajeConfirmado = false;
+  let catalogoVacio = false;
+  async function atender(mensaje: Record<string, unknown>): Promise<object> {
+    if (mensaje.tipo === 'inicio') {
+      if (siguiente !== 2 || platform !== 'linux') throw fallo();
+      return { listo: true };
+    }
+    if (siguiente <= 2 || (cerrado && mensaje.tipo !== 'salir')) throw fallo();
+    const inventario: InventarioDocker | undefined = objeto(mensaje.inventario) ? mensaje.inventario : undefined;
+    switch (mensaje.tipo) {
+      case 'salir':
+        if (sesion) await sesion.cerrar();
+        sesion = undefined;
+        return { fin: true };
+      case 'resolver':
+        if (sondeado || sesion) throw fallo();
+        return { ips: [...new Set((await lookup('db-test', { all: true, family: 4 })).map(({ address }) => address))] };
+      case 'sonda': {
+        if (!inventario || sesion || sondeado) throw fallo();
+        const sonda = await abrirSondaPostgresPreflight(inventario, { usuario: 'origen_test_app', password }, crearPuertosPgSondaPreflight());
+        let resultado;
+        try {
+          const observada = await sonda.observarSesion();
+          const catalogo = await sonda.leerCatalogo();
+          if (!observada || catalogo?.esquemaVerificado !== true || catalogo.catalogoVacio !== true) throw fallo();
+          resultado = { observada, catalogo };
+        } finally {
+          if (await sonda.cerrar() !== 'confirmado') throw fallo();
+        }
+        sondeado = JSON.stringify(inventario);
+        return resultado;
+      }
+      case 'abrir': {
+        if (!inventario?.destino || !inventario.ruta || !sondeado ||
+          sesion || JSON.stringify(inventario) !== sondeado ||
+          inventario.ruta.host !== entorno.DB_HOST || inventario.destino.base !== entorno.DB_NAME) throw fallo();
+        sesion = await conectarSesionControl({
+          destino: inventario.destino, ruta: inventario.ruta, usuario: 'origen_test_app', password,
+        }, crearPuertosPostgresSesionControl(inventario));
+        inventarioAcreditado = inventario;
+        return { valido: await sesion.validarDestino(inventario.destino), backend: sesion.identidadBackend() };
+      }
+      case 'bloquear':
+        if (!sesion) throw fallo();
+        return { propio: await sesion.intentarBloqueo(clave) };
+      case 'vigilar':
+        if (!sesion) throw fallo();
+        await sesion.verificarBloqueo();
+        return { vigente: !sesion.perdida.aborted };
+      case 'lanzar': {
+        if (!sesion || hijo || !inventarioAcreditado?.destino || !objeto(mensaje.plan) ||
+            !objeto(mensaje.marca) || !objeto(mensaje.marca.destino) ||
+            mensaje.marca.ejecucion !== mensaje.plan.ejecucion ||
+            typeof mensaje.marca.revision !== 'string' || !mensaje.marca.revision.trim() ||
+            mensaje.marca.destino.instancia !== inventarioAcreditado.destino.instancia ||
+            mensaje.marca.destino.base !== inventarioAcreditado.destino.base ||
+            !objeto(mensaje.plan.destino) || typeof mensaje.plan.ejecucion !== 'string' ||
+            mensaje.plan.ejecucion !== inventarioAcreditado.proyecto || mensaje.plan.modo !== 'test' ||
+            mensaje.plan.destino.instancia !== inventarioAcreditado.destino.instancia ||
+            mensaje.plan.destino.base !== inventarioAcreditado.destino.base ||
+            !Array.isArray(mensaje.plan.seleccion) || mensaje.plan.seleccion.length !== 1 ||
+            mensaje.plan.seleccion[0] !== seleccionPilotoDocker.archivo ||
+            !Array.isArray(mensaje.plan.capacidades) || mensaje.plan.capacidades.length !== 1 ||
+            mensaje.plan.capacidades[0] !== 'leer') throw fallo();
+        await sesion.verificarBloqueo();
+        const control = sesion;
+        const proceso = fork(__filename, ['--participante'], {
+          execArgv: ['--import', 'tsx'],
+          env: {
+            NODE_ENV: 'test', DB_HOST: entorno.DB_HOST, DB_PORT: entorno.DB_PORT,
+            DB_NAME: entorno.DB_NAME, DB_USER: entorno.DB_USER, DB_PASSWORD: password,
+          },
+          stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+        });
+        hijo = proceso;
+        salidaHijo = new Promise(resolve => {
+          proceso.on('error', () => { trabajoBloqueado = true; });
+          proceso.once('close', (codigo, senal) => {
+            finHijo = { codigo, senal };
+            resolve(finHijo);
+          });
+        });
+        const desconexion = new AbortController();
+        proceso.once('disconnect', () => desconexion.abort());
+        control.perdida.addEventListener('abort', () => {
+          trabajoBloqueado = true;
+          if (proceso.connected) proceso.disconnect();
+        }, { once: true });
+        if (!proceso.pid || !proceso.connected) throw fallo();
+        const identidad = await identidadLinux(proceso.pid);
+        const solicitud: SolicitudParticipante = {
+          ejecucion: mensaje.plan.ejecucion, destino: inventarioAcreditado.destino, modo: 'test',
+          proceso: identidad, seleccion: [seleccionPilotoDocker.archivo], capacidades: ['leer'],
+        };
+        solicitudHijo = solicitud;
+        const canal = { etiqueta: String(proceso.pid), desconexion: desconexion.signal };
+        let registrado = false;
+        let ultimo = 0;
+        let turno = Promise.resolve();
+        proceso.on('message', (peticion: unknown) => {
+          turno = turno.then(async () => {
+            if (!objeto(peticion) || peticion.id !== ++ultimo || typeof peticion.proposito !== 'string') throw fallo();
+            const proposito = peticion.proposito;
+            let autorizado = false;
+            if (!trabajoBloqueado && ejecutando && proceso.connected) {
+              const actual = await identidadLinux(identidad.pid);
+              await control.verificarBloqueo();
+              if (actual.inicio === identidad.inicio && !trabajoBloqueado && !control.perdida.aborted) {
+                if (proposito === 'acreditar' && !registrado) {
+                  autorizado = acreditarParticipante({
+                    marcaPropia: true, bloqueoVigente: true, asignado: { ...solicitud, canal },
+                  }, canal, solicitud, {
+                    estado: () => 'activo',
+                    registrar() { registrado = true; },
+                  }).aceptada;
+                } else {
+                  autorizado = registrado && (proposito === 'vigencia' || propositos.includes(proposito));
+                }
+              }
+            }
+            if (proceso.connected) proceso.send({ id: peticion.id, autorizado }, error => {
+              if (error) trabajoBloqueado = true;
+            });
+          }).catch(() => {
+            trabajoBloqueado = true;
+            if (proceso.connected) proceso.disconnect();
+          });
+        });
+        return { proceso: identidad };
+      }
+      case 'ejecutar':
+        if (!sesion || !hijo?.connected || !solicitudHijo || ejecutando || trabajoBloqueado) throw fallo();
+        await sesion.verificarBloqueo();
+        ejecutando = true;
+        await new Promise<void>((resolve, reject) => hijo?.send(
+          { tipo: 'ejecutar', solicitud: solicitudHijo, inventario: inventarioAcreditado },
+          error => error ? reject(fallo()) : resolve(),
+        ));
+        return { iniciado: true };
+      case 'estado':
+        return { terminado: !!finHijo, exitoso: ejecutando && finHijo?.codigo === 0 && finHijo.senal === null };
+      case 'drenar': {
+        trabajoBloqueado = true;
+        if (!hijo || !solicitudHijo || !salidaHijo) throw fallo();
+        if (hijo.connected) hijo.disconnect();
+        const fin = await salidaHijo;
+        drenajeConfirmado = false;
+        if (ejecutando && fin.codigo === 0 && fin.senal === null) {
+          // tsx puede dejar vivo el servicio esbuild del propio control.
+          // Su API pide la parada, pero la salida se comprueba en /proc.
+          await detenerEsbuild();
+          const limite = performance.now() + 500;
+          for (;;) {
+            const otros = (await readdir('/proc')).some(nombre => /^\d+$/.test(nombre) && nombre !== String(process.pid));
+            if (!otros) {
+              drenajeConfirmado = true;
+              break;
+            }
+            if (performance.now() >= limite) break;
+            await esperar(25);
+          }
+        }
+        return { confirmado: drenajeConfirmado, proceso: solicitudHijo.proceso };
+      }
+      case 'catalogo':
+        if (!sesion || !drenajeConfirmado) throw fallo();
+        catalogoVacio = await sesion.sinOtrosBackends?.() === true;
+        return { vacio: catalogoVacio };
+      case 'liberar':
+        if (!sesion || (hijo && (!drenajeConfirmado || !catalogoVacio))) throw fallo();
+        await sesion.liberarBloqueo();
+        return { liberado: true };
+      case 'cerrar':
+        if (!sesion) throw fallo();
+        await sesion.cerrar();
+        sesion = undefined;
+        cerrado = true;
+        return { cerrado: true };
+      default: throw fallo();
+    }
+  }
+  try {
+    for await (const mensaje of mensajesPiloto(entrada)) {
+      if (!objeto(mensaje) || mensaje.id !== siguiente++) throw fallo();
+      try {
+        const resultado = await atender(mensaje);
+        await escribirPiloto(salida, { id: mensaje.id, ok: true, resultado });
+        if (mensaje.tipo === 'salir') break;
+      } catch {
+        await escribirPiloto(salida, { id: mensaje.id, ok: false });
+        throw fallo();
+      }
+    }
+  } finally {
+    if (hijo?.connected) hijo.disconnect();
+    if (hijo && !finHijo && hijo.exitCode === null && hijo.signalCode === null) hijo.kill('SIGTERM');
+    if (sesion) await sesion.cerrar().catch(() => { throw fallo(); });
+  }
+}
+
+if (require.main === module) {
+  const participante = process.argv[2] === '--participante';
+  void (participante ? ejecutarHijoPiloto() : servirControlPiloto(process.stdin, process.stdout, process.env)).catch(() => {
+    process.stderr.write('No se pudo mantener el control piloto.\n');
+    process.exitCode = 1;
+  }).finally(() => {
+    if (participante && process.connected) process.disconnect();
+    process.stdin.destroy();
+  });
+}

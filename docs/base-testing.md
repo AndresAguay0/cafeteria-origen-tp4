@@ -172,3 +172,31 @@ docker compose -p origen-testing -f docker-compose.test.yml run --rm --no-deps -
 
 Para cerrar el entorno conservando el volumen de testing, ejecutá
 `docker compose -p origen-testing -f docker-compose.test.yml down`.
+
+### Piloto reservado de catálogo en Ubuntu WSL 2
+
+Desde la raíz del repositorio, con las dependencias Node instaladas y el
+contexto de Docker Desktop autorizado, ejecutá:
+
+```bash
+node --import tsx scripts/testing/entrada-piloto-docker.ts "$HOME/.config/origen/piloto-autoridad.json" "$HOME/.local/state/origen/piloto-reservas"
+```
+
+La autoridad acordada entrega la constancia JSON del acceso al daemon y a
+las credenciales. Guardala fuera del checkout, con modo `0600` y bajo la
+cuenta que ejecuta el piloto. La constancia contiene:
+
+- `contexto`, `daemonId` y `endpoint` obtenidos del contexto autorizado.
+  El endpoint debe ser el socket Unix local de Docker Desktop en WSL.
+- `uidSocket` y `gidSocket` numéricos del socket efectivo.
+- `custodios` como lista de cuentas autorizadas, `referencia` al acuerdo que
+  acredita el alcance, y `vigenteHasta` como fecha ISO con zona horaria.
+- `alcance` con el valor `custodia-daemon-y-credenciales`.
+
+El archivo no contiene contraseñas ni sustituye la comprobación del daemon,
+del socket y del proyecto. El directorio del registro debe existir en el
+filesystem Linux local, fuera del checkout, con modo `0700`. El piloto
+genera sus propias credenciales y selecciona únicamente
+«CA-1: devuelve variedades distintas con descripción». Si el cierre queda
+incierto, el registro y el proyecto quedan disponibles para la recuperación
+autorizada.

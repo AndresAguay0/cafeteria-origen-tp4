@@ -1,80 +1,159 @@
-## Context
+### Acreditación de la dirección efectiva de PostgreSQL en Docker
 
-La decisión 56 exige una instancia/base de testing privada, un rol dedicado ajeno a desarrollo y producción y controles de configuración e identidad efectiva para reset/seed. La auditoría lee los contratos integrados en `openspec/changes/` de `base-testing`, `playwright-e2e`, `infra-testing` y los cuatro cambios consumidores. Para autorización y sesión, los deltas consumidores se leen junto a `openspec/specs/autorizacion`, `sesion` y `sesion-cookies`. Los antecedentes relevantes siguen en sus cambios activos en esta revisión.
+El alias DNS utilizado para establecer la conexión no constituye evidencia
+de la dirección efectiva del servidor.
 
-| Fuente | Implementado | Procedimiento o cobertura pendiente |
-| --- | --- | --- |
-| `src/testing/arranque.ts`, `aislamiento.ts`, `servidor.ts`, `docs/base-testing.md` | Validación explícita del entorno de testing. Verificación de base, usuario efectivo y de sesión, atributos, membresías y privilegios de la conexión; arranque antes de escuchar; token y verificación en el cliente transaccional de reset/seed. | La auditoría administrativa de otras bases/ACL y la exclusión de otros clientes son operativas. Un cliente de arranque verificado no acredita los futuros clientes del pool. El token autoriza reset/seed. |
-| `docker-compose.test.yml`, `docker/testing/preparar.sql` | Proyecto, red y volumen propios, `db-test` sin publicación de puertos, HTTP restringido a loopback del host, administrador separado, rol de app restringido, revocaciones y propiedad acotada a tablas y secuencias. Healthcheck de lectura con el rol de app. | El Compose base permite una app permanente y contenedores efímeros simultáneos. La red admite conexiones de sus miembros; quien controla el daemon puede cambiar miembros o iniciar procesos. El SQL prepara un destino nuevo; el estado actual de un volumen persistente requiere revisión. |
-| `scripts/e2e/`, `docs/playwright-e2e.md` | `reserva.ts` deshabilitado por defecto autoriza puerto y archivos. `comando.ts` crea `.e2e-en-curso`, lista archivos con entorno acotado, luego `lanzador.ts` coordina `bloqueo.ts`, servidor propio, navegador y casos. El bloqueo se verifica en su sesión y antes de enviar reset/seed. El servidor hijo valida entorno antes del import dinámico, acredita listener/socket por IPC y cierra el pool. En Windows el Job de `grupo.ps1` observa árboles de listado/navegador colocados bajo supervisión. | La marca cubre una copia de trabajo; el bloqueo una base y solamente a quienes usan la misma clave. La pérdida de la sesión puede liberar el bloqueo mientras quedan hijos. `estado()` expone una instantánea y no es una guarda de admisión usada por el comando. El navegador usa su canal HTTP propio y carece de validación de reserva en cada conexión escritora del servidor. La exclusión de otros escritores y la autorización humana siguen siendo operativas. |
-| `tests/helpers.ts`, `tests/pedidos.test.ts`, suites `tests/seguridad*.test.ts` | Helpers con app y pool compartidos, hooks de preparación/cierre y utilidades REST. Pedidos CA-19 y CA-20 todavía limpian por cliente o mesa; varias suites de seguridad crean usuarios compartidos, llaman a `prepararBase` o limpian por marca y prefijo. | Filtrar por nombre puede cargar el archivo y ejecutar hooks de ámbito superior. Aislar la preparación del caso y preservar sus pruebas requiere los cambios consumidores. |
-| `tests/usuario-exclusivo.ts`, `docs/testing-fixtures-exclusivas.md`, PR #169 | Alta y baja verifican la misma conexión usada por cada operación y su configuración. Comprueba propiedad por id, usuario y hash, y conserva errores. | El callback, sus conexiones, la reserva y los recursos dependientes pertenecen al recorrido. El auxiliar requiere `NODE_ENV=test` y conserva su interfaz. |
+El transporte debe contrastar la dirección IP observada en la sesión
+PostgreSQL con la dirección acreditada por el inventario Docker, además
+del puerto y la base.
 
-## Goals / Non-Goals
+La ausencia de una dirección IP acreditada impide construir el cliente.
+No se admite el alias DNS como respaldo.
 
-**Objetivos.** Un contrato de admisión observable para quienes necesitan exclusividad, conexión verificada en los caminos efectivos de escritura y cierre que preserve evidencia. Mantener rutas de pruebas aisladas y distinguir autorización operativa, coordinación, identidad e interferencia.
+Esta aclaración conserva los requisitos de CA-2 y CA-8.
 
-**Fuera de alcance.** Implementaciones de consumidores, cambios globales de entorno o selección, UUID externo, nuevos permisos de API, cambios al SDL o a la decisión 56, y ejecución de Chromium en Docker. El aprovisionamiento administrativo de una instancia vacía es una operación independiente de los recorridos reservados. Antes de admitir un recorrido, el esquema ya debe existir y no debe quedar aprovisionamiento concurrente o pendiente. La preparación de datos del recorrido, incluido el primer hook y cualquier reset/seed autorizado, sí requiere reserva.
+### Ciclo de vida del doble de transporte Docker
 
-## Decisions
+El doble de spawn debe reiniciarse antes de configurar
+el proceso simulado de cada caso. La carga del módulo
+bajo prueba no debe eliminar el comportamiento configurado.
+Se conservan las expectativas de CA-2 y CA-11 sin cambios.
 
-### 1. Destino autorizado y frontera operativa
+### Dobles de composición del supervisor
 
-Un supervisor de confianza por destino controla quién puede ejecutar procesos con acceso al entorno. Antes de admitir una ejecución, confronta un perfil aprobado con evidencia del entorno actual. El perfil identifica instancia, base, ruta de conexión y ámbito de exclusión estables, la topología, los procesos/componentes permitidos y las capacidades de la selección. Se provisiona fuera del checkout, es accesible solo al supervisor y excluye secretos de su parte diagnóstica. La configuración de entrada y la conexión deben corresponder al destino autorizado. Si falta una comprobación observable para el perfil, se rechaza. La revisión administrativa de CA-5 y las políticas de red, acceso a secretos, mantenimiento y administración son precondiciones revisadas por E y el operador. Su vigencia exige que quienes controlan el host, el daemon y PostgreSQL respeten la ventana y congelen cambios de acceso y privilegios. El código solo acredita los hechos expuestos por los adaptadores y reporta interferencias observables.
+Los dobles de drenaje deben implementar el contrato
+PuertosDrenaje completo, incluidas las señales de pérdida.
+No deben sustituirse por objetos vacíos mediante
+conversiones forzadas de tipos.
 
-| Perfil | Evidencia que debe consumir el supervisor | Condiciones operativas |
-| --- | --- | --- |
-| PostgreSQL local dedicado | Identidad del servicio/instancia registrada por el supervisor, endpoint `127.0.0.1` y puerto explícito asociados a ese servicio, ámbito de procesos y marca persistente del host, cotejo del socket efectivo y de la identidad de la base en las conexiones. | Instancia sin bases de negocio en un ámbito privado del SO o VM. Solo el supervisor y los participantes autorizados pueden obtener las credenciales y acceder como escritores. Revisar listener, reglas efectivas de acceso local, roles y tareas externas. Loopback y una terminal exclusiva, sin política de acceso y custodia verificadas, son insuficientes. |
-| Docker de testing | Supervisor del host verifica identidad del daemon y del proyecto, IDs del servicio/contenedor, red privada y miembros, volumen asignado, ausencia de publicación de PostgreSQL, app preexistente detenida y enlace efectivo de `db-test:5432` con el contenedor autorizado. Registra contenedor/grupo de la ejecución y su cierre; conserva el registro fuera de los contenedores efímeros. | Perfil de ejecución efímero con PostgreSQL ya preparado, aislamiento de red y volumen respecto del Compose habitual, sin socket del daemon dentro de participantes y sin publicación HTTP a terceros. Si hay servidor, pertenece a la ejecución y tiene un canal privado. El healthcheck actual usa el rol de escritura aunque solo consulta; el perfil deberá excluirlo durante la reserva o sustituirlo por un observador explícito de solo lectura y sin acceso de escritura. La inspección usa solo campos requeridos y omite el entorno de los contenedores. |
+### Selección y cierre del piloto Docker
 
-El destino queda fuera de servicio para runners heredados, aplicaciones persistentes, tareas, consolas y otras personas mientras rige el perfil. Si un recorrido heredado debe seguir disponible, usa otra instancia física o se adapta al mismo supervisor antes de compartir destino. La instalación local habitual y el Compose actual, por sí solos, no permiten habilitar este contrato. Si el equipo no puede establecer un ámbito único con frontera de acceso verificable, el perfil queda inhabilitado.
+El piloto admite únicamente `tests/integration/catalogo-variedades.integration.test.ts`
+para el escenario CA-1 «devuelve variedades distintas con descripción», acordado
+con A. La selección del bootstrap identifica el archivo. El lanzador de
+integración debe restringir la ejecución al caso acordado. La prueba de Vitest
+de catálogo queda en su recorrido aislado. El piloto no habilita reset ni seed.
+La prueba de integración y sus datos de caso corresponden a A.
 
-### 2. Coordinación y acreditación antes de importar
+El bootstrap importa exclusivamente el archivo acordado tras instalar la
+guarda y verifica que su exportación `nombreCaso` sea exactamente
+`CA-1: devuelve variedades distintas con descripción`. Invoca y espera
+`ejecutarCaso` con tres fachadas de propósito fijo (preparación,
+persistencia y limpieza) y una instancia real de Apollo cuyo resolver usa
+el proveedor reservado con propósito petición. Apollo se ejecuta en el
+proceso sin abrir un listener ni cargar la extensión destructiva de testing.
+El único lote de preparación devuelve los pares de ID y nombre propios.
+La limpieza admite exclusivamente esos pares, usa ambos campos como
+predicado y exige una confirmación completa del borrado. Una respuesta
+ambigua o un fallo conserva la barrera y no autoriza borrar filas dudosas.
+El caso exige catálogo inicialmente vacío, `NODE_ENV=test` y contexto sin
+sesión. No se admite reset ni seed.
 
-1. El runner seleccionado entra por el supervisor con entorno explícito. Rechaza selecciones, modos, fuentes de configuración y precargas no autorizadas. El supervisor coteja el perfil y toma una marca persistente mediante creación exclusiva, por identidad canónica del destino (misma instancia/base aunque cambien checkout, contenedor o alias). La marca reside en almacenamiento protegido común al único supervisor del destino y sobrevive a la pérdida del proceso. Registra identidad de ejecución y evidencia de los recursos supervisados. Ante marca previa, fallo de persistencia o identidad ambigua, deniega. No usa caducidad ni reemplazo automático.
-2. Con la marca propia, el supervisor abre únicamente la conexión de control de solo lectura, comprueba destino/rol/privilegios y adquiere el mismo bloqueo consultivo de sesión de Playwright, con plazo y señal de pérdida. La entrada no habilita escrituras hasta completar la admisión. El bloqueo evita colisión con participantes cooperantes que apuntan a la misma base. No impide SQL de clientes externos y puede desaparecer al caer su sesión. La marca es la barrera persistente para recorridos declarados; la topología restringe el acceso de los demás. Una inspección de conexiones puede detectar actividad inesperada según la visibilidad disponible. Un recuento vacío, un PID o `application_name` aislados son evidencia insuficiente para admitir, atribuir propiedad o acreditar cierre.
-3. El supervisor mantiene el registro de participantes y capacidades por ejecución. Los inicia bajo una frontera de procesos conocida y entrega un canal privado asociado al proceso. En local se propone IPC de `fork` y un grupo supervisado desde antes del primer hijo. En Docker se propone un canal adjunto de entrada/salida del bootstrap dedicado, asociado al ID del contenedor creado por el supervisor. Los diagnósticos del bootstrap se emiten por separado del protocolo. El bootstrap actúa como delegado dentro del contenedor y da canales propios a sus hijos. El proceso adquiere una acreditación en memoria del canal activo, vinculada a la ejecución, destino, proceso y capacidad. Una referencia de ejecución, variable de entorno, archivo copiado o el `X-Test-Token` no sirve como acreditación. Se rechazan canales desconocidos, desconectados, fuera de la selección o con respuestas tardías de otra ejecución. Los trabajadores puramente HTTP/navegador reciben solo acceso al servidor propio, sin credenciales de DB. Cada servidor, pool y cliente directo con capacidad de escritura pertenece a un participante registrado. Los hijos no adquieren una segunda reserva ni se inscriben por nombre.
-4. Un bootstrap pequeño, sin importaciones estáticas de app, helpers, configuración de app o pool, obtiene la acreditación y conecta la guarda **antes** de importar dinámicamente el primer módulo que pueda cargar la aplicación o un archivo de pruebas. El camino del CLI de Node necesita proteger cada proceso que evalúa la suite (por precarga controlada y esperada, instalada también en los hijos autorizados, o mediante punto de entrada que importa la suite tras la admisión). Una comprobación en el padre, un `before` o código al comienzo del archivo tras imports estáticos se ejecuta demasiado tarde. `src/app.ts` crea la app por defecto al importarse, `src/db.ts` construye el pool y `src/config.ts` fija valores y fallbacks. `src/server.ts` y `src/testing/servidor.ts` también traen imports estáticos. La creación de un pool no demuestra que se haya hecho SQL. Se protege tanto su construcción como el primer acceso, `inicializarBase`, la preparación del hook y la escucha HTTP. El servidor reservado se inicia por el bootstrap y el supervisor acredita su origen/listener propio; la rutina habitual de arranque queda fuera de esta entrada.
+El piloto puede usar Docker Desktop con el contexto WSL autorizado. La
+autoridad debe acreditar quién tiene acceso al daemon y a las credenciales
+y comprobar el aislamiento observable de los recursos del proyecto.
+La identidad del daemon o una etiqueta Compose por sí solas no acreditan
+esa custodia.
 
-### 3. Autorización en la conexión real y vigencia
+El supervisor de cierre es el único que puede retirar atómicamente la revisión
+propia. La composición le entrega la marca y la sesión del recorrido y consume
+su resultado sin releer el registro para decidir otro retiro. Una marca creada
+por otra ejecución después del retiro confirmado no cambia ese resultado.
 
-La infraestructura expone dos puntos de consumo conceptuales. **Acreditar participante** permite cargar los módulos e inscribir recursos. **Comprobar operación** solicita al supervisor autorización vigente para el participante, recurso y propósito. La autorización exige una respuesta actual del canal, la marca propia, evidencia operativa requerida y la sesión de bloqueo viva. Los tests pueden exigir la precondición al iniciar el caso y al limpiar. La comprobación del test complementa el control en el punto de efecto. El dispositivo de acceso del modo reservado cubre `db.query`/`pool.query`, los clientes de `pool.connect` y cualquier `Client` directo admitido. Si un camino al driver carece de guarda, la selección queda inhabilitada. La integración mínima propuesta es instalar un proveedor de pool/conexiones de testing en un punto estrecho de `src/db.ts` antes de importar, conservando la ruta por defecto de los demás modos. Los clientes directos requieren adaptación explícita, incluida la cobertura de sus reconexiones. No se clasifica SQL arbitrario mediante un prefijo o lista de verbos: todas las consultas de negocio a través de conexiones potencialmente escritoras pasan por la guarda. Los observadores de solo lectura tienen una interfaz limitada y un inventario propio.
+Si la suite falla y el resultado de su trabajo no está acreditado, la
+composición debe comunicar la incertidumbre al cierre antes de que este pueda
+retirar la marca. Debe bloquear trabajo nuevo y drenar los recursos alcanzables.
+El cierre de recursos y un catálogo sin actividad no resuelven por sí solos
+la incertidumbre de la suite. La marca persiste y el fallo original se
+propaga después del intento de drenaje, conforme a CA-11, CA-12 y CA-13.
 
-Se compara la configuración explícita y el endpoint efectivo sin fallback y, en el mismo cliente que ejecutará la operación, se comprueban `current_database()`, `current_user`, `session_user` y privilegios mediante la validación existente. La conexión queda registrada antes de habilitar su uso. Se verifica cada cliente nuevo, prestado o reconectado y la autorización para cada envío con capacidad de escritura, incluido `COMMIT`. Se revalida identidad/privilegios antes del tramo escritor en la misma conexión, también en limpieza, bajo la política operativa que congela cambios. Preparación, peticiones HTTP, lecturas de verificación, transacciones y limpieza continúan dentro del mismo ciclo. No se usa un estado de arranque cacheado para habilitar otro cliente. En HTTP se protege el acceso a la app reservada y también el SQL de los resolvers, rutas y servicios. Reset/seed conserva su autorización por token y exige además que la selección tenga esa capacidad. Las selecciones de limpieza individual quedan sin ella.
+### Perfil Docker privado y descartable del piloto
 
-El supervisor detecta pérdida de canal, sesión o bloqueo, cambio de topología observado, participante o backend inesperado, cambio de destino/permisos y resultados de control ambiguos. Cualquiera invalida las acreditaciones de la ejecución afectada. Las comprobaciones por operación y las señales de invalidación reducen la ventana entre observación y envío, pero son operaciones separadas de PostgreSQL. Si la pérdida se detecta después de enviar, cancelar el trabajo y cerrar no demuestra rollback ni identifica el resultado de un `COMMIT` sin respuesta. Se reporta estado indeterminado y se impide el uso del destino hasta recuperación. La exclusión frente a escritores ajenos se apoya en la frontera operativa durante toda esa ventana. Este diseño presupone infraestructura y participantes de confianza y no ofrece exclusión absoluta frente a un administrador que cambie esa frontera.
+Usar `docker-compose.reserva-piloto.yml` como entrada independiente y
+seleccionarla explícitamente. El supervisor del host asigna un proyecto nuevo
+por ejecución en el contexto Docker autorizado y comprueba que no reutiliza
+recursos. El archivo declara solo `db-test` y `control-piloto`, en una única red
+interna. La red y el volumen de PostgreSQL pertenecen al proyecto, sin nombres
+globales ni recursos externos. Ningún servicio publica puertos.
 
-### 4. Drenaje, limpieza y recuperación
+El volumen nuevo se prepara con `docker/testing/preparar.sql` y el DDL que ya
+usa el Compose de testing. No se instalan datos iniciales. El host aporta claves
+obligatorias del piloto (`PILOTO_DB_ADMIN_PASSWORD` y `PILOTO_DB_PASSWORD`),
+nuevas para cada ejecución y distintas entre ambos roles. El control recibe
+solo la de `origen_test_app`.
+El host aprovisiona el proyecto y ejecuta el DDL de inicialización antes de
+invocar al supervisor. Dentro del supervisor, la inspección verifica el
+aislamiento efectivo del destino sin conectarse a PostgreSQL. La evidencia
+del esquema que usa el inspector proviene del aprovisionamiento del host.
+Solo después de admitir el inventario, el preflight comprueba el esquema y
+el catálogo vacío con sondas de solo lectura vinculadas a ese inventario.
+Las sondas deben terminar y cerrar sus conexiones antes de crear la marca.
+Luego se abre la sesión dedicada de control y se acredita al participante.
+El arranque del contenedor no acredita por sí solo disponibilidad ni esquema.
 
-Estados observables del supervisor: sin reserva, admisión, activa, drenaje, retenida y liberada. Durante la ejecución los consumidores verifican propiedad, registran recursos y limpian solo objetos propios con la reserva activa, aun ante fallo del caso. Si la propiedad de un recurso es ambigua, se reporta y se conserva ese recurso; si se pierde la garantía de la reserva, se revocan todas las operaciones de negocio afectadas, también los `finally` destructivos. Son admisibles las acciones de contención, cancelación, rollback de la transacción propia y cierre por el canal de control. Los errores se conservan por separado en orden causal (caso, reserva, limpieza, cierre), con salida no cero y diagnósticos en castellano por etapa, sin datos de conexión, credenciales, tokens, SQL, trazas ni contenido de filas. Los errores de infraestructura del runner no son respuestas GraphQL; las operaciones HTTP mantienen su contrato de errores vigente.
+El supervisor del host conserva la autoridad Docker y el registro de
+`crearRegistroPersistente` sobre `crearAlmacenMarcasDisco`. El directorio vive en
+un sistema de archivos local del host Linux, bajo una cuenta dedicada, en una
+ruta absoluta privada (0700) ajena al checkout y al proyecto descartable.
+Ningún contenedor monta el registro ni recibe acceso al socket o endpoint Docker.
+El control se ejecuta en la red privada y mantiene la misma sesión de
+`conectarSesionControl`. El host coordina con ese proceso mediante un canal
+controlado y vinculado a su identidad. Los participantes se inician después de
+la reserva, mediante el bootstrap acreditado y sin heredar acceso al daemon,
+al registro ni a las credenciales administrativas.
 
-Al concluir se impide iniciar trabajo nuevo, se cierran ingresos HTTP y se drenan operaciones, pools/clientes, listeners, trabajadores, descendientes y contenedores. Al registrar una conexión, se asocia su backend (PID y momento de inicio, consultados en la propia sesión) al participante y al destino para comprobar luego su cierre sin confundir PIDs reutilizados. El supervisor coteja confirmaciones positivas del árbol de procesos, de la revocación de nuevos accesos, del cierre de los clientes y del cese de sus backends. La ausencia en catálogo solo cuenta junto con el cierre acreditado y con visibilidad suficiente. En cierre normal se libera primero el bloqueo, se confirma el cierre de su sesión y recién entonces se retira la marca propia. Si el resultado, la restauración del estado, la propiedad de la marca o el cierre quedan en duda, se conserva la barrera persistente. No se desconecta deliberadamente para liberar mientras haya participantes pendientes, aunque el bloqueo puede perderse por causas externas. Si el proceso muere, el siguiente supervisor deniega por la marca aunque el bloqueo esté disponible. La recuperación requiere intervención autorizada, evidencia de que los recursos cesaron y disposición de residuos por su dueño o descarte de la instancia. Un timeout o un código de salida del hijo son evidencia insuficiente. Jamás se reinicia un recorrido retenido adquiriendo otra reserva sobre el mismo destino.
+Antes de habilitar el piloto, el transporte autorizado y el inspector deben
+contrastar daemon, proyecto, miembros, red, volumen, ausencia de publicaciones
+y resolución de `db-test` desde control. La evidencia del host debe cubrir
+también montajes, aislamiento, ausencia de escritores ajenos y procedencia de
+las credenciales, sin volcar entornos. La sesión verifica el endpoint IP,
+puerto y base efectivos y los privilegios del rol. Una declaración de Compose,
+una comprobación de disponibilidad o un catálogo vacío por sí solos no acreditan
+la frontera. Las credenciales y el acceso Docker del host forman parte de esa
+frontera y requieren custodia comprobada.
 
-### 5. Runners y recorrido de adopción
+La primera habilitación requiere integrar el lanzamiento controlado, las
+sondas de frontera y el drenaje con `ejecutarPilotoDocker`. El inspector sigue
+limitado a sus operaciones de lectura y resolución. Se descarta el proyecto
+propio tras acreditar el cierre. Ante incertidumbre se retiene la marca y el
+descarte queda sujeto a recuperación autorizada. El RED sobre el manifiesto
+verifica requisitos declarativos. La evidencia efectiva se verifica por
+separado y sigue siendo necesaria para cualquier ejecución operativa.
 
-| Entrada auditada | Estado actual | Consecuencia para la adopción |
-| --- | --- | --- |
-| `npm test` / `test:todo`, `scripts/test-aggregate.ts` | El hijo npm/Node recibe el entorno heredado. Vitest recibe `NODE_ENV=test` y se excluyen claves `DB_*`; el filtro no es por sí solo una política para `PG*`, precargas u otras variables. | Un modo faltante puede terminar como `development` en la app. Los recorridos reservados usan una entrada explícita. Cualquier cambio de alcance del agregador o su entorno requiere revisión separada. |
-| `test:node`, `test:seguridad`, `test:node:todo` | Selecciones explícitas funcional y seguridad, y patrón raíz para todo. `--test-concurrency=1` ordena archivos en ese comando. Las selecciones aprobadas se fijan en `tests/vitest/fixtures/approved-node-selections.json`. | La concurrencia del runner no excluye otra invocación. Antes de introducir un consumidor en un archivo ya seleccionado, acordar cómo se lo ejecutará en todas sus entradas, incluido el patrón raíz. Un uso directo de un consumidor adoptado debe fallar temprano si falta reserva, sin ejecutar hooks ni omitir casos. Acordar si se separan archivos o se encamina una selección existente. |
-| Seguridad GraphQL y límites, `tests/entorno-seguridad.ts`, `tests/aislar-pg.cjs`, `tests/ejecutar-desarrollo.cjs` | Los modos `test` y `development` tienen guardas propias. Hay delegaciones de escenarios concretos en `development`, pruebas con procesos de entorno explícito y una precarga de Node para aislar `pg` en límites. Otras suites de seguridad tienen hooks de escritura. | Preservar el modo y las guardas de las delegaciones. Un escenario que necesite base en otro modo o por otro canal solo se admite tras aprobar su política. `conUsuarioExclusivo` requiere `test`. No cambiar el modo del proceso desde el test, ni aplicar el nuevo modo a toda seguridad. Revisar `tests/seguridad-graphql.test.ts` y el grafo real antes de incorporar falla 30. |
-| `test:db`, `scripts/test-db.ts` | Exige configuración de `test`, hereda variables para los hijos, ejecuta CA-5 de solo lectura y solo con opt-in ejecuta reset/seed en otro proceso. | Mantener modos y opt-in. El recorrido destructivo futuro registra los hijos y sostiene la reserva desde antes de preparar hasta confirmar la restauración y el cierre. Fuera de esa adopción, solo se usa sobre un destino separado. |
-| `test:e2e`, `scripts/e2e/comando.ts` | Exige entorno `test`, selección autorizada, destino local y rechaza `PG*`. Los listados y navegadores reciben entorno acotado; los datos de DB se entregan al servidor hijo. | Reutilizar bloqueo, supervisión y verificación de servidor propio tras generalizar sus contratos aplicables. Mantener deshabilitación y selección E2E aprobadas. Mientras su entrada quede sin adaptar, mantenerla fuera del destino reservado. Docker para el runner de integración no implica portar Chromium. |
-| `test:vitest`, `vitest.config.ts` | Patrón propio, `vitest-pg-guard.ts` previo a `vitest-state-setup.ts`. El guard sustituye `Pool`; el `Client` exportado sigue siendo real. | Los tests de reserva usan puertos inyectados sin importar el adaptador real y dobles que fallan frente a cualquier fuga a `Pool` **o** `Client`. Los procesos de prueba aislada quedan fuera del perfil y del canal de acreditación. |
+### Imágenes del piloto y custodia del volumen gestionado por Docker
 
-Referencias de consumo: CA-10 de `correccion-limpieza-pedidos-test` se aplica a los casos REST CA-19/20 de `tests/pedidos.test.ts`. Los CA-19/20 de **base-testing** son otros criterios sobre exclusión y errores de restauración final. La reserva satisface una precondición de los CA-24 a CA-29 de falla 30; la captura de IDs, la verificación de roles y la limpieza según propiedad siguen en su cambio. La adaptación CSRF usa el contrato para los caminos persistentes y conserva sus aserciones REST/GraphQL. `migracion-tests-funcionales-tp4` consume la misma infraestructura para las integraciones que la requieren y mantiene su bloqueo hasta resolver pedidos. `conUsuarioExclusivo` se ejecuta dentro del recorrido acreditado con su firma actual. Si una estrategia de entrada altera el contrato de selección, hooks o ejecución de alguno, se prepara un delta explícito en ese cambio o un cambio dependiente, revisado con E y C antes de modificarlo.
+Construir dos imágenes dedicadas desde el Compose independiente, con
+`docker/testing/piloto-postgres.Dockerfile` y
+`docker/testing/piloto-control.Dockerfile`. La de
+PostgreSQL incorpora `docker/testing/preparar.sql` como
+`/docker-entrypoint-initdb.d/01-preparar.sql` y el DDL compartido como
+`/initdb/01-esquema.sql`, respetando el include relativo del preparador.
+La de control incorpora el código autorizado del piloto y las dependencias
+instaladas desde el archivo de bloqueo. Cada Dockerfile usa copias explícitas
+y su propio archivo de exclusión con lista de inclusión. El contexto y las
+capas excluyen archivos de entorno, credenciales, metadatos de Git y
+documentos privados. Las claves se entregan al aprovisionar, fuera de la
+construcción de imágenes. El piloto sigue sin seed ni reset.
 
-### Alternativas y decisiones pendientes
+Ningún servicio utiliza bind mounts. PostgreSQL monta únicamente el volumen
+de datos del proyecto en `/var/lib/postgresql/data`. Compose declara el
+driver `local`, sin opciones, nombre global ni recurso externo. Control
+no tiene montajes. El registro sigue bajo custodia privada del host.
 
-- Solo el protocolo actual de Playwright. Reutilizable para coordinación, cancelación y supervisión local, pero su marca por checkout, bloqueo consultivo e identidad del listener no acreditan una corrida de Node y todos sus escritores.
-- Ventana manual, variable booleana, token estático o `pg_stat_activity` como acreditación. Sirven como datos operativos o diagnósticos puntuales. El consumidor carecería de prueba de pertenencia, vigencia y cierre.
-- Reserva por transacción o pool único. Una transacción del test no abarca la app HTTP y sus otras conexiones. El cierre de un pool no cierra procesos ni backends ajenos.
-- Instancia descartable por ejecución como alternativa cuando no se pueda restringir un destino reutilizable, o autoridad de admisión dedicada si el equipo necesita varios hosts sobre una instancia. Ambas requieren decisiones de aprovisionamiento, aislamiento y recuperación adicionales. La variante propuesta usa un único supervisor por destino con bloqueo existente y frontera privada, sin dependencias nuevas. Si la exclusión debe resistir escritores privilegiados o cambios concurrentes en la política, se requiere otro perfil con control de acceso efectivo en la infraestructura, aprobado por el equipo.
+La custodia contrasta el inventario acreditado con observaciones del mismo
+daemon autorizado. Exige identidad y proyecto de ambos contenedores, el
+montaje único de tipo `volume` en PostgreSQL, nombre idéntico al volumen
+autorizado y destino exacto. La inspección del volumen debe confirmar nombre,
+proyecto, clave de Compose `datos_piloto`, ámbito y driver `local`, y
+opciones explícitamente nulas o vacías. Una consulta completa de usuarios
+del volumen, incluidos los detenidos, debe identificar únicamente al
+PostgreSQL del proyecto. Se rechazan montajes adicionales, opciones del
+driver y resultados ausentes o ambiguos. El aprovisionamiento sigue
+obligado a crear recursos nuevos y rechazar recursos externos. Una etiqueta
+o nombre observado no acredita por sí solo esa procedencia.
 
-E y el equipo deben aprobar los perfiles reales, en especial el acceso local, el inventario verificable, el tratamiento del healthcheck Docker que usa el rol de escritura y la custodia de credenciales. También deben aprobar el espacio persistente por destino y la recuperación de marcas. E y C deben acordar la primera selección, los modos efectivos y la transición de las suites mixtas. La aprobación de la spec habilita el trabajo aislado. Los recorridos reales quedan deshabilitados hasta acreditar sus precondiciones.
-
-## Risks / Trade-offs
-
-- El perfil es más estricto que los procedimientos actuales. Un host o daemon compartido con escritores admitidos sin supervisión obliga a separar la instancia o dejar el perfil bloqueado.
-- El control previo agrega latencia y los tiempos de espera pueden dejar un destino retenido. El objetivo es permitir diagnóstico y recuperación sin reasignación automática.
-- Código con imports prematuros, clientes directos no inventariados o hooks históricos queda fuera de la selección inicial. La adopción se revisa por recorrido completo, incluidos procesos hijos y apartados filtrados por nombre.
-- Vitest permite comprobar decisiones ante evidencia y eventos simulados. La eficacia del confinamiento local y Docker necesita una validación operativa posterior por perfil.
+La evidencia Docker se decide por identidad y tipo de recurso. `Source` y
+`Mountpoint` no se resuelven con `realpath` en WSL. Las rutas del registro,
+del checkout y del directorio de aprovisionamiento se verifican por separado
+en el host. La decisión de custodia requiere las observaciones efectivas y
+mantiene vigente la verificación de frontera aprobada.
