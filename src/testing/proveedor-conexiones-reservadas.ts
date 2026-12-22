@@ -3,7 +3,7 @@ import type { Pool, QueryResult, QueryResultRow } from 'pg';
 import { crearGuardaOperaciones } from './operaciones-reserva';
 import type {
   ConexionReservada, ContextoOperaciones, EvidenciaConexion, FuenteConexionReservada,
-  MotivoPerdida, OperacionReservada, PropositoOperacion, PuertosOperaciones,
+  MotivoPerdida, OperacionReservada, PropositoOperacion, PuertosOperaciones, RechazoSqlConfirmado,
 } from './operaciones-reserva';
 import type { EstadoPrivilegiosTesting } from './aislamiento';
 
@@ -15,6 +15,18 @@ export interface ClienteProveedorReservado {
   }>;
   query<Fila extends QueryResultRow>(sql: string, parametros: readonly unknown[]): Promise<QueryResult<Fila>>;
   liberar(descartar: boolean): void;
+}
+
+// Evidencia reservada al adaptador del cliente efectivo. Un error sin ella
+// sigue siendo incierto, aunque incluya un SQLSTATE.
+function rechazoConfirmado(error: unknown): RechazoSqlConfirmado | undefined {
+  if (!(error instanceof Error) || !('evidencia' in error)) return undefined;
+  const evidencia = error.evidencia;
+  if (typeof evidencia === 'object' && evidencia !== null &&
+    'estado' in evidencia && evidencia.estado === 'rechazo-sql-confirmado' &&
+    'transaccion' in evidencia && evidencia.transaccion === 'abortada') {
+    return { estado: 'rechazo-sql-confirmado', transaccion: 'abortada', error };
+  }
 }
 
 export interface InstalacionProveedorReservado {
@@ -101,17 +113,26 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
       throw new Error('No se pudo adquirir una conexión reservada.');
     }
 
-    let envio: ((operacion: OperacionReservada) => Promise<void>) | undefined;
+    let envio: ((operacion: OperacionReservada) => Promise<void | RechazoSqlConfirmado>) | undefined;
     let turno = Promise.resolve();
     let activa = false;
     let cierreSolicitado = false;
     let descartarAlCerrar = false;
     let liberada = false;
+    let requiereReversion = false;
 
     function liberarUnaVez(descartar: boolean): void {
       if (liberada) return;
       liberada = true;
       prestamos.delete(control);
+      if (requiereReversion) {
+        try {
+          revocar('actividad');
+          puertos.retenerBarrera('escritura-incierta');
+        }
+        finally { efectivo.liberar(true); }
+        return;
+      }
       efectivo.liberar(descartar || descartarAlCerrar || perdida.aborted);
     }
 
@@ -143,7 +164,7 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
       query: (sql, parametros) => efectivo.consultarCatalogo(sql, parametros),
       async enviar(operacion) {
         if (!envio) throw new Error('No hay una operación reservada activa.');
-        await envio(operacion);
+        return envio(operacion);
       },
       async devolver(descartar) {
         if (descartar || via === 'pool-directo' || cierreSolicitado) liberarUnaVez(descartar);
@@ -163,13 +184,27 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
           if (via !== 'pool-directo') await acreditar();
           exigirVigencia();
           let resultado: QueryResult<Fila> | undefined;
-          envio = async operacion => { resultado = await efectivo.query<Fila>(operacion.sql, operacion.parametros); };
+          let causa: unknown;
+          envio = async operacion => {
+            try { resultado = await efectivo.query<Fila>(operacion.sql, operacion.parametros); }
+            catch (error) {
+              causa = error;
+              const rechazo = rechazoConfirmado(error);
+              if (rechazo) return rechazo;
+              throw error;
+            }
+          };
           const estado = await guarda.ejecutar({ proposito, sql, parametros: valores }, {
             via,
             async adquirir() { return adaptado; },
           });
-          if (estado.estado === 'incierta') throw new Error('No se pudo confirmar el resultado de la operación reservada.');
+          if (estado.estado === 'rechazo-sql-confirmado') {
+            requiereReversion = true;
+            throw estado.error;
+          }
+          if (estado.estado === 'incierta') throw new Error('No se pudo confirmar el resultado de la operación reservada.', { cause: causa });
           if (estado.estado !== 'confirmada' || resultado === undefined) throw new Error('La operación reservada fue rechazada.');
+          requiereReversion = false;
           return resultado;
         } finally {
           envio = undefined;

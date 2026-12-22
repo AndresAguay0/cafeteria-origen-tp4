@@ -17,11 +17,17 @@ export interface EvidenciaConexion {
   readonly ruta: RutaTesting;
 }
 
+export type RechazoSqlConfirmado = {
+  readonly estado: 'rechazo-sql-confirmado';
+  readonly transaccion: 'abortada';
+  readonly error: unknown;
+};
+
 // El catálogo y el despacho pertenecen al mismo cliente efectivo.
 export interface ConexionReservada extends Pick<ClienteTesting, 'query'> {
   identificar(): Promise<EvidenciaConexion | undefined>;
   // Resolver significa que el cliente recibió una confirmación concluyente.
-  enviar(operacion: OperacionReservada): Promise<void>;
+  enviar(operacion: OperacionReservada): Promise<void | RechazoSqlConfirmado>;
   devolver(descartar: boolean): Promise<void>;
 }
 
@@ -81,6 +87,7 @@ export interface PuertosOperaciones {
 
 export type ResultadoOperacion =
   | { readonly estado: 'confirmada' }
+  | RechazoSqlConfirmado
   | { readonly estado: 'rechazada'; readonly motivo: 'conexion' | 'capacidad' | 'no-registrado' | 'reserva' }
   | { readonly estado: 'incierta' };
 
@@ -110,7 +117,8 @@ function motivoObservable(razon: unknown): MotivoPerdida {
   }
 }
 
-type ResultadoEnvio = { readonly confirmado: true } | { readonly confirmado: false; readonly error?: unknown };
+type ResultadoEnvio = { readonly confirmado: true; readonly rechazo?: RechazoSqlConfirmado } |
+  { readonly confirmado: false; readonly error?: unknown };
 
 async function esperarEnvio(
   cliente: ConexionReservada, operacion: OperacionReservada, perdida: AbortSignal,
@@ -125,7 +133,7 @@ async function esperarEnvio(
   perdida.addEventListener('abort', sinRespuesta, { once: true });
   try {
     const envio = cliente.enviar(operacion).then<ResultadoEnvio, ResultadoEnvio>(
-      () => ({ confirmado: true }), error => ({ confirmado: false, error }),
+      rechazo => ({ confirmado: true, rechazo: rechazo || undefined }), error => ({ confirmado: false, error }),
     );
     return await Promise.race([envio, desconexion]);
   } catch (error) {
@@ -155,6 +163,7 @@ export function crearGuardaOperaciones(
   let invalidada = false;
   let perdidaObservada = false;
   let barreraRetenida = false;
+  const pendientesDeReversion = new WeakSet<ConexionReservada>();
 
   function invalidar(motivo: MotivoPerdida | 'conexion-incompatible'): void {
     if (invalidada) return;
@@ -217,16 +226,26 @@ export function crearGuardaOperaciones(
     }
 
     let descartar = true;
+    const reversion = pendientesDeReversion.has(cliente);
     try {
+      if (reversion && (operacion.proposito !== 'limpieza' || operacion.sql.trim().toUpperCase() !== 'ROLLBACK' ||
+          operacion.parametros.length !== 0)) {
+        descartar = false;
+        return { estado: 'rechazada', motivo: 'capacidad' };
+      }
       if (!vigente()) return rechazoReserva;
       try {
-        const evidencia = await cliente.identificar();
-        if (!vigente()) return rechazoReserva;
-        if (!coincideConexion(contexto, evidencia)) return conexionIncompatible();
-        await verificarPrivilegiosTesting({
-          query: (sql, parametros) => cliente.query(sql, parametros),
-          release() { throw new Error('La devolución corresponde a la guarda de reserva.'); },
-        }, contexto.destino.base, contexto.usuario);
+        // En una transacción abortada el catálogo no admite consultas. La
+        // excepción se limita a revertir el mismo cliente ya verificado.
+        if (!reversion) {
+          const evidencia = await cliente.identificar();
+          if (!vigente()) return rechazoReserva;
+          if (!coincideConexion(contexto, evidencia)) return conexionIncompatible();
+          await verificarPrivilegiosTesting({
+            query: (sql, parametros) => cliente.query(sql, parametros),
+            release() { throw new Error('La devolución corresponde a la guarda de reserva.'); },
+          }, contexto.destino.base, contexto.usuario);
+        }
       } catch (error) {
         return conexionIncompatible(error);
       }
@@ -246,16 +265,28 @@ export function crearGuardaOperaciones(
       }
 
       const envio = await esperarEnvio(cliente, operacion, perdida);
-      if (!envio.confirmado) {
-        fallosEscritura.push({ etapa: 'escritura-incierta', error: envio.error });
+      if (envio.confirmado && envio.rechazo && !reversion && fuente.via === 'prestamo' &&
+          operacion.proposito === 'limpieza' && !perdida.aborted && vigente()) {
+        pendientesDeReversion.add(cliente);
+        descartar = false;
+        return envio.rechazo;
+      }
+      if (!envio.confirmado || envio.rechazo || (reversion && perdida.aborted)) {
+        const causa = envio.confirmado ? envio.rechazo?.error : envio.error;
+        fallosEscritura.push({ etapa: 'escritura-incierta', error: causa });
         vigente(true);
         invalidar('actividad');
         retener('escritura-incierta');
         return { estado: 'incierta' };
       }
+      if (reversion) pendientesDeReversion.delete(cliente);
       descartar = !vigente();
       return { estado: 'confirmada' };
     } finally {
+      if (reversion && descartar) {
+        invalidar('actividad');
+        retener('escritura-incierta');
+      }
       try {
         await cliente.devolver(descartar);
       } catch (error) {

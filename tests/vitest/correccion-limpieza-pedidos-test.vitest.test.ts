@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createContext, Script } from 'node:vm';
 import ts from 'typescript';
 import { beforeAll, expect, test, vi } from 'vitest';
 
 const archivo = 'tests/pedidos.test.ts';
-const fuente = new URL('../pedidos.test.ts', import.meta.url);
+const fuente = resolve(__dirname, '../pedidos.test.ts');
 const marca = '0123456789abcdef0123';
 const muffin = { id: 7, precio: 2500 };
 const omisiones = ['mesa', 'cliente'] as const;
@@ -46,9 +47,11 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
   type Cierre = () => void | Promise<void>;
   type Contexto = { after(fn: Cierre): void; test(nombre: string, fn: Callback): Promise<void> };
   type Callback = (ctx: Contexto) => void | Promise<void>;
-  const registrados = new Map<string, Callback>();
-  const preparaciones: Cierre[] = [];
-  const cierresSuite: Cierre[] = [];
+  type Grupo = { padre?: Grupo; preparaciones: Cierre[]; cierres: Cierre[] };
+  const raiz: Grupo = { preparaciones: [], cierres: [] };
+  const grupos = [raiz];
+  let grupoActual = raiz;
+  const registrados: { nombre: string; fn: Callback; grupo: Grupo }[] = [];
   const problemas: string[] = [];
   const peticiones: { ruta: string; cuerpo: Cuerpo; status?: number; respuesta?: object }[] = [];
   const consultas: { sql: string; parametros: unknown[]; cliente?: number; status?: number; orden: number }[] = [];
@@ -78,6 +81,8 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
   let conexion = false;
   let siguienteCliente = 0;
   let ultimoStatus: number | undefined;
+  let revocarReserva: (() => void) | undefined;
+  let enviarPeticion: (() => Promise<unknown>) | undefined;
   const garantiaActiva = (garantia: Garantia) => escenario.garantia === garantia &&
     (!escenario.perdida || peticiones.length > 0);
   // La reserva sin otros escritores es una precondición del escenario.
@@ -91,6 +96,9 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
   function errorSimulado(motivo: string): never {
     const error = new Error(motivo);
     otrosErrores.set(error, motivo);
+    if (motivo === 'fallo simulado del DELETE') Object.assign(error, {
+      evidencia: { estado: 'rechazo-sql-confirmado', transaccion: 'abortada' },
+    });
     throw error;
   }
 
@@ -107,6 +115,10 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
     if (normal === canon(cuenta)) {
       return lectura([{ pedidos: String(pedidos.length), items: String(items.length) }]);
     }
+    if (normal === canon('SELECT id, precio_base AS precio FROM productos WHERE nombre = $1 AND activo AND tipo = $2')) {
+      return lectura(parametros[0] === 'Muffin de chocolate' && parametros[1] === 'pasteleria' ? [muffin] : []);
+    }
+    if (normal === 'petición rest simulada') return lectura([]);
     if (/^select\b/.test(normal) && /\bcurrent_database\(\)/.test(normal) &&
       /\bcurrent_user\b/.test(normal) && /\bpg_catalog\.pg_roles\b/.test(normal)) {
       const usuario = garantiaActiva('identidad') ? 'rol_no_autorizado' : 'origen_test_app';
@@ -180,6 +192,7 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
 
   async function postConToken(recibido: object, ruta: string, cuerpo: Cuerpo) {
     if (recibido !== agente || ruta !== '/api/pedidos') fueraDeContrato('POST no contemplado');
+    if (enviarPeticion) await enviarPeticion();
     const omision = cuerpo.mesa === undefined ? 'mesa' : 'cliente';
     const rechazo = escenario.rechazar || (escenario.caso === 'CA-20' && escenario.omision !== omision);
     const status = rechazo ? 400 : escenario.fallo === 'estado' ? 502 : 201;
@@ -222,6 +235,7 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
     }
     ultimoStatus = status;
     eventos.push('POST ' + status);
+    if (escenario.perdida && garantiaActiva('exclusividad')) revocarReserva?.();
     return {
       status,
       body: new Proxy(respuesta, {
@@ -262,12 +276,42 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
     }
   }
 
+  async function ejecutarEnGrupo(caso: typeof registrados[number]) {
+    const ruta: Grupo[] = [];
+    for (let grupo: Grupo | undefined = caso.grupo; grupo; grupo = grupo.padre) ruta.unshift(grupo);
+
+    async function entrar(indice: number): Promise<void> {
+      const grupo = ruta[indice];
+      if (!grupo) {
+        await ejecutar(caso.nombre, caso.fn);
+        return;
+      }
+      try {
+        for (const preparar of grupo.preparaciones) await preparar();
+        await entrar(indice + 1);
+      } catch (error) {
+        errores.push(error);
+      } finally {
+        await cerrar(grupo.cierres, 'suite');
+      }
+    }
+
+    await entrar(0);
+  }
+
   const modulos = new Map<string, object>([
     ['node:test', {
-      describe: (_nombre: string, registrar: () => void) => registrar(),
-      before: (fn: Cierre) => preparaciones.push(fn),
-      after: (fn: Cierre) => cierresSuite.push(fn),
-      test: (nombre: string, fn: Callback) => registrados.set(nombre, fn),
+      describe(_nombre: string, registrar: () => void) {
+        const padre = grupoActual;
+        const grupo: Grupo = { padre, preparaciones: [], cierres: [] };
+        grupos.push(grupo);
+        grupoActual = grupo;
+        try { registrar(); }
+        finally { grupoActual = padre; }
+      },
+      before: (fn: Cierre) => grupoActual.preparaciones.push(fn),
+      after: (fn: Cierre) => grupoActual.cierres.push(fn),
+      test: (nombre: string, fn: Callback) => registrados.push({ nombre, fn, grupo: grupoActual }),
     }],
     ['node:assert/strict', {
       equal: (actual: unknown, esperado: unknown, mensaje?: string) =>
@@ -326,6 +370,94 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
   }
 
   return {
+    async ejecutarAdopcion(registrar: (require: (modulo: string) => object, exports: object) => void,
+      fuentes: Record<string, (require: (modulo: string) => object, exports: object) => void>) {
+      const exportados = new Map<string, object>();
+      const aliases: Record<string, string> = {
+        './reserva-exclusiva': 'modelo', '../../src/testing/reserva-exclusiva': 'modelo',
+        './operaciones-reserva': 'guarda', '../scripts/testing/bootstrap-reserva': 'bootstrap',
+        '../src/testing/proveedor-conexiones-reservadas': 'proveedor',
+      };
+      for (const nombre of ['modelo', 'bootstrap', 'guarda', 'proveedor', 'adopcion']) {
+        const exports = Object.create(null);
+        fuentes[nombre](modulo => {
+          if (modulo === 'node:events') return { EventEmitter: class {} };
+          if (modulo === 'node:net') return { isIP: () => fueraDeContrato('Inspección de red fuera de esta prueba') };
+          if (modulo === './aislamiento') return modulos.get('../src/testing/aislamiento')!;
+          return exportados.get(aliases[modulo]) ?? fueraDeContrato('Importación de adopción no permitida: ' + modulo);
+        }, exports);
+        exportados.set(nombre, exports);
+      }
+      modulos.set('./adopcion-reserva-pedidos', exportados.get('adopcion')!);
+      const { arrancarPedidosReservados } = exportados.get('adopcion') as typeof import('../adopcion-reserva-pedidos');
+      const { acreditarParticipante } = exportados.get('bootstrap') as typeof import('../../scripts/testing/bootstrap-reserva');
+      const { fijarProveedorReservado } = exportados.get('proveedor') as typeof import('../../src/testing/proveedor-conexiones-reservadas');
+      const perdida = new AbortController();
+      const canal = { etiqueta: 'canal-del-caso', desconexion: perdida.signal };
+      const destino = { instancia: 'instancia-aislada', base: 'origen_test' };
+      const ruta = { host: '127.0.0.1', puerto: 5432 };
+      const solicitud = {
+        ejecucion: 'pedidos-aislados', destino, proceso: { pid: 42, inicio: '1' },
+        modo: 'test', seleccion: [archivoSimulado()], capacidades: ['leer'],
+      } as const;
+      function archivoSimulado() { return 'tests/pedidos.test.ts'; }
+      const acreditar = () => acreditarParticipante({
+        marcaPropia: true, bloqueoVigente: !garantiaActiva('exclusividad') && !perdida.signal.aborted,
+        asignado: { ...solicitud, canal },
+      }, canal, solicitud, {
+        estado: () => 'activo',
+        registrar() { eventos.push('acreditar:participante'); },
+      });
+      revocarReserva = () => perdida.abort('bloqueo');
+      let informe: Awaited<ReturnType<typeof correr>> | undefined;
+      const salida = await arrancarPedidosReservados({ solicitud, entorno: { NODE_ENV: 'test', DB_NAME: destino.base } }, {
+        ...canal, async solicitar() { return acreditar(); },
+      }, {
+        contexto: { destino, ruta, ejecucion: solicitud.ejecucion, participante: '42',
+          usuario: 'origen_test_app', capacidades: ['peticion', 'persistencia', 'limpieza'] },
+        async acreditarParticipante() { return acreditar().aceptada; },
+        puertos: {
+          sesion: {
+            perdida: perdida.signal,
+            async comprobar({ proposito }) {
+              eventos.push('autorizar:' + proposito);
+              return perdida.signal.aborted ? 'denegado' : 'vigente';
+            },
+            invalidar() { perdida.abort('actividad'); },
+          },
+          retenerBarrera(motivo) { eventos.push('retener:' + motivo); },
+          diagnosticar() {},
+        },
+        async adquirir() {
+          if (conexion) fueraDeContrato('Se adquirieron clientes superpuestos');
+          conexion = true;
+          const cliente = ++siguienteCliente;
+          return {
+            async identificar() { return { destino, ruta }; },
+            async consultarCatalogo(sql, valores) {
+              const respuesta = await query(sql, [...(valores ?? [])], cliente);
+              return { rows: respuesta.rows as import('../../src/testing/aislamiento').EstadoPrivilegiosTesting[] };
+            },
+            async query<Fila extends import('pg').QueryResultRow>(sql: string, valores: readonly unknown[]) {
+              const respuesta = await query(sql, [...valores], cliente);
+              return { ...respuesta, rows: respuesta.rows as Fila[], command: '', oid: 0, fields: [] };
+            },
+            liberar() { conexion = false; },
+          };
+        },
+      }, async () => {
+        const pool = fijarProveedorReservado();
+        if (!pool) fueraDeContrato('El bootstrap no instaló el proveedor reservado');
+        modulos.set('../src/db', { pool, query: pool.query.bind(pool) });
+        enviarPeticion = () => pool.query('petición REST simulada');
+        registrar(nombre => modulos.get(nombre) ?? fueraDeContrato('Importación no permitida: ' + nombre), Object.create(null));
+        informe = await correr();
+      });
+      if (informe) return informe;
+      if (salida.codigoSalida !== 1) fueraDeContrato('El bootstrap no produjo un recorrido');
+      errores.push(new Error('No se pudo acreditar la reserva exclusiva.'));
+      return informar();
+    },
     cargarValidadores(
       cargarAislamiento: (require: (modulo: string) => object, exports: object) => void,
       cargarArranque: (require: (modulo: string) => object, exports: object) => void,
@@ -342,34 +474,32 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
     require(nombre: string) {
       return modulos.get(nombre) ?? fueraDeContrato('Importación no permitida: ' + nombre);
     },
-    async correr() {
-      const nombres = [...registrados.keys()];
-      const elegir = (caso: Caso) => nombres.filter(nombre => nombre.startsWith(caso + ':'));
-      if (elegir('CA-19').length !== 1 || elegir('CA-20').length !== 1 || cierresSuite.length !== 1) {
+    correr,
+  };
+
+  function informar() {
+    return {
+      antes, despues: foto(), aserciones, consultas, lecturas, peticiones, ejecuciones, eventos, problemas,
+      errores: errores.flatMap(causas), conexion, transaccion: Boolean(transaccion),
+    };
+  }
+
+  async function correr() {
+      const elegir = (caso: Caso) => registrados.filter(({ nombre }) => nombre.startsWith(caso + ':'));
+      if (elegir('CA-19').length !== 1 || elegir('CA-20').length !== 1 || !grupos.some(grupo => grupo.cierres.length > 0)) {
         fueraDeContrato('No se capturaron los casos y el cierre colectivo originales');
       }
-      try {
-        for (const preparar of preparaciones) await preparar();
-        const nombre = elegir(escenario.caso)[0];
-        await ejecutar(nombre, registrados.get(nombre)!);
-      } catch (error) {
-        errores.push(error);
-      } finally {
-        await cerrar(cierresSuite, 'suite');
-      }
-      return {
-        antes, despues: foto(), aserciones, consultas, lecturas, peticiones, ejecuciones, eventos, problemas,
-        errores: errores.flatMap(causas), conexion, transaccion: Boolean(transaccion),
-      };
-    },
-  };
+      await ejecutarEnGrupo(elegir(escenario.caso)[0]);
+      return informar();
+  }
 }
 
 let suite: Script;
 let aislamiento: Script;
 let arranque: Script;
+const fuentesAdopcion: Record<string, Script> = {};
 
-function compilar(fuente: URL, nombre: string, permitidos: readonly string[], exportaciones = false) {
+function compilar(fuente: string, nombre: string, permitidos: readonly string[], exportaciones = false) {
   const texto = readFileSync(fuente, 'utf8');
   const ast = ts.createSourceFile(nombre, texto, ts.ScriptTarget.ES2022, true);
   function verificar(nodo: ts.Node): void {
@@ -403,37 +533,83 @@ beforeAll(async () => {
   await expect(new Pool().connect()).rejects.toThrow(/consultas a PostgreSQL están deshabilitadas/);
 
   suite = compilar(fuente, archivo, ['node:test', 'node:assert/strict', 'node:crypto', '../src/db',
-    './helpers', '../src/testing/aislamiento', '../src/testing/arranque']);
-  aislamiento = compilar(new URL('../../src/testing/aislamiento.ts', import.meta.url),
+    './helpers', '../src/testing/aislamiento', '../src/testing/arranque', './adopcion-reserva-pedidos']);
+  aislamiento = compilar(resolve(__dirname, '../../src/testing/aislamiento.ts'),
     'src/testing/aislamiento.ts', ['node:crypto', 'graphql'], true);
-  arranque = compilar(new URL('../../src/testing/arranque.ts', import.meta.url),
+  arranque = compilar(resolve(__dirname, '../../src/testing/arranque.ts'),
     'src/testing/arranque.ts', ['./aislamiento'], true);
+  for (const [nombre, ruta, importaciones] of [
+    ['modelo', '../../src/testing/reserva-exclusiva.ts', ['node:net']],
+    ['bootstrap', '../../scripts/testing/bootstrap-reserva.ts', ['../../src/testing/reserva-exclusiva']],
+    ['guarda', '../../src/testing/operaciones-reserva.ts', ['./aislamiento', './reserva-exclusiva']],
+    ['proveedor', '../../src/testing/proveedor-conexiones-reservadas.ts', ['node:events', './operaciones-reserva', './aislamiento', 'pg']],
+    ['adopcion', '../adopcion-reserva-pedidos.ts', ['../scripts/testing/bootstrap-reserva', '../src/testing/proveedor-conexiones-reservadas']],
+  ] as const) fuentesAdopcion[nombre] = compilar(resolve(__dirname, ruta), ruta, importaciones, true);
 });
 
 type Informe = Awaited<ReturnType<ReturnType<typeof crearDobles>['correr']>>;
 
-async function observar(escenario: Escenario) {
+async function observar(escenario: Escenario, verificarRecorrido = true) {
   const contexto = createContext(Object.create(null), { codeGeneration: { strings: false, wasm: false } });
   const opciones = [escenario, marca, muffin, cuenta, deletePorId, errorOmitido].map(x => JSON.stringify(x)).join(',');
   new Script(`
     'use strict';
     if ([typeof require, typeof process, typeof fetch, typeof Buffer, typeof module]
       .some(tipo => tipo !== 'undefined')) throw new Error('Contexto con acceso externo');
+    // Los puertos del escenario emiten pérdidas desde la VM, sin introducir
+    // objetos del anfitrión en el código evaluado.
+    class AbortSignal {
+      aborted = false;
+      reason;
+      listeners = new Map();
+      addEventListener(_tipo, fn, opciones) { this.listeners.set(fn, opciones?.once); }
+      removeEventListener(_tipo, fn) { this.listeners.delete(fn); }
+      static any(senales) {
+        const control = new AbortController();
+        for (const senal of senales) {
+          if (senal.aborted) control.abort(senal.reason);
+          else senal.addEventListener('abort', () => control.abort(senal.reason), { once: true });
+        }
+        return control.signal;
+      }
+    }
+    class AbortController {
+      signal = new AbortSignal();
+      abort(razon) {
+        const s = this.signal;
+        if (s.aborted) return;
+        s.aborted = true;
+        s.reason = razon;
+        for (const [fn, unaVez] of [...s.listeners]) {
+          if (unaVez) s.listeners.delete(fn);
+          fn();
+        }
+      }
+    }
+    function setImmediate(fn) {
+      const ticket = { cancelado: false };
+      void Promise.resolve().then(() => Promise.resolve()).then(() => { if (!ticket.cancelado) fn(); });
+      return ticket;
+    }
+    function clearImmediate(ticket) { ticket.cancelado = true; }
     const dobles = (${crearDobles.toString()})(${opciones}, (${sqlCanonico.toString()}));
   `).runInContext(contexto, { timeout: 1000 });
   // La función y sus argumentos se crean en la VM; ningún objeto anfitrión entra.
   contexto.registrar = suite.runInContext(contexto, { timeout: 1000 });
   contexto.cargarAislamiento = aislamiento.runInContext(contexto, { timeout: 1000 });
   contexto.cargarArranque = arranque.runInContext(contexto, { timeout: 1000 });
+  for (const [nombre, fuente] of Object.entries(fuentesAdopcion)) contexto['cargar_' + nombre] = fuente.runInContext(contexto);
   const json: string = await new Script(`
     dobles.cargarValidadores(cargarAislamiento, cargarArranque);
-    registrar(dobles.require, Object.create(null));
-    dobles.correr().then(resultado => JSON.stringify(resultado));
+    dobles.ejecutarAdopcion(registrar, {
+      modelo: cargar_modelo, bootstrap: cargar_bootstrap, guarda: cargar_guarda,
+      proveedor: cargar_proveedor, adopcion: cargar_adopcion,
+    }).then(resultado => JSON.stringify(resultado));
   `).runInContext(contexto, { timeout: 1000 });
   const informe: Informe = JSON.parse(json);
   expect(informe.problemas, 'Errores de instrumentación').toEqual([]);
   const { ejecuciones, peticiones, consultas } = informe;
-  if (!escenario.garantia || escenario.perdida) {
+  if (verificarRecorrido && (!escenario.garantia || escenario.perdida)) {
     expect.soft(ejecuciones[0]).toMatch(new RegExp('^' + escenario.caso + ':'));
     const subcasos = escenario.omision ? ['sin ' + escenario.omision] : ['sin mesa', 'sin cliente'];
     expect.soft(ejecuciones.slice(1)).toEqual(escenario.caso === 'CA-20' ? subcasos : []);
@@ -441,6 +617,53 @@ async function observar(escenario: Escenario) {
   }
   return { ...informe, borrados: consultas.filter(({ sql }) => sqlCanonico(sql).startsWith('delete ')) };
 }
+
+test('CA-AD-1: falta de exclusividad impide preparar o enviar la petición', async () => {
+  const r = await observar({ caso: 'CA-19', garantia: 'exclusividad' });
+  expect(r.peticiones).toEqual([]);
+  expect(r.eventos).not.toContain('prepararBase');
+  expect(r.errores.join(' ')).toMatch(/exclusiv|reserva/i);
+});
+
+test('CA-AD-2: reserva vigente autoriza petición y limpieza por propósitos separados', async () => {
+  const r = await observar({ caso: 'CA-19' }, false);
+  expect(r.peticiones).toHaveLength(1);
+  expect(r.eventos).toEqual(expect.arrayContaining(['autorizar:peticion', 'autorizar:persistencia', 'autorizar:limpieza']));
+  borraSolo(r, 101);
+  cierraTransaccion(r, 'commit');
+});
+
+test('CA-AD-3: un HTTP 400 tras perder la reserva no acredita el resultado del caso', async () => {
+  const r = await observar({ caso: 'CA-20', omision: 'mesa', rechazar: true, garantia: 'exclusividad', perdida: true }, false);
+  expect(r.peticiones[0]?.status).toBe(400);
+  expect(r.borrados).toEqual([]);
+  expect(r.errores.join(' ')).toMatch(/reserva|exclusiv/i);
+  expect(r.eventos).toContain('retener:escritura-incierta');
+});
+
+test('CA-AD-4: usa el mecanismo reservado antes de consultar el estado mediante el doble aislado', async () => {
+  const r = await observar({ caso: 'CA-19' }, false);
+  expect(r.problemas).toEqual([]);
+  expect(r.eventos).toContain('acreditar:participante');
+  expect(r.eventos).toContain('autorizar:persistencia');
+});
+
+test('CA-AD-5: conserva las dos omisiones REST y prescinde de inicializar la base acreditada', async () => {
+  const r = await observar({ caso: 'CA-20', rechazar: true }, false);
+  expect(r.peticiones.map(({ cuerpo }) => cuerpo)).toEqual([
+    { cliente: marca, items: [{ productoId: muffin.id, cantidad: 1 }] },
+    { mesa: marca, items: [{ productoId: muffin.id, cantidad: 1 }] },
+  ]);
+  expect(r.borrados).toEqual([]);
+  expect(r.eventos).not.toContain('prepararBase');
+});
+
+test('CA-AD-6: el caso permanece bloqueado si no está disponible la adopción operativa', async () => {
+  const r = await observar({ caso: 'CA-19', garantia: 'exclusividad' }, false);
+  expect(r.peticiones).toEqual([]);
+  expect(r.borrados).toEqual([]);
+  expect(r.errores.join(' ')).toMatch(/reserva|exclusiv/i);
+});
 
 type Observacion = Awaited<ReturnType<typeof observar>>;
 
