@@ -50,6 +50,7 @@ interface VolumenObservado {
 const plantillaProyecto = '{{json (index .Labels "com.docker.compose.project")}}';
 const plantillaProyectoContenedor = '{{json (index .Config.Labels "com.docker.compose.project")}}';
 export const formatosInspeccionDocker = {
+  montajesCustodia: `{"Id":{{json .Id}},"Proyecto":${plantillaProyectoContenedor},"Montajes":[{{range $i, $montaje := .Mounts}}{{if $i}},{{end}}{"Type":{{json $montaje.Type}},"Source":{{json $montaje.Source}}}{{end}}]}`,
   contenedor: `{"Id":{{json .Id}},"Proyecto":${plantillaProyectoContenedor},"Running":{{json .State.Running}},"NetworkMode":{{json .HostConfig.NetworkMode}},"Networks":{{json .NetworkSettings.Networks}},"Ports":{{json .NetworkSettings.Ports}}}`,
   red: `{"Id":{{json .Id}},"Proyecto":${plantillaProyecto},"Internal":{{json .Internal}},"Containers":{{json .Containers}}}`,
   volumen: `{"Name":{{json .Name}},"Proyecto":${plantillaProyecto}}`,
