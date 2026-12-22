@@ -50,7 +50,7 @@ export async function ejecutarPilotoDocker(
   puertos: PuertosSupervisorPilotoDocker,
 ): Promise<ResultadoPilotoDocker> {
   const { ejecucion, perfil, ruta, plazoCierreMs } = solicitud;
-  const rutaSuite = 'tests/vitest/catalogo-variedades.vitest.test.ts';
+  const rutaSuite = 'tests/integration/catalogo-variedades.integration.test.ts';
   if (!identificadorExplicito(ejecucion) || !entradaCoincide(perfil, ruta) ||
       solicitud.solicitud.ejecucion !== ejecucion ||
       solicitud.solicitud.destino.instancia !== perfil.destino.instancia ||
@@ -150,6 +150,11 @@ export async function ejecutarPilotoDocker(
     const drenaje: PuertosDrenaje = {
       ...recursos,
       supervisorPerdido: senalCierre,
+      async inspeccionarCatalogo(marcaInspeccionada) {
+        const catalogo = await recursos.inspeccionarCatalogo(marcaInspeccionada);
+        if (!huboFalloSuite) return catalogo;
+        return { ...catalogo, actividad: 'inesperada' };
+      },
       sesion: {
         bloqueoPerdido: AbortSignal.any([recursos.sesion.bloqueoPerdido, sesion.perdida]),
         async liberarBloqueo(cancelacion) {
@@ -165,15 +170,7 @@ export async function ejecutarPilotoDocker(
       },
     };
     cierre = await puertos.cierre.drenar(recorrido, plazoCierreMs, drenaje);
-    if (cierre.estado === 'liberada' && !huboFalloSuite && !sesion.perdida.aborted) {
-      // El cierre concreto puede haber retirado ya la marca dentro del drenaje.
-      const observada = await puertos.registro.leer(marca.destino);
-      if (observada) {
-        const propia = observada.ejecucion === marca.ejecucion && observada.revision === marca.revision &&
-          observada.destino.instancia === marca.destino.instancia && observada.destino.base === marca.destino.base;
-        if (!propia || !await puertos.registro.retirarSiCoincide(marca)) cierre = { estado: 'retenida' };
-      }
-    } else if (huboFalloSuite) {
+    if (huboFalloSuite) {
       cierre = { estado: 'retenida' };
     }
   } catch {
