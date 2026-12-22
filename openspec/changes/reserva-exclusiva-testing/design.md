@@ -46,3 +46,50 @@ retirar la marca. Debe bloquear trabajo nuevo y drenar los recursos alcanzables.
 El cierre de recursos y un catálogo sin actividad no resuelven por sí solos
 la incertidumbre de la suite. La marca persiste y el fallo original se
 propaga después del intento de drenaje, conforme a CA-11, CA-12 y CA-13.
+
+### Perfil Docker privado y descartable del piloto
+
+Usar `docker-compose.reserva-piloto.yml` como entrada independiente y
+seleccionarla explícitamente. El supervisor del host asigna un proyecto nuevo
+por ejecución en el contexto Docker autorizado y comprueba que no reutiliza
+recursos. El archivo declara solo `db-test` y `control-piloto`, en una única red
+interna. La red y el volumen de PostgreSQL pertenecen al proyecto, sin nombres
+globales ni recursos externos. Ningún servicio publica puertos.
+
+El volumen nuevo se prepara con `docker/testing/preparar.sql` y el DDL que ya
+usa el Compose de testing. No se instalan datos iniciales. El host aporta claves
+obligatorias del piloto (`PILOTO_DB_ADMIN_PASSWORD` y `PILOTO_DB_PASSWORD`),
+nuevas para cada ejecución y distintas entre ambos roles. El control recibe
+solo la de `origen_test_app`.
+El aprovisionamiento debe comprobar efectivamente el esquema y el catálogo
+vacío antes de admitir la suite. Las sondas de aprovisionamiento deben terminar
+antes de abrir la sesión dedicada de control.
+
+El supervisor del host conserva la autoridad Docker y el registro de
+`crearRegistroPersistente` sobre `crearAlmacenMarcasDisco`. El directorio vive en
+un sistema de archivos local del host Linux, bajo una cuenta dedicada, en una
+ruta absoluta privada (0700) ajena al checkout y al proyecto descartable.
+Ningún contenedor monta el registro ni recibe acceso al socket o endpoint Docker.
+El control se ejecuta en la red privada y mantiene la misma sesión de
+`conectarSesionControl`. El host coordina con ese proceso mediante un canal
+controlado y vinculado a su identidad. Los participantes se inician después de
+la reserva, mediante el bootstrap acreditado y sin heredar acceso al daemon,
+al registro ni a las credenciales administrativas.
+
+Antes de habilitar el piloto, el transporte autorizado y el inspector deben
+contrastar daemon, proyecto, miembros, red, volumen, ausencia de publicaciones
+y resolución de `db-test` desde control. La evidencia del host debe cubrir
+también montajes, aislamiento, ausencia de escritores ajenos y procedencia de
+las credenciales, sin volcar entornos. La sesión verifica el endpoint IP,
+puerto y base efectivos y los privilegios del rol. Una declaración de Compose,
+una comprobación de disponibilidad o un catálogo vacío por sí solos no acreditan
+la frontera. Las credenciales y el acceso Docker del host forman parte de esa
+frontera y requieren custodia comprobada.
+
+La primera habilitación requiere integrar el lanzamiento controlado, las
+sondas de frontera y el drenaje con `ejecutarPilotoDocker`. El inspector sigue
+limitado a sus operaciones de lectura y resolución. Se descarta el proyecto
+propio tras acreditar el cierre. Ante incertidumbre se retiene la marca y el
+descarte queda sujeto a recuperación autorizada. El RED sobre el manifiesto
+verifica requisitos declarativos. La evidencia efectiva se verifica por
+separado y sigue siendo necesaria para cualquier ejecución operativa.
