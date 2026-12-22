@@ -398,6 +398,27 @@
 
 ## Integrante D — Valentina Vitale
 
+### Alcance y fuentes de la intervención
+
+Valentina se hizo cargo del cliente GraphQL y de las pantallas de sesión, catálogo, carrito y pedidos, administración, reseñas y barra. El [informe de cierre](docs/cierre-frontend-integrante-d.md) relaciona cada criterio con su especificación, sus pruebas y los resultados disponibles. Las entradas que siguen resumen las decisiones de trabajo. Solo los enlaces identificados como sesiones remiten a registros de los intercambios.
+
+### 14 de diciembre de 2026 · Especificaciones de las siete funcionalidades
+
+**Solicitud y herramienta** — Valentina pidió a OpenAI Codex contrastar la consigna con el esquema y las decisiones del equipo, identificar dependencias y preparar los cambios de OpenSpec para revisión antes de programar. Codex propuso separar el transporte compartido de las responsabilidades de cada pantalla y organizar los escenarios por ciclos de pruebas.
+
+**Revisión humana y correcciones** — En la primera propuesta del cliente, CA-9 atribuía al transporte la conservación del estado visual. Valentina pidió trasladarla a las pantallas y revisó el tratamiento de mensajes públicos para evitar perder errores útiles. El contrato distingue errores GraphQL incluso con HTTP 200, descarta datos parciales y conserva códigos esperados. Para el catálogo y el carrito se separaron la acción de agregar y el envío del pedido. Para sesión, reseñas y barra se definieron la vigencia de respuestas, el cuidado del borrador y el acceso por rol. En el panel se distinguieron las propuestas que requerían aprobación.
+
+**Resultado** — Los siete PR de especificación se identifican en el informe. La [exportación compacta de Codex](docs/sesiones/2026-12-14-sdd-frontend.txt) llega a la publicación del [#38](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/38) y explica las omisiones editoriales. El [#39](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/39) incorporó el registro. Para la implementación inicial del cliente, sesión, catálogo, carrito y panel se dispone de commits y tareas. Falta recuperar los intercambios originales para atribuir propuestas concretas de esas etapas.
+
+### 19 de diciembre de 2026 · Implementación de la barra
+
+**Herramienta y objetivo** — Valentina usó ChatGPT como asistente conversacional para trabajar sobre la cola por estado, la actualización cada diez segundos y los permisos de lectura y avance. Revisó las propuestas, programó y ejecutó las pruebas manualmente.
+
+**Problemas y decisiones** — En CA-25 el aviso de incertidumbre persistía tras recuperar el pedido. La solución vinculó el aviso al conjunto de pedidos inciertos. En CA-26 y CA-29 una respuesta antigua podía reemplazar el mensaje de la sesión actual. Se comprobó la generación antes de actualizar la vista y se dejó la lectura pendiente a cargo del coordinador vigente.
+
+**Resultado** — La [sesión abreviada de barra](docs/sesiones/2026-12-19-implementacion-tdd-frontend-barra-abreviada.md) registra 57/57 casos específicos y 357/357 en Vitest. La verificación posterior de los alias en el servidor pertenece a otra etapa.
+
+
 ### 2026-12-19 · Implementación TDD de `frontend-resenas`
 
 **Herramienta utilizada** — ChatGPT como asistente conversacional, OpenSpec, Git y Vitest. Implementación y ejecución manual por la integrante D, sin utilizar el agente Codex durante esta etapa.
@@ -447,6 +468,16 @@
 **Evidencia** — Merge `9318db1`, RED CA-19 `2baa498`, GREEN CA-19 `9e990c6` y PR #110.
 
 **Pendientes** — Coordinación de Playwright con la integrante E y cierre formal de las tareas de preparación e integración que aún requieran confirmación.
+
+### 21 de diciembre de 2026 · Evidencia posterior a la integración
+
+**Operaciones constantes del panel** — Valentina solicitó a Codex documentar el ciclo reproducido tras el corte eléctrico. Codex consultó los commits RED `811bd69` y GREEN `e106495` del CA-18 de `cliente-graphql`. Valentina informó 1198/1198 en Vitest con Node 24. El [resumen documental de la rama](https://github.com/AndresAguay0/cafeteria-origen-tp4/blob/2bb5137602d5d87e506e84ad4edcc17424cde231/docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md) corresponde al [#182](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/182). La validación integral con Node 22 sigue pendiente de confirmación.
+
+**Cierre de tareas** — Valentina pidió a Codex justificar cada casilla con registros históricos. El [#183](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/183) documentó 26 cierres en `931ce30`. Se conservaron pendientes la comprobación manual de sesión y ocho tareas de cobertura de reseñas y barra. La revisión posterior se centró en esos huecos.
+
+**Errores de Codex y revisión humana** — En el [#184](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/184), Codex usó un dato de prueba antes de declararlo, contó consultas de inicio como publicaciones y comprobó la incertidumbre después de una reconciliación que ya había recuperado el pedido. También supuso dos publicaciones simultáneas que CA-13 impide. Valentina pidió identificar las operaciones por su documento GraphQL, demostrar que la primera publicación había comenzado y controlar la respuesta de reconciliación. Codex corrigió los dobles y el orden de las promesas, verificó el cambio de cuenta y sustituyó una comprobación de almacenamiento que podía pasar sin observar escrituras. A pedido de Valentina, ajustó los nombres de los casos a lo que realmente simulan.
+
+**Decisión y resultado** — Valentina comunicó la autorización grupal para registrar verdes iniciales en estas regresiones. Los fallos durante la preparación no acreditaron un defecto de producción. Pasaron los cinco casos focalizados y después 167/167 pruebas de reseñas y barra, el control de tipos y `git diff --check`. El commit `b25c289` conserva la evidencia y las limitaciones. En ese ciclo no se ejecutó `npm test`. Este relato resume la intervención y no constituye una exportación original.
 
 ---
 
