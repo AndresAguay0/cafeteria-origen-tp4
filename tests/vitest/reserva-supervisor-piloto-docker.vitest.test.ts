@@ -352,3 +352,15 @@ it('CA-11/CA-13: drena y propaga el fallo original sin retirar la marca aunque l
   expect(caso.traza.filter(paso => paso.includes('retir'))).toEqual([]);
   expect(caso.marcaPersistida()).toEqual(marca);
 });
+
+it('CA-2: el piloto no ejecuta healthchecks SQL antes de acreditar el aislamiento', async () => {
+  const { readFileSync } = await import('node:fs');
+
+  const manifiesto = readFileSync(
+    'docker-compose.reserva-piloto.yml',
+    'utf8',
+  );
+
+  expect(manifiesto).not.toMatch(/^\s*healthcheck\s*:/m);
+  expect(manifiesto).toMatch(/^\s*condition:\s*service_started\s*$/m);
+});
