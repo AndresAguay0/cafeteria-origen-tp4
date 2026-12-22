@@ -22,7 +22,10 @@ vi.mock('../../scripts/testing/cierre-reserva', () => ({ crearSupervisorCierre: 
 vi.mock('../../scripts/testing/custodia-registro-piloto', () => ({ crearCustodiaRegistroHostLinux: dobles.custodia }));
 vi.mock('../../scripts/testing/preflight-piloto-docker', () => ({ crearPreflightPilotoDocker: dobles.preflight }));
 vi.mock('../../scripts/testing/inspeccion-docker-host', () => ({ inspeccionarDockerHost: dobles.inspeccion }));
-vi.mock('../../scripts/testing/supervisor-piloto-docker', () => ({ ejecutarPilotoDocker: dobles.supervisor }));
+vi.mock('../../scripts/testing/supervisor-piloto-docker', async importar => ({
+  ...await importar<typeof import('../../scripts/testing/supervisor-piloto-docker')>(),
+  ejecutarPilotoDocker: dobles.supervisor,
+}));
 vi.mock('../../scripts/testing/transporte-comandos-docker', () => ({ crearProyectoComposePiloto: dobles.crearProyecto }));
 
 const rutas = {

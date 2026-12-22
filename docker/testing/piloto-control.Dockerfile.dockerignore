@@ -5,6 +5,7 @@
 !scripts/testing/almacen-marcas-disco.ts
 !scripts/testing/bootstrap-reserva.ts
 !scripts/testing/cierre-reserva.ts
+!scripts/testing/caso-piloto-catalogo.ts
 !scripts/testing/control-piloto-docker.ts
 !scripts/testing/custodia-registro-piloto.ts
 !scripts/testing/inspeccion-docker-host.ts
@@ -84,3 +85,4 @@
 !src/testing/schema.graphql
 !src/testing/servidor.ts
 !src/tipos.ts
+!tests/integration/catalogo-variedades.integration.test.ts

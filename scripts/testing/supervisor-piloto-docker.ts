@@ -7,6 +7,11 @@ import type { SesionControlVerificable } from './sesion-control';
 type PerfilDocker = Extract<PerfilTesting, { readonly tipo: 'docker' }>;
 type PlanParticipantePiloto = Omit<SolicitudParticipante, 'proceso'>;
 
+export const seleccionPilotoDocker = Object.freeze({
+  archivo: 'tests/integration/catalogo-variedades.integration.test.ts',
+  caso: 'CA-1: devuelve variedades distintas con descripción',
+} as const);
+
 export interface EvidenciaPreflightDocker {
   readonly proyecto: string;
   readonly identidades: {
@@ -85,7 +90,7 @@ export async function ejecutarPilotoDocker(
   puertos: PuertosSupervisorPilotoDocker,
 ): Promise<ResultadoPilotoDocker> {
   const { ejecucion, perfil, ruta, plazoCierreMs, solicitud: plan } = solicitud;
-  const rutaSuite = 'tests/integration/catalogo-variedades.integration.test.ts';
+  const rutaSuite = seleccionPilotoDocker.archivo;
   if (!identificadorExplicito(ejecucion) || !entradaCoincide(perfil, ruta) ||
     plan.ejecucion !== ejecucion || plan.modo !== 'test' || 'proceso' in plan ||
     plan.destino.instancia !== perfil.destino.instancia ||

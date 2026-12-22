@@ -40,7 +40,7 @@ export function fijarProveedorReservado(): Pool | undefined {
   return proveedor;
 }
 
-function crearPoolReservado(instalacion: InstalacionProveedorReservado): Pool {
+export function crearPoolReservado(instalacion: InstalacionProveedorReservado): Pool {
   const { puertos, proposito } = instalacion;
   const contexto: ContextoOperaciones = Object.freeze({
     ...instalacion.contexto,

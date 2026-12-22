@@ -12,13 +12,11 @@ import { escribirPiloto, mensajesPiloto, objeto } from './control-piloto-docker'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { SesionControlVerificable } from './sesion-control';
 import {
-  ejecutarPilotoDocker, type PuertosSupervisorPilotoDocker, type ResultadoPilotoDocker, type SolicitudPilotoDocker,
+  ejecutarPilotoDocker, seleccionPilotoDocker,
+  type PuertosSupervisorPilotoDocker, type ResultadoPilotoDocker, type SolicitudPilotoDocker,
 } from './supervisor-piloto-docker';
 
-export const seleccionPilotoDocker = Object.freeze({
-  archivo: 'tests/integration/catalogo-variedades.integration.test.ts',
-  caso: 'devuelve variedades distintas con descripción',
-} as const);
+export { seleccionPilotoDocker };
 
 type ControlPiloto = Pick<PuertosSupervisorPilotoDocker, 'conectarControl' | 'participante' | 'recorrido' | 'drenaje'> &
   Pick<PuertosPreflightPilotoDocker, 'abrirSonda'>;
