@@ -471,13 +471,23 @@ Valentina se hizo cargo del cliente GraphQL y de las pantallas de sesión, catá
 
 ### 21 de diciembre de 2026 · Evidencia posterior a la integración
 
-**Operaciones constantes del panel** — Valentina solicitó a Codex documentar el ciclo reproducido tras el corte eléctrico. Codex consultó los commits RED `811bd69` y GREEN `e106495` del CA-18 de `cliente-graphql`. Valentina informó 1198/1198 en Vitest con Node 24. El [resumen documental de la rama](https://github.com/AndresAguay0/cafeteria-origen-tp4/blob/2bb5137602d5d87e506e84ad4edcc17424cde231/docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md) corresponde al [#182](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/182). La validación integral con Node 22 sigue pendiente de confirmación.
+**Operaciones constantes del panel** — Valentina solicitó a Codex documentar el ciclo reproducido tras el corte eléctrico. Codex consultó los commits RED `811bd69` y GREEN `e106495` del CA-18 de `cliente-graphql`. Valentina informó 1198/1198 en Vitest con Node 24. La validación externa integral posterior del commit `2bb5137602d5d87e506e84ad4edcc17424cde231` fue realizada por Andrés Aguayo con Node v22.24.0. El equipo confirmó typecheck, Codegen, OpenSpec estricto, Vitest 1198/1198, npm test con 308/308 Node y 1198/1198 Vitest, seguridad 213/213 y checklist 37/37. El checklist se corrió sobre el clon de la rama. El timeout de CA-7 con desarrollo encendido queda para revisión de E. El [resumen documental de la rama](https://github.com/AndresAguay0/cafeteria-origen-tp4/blob/2bb5137602d5d87e506e84ad4edcc17424cde231/docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md) corresponde al [#182](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/182).
 
 **Cierre de tareas** — Valentina pidió a Codex justificar cada casilla con registros históricos. El [#183](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/183) documentó 26 cierres en `931ce30`. Se conservaron pendientes la comprobación manual de sesión y ocho tareas de cobertura de reseñas y barra. La revisión posterior se centró en esos huecos.
 
 **Errores de Codex y revisión humana** — En el [#184](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/184), Codex usó un dato de prueba antes de declararlo, contó consultas de inicio como publicaciones y comprobó la incertidumbre después de una reconciliación que ya había recuperado el pedido. También supuso dos publicaciones simultáneas que CA-13 impide. Valentina pidió identificar las operaciones por su documento GraphQL, demostrar que la primera publicación había comenzado y controlar la respuesta de reconciliación. Codex corrigió los dobles y el orden de las promesas, verificó el cambio de cuenta y sustituyó una comprobación de almacenamiento que podía pasar sin observar escrituras. A pedido de Valentina, ajustó los nombres de los casos a lo que realmente simulan.
 
 **Decisión y resultado** — Valentina comunicó la autorización grupal para registrar verdes iniciales en estas regresiones. Los fallos durante la preparación no acreditaron un defecto de producción. Pasaron los cinco casos focalizados y después 167/167 pruebas de reseñas y barra, el control de tipos y `git diff --check`. El commit `b25c289` conserva la evidencia y las limitaciones. En ese ciclo no se ejecutó `npm test`. Este relato resume la intervención y no constituye una exportación original.
+
+### Regresiones finales y revisión de coordinación
+
+**Solicitud humana** — En la rama `test/frontend-regresiones-finales`, Valentina indicó incorporar exclusivamente los casos que faltaban de las suites existentes y distinguir resultados funcionales de problemas en dobles. Después confirmó expresamente la autorización grupal de verdes iniciales para ocho regresiones.
+
+**Intervención de Codex** — Se añadieron casos para reseñas CA-13, CA-19 y CA-23, y barra CA-13, CA-15, CA-21 y CA-24. Durante el ajuste se corrigieron dobles y aserciones que confundían consultas de lectura, mutaciones y reconciliaciones. No se cambió producción ni se obtuvo un rojo funcional. Los eventos nativos de Enter y teclado se dejaron pendientes de Playwright porque jsdom no prueba esa interacción del navegador.
+
+**Resultado comunicado y registrado** — Las ocho pruebas aprobaron en su primera ejecución. Vitest aprobó 175/175 en cuatro archivos. Typecheck y `git diff --check` aprobaron. El commit `5f7e05d` contiene únicamente las dos suites. `npm test` integral queda pendiente para esta revisión. No se realizaron más ejecuciones al actualizar esta entrada.
+
+**Coordinación pendiente** — Valentina revisó doce tareas de preparación y coordinación. Siete esperan confirmación o evidencia de E sobre testing y entorno. Cinco necesitan acuerdos funcionales entre integrantes. No se marcaron como cerradas porque la evidencia disponible aún no cumple todos los requisitos. Esta entrada resume el trabajo y no es una exportación original.
 
 ---
 
