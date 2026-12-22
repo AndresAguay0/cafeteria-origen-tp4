@@ -101,7 +101,40 @@ function escenario(opciones: {
       traza.push('preparar drenaje');
       expect(contexto.marca).toEqual(marca);
       expect(contexto.sesion).toBe(sesion);
-      return {} as never;
+      return {
+        supervisorPerdido: new AbortController().signal,
+        reloj: {
+          programar: (plazoMs, vencer) => {
+            const timer = setTimeout(vencer, plazoMs);
+            return () => clearTimeout(timer);
+          },
+        },
+        async bloquearTrabajo() { return 'confirmado'; },
+        async cerrarHijo() { return contexto.solicitud.proceso; },
+        async cerrarArbol() {
+          return {
+            raiz: contexto.solicitud.proceso,
+            cobertura: 'completa',
+            cerrados: [contexto.solicitud.proceso],
+            pendientes: [],
+          };
+        },
+        async cerrarListeners() { return 'confirmado'; },
+        async cerrarPools() { return 'confirmado'; },
+        async cerrarConexiones() { return 'confirmado'; },
+        async inspeccionarCatalogo() {
+          return {
+            visibilidad: 'completa',
+            activos: [],
+            actividad: 'ninguna',
+          };
+        },
+        sesion: {
+          bloqueoPerdido: sesion.perdida,
+          async liberarBloqueo() { return 'confirmado'; },
+          async cerrar() { return 'confirmado'; },
+        },
+      };
     },
     cierre: {
       async drenar(recorrido, _plazo, _puertos) {
