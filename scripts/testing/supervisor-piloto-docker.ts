@@ -30,8 +30,15 @@ export interface ContextoPilotoDocker {
 }
 
 export interface PuertosSupervisorPilotoDocker {
-  preflight(perfil: PerfilDocker, ejecucion: string): Promise<EvidenciaPreflightDocker>;
+  // Observa el proyecto que ya aprovisionó el host, sin abrir conexiones PostgreSQL.
   inspeccionar(perfil: PerfilDocker): Promise<InventarioDocker>;
+  // Acredita sobre el inventario inspeccionado. Las sondas de solo lectura
+  // usan ese destino y cierran antes de devolver evidencia.
+  preflight(
+    perfil: PerfilDocker,
+    ejecucion: string,
+    inventarioAcreditado: Readonly<InventarioDocker>,
+  ): Promise<EvidenciaPreflightDocker>;
   readonly registro: RegistroReserva & RegistroCierreReserva;
   conectarControl(
     perfil: PerfilDocker,
@@ -61,8 +68,7 @@ export interface ResultadoPilotoDocker {
   readonly etapa?: 'perfil' | 'registro' | 'control' | 'bloqueo' | 'bootstrap' | 'cierre';
 }
 
-// Punto de composición aislado: los adaptadores operativos se entregan por puertos.
-// El esqueleto permanece no operativo hasta completar la fase GREEN.
+// El host aprovisiona el proyecto antes de entrar en el supervisor.
 export async function ejecutarPilotoDocker(
   solicitud: SolicitudPilotoDocker,
   puertos: PuertosSupervisorPilotoDocker,
@@ -91,7 +97,7 @@ export async function ejecutarPilotoDocker(
 
   let preflight: EvidenciaPreflightDocker;
   try {
-    preflight = await puertos.preflight(perfil, ejecucion);
+    preflight = await puertos.preflight(perfil, ejecucion, inventario);
   } catch {
     return { admitida: false, etapa: 'perfil' };
   }

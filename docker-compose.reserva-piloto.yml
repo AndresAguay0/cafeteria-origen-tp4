@@ -21,15 +21,6 @@ services:
       - ./docker/testing/preparar.sql:/docker-entrypoint-initdb.d/01-preparar.sql:ro
       - ./docker/initdb/01-esquema.sql:/initdb/01-esquema.sql:ro
     networks: [red_piloto]
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - >-
-          PGPASSWORD="$${DB_PASSWORD}" psql -X -w -h 127.0.0.1 -U origen_test_app
-          -d origen_test -c 'SELECT 1 FROM public.usuarios LIMIT 0' >/dev/null
-      interval: 5s
-      timeout: 5s
-      retries: 12
 
   control-piloto:
     image: node:22-alpine
@@ -44,7 +35,7 @@ services:
       DB_PASSWORD: "${PILOTO_DB_PASSWORD:?Falta la clave exclusiva del rol de testing}"
     depends_on:
       db-test:
-        condition: service_healthy
+        condition: service_started
     networks: [red_piloto]
 
 networks:
