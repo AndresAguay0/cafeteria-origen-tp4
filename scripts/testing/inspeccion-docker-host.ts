@@ -72,6 +72,8 @@ function identificador(valor: unknown): valor is string {
 
 function direccionEnRed(contenedor: ContenedorObservado, red: string): string | undefined {
   if (!contenedor.Networks || typeof contenedor.Networks !== 'object' || Array.isArray(contenedor.Networks)) return undefined;
+  const conexiones = Object.values(contenedor.Networks as Record<string, unknown>);
+  if (conexiones.length !== 1) return undefined;
   const redes = Object.values(contenedor.Networks as Record<string, unknown>).filter(
     (adjunta): adjunta is Record<string, unknown> =>
       adjunta !== null && typeof adjunta === 'object' && !Array.isArray(adjunta) &&
@@ -152,8 +154,11 @@ export async function inspeccionarDockerHost(
 
     const publicaciones = postgres.Ports;
     if (!publicaciones || typeof publicaciones !== 'object' || Array.isArray(publicaciones) ||
+        Object.keys(publicaciones).length !== 1 ||
         !Object.prototype.hasOwnProperty.call(publicaciones, '5432/tcp') ||
-        (publicaciones as Record<string, unknown>)['5432/tcp'] !== null) return {};
+        (publicaciones as Record<string, unknown>)['5432/tcp'] !== null ||
+        !supervisor.Ports || typeof supervisor.Ports !== 'object' || Array.isArray(supervisor.Ports) ||
+        Object.keys(supervisor.Ports).length !== 0) return {};
 
     const resolucionTexto = await ejecutar(['exec', control, 'getent', 'ahostsv4', perfil.ruta.host]);
     if (!resolucionTexto) return {};

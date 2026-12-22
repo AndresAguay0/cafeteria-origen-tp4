@@ -1,0 +1,56 @@
+services:
+  db-test:
+    image: postgres:16-alpine
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if [ "$${POSTGRES_PASSWORD}" = "$${DB_PASSWORD}" ]; then
+          echo "El administrador y la aplicación requieren claves distintas." >&2
+          exit 1
+        fi
+        exec docker-entrypoint.sh postgres
+    environment:
+      POSTGRES_DB: origen_test
+      POSTGRES_USER: origen_test_admin
+      POSTGRES_PASSWORD: "${PILOTO_DB_ADMIN_PASSWORD:?Falta la clave administrativa exclusiva del piloto}"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+      DB_PASSWORD: "${PILOTO_DB_PASSWORD:?Falta la clave exclusiva del rol de testing}"
+    volumes:
+      - datos_piloto:/var/lib/postgresql/data
+      - ./docker/testing/preparar.sql:/docker-entrypoint-initdb.d/01-preparar.sql:ro
+      - ./docker/initdb/01-esquema.sql:/initdb/01-esquema.sql:ro
+    networks: [red_piloto]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$${DB_PASSWORD}" psql -X -w -h 127.0.0.1 -U origen_test_app
+          -d origen_test -c 'SELECT 1 FROM public.usuarios LIMIT 0' >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  control-piloto:
+    image: node:22-alpine
+    working_dir: /piloto
+    command: [node, --version]
+    environment:
+      NODE_ENV: test
+      DB_HOST: db-test
+      DB_PORT: "5432"
+      DB_NAME: origen_test
+      DB_USER: origen_test_app
+      DB_PASSWORD: "${PILOTO_DB_PASSWORD:?Falta la clave exclusiva del rol de testing}"
+    depends_on:
+      db-test:
+        condition: service_healthy
+    networks: [red_piloto]
+
+networks:
+  red_piloto:
+    driver: bridge
+    internal: true
+
+volumes:
+  datos_piloto:
