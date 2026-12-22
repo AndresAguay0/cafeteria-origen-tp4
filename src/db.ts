@@ -1,7 +1,8 @@
 import { Pool, type QueryResult, type QueryResultRow } from 'pg';
 import config from './config';
+import { fijarProveedorReservado } from './testing/proveedor-conexiones-reservadas';
 
-export const pool = new Pool({
+export const pool = fijarProveedorReservado() ?? new Pool({
   host: config.db.host,
   port: config.db.port,
   database: config.db.database,
