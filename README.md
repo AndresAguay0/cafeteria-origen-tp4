@@ -9,15 +9,15 @@
 
 ---
 
-> Sitio web + API de una cafetería de especialidad **deliberadamente vulnerable**,
-> para el práctico de **Redes y Seguridad (Programación IV)**.
+> Sitio web y API de una cafetería de especialidad, desarrollado para el trabajo práctico final de **Programación IV — TUP, UTN FRBB**.
 >
-> La historia es la de **Valentina**, que abrió una cafetería de especialidad y
-> necesita ordenar los pedidos que hoy anota en un cuaderno.
+> La historia es la de **Valentina**, que abrió una cafetería de especialidad y necesita organizar los pedidos de su negocio.
 
-El proyecto **funciona**: la web anda, la API responde, los pedidos se calculan
-y los tests pasan. Sobre esa base hay **fallas de seguridad reales** (OWASP Top 10)
-que los alumnos tienen que encontrar, observar, explicar y corregir.
+El proyecto parte de Cafetería Origen del TP4 y aborda la migración de REST a GraphQL, conservando las correcciones de seguridad anteriores e incorporando controles específicos para los riesgos de GraphQL.
+
+El equipo utiliza **OpenSpec** como herramienta de SDD (Specification-Driven Development), junto con TDD (Test-Driven Development) y agentes de inteligencia artificial.
+
+Las especificaciones se revisan y aprueban mediante Pull Requests antes de implementar los cambios. Las validaciones pendientes se indican en la documentación de testing.
 
 ---
 
@@ -233,9 +233,11 @@ query DetalleProducto($id: ID!) {
   }
 }
 
+
 query Variedades {
   variedades {
-    nombre descripcion
+    nombre
+    descripcion
   }
 }
 
@@ -252,7 +254,6 @@ query Resenas {
 }
 ```
 
-La consulta `variedades` está declarada en el esquema. Su resolver está pendiente de implementación mediante un cambio OpenSpec a cargo del integrante A.
 
 #### Sesión y autenticación
 
@@ -556,3 +557,7 @@ Las pruebas E2E requieren una base descartable y una reserva explícitamente aut
 
 - [Comparación REST vs. GraphQL](REST-VS-GRAPHQL.md).
 - [Seguridad de GraphQL](SEGURIDAD-GRAPHQL.md).
+
+- [Especificaciones OpenSpec](openspec/).
+- [Bitácora de uso de inteligencia artificial](USO-DE-IA.md).
+- [Registros de sesiones con agentes](docs/sesiones/).
