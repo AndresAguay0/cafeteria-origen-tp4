@@ -474,7 +474,37 @@ test('CA-13: bloquea envíos repetidos mientras publica', async () => {
   expect(vista.puntaje.disabled).toBe(false);
 });
 
-// Pendientes: Enter nativo en navegador e invocación directa del manejador registrado.
+// Enter nativo queda pendiente de Playwright. jsdom no realiza el envío implícito.
+test('CA-13: el manejador registrado rechaza una invocación directa mientras publica', async () => {
+  const registro = vi.spyOn(HTMLFormElement.prototype, 'addEventListener');
+  try {
+    const vista = await abrirFormulario('autenticada');
+    const indice = registro.mock.calls.findIndex(([tipo], i) =>
+      tipo === 'submit' && registro.mock.contexts[i] === vista.formulario);
+    const manejador = registro.mock.calls[indice]?.[1];
+    if (typeof manejador !== 'function') throw new Error('Falta el manejador de reseñas');
+
+    let confirmar!: (datos: unknown) => void;
+    vista.consultar.mockReturnValueOnce(new Promise(resolve => { confirmar = resolve; }));
+    vista.texto.value = 'Café bien preparado';
+    vista.enviar();
+    expect(vista.publicaciones()).toHaveLength(1);
+    expect(vista.boton.disabled).toBe(true);
+    const evento = new Event('submit', { cancelable: true });
+    manejador.call(vista.formulario, evento);
+    expect(evento.defaultPrevented).toBe(true);
+    expect(vista.publicaciones()).toHaveLength(1);
+    expect(vista.texto.readOnly || vista.texto.disabled).toBe(true);
+    expect(vista.puntaje.disabled).toBe(true);
+    confirmar({ crearResena: { id: '17' } });
+    await setImmediate();
+    expect(vista.publicaciones()).toHaveLength(1);
+    expect(vista.boton.disabled).toBe(false);
+  } finally {
+    registro.mockRestore();
+  }
+});
+
 test('CA-13: un clic durante el envío pendiente mantiene una sola publicación y bloquea la edición', async () => {
   const vista = await abrirFormulario('autenticada');
   let resolver!: (datos: unknown) => void;
@@ -656,6 +686,81 @@ test.each([
 
 const advertencia =
   'No pudimos confirmar la publicación. Si volvés a enviarla, podrías duplicar la reseña.';
+
+test('CA-19: consultar descarta el ID parcial y una coincidencia pública no confirma el envío', async () => {
+  const vista = await abrirFormulario('autenticada');
+  const opinion = { autor: 'Lucía', texto: 'Muy buen café', puntaje: 4 };
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({
+      data: { crearResena: { id: '17' } },
+      errors: [{ message: 'Error interno.', extensions: { code: 'INTERNAL_SERVER_ERROR' } }],
+    }))
+    .mockResolvedValueOnce(Response.json({ data: { resenas: [opinion] } }));
+  const cliente = createContext({ fetch });
+  runInContext(leer('js/graphql.js'), cliente);
+  vista.consultar.mockImplementation(cliente.consultar);
+  vista.texto.value = opinion.texto;
+  vista.puntaje.value = '4';
+  vista.enviar();
+  await setImmediate();
+  const aviso = vista.dom.getElementById('resena-feedback')!;
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(aviso.textContent).toBe(advertencia);
+  vista.dom.querySelector<HTMLButtonElement>('#actualizar-resenas')!.click();
+  await setImmediate();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(vista.dom.getElementById('lista-resenas')?.textContent).toContain(opinion.texto);
+  expect(vista.publicaciones()).toHaveLength(1);
+  expect(vista.texto.value).toBe(opinion.texto);
+  expect(vista.puntaje.value).toBe('4');
+  expect(aviso.textContent).toBe(advertencia);
+});
+
+test.each(['FORBIDDEN', 'cerrando'])(
+  'CA-23: la publicación obsoleta respeta el bloqueo de sesión por %s',
+  async motivo => {
+    const vista = await abrirFormulario('autenticada');
+    let rechazar!: (error: Error) => void;
+    vista.consultar.mockReturnValueOnce(new Promise((_, reject) => { rechazar = reject; }));
+    vista.texto.value = 'Borrador protegido';
+    vista.puntaje.value = '3';
+    vista.enviar();
+    expect(vista.publicaciones()).toHaveLength(1);
+
+    const identidad = { id: '7', usuario: 'luna', nombre: 'Lucía', rol: 'CLIENTE' };
+    const cerrando = motivo === 'cerrando';
+    vista.notificar({
+      estado: 'verificando', motivo, operacion: cerrando ? 'cerrar' : 'verificar',
+      identidad: cerrando ? null : identidad,
+      mensaje: cerrando ? 'Cerrando sesión…' : 'Acceso denegado.',
+    });
+    const estado = vista.dom.getElementById('estado-sesion')!;
+    const mensaje = estado.textContent;
+    expect(vista.boton.disabled).toBe(true);
+    const llamadas = vista.consultar.mock.calls.length;
+    rechazar(Object.assign(new Error('Sesión anterior'), { extensions: { code: 'UNAUTHENTICATED' } }));
+    await setImmediate();
+    expect(vista.sesion.informarError).not.toHaveBeenCalled();
+    expect(estado.textContent).toBe(mensaje);
+    expect(vista.boton.disabled).toBe(true);
+    expect(vista.texto.value).toBe('');
+    vista.enviar();
+    expect(vista.consultar).toHaveBeenCalledTimes(llamadas);
+    if (cerrando) {
+      expect(vista.dom.querySelector<HTMLButtonElement>('#btn-logout')!.disabled).toBe(true);
+      vista.notificar({ estado: 'anonima', motivo: 'cierre', identidad: null });
+      expect(vista.boton.disabled).toBe(true);
+      expect(vista.texto.value).toBe('');
+    } else {
+      vista.notificar({ estado: 'autenticada', motivo, identidad, generacion: 2 });
+      expect(vista.boton.disabled).toBe(false);
+      expect(vista.texto.value).toBe('Borrador protegido');
+      expect(vista.puntaje.value).toBe('3');
+      expect(vista.dom.getElementById('resena-feedback')?.textContent).toBe(advertencia);
+    }
+    expect(vista.publicaciones()).toHaveLength(1);
+  }
+);
 
 test.each([
   ['creación ausente', {}],
