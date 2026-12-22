@@ -4,7 +4,8 @@ Cada criterio requiere al menos una prueba cuyo nombre cite su CA-N. Reutilizar 
 
 ## 1. Preparación
 
-- [ ] 1.1 Verificar la aprobación del PR de esta especificación y coordinar con E Vitest, DOM y aislamiento. Registrar la línea de base de `npm test` sin Docker y los tres comandos de `AGENTS.md`.
+- [x] 1.1 Verificar la aprobación del PR de esta especificación y coordinar con E Vitest, DOM y aislamiento. Registrar la línea de base de `npm test` sin Docker y los tres comandos de `AGENTS.md`.
+  - Revisión documental del 22/12/2026: Cierre documental de preparación. La aprobación de la spec figura en el PR #34 (`a9b971e`), ancestro del RED `1d218f6`. E confirma Vitest, DOM y aislamiento. La línea de base común de infra-testing acredita `npm test` sin Docker (64/64); se conservan debajo la ejecución local posterior bloqueada por `ENOTFOUND` y los tres comandos Docker históricos (506 Vitest, 123 Node, 120 seguridad y 37 controles). El cierre usa la base original como antecedente de preparación: no declara resuelto aquel bloqueo local ni valida nuevamente la integración. Confirmación de Ailén Villalba (E) a las 01:28; ampliación a las 03:44, comunicadas por Valentina en esta revisión. Es una confirmación posterior a los ciclos RED, no una coordinación previa. Véanse las fuentes y los límites en [Preparación y coordinación](../../../docs/cierre-frontend-integrante-d.md#preparación-y-coordinación).
   - Validación del entorno local: `npm test` sin Docker aprobó 506/506 pruebas Vitest, pero Node Test Runner quedó bloqueado por la resolución del host `db` (`ENOTFOUND`). Se clasificó como fallo de entorno, no como RED funcional.
   - Se reconstruyó la imagen Docker, se corrigió la autenticación de PostgreSQL y se preparó la base aislada `origen_test`, conservando los mínimos privilegios de `origen_app`.
   - `docker compose exec -e DB_NAME=origen_test app npm test`: código de salida 0, 506 pruebas Vitest y 123 pruebas Node.

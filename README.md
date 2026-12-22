@@ -36,6 +36,7 @@ docker compose up -d --build
 | Panel de administración | http://localhost:8080/admin.html |
 | API | http://localhost:8080/api |
 | Healthcheck | http://localhost:8080/api/salud |
+| API GraphQL | http://localhost:8080/graphql |
 
 > **Si el puerto 8080 está ocupado** (es muy común en máquinas con varios
 > proyectos): `export APP_PORT=8090` (Linux/macOS) o `$env:APP_PORT=8090`
@@ -62,28 +63,33 @@ docker compose restart app
 
 ### Correr los tests
 
-Hay **dos baterías**, y conviene entender la diferencia:
+El proyecto dispone de diferentes niveles de pruebas y verificaciones.
 
-| Comando | Qué mide | Al empezar | Al terminar |
-|---|---|---|---|
-| `npm test` | **Funcional**: el negocio (catálogo, pedidos, login, reportes) | ✔ en verde | ✔ en verde |
-| `npm run test:seguridad` | **Seguridad**: comprueba que las fallas estén corregidas | ✘ en rojo | ✔ en verde |
-| `npm run test:todo` | Las dos juntas | — | — |
+| Comando | Alcance |
+|---|---|
+| `npm test` | Suite funcional de Node Test y Vitest en paralelo |
+| `npm run test:node` | Suite funcional de Node Test |
+| `npm run test:vitest` | Pruebas aisladas de Vitest |
+| `npm run test:seguridad` | Batería de regresión de seguridad |
+| `npm run test:todo` | Todas las suites Node Test seleccionadas y Vitest |
+| `npm run test:db` | Verificaciones de integración con PostgreSQL de testing |
+| `npm run test:e2e` | Recorridos E2E con Playwright |
+| `npm run typecheck` | Verificación estática de TypeScript |
 
-```bash
-docker compose exec app npm test              # tests funcionales
-docker compose exec app npm run test:seguridad # batería de seguridad
-docker compose exec app npm run test:todo      # todo junto
-```
+El agregador de pruebas ejecuta Vitest con `NODE_ENV=test` y excluye las variables de entorno heredadas con prefijo `DB_`.
 
-> **La batería funcional** describe el comportamiento del negocio. Debe quedar
-> **en verde antes de las correcciones y en verde después** (los helpers ya
-> buscan el token anti-CSRF si existe, así que el token no los rompe).
->
-> **La batería de seguridad** (`tests/seguridad*.test.ts`) es la que comprueba que
-> las vulnerabilidades estén **solucionadas**: al principio falla casi entera,
-> porque el proyecto es vulnerable a propósito. Cada test que falla dice **qué
-> corregir y en qué archivo**. Es la **rúbrica automática** del práctico.
+#### Aislamiento de las pruebas
+
+Las suites que realizan escrituras sobre PostgreSQL requieren un entorno de testing autorizado y las garantías de aislamiento correspondientes.
+
+Las ejecuciones integrales afectadas por las correcciones de limpieza de pedidos y la reserva exclusiva permanecen pendientes hasta acreditar dichas condiciones.
+
+Consultar:
+
+- [PostgreSQL aislado para testing](docs/base-testing.md).
+- [Pruebas E2E con Playwright](docs/playwright-e2e.md).
+
+No ejecutar pruebas con escrituras sobre bases de desarrollo o producción.
 
 ### Correr la checklist de seguridad
 
@@ -184,6 +190,7 @@ cafeteria-origen/
 ---
 
 ## 4. API
+### API REST
 
 | Método | Ruta | Descripción |
 |---|---|---|
@@ -203,6 +210,264 @@ cafeteria-origen/
 | POST | `/api/auth/login` · `/api/auth/logout` · GET `/api/auth/yo` | Sesión |
 | — | `/api/admin/*` | Panel (usuarios, productos, conexión, subida de archivos) |
 | GET | `/api/_diagnostico` | Diagnóstico del servidor |
+
+### API GraphQL
+
+El endpoint GraphQL está disponible en `/graphql`.
+
+El esquema está definido en [schema.graphql](src/graphql/schema.graphql).
+Las peticiones POST utilizan `Content-Type: application/json`.
+
+#### Consultas públicas
+
+```graphql
+query Catalogo {
+  productos(filtro: { tipo: EXPRESO }, limit: 20) {
+    id nombre precio
+  }
+}
+
+query DetalleProducto($id: ID!) {
+  producto(id: $id) {
+    id nombre descripcion precio
+  }
+}
+
+query Variedades {
+  variedades {
+    nombre descripcion
+  }
+}
+
+query DetallePedido($id: ID!) {
+  pedido(id: $id) {
+    id estado total
+  }
+}
+
+query Resenas {
+  resenas(limit: 20) {
+    id autor texto puntaje
+  }
+}
+```
+
+La consulta `variedades` está declarada en el esquema. Su resolver está pendiente de implementación mediante un cambio OpenSpec a cargo del integrante A.
+
+#### Sesión y autenticación
+
+```graphql
+mutation IniciarSesion($usuario: String!, $contrasena: String!) {
+  login(usuario: $usuario, contrasena: $contrasena) {
+    id usuario rol
+  }
+}
+
+query UsuarioActual {
+  yo {
+    id usuario nombre rol
+  }
+}
+
+query ObtenerCsrf {
+  csrfToken
+}
+
+mutation CerrarSesion {
+  logout
+}
+
+mutation CambiarContrasena($nueva: String!) {
+  cambiarMiContrasena(nueva: $nueva) {
+    id usuario
+  }
+}
+```
+
+La sesión se mantiene mediante cookies. El cambio de contraseña requiere una sesión válida y cierra las sesiones del usuario.
+
+#### Gestión de pedidos
+
+```graphql
+mutation CrearPedido($input: NuevoPedidoInput!) {
+  crearPedido(input: $input) {
+    id estado total
+  }
+}
+
+query ListarPedidos {
+  pedidos(limit: 50, orden: DESC) {
+    id estado total
+    mesa { numero }
+  }
+}
+
+mutation CambiarEstado($id: ID!, $estado: EstadoPedido!) {
+  cambiarEstadoPedido(id: $id, estado: $estado) {
+    id estado
+  }
+}
+```
+
+La creación de pedidos es pública. El listado requiere rol `BARISTA`, `MOZO` o `ADMIN`. El cambio de estado requiere rol `BARISTA` o `ADMIN`.
+
+#### Gestión de reseñas
+
+```graphql
+mutation CrearResena($texto: String!, $puntaje: Int!) {
+  crearResena(texto: $texto, puntaje: $puntaje) {
+    id autor texto puntaje
+  }
+}
+
+mutation EliminarResena($id: ID!) {
+  eliminarResena(id: $id)
+}
+```
+
+Crear una reseña requiere una sesión válida. Eliminarla requiere
+rol `ADMIN`.
+
+#### Administración de productos
+
+```graphql
+mutation CrearProducto($input: NuevoProductoInput!) {
+  crearProducto(input: $input) {
+    id nombre precio
+  }
+}
+
+mutation ActualizarProducto($id: ID!, $input: ActualizarProductoInput!) {
+  actualizarProducto(id: $id, input: $input) {
+    id nombre precio
+  }
+}
+
+mutation EliminarProducto($id: ID!) {
+  eliminarProducto(id: $id)
+}
+```
+
+Estas operaciones requieren rol `ADMIN`. La eliminación de productos corresponde a una baja lógica.
+
+#### Administración de usuarios
+
+```graphql
+query Usuarios {
+  usuarios {
+    id usuario nombre rol
+  }
+}
+
+mutation CambiarRol($id: ID!, $rol: Rol!) {
+  cambiarRol(usuarioId: $id, rol: $rol) {
+    id usuario rol
+  }
+}
+
+mutation ActualizarUsuario($id: ID!, $input: ActualizarUsuarioInput!) {
+  actualizarUsuario(id: $id, input: $input) {
+    id usuario nombre rol
+  }
+}
+```
+
+Estas operaciones requieren rol `ADMIN`. Un usuario no puede cambiar su propio rol.
+
+#### Reportes
+
+```graphql
+query Facturacion {
+  facturacion {
+    facturado pedidos
+  }
+}
+
+query CantidadVendida {
+  cantidadVendidaPorTipo {
+    tipo unidades
+  }
+}
+
+query MasVendido {
+  masVendido {
+    id nombre tipo unidades
+  }
+}
+
+query TicketPromedio {
+  ticketPromedio
+}
+
+query ReporteOrigen {
+  reportePorOrigen {
+    variedad producto unidades facturado
+  }
+}
+```
+
+Todos los reportes requieren rol `ADMIN` y admiten filtros opcionales de fechas.
+
+#### Probar conexión con el proveedor
+
+La mutación `probarConexion` requiere rol `ADMIN` y valida el host mediante una lista blanca.
+
+Ejemplo ejecutado con la aplicación en Docker:
+
+```graphql
+mutation ProbarConexionAdmin($host: String!) {
+  probarConexion(host: $host) {
+    comando
+    salida
+    error
+  }
+}
+```
+
+**Variables:**
+
+```json
+{
+  "host": "127.0.0.1"
+}
+```
+
+**Resultado observado:**
+
+- Comando ejecutado: `ping -c 3 127.0.0.1`.
+- Paquetes transmitidos: 3.
+- Paquetes recibidos: 3.
+- Pérdida de paquetes: 0%.
+- Tiempo medio de respuesta: 0,144 ms.
+- Campo `error`: `null`.
+
+La operación también fue verificada mediante una petición directa a `/graphql` desde la consola del navegador.
+
+Esta comprobación acredita la conectividad local, no la conectividad con un proveedor externo.
+
+#### Operaciones exclusivas de testing
+
+El entorno de testing incorpora una extensión del esquema GraphQL con las siguientes operaciones:
+
+```graphql
+mutation Resetear {
+  resetear
+}
+
+mutation Sembrar {
+  sembrar
+}
+```
+
+Estas operaciones están disponibles exclusivamente en el entorno autorizado de testing (`NODE_ENV=test`).
+
+No deben ejecutarse sobre bases de desarrollo o producción.
+
+#### Consideraciones sobre los ejemplos
+
+Cada operación nombrada debe ejecutarse individualmente, proporcionando sus variables cuando corresponda y utilizando los permisos requeridos.
+
+Los ejemplos describen el uso del esquema. No representan por sí mismos evidencia de ejecución satisfactoria de todas las operaciones.
 
 ### Reglas de negocio
 
@@ -286,3 +551,8 @@ Copiar el link del repositorio en [`Documento de Google Sheet`](https://docs.goo
 - [Instalación y ejecución de pruebas E2E con Playwright](docs/playwright-e2e.md).
 
 Las pruebas E2E requieren una base descartable y una reserva explícitamente autorizada. No deben ejecutarse sobre bases de desarrollo o producción.
+
+## Documentación complementaria
+
+- [Comparación REST vs. GraphQL](REST-VS-GRAPHQL.md).
+- [Seguridad de GraphQL](SEGURIDAD-GRAPHQL.md).

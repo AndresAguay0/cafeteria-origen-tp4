@@ -356,7 +356,7 @@
 
 **Resultado verificado** — OpenSpec estricto validó el cambio. El [PR #134](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/134) integró `89b4bac` mediante `10088b4`. La aprobación del grupo consta en la instrucción inicial de C en S20. La especificación por sí sola no acredita ejecuciones.
 
-**Evidencia** — [S19 · SDD](docs/sesiones/2026-12-19-sdd-compatibilidad-seguridad-frontend-abreviada.md) · [Cambio aprobado](openspec/changes/compatibilidad-seguridad-frontend/proposal.md) · [S20 · Confirmación de C](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md)
+**Evidencia** — [S19 · SDD](docs/sesiones/2026-12-19-sdd-compatibilidad-seguridad-frontend-abreviada.md) · [Cambio aprobado](openspec/changes/archive/2026-12-21-compatibilidad-seguridad-frontend/proposal.md) · [S20 · Confirmación de C](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md)
 
 ---
 
@@ -378,7 +378,54 @@
 
 ---
 
+### 2026-12-21 · Cierre documental de compatibilidad (Fabricio Maida)
+
+**Herramienta utilizada** — OpenAI Codex, en colaboración con C.
+
+**Intervención humana** — C aportó los resultados oficiales de cierre, precisó que CA-5 se acreditó después de las demás validaciones y pidió distinguir esos registros actuales de la evidencia histórica.
+
+**Intervención del agente** — Codex revisó los logs existentes y la auditoría previa. Actualizó el inventario OpenSpec, la documentación de seguridad y esta bitácora, y preparó una sesión de cierre con SHA, métricas y límites de evidencia.
+
+**Decisión adoptada** — Registrar como actual únicamente lo ejecutado sobre `a9b4b5e80debd0ef77c931074d6b830089de932e`. Mantener los resultados históricos de S20 y no atribuir `npm run test:todo` al cierre. Dejar el cambio activo para revisión antes del archivo.
+
+**Resultado verificado** — Los logs del cierre registran 27/27 controles por modalidad del supervisor, selección 12/12, archivo completo 26/26, Node funcional 308/308, Vitest 1157/1157 en 59 archivos, total funcional 1465/1465, seguridad 213/213 y checklist 37/37. Typecheck de ambos proyectos y OpenSpec estricto aprobaron. La guarda PostgreSQL registró tres instalaciones y cierres con cero intentos, PID 357, 382 y 411. C confirmó posteriormente CA-5, 1/1 en solo lectura, con identidad del contenedor conservada.
+
+**Limitaciones** — Los resolvers sustituidos prueban la compatibilidad HTTP y las protecciones de Express y Apollo, no autorización real ni acceso SQL. CA-5 es evidencia independiente de entorno y privilegios. AUTH-13, AUTH-15 y CFG-05 permanecen como avisos no bloqueantes del checklist estático.
+
+**Evidencia** — [Sesión de cierre](docs/sesiones/2026-12-21-cierre-compatibilidad-seguridad-frontend.md) · [Resultados y alcance](SEGURIDAD-GRAPHQL.md#compatibilidad-de-las-operaciones-del-frontend) · Logs locales `%TEMP%/origen-cierre-compatibilidad-20261221-154130`.
+
+---
+
 ## Integrante D — Valentina Vitale
+
+### Alcance y fuentes de la intervención
+
+Valentina se hizo cargo del cliente GraphQL y de las pantallas de sesión, catálogo, carrito y pedidos, administración, reseñas y barra. El [informe de cierre](docs/cierre-frontend-integrante-d.md) relaciona cada criterio con su especificación, sus pruebas y los resultados disponibles. Las entradas que siguen resumen las decisiones de trabajo. Solo los enlaces identificados como sesiones remiten a registros de los intercambios.
+
+### 14 de diciembre de 2026 · Especificaciones de las siete funcionalidades
+
+**Solicitud y herramienta** — Valentina pidió a OpenAI Codex contrastar la consigna con el esquema y las decisiones del equipo, identificar dependencias y preparar los cambios de OpenSpec para revisión antes de programar. Codex propuso separar el transporte compartido de las responsabilidades de cada pantalla y organizar los escenarios por ciclos de pruebas.
+
+**Revisión humana y correcciones** — En la primera propuesta del cliente, CA-9 atribuía al transporte la conservación del estado visual. Valentina pidió trasladarla a las pantallas y revisó el tratamiento de mensajes públicos para evitar perder errores útiles. El contrato distingue errores GraphQL incluso con HTTP 200, descarta datos parciales y conserva códigos esperados. Para el catálogo y el carrito se separaron la acción de agregar y el envío del pedido. Para sesión, reseñas y barra se definieron la vigencia de respuestas, el cuidado del borrador y el acceso por rol. En el panel se distinguieron las propuestas que requerían aprobación.
+
+**Resultado** — Los siete PR de especificación se identifican en el informe. La [exportación compacta de Codex](docs/sesiones/2026-12-14-sdd-frontend.txt) llega a la publicación del [#38](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/38) y explica las omisiones editoriales. El [#39](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/39) incorporó el registro. Para la implementación inicial del cliente, sesión, catálogo, carrito y panel se dispone de commits y tareas. Falta recuperar los intercambios originales para atribuir propuestas concretas de esas etapas.
+
+### Registros recuperados · Antecedentes del 17/12/2026
+
+**Solicitud humana e incorporación documental** — Valentina pidió conservar e incorporar sin reescribir los tres registros recuperados de la computadora original después del corte eléctrico: [preparación del cliente GraphQL](docs/sesiones/2026-12-17-preparacion-cliente-graphql.md), [preparación de administración](docs/sesiones/2026-12-17-preparacion-frontend-admin.md) y [preparación de sesión](docs/sesiones/2026-12-17-preparacion-frontend-sesion.md). Codex incorporó los enlaces y esta nota de procedencia en la bitácora y el informe de cierre.
+
+**Procedencia y límites** — Son resúmenes históricos con antecedentes del 17/12/2026, no exportaciones completas de conversaciones. Los commits corroboran fechas de cambios versionados, pero no acreditan por sí solos las fechas de los acuerdos humanos. Las referencias a rutas REST, subida de archivos y CSRF describen una etapa histórica, no necesariamente el contrato vigente. Los resultados de pruebas son históricos y no fueron ejecutados nuevamente. Se conserva la distinción entre propuestas del agente, solicitudes de Valentina y acuerdos humanos registrados, sin reconstruir diálogos ni atribuir aprobaciones no acreditadas. Los documentos complementan la evidencia disponible, pero no permiten cerrar nuevas tareas completas de OpenSpec.
+
+**Conversaciones pendientes de recuperar** — Los tres resúmenes de preparación ya están incorporados; sus conversaciones originales completas siguen pendientes, junto con los intercambios de implementación inicial mencionados en la entrada anterior. El [informe de cierre](docs/cierre-frontend-integrante-d.md#intervención-humana-y-uso-de-ia) mantiene el detalle de las demás sesiones originales faltantes.
+
+### 19 de diciembre de 2026 · Implementación de la barra
+
+**Herramienta y objetivo** — Valentina usó ChatGPT como asistente conversacional para trabajar sobre la cola por estado, la actualización cada diez segundos y los permisos de lectura y avance. Revisó las propuestas, programó y ejecutó las pruebas manualmente.
+
+**Problemas y decisiones** — En CA-25 el aviso de incertidumbre persistía tras recuperar el pedido. La solución vinculó el aviso al conjunto de pedidos inciertos. En CA-26 y CA-29 una respuesta antigua podía reemplazar el mensaje de la sesión actual. Se comprobó la generación antes de actualizar la vista y se dejó la lectura pendiente a cargo del coordinador vigente.
+
+**Resultado** — La [sesión abreviada de barra](docs/sesiones/2026-12-19-implementacion-tdd-frontend-barra-abreviada.md) registra 57/57 casos específicos y 357/357 en Vitest. La verificación posterior de los alias en el servidor pertenece a otra etapa.
+
 
 ### 2026-12-19 · Implementación TDD de `frontend-resenas`
 
@@ -429,6 +476,26 @@
 **Evidencia** — Merge `9318db1`, RED CA-19 `2baa498`, GREEN CA-19 `9e990c6` y PR #110.
 
 **Pendientes** — Coordinación de Playwright con la integrante E y cierre formal de las tareas de preparación e integración que aún requieran confirmación.
+
+### 21 de diciembre de 2026 · Evidencia posterior a la integración
+
+**Operaciones constantes del panel** — Valentina solicitó a Codex documentar el ciclo reproducido tras el corte eléctrico. Codex consultó los commits RED `811bd69` y GREEN `e106495` del CA-18 de `cliente-graphql`. Valentina informó 1198/1198 en Vitest con Node 24. La validación externa integral posterior del commit `2bb5137602d5d87e506e84ad4edcc17424cde231` fue realizada por Andrés Aguayo con Node v22.24.0. El equipo confirmó typecheck, Codegen, OpenSpec estricto, Vitest 1198/1198, npm test con 308/308 Node y 1198/1198 Vitest, seguridad 213/213 y checklist 37/37. El checklist se corrió sobre el clon de la rama. El timeout de CA-7 con desarrollo encendido queda para revisión de E. El [resumen documental de la rama](https://github.com/AndresAguay0/cafeteria-origen-tp4/blob/2bb5137602d5d87e506e84ad4edcc17424cde231/docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md) corresponde al [#182](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/182).
+
+**Cierre de tareas** — Valentina pidió a Codex justificar cada casilla con registros históricos. El [#183](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/183) documentó 26 cierres en `931ce30`. Se conservaron pendientes la comprobación manual de sesión y ocho tareas de cobertura de reseñas y barra. La revisión posterior se centró en esos huecos.
+
+**Errores de Codex y revisión humana** — En el [#184](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/184), Codex usó un dato de prueba antes de declararlo, contó consultas de inicio como publicaciones y comprobó la incertidumbre después de una reconciliación que ya había recuperado el pedido. También supuso dos publicaciones simultáneas que CA-13 impide. Valentina pidió identificar las operaciones por su documento GraphQL, demostrar que la primera publicación había comenzado y controlar la respuesta de reconciliación. Codex corrigió los dobles y el orden de las promesas, verificó el cambio de cuenta y sustituyó una comprobación de almacenamiento que podía pasar sin observar escrituras. A pedido de Valentina, ajustó los nombres de los casos a lo que realmente simulan.
+
+**Decisión y resultado** — Valentina comunicó la autorización grupal para registrar verdes iniciales en estas regresiones. Los fallos durante la preparación no acreditaron un defecto de producción. Pasaron los cinco casos focalizados y después 167/167 pruebas de reseñas y barra, el control de tipos y `git diff --check`. El commit `b25c289` conserva la evidencia y las limitaciones. En ese ciclo no se ejecutó `npm test`. Este relato resume la intervención y no constituye una exportación original.
+
+### Regresiones finales y revisión de coordinación
+
+**Solicitud humana** — En la rama `test/frontend-regresiones-finales`, Valentina indicó incorporar exclusivamente los casos que faltaban de las suites existentes y distinguir resultados funcionales de problemas en dobles. Después confirmó expresamente la autorización grupal de verdes iniciales para ocho regresiones.
+
+**Intervención de Codex** — Se añadieron casos para reseñas CA-13, CA-19 y CA-23, y barra CA-13, CA-15, CA-21 y CA-24. Durante el ajuste se corrigieron dobles y aserciones que confundían consultas de lectura, mutaciones y reconciliaciones. No se cambió producción ni se obtuvo un rojo funcional. Los eventos nativos de Enter y teclado se dejaron pendientes de Playwright porque jsdom no prueba esa interacción del navegador.
+
+**Resultado comunicado y registrado** — Las ocho pruebas aprobaron en su primera ejecución. Vitest aprobó 175/175 en cuatro archivos. Typecheck y `git diff --check` aprobaron. El commit `5f7e05d` contiene únicamente las dos suites. `npm test` integral queda pendiente para esta revisión. No se realizaron más ejecuciones al actualizar esta entrada.
+
+**Coordinación pendiente** — Valentina revisó doce tareas de preparación y coordinación. Siete esperan confirmación o evidencia de E sobre testing y entorno. Cinco necesitan acuerdos funcionales entre integrantes. No se marcaron como cerradas porque la evidencia disponible aún no cumple todos los requisitos. Esta entrada resume el trabajo y no es una exportación original.
 
 ---
 
@@ -614,3 +681,113 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 **Sesión de Codex** — [Especificación SDD de corrección de limpieza de pedidos](docs/sesiones/ailen-spec-correccion-limpieza-pedidos-test-abreviada.md).
 
 El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
+
+## 2026-12-21 · Integrante E (Ailén Villalba) · Especificación de reserva exclusiva del entorno de testing
+
+**Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Resolver la dependencia de aislamiento continuo detectada en CA-10 de la corrección de limpieza de pedidos y compartida con la falla 30 y la adaptación de las pruebas de seguridad del TP4.
+
+**Propuesta del agente** — Definir una capacidad reutilizable de reserva exclusiva mediante un supervisor por destino, acreditación previa a la carga de la aplicación, comprobación de conexiones efectivas y cierre supervisado.
+
+**Revisión humana** — Se revisaron los criterios de aislamiento, las responsabilidades de los runners y consumidores, la compatibilidad con Playwright y Vitest y las condiciones de recuperación ante pérdida de garantías.
+
+**Decisión adoptada** — Separar la infraestructura de reserva exclusiva de las implementaciones funcionales y de seguridad, reutilizando los mecanismos existentes cuando corresponda. Mantener bloqueadas las ejecuciones que no puedan acreditar las garantías requeridas.
+
+**Resultado verificado** — Se generaron los cuatro artefactos OpenSpec y catorce criterios de aceptación. La validación estricta de OpenSpec fue satisfactoria.
+
+**Intervención humana** — Coordinación con el integrante C, delimitación de responsabilidades, definición del alcance y revisión de los documentos generados.
+
+**Limitaciones** — No se modificó código de producción ni pruebas existentes. No se ejecutaron suites, PostgreSQL ni Docker. La implementación y las verificaciones operativas quedan condicionadas a las aprobaciones y garantías de aislamiento correspondientes.
+
+**Evidencia** — [Especificación de reserva exclusiva de testing](openspec/changes/reserva-exclusiva-testing/).
+
+**Sesión de Codex** — [Especificación SDD de reserva exclusiva de testing](docs/sesiones/ailen-spec-reserva-exclusiva-testing-abreviada.md).
+
+El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
+
+## 2026-12-21 · Integrante E (Ailén Villalba) · Especificación de fixtures de usuario con UUID externo
+
+**Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Resolver la incompatibilidad contractual entre conUsuarioExclusivo y el diseño aprobado de la falla 30, que requiere una marca UUID común por caso y rol.
+
+**Propuesta del agente** — Incorporar un tercer argumento opcional `{ uuid }`, conservando la generación aleatoria existente cuando no se proporciona y manteniendo las garantías de propiedad, colisiones, recuperación y limpieza.
+
+**Revisión humana** — Se revisaron la interfaz propuesta, las restricciones del username, la retrocompatibilidad y la separación de responsabilidades con la reserva exclusiva de testing.
+
+**Decisión adoptada** — Ampliar la capability `testing-infrastructure` mediante un cambio OpenSpec independiente, sin implementar los escenarios de seguridad correspondientes al integrante C.
+
+**Resultado verificado** — Se generaron cuatro artefactos OpenSpec con nueve criterios de aceptación, CA-14 a CA-22. La validación estricta de OpenSpec fue satisfactoria.
+
+**Intervención humana** — Coordinación con el integrante C, delimitación del alcance y revisión de la propuesta y sus garantías de aislamiento.
+
+**Limitaciones** — No se modificó código ni pruebas existentes. No se ejecutaron suites, PostgreSQL ni Docker. La implementación queda condicionada a la aprobación grupal.
+
+**Evidencia** — [Especificación de fixtures de usuario con UUID externo](openspec/changes/fixtures-usuario-uuid-externo/).
+
+**Sesión de Codex** — [Especificación SDD de fixtures con UUID externo](docs/sesiones/ailen-spec-fixtures-usuario-uuid-externo-abreviada.md).
+
+El original completo se conserva localmente. La versión abreviada omite los bloques de actividad de herramientas.
+
+## 2026-12-21 · Integrante E (Ailén Villalba) · Actualización del README final
+
+**Herramienta utilizada** — ChatGPT.
+
+**Solicitud y diagnóstico** — Actualizar el README para documentar la API GraphQL, las operaciones disponibles y los niveles de pruebas del proyecto.
+
+**Propuesta del agente** — Incorporar ejemplos de las queries y mutaciones, sus permisos, las operaciones exclusivas de testing y los requisitos de aislamiento.
+
+**Revisión humana** — Se contrastaron los ejemplos con el SDL, los resolvers, las rutas de Express y los scripts de ejecución.
+
+**Resultado verificado** — Se validaron estáticamente 29 operaciones distribuidas en nueve bloques GraphQL, sin errores. Se incorporó la evidencia funcional de `probarConexion` proporcionada por el integrante B.
+
+**Intervención humana** — Edición manual de la documentación, validación de ejemplos y coordinación con el integrante A por el resolver pendiente de `variedades`.
+
+**Limitaciones** — No se ejecutaron las operaciones restantes ni los tests integrales durante esta etapa. Se conserva la advertencia sobre las precondiciones de aislamiento.
+
+**Evidencia** — [README actualizado](README.md).
+
+## 2026-12-21 · Integrante E (Ailén Villalba) · Implementación TDD de fixtures de usuario con UUID externo
+
+**Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Implementar la especificación aprobada en el PR #177, incorporando un UUID externo opcional al auxiliar `conUsuarioExclusivo` y conservando las garantías existentes de aislamiento y propiedad.
+
+**Propuesta del agente** — Aplicar TDD mediante pruebas aisladas de los criterios CA-14 a CA-22. Incorporar la validación del UUID antes de adquirir una conexión, reutilizando el flujo existente de alta, recuperación y limpieza.
+
+**Revisión humana** — Se revisaron los cambios, las pruebas, la retrocompatibilidad, las restricciones del UUID, las operaciones parametrizadas y la preservación de las guardas de seguridad.
+
+**Decisión adoptada** — Conservar la implementación mínima, sin incorporar dependencias ni modificar consumidores existentes. Tras la revisión REFACTOR, se determinó que no eran necesarios cambios adicionales de código.
+
+**Resultado verificado** — La fase RED registró 49 pruebas: 32 aprobadas y 17 fallidas, con fallos contractuales correspondientes a CA-15, CA-16 y CA-17. La suite preexistente conservó sus 13 pruebas aprobadas. Se registró el commit RED (`3fb0095`). Posteriormente, la fase GREEN obtuvo 50 pruebas aprobadas en dos suites de Vitest, sin fallos, y se registró el commit GREEN (`4dd1f5a`). La compilación TypeScript de Vitest y la validación estricta de OpenSpec fueron satisfactorias.
+
+**Intervención humana** — Revisión de los cambios, ejecución manual de comandos, validación de las suites aisladas, creación de commits y actualización de la documentación.
+
+**Limitaciones** — No se utilizó PostgreSQL real ni Docker durante estas verificaciones aisladas. Las verificaciones exigidas por AGENTS.md permanecen pendientes de ejecución en un entorno autorizado. La adopción en falla 30 corresponde al integrante C y requiere la acreditación de `reserva-exclusiva-testing`.
+
+**Evidencia** — [Especificación aprobada](openspec/changes/fixtures-usuario-uuid-externo/), [pruebas aisladas](tests/vitest/usuario-exclusivo-uuid-externo.vitest.test.ts) y [documentación del auxiliar](docs/testing-fixtures-exclusivas.md).
+
+## 2026-12-21 · Integrante A (Alesio Fabián Cragno) · Implementación parcial SDD/TDD de catálogo de variedades
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec.
+
+**Solicitud y diagnóstico** — Completar `Query.variedades`. El SDL declaraba la consulta, pero faltaba el resolver que necesitaba `frontend-admin` para recuperar productos y variedades juntos en `ConsultarProductosAdmin`. La consulta de variedades había quedado fuera del alcance original de `catalogo-productos`.
+
+**Propuesta del agente** — Elaborar la especificación y aplicar un ciclo RED/GREEN focalizado. En RED, los seis casos fallaron por la ausencia del resolver. En ambas selecciones de CA-5, se comprobó que el error saneado por sí solo no bastaba porque el servicio no había sido invocado.
+
+**Revisión humana** — Los cinco criterios de aceptación se aprobaron mediante el PR #180 (revisión `05cf971`). Se autorizó por separado el trabajo de RED y GREEN en el entorno aislado.
+
+**Decisión adoptada** — Una variedad persistida desconocida se trata como una inconsistencia de datos y produce `INTERNAL_SERVER_ERROR` con el mensaje saneado «Error interno.». En GREEN se implementó el resolver público con una sola llamada a `catalogo.variedades()` por resolución y una guarda de claves propias de `NOTAS_ORIGEN`.
+
+**Resultado verificado** — Pasaron los seis casos nuevos y las 64 regresiones focalizadas. Vitest en Windows registró 1189/1200 pruebas y dos cierres inesperados de workers. La verificación posterior en Docker Linux aprobó 1200/1200 pruebas y 61/61 archivos. Pasaron `npm run typecheck`, `npm run codegen:check` y la validación estricta de OpenSpec.
+
+**Intervención humana** — El 2026-12-21 se acordó con el integrante E conservar la implementación y las pruebas aisladas aprobadas. Las verificaciones con PostgreSQL real y la regresión integral se postergaron hasta completar la migración de tests funcionales y definir el procedimiento de reserva exclusiva.
+
+**Limitaciones** — El seguimiento de OpenSpec permanece en 6/14 tareas. CA-1 conserva evidencia aislada y queda pendiente de verificación integral con PostgreSQL. No hubo escrituras en PostgreSQL.
+
+**Evidencia** — [Seguimiento de catálogo de variedades](openspec/changes/catalogo-variedades/tasks.md).
+
+**Sesión de Codex** — [Implementación parcial SDD/TDD de catálogo de variedades](docs/sesiones/2026-12-21-implementacion-sdd-tdd-catalogo-variedades-abreviada.md).
+
+El original completo se conserva localmente fuera del repositorio.

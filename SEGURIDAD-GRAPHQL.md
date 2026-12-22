@@ -142,16 +142,16 @@ El [registro TDD](openspec/changes/archive/2026-12-18-limite-body-graphql/tasks.
 
 ### 3.9. Compatibilidad de las operaciones del frontend
 
-La [ampliación de limites-consulta](openspec/changes/compatibilidad-seguridad-frontend/specs/limites-consulta/spec.md) del PR #134 actualizó CA-11 y agregó diez escenarios CA-16 a CA-20. El PR #141 integró las [regresiones HTTP](tests/seguridad-limites-consulta.test.ts). En `aff96f5` se distinguen dos fuentes.
+La [ampliación de limites-consulta](openspec/changes/archive/2026-12-21-compatibilidad-seguridad-frontend/specs/limites-consulta/spec.md) del PR #134 actualizó CA-11 y agregó diez escenarios CA-16 a CA-20. El PR #141 integró las [regresiones HTTP](tests/seguridad-limites-consulta.test.ts). En `aff96f5` se distinguen dos fuentes.
 
-- [El auxiliar de documentos](tests/documentos-frontend.ts) extrae los literales del árbol sintáctico (AST) de JavaScript, compara el AST GraphQL con el contrato y revisa la construcción de variables. Hay seis operaciones reales en [barra](src/public/js/barra.js), [catálogo](src/public/js/app.js) y [sesión](src/public/js/sesion.js). [El cliente común](src/public/js/graphql.js) define el cuerpo JSON.
-- `CrearPedido` y `ConsultarPedido` siguen el [contrato de carrito y seguimiento](openspec/changes/frontend-carrito-pedidos/specs/frontend-carrito-pedidos/spec.md), CA-12 y CA-21. `ConsultarResenas` y `PublicarResena` siguen el [diseño de reseñas](openspec/changes/frontend-resenas/design.md). Al corte siguen pendientes los cuatro documentos en el cliente. Habrá que extraerlos del código y volver a medirlos cuando se integren.
+- [El auxiliar de documentos](tests/documentos-frontend.ts) extrae los literales del AST JavaScript, compara el AST GraphQL con el contrato y revisa las variables y llamadas. Las diez operaciones efectivas son `ConsultarBarra`, `CambiarEstadoBarra`, `ObtenerCatalogo`, `ConsultarSesion`, `IniciarSesion`, `CerrarSesion`, `CrearPedido`, `ConsultarPedido`, `ConsultarResenas` y `PublicarResena`. [El cliente común](src/public/js/graphql.js) se comprueba por separado para POST `/graphql` y el cuerpo JSON `{ query, variables }`.
+- `CrearPedido` y `ConsultarPedido` siguen el [contrato de carrito y seguimiento](openspec/changes/frontend-carrito-pedidos/specs/frontend-carrito-pedidos/spec.md), CA-12 y CA-21. `ConsultarResenas` y `PublicarResena` siguen el [diseño de reseñas](openspec/changes/frontend-resenas/design.md). PR #163 corrigió la detección AST. `4a504db` vinculó los literales reales de pedidos y `9e990c6` hizo lo propio para reseñas, conservando los contratos aprobados.
 
 **ConsultarBarra.** El CA-11 anterior omitía el orden. La operación real pide `pendientes` (`PENDIENTE`) y `enPreparacion` (`EN_PREPARACION`), ambos con `orden: ASC` y `limit: 50`. Son dos alias de los cinco permitidos. El camino hasta `items.producto.nombre` alcanza profundidad 4 de 6. Cada columna cuesta `1 + 50 × 8 = 401`, en total **802 de 1000**. Se comprueban dos llamadas diferenciadas al sustituto de `Query.pedidos`, una por estado. El cuerpo medido fue de **713 bytes**. Las llamadas al sustituto no permiten contar consultas SQL.
 
 Los escenarios pasan por Express y Apollo con el SDL y las protecciones reales. Se contrasta la longitud en bytes UTF-8 del JSON serializado con `Content-Length`, y se comprueban variables, argumentos recibidos, llamadas, HTTP 200, datos y ausencia de errores. Los resolvers sustituidos permiten comprobar compatibilidad con profundidad, costo, alias y tamaño HTTP sin acreditar autenticación, autorización, persistencia ni rendimiento SQL.
 
-**Mediciones históricas** de la [revisión con cambios locales](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md). Cada tamaño corresponde al documento y los valores ensayados. Las dos publicaciones usan 500 puntos de código, con caracteres multibyte o con comillas y barras inversas que JSON escapa. Estos ejemplos no garantizan que toda entrada posible quede por debajo de 100 KiB.
+**Mediciones históricas** de la [revisión con cambios locales](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md). Corresponden a contratos de reseñas y documentos de pedidos que en ese corte eran provisionales. Se conservan como registro de aquella ejecución y no se atribuyen al HEAD actual.
 
 | Operación | Bytes UTF-8 |
 |---|---:|
@@ -166,6 +166,22 @@ Los escenarios pasan por Express y Apollo con el SDL y las protecciones reales. 
 | PublicarResena multibyte | 2166 |
 | PublicarResena escapable | 1166 |
 | CambiarEstadoBarra | 253 |
+
+**Mediciones actuales** de los documentos reales, registradas en ambas ejecuciones locales de cierre sobre `a9b4b5e80debd0ef77c931074d6b830089de932e`.
+
+| Operación real | JSON UTF-8 | Límite |
+|---|---:|---:|
+| ConsultarBarra | 713 bytes | 102400 |
+| ObtenerCatalogo | 252 bytes | 102400 |
+| ConsultarSesion | 81 bytes | 102400 |
+| IniciarSesion | 278 bytes | 102400 |
+| CerrarSesion | 59 bytes | 102400 |
+| CrearPedido | 1166 bytes | 102400 |
+| ConsultarPedido | 204 bytes | 102400 |
+| ConsultarResenas | 180 bytes | 102400 |
+| PublicarResena, 500 puntos U+1F600 | 2200 bytes | 102400 |
+| PublicarResena, 250 pares comilla y barra inversa | 1200 bytes | 102400 |
+| CambiarEstadoBarra | 253 bytes | 102400 |
 
 #### Aislamiento de la suite de límites
 
@@ -295,9 +311,13 @@ Los resultados comunicados por C coinciden con las salidas históricas de S08 y 
 
 **Compatibilidad de C.** La [sesión de implementación y revisión](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md) distingue dos etapas. En `5299c02` la base fue 16/16. Con los cambios locales, la primera selección (CA-10, CA-11 y CA-16 a CA-20) dio 12/12 y el archivo completo 26/26. En `01264c9` con los cambios locales y el aislamiento reforzado se registraron 27/27 experimentos definitivos con dobles inertes, 12/12 selectivos y 26/26 del archivo. Las ejecuciones protegidas de la aplicación registraron cero intentos por las vías vigiladas. En ambas etapas pasaron typecheck y OpenSpec estricto.
 
-El commit `6e2c194` y su merge `aff96f5` fueron posteriores a esas ejecuciones. Sumar diez casos a los 197 de B da una **proyección de 207**, sin ejecución integral acreditada en este corte.
+En el cierre actual de `a9b4b5e80debd0ef77c931074d6b830089de932e`, cada modalidad del supervisor volvió a aprobar 27/27 controles. La selección aprobó 12/12 y el archivo completo 26/26. Typecheck de ambos proyectos y OpenSpec estricto pasaron. Node funcional aprobó 308/308, Vitest 1157/1157 en 59 archivos y el total funcional fue 1465/1465. Seguridad aprobó 213/213. En esa batería la guarda registró instalación y cierre con cero intentos para PID 357, 382 y 411. Las delegaciones CA-12 y CA-13 en `development` fueron aprobadas y verificadas. La imagen fue reconstruida y los comandos informados terminaron con salida 0.
 
-El [checklist estático](scripts/check-security.ts) revisa patrones del proyecto. Los registros verdes de 25 y 32 conservan tres recomendaciones pendientes, AUTH-13 (credenciales triviales de fábrica), AUTH-15 (verificación del rol) y CFG-05 (contenedor sin root). Son advertencias para revisión. Los 37 controles críticos no prueban por sí solos las ocho fallas GraphQL.
+Después de esas validaciones C confirmó CA-5 en solo lectura: 1/1, salida 0, reset y seed desactivados e identidad del contenedor conservada. Confirmó también base saludable, volumen exclusivo, red reservada y ausencia de puertos publicados. Esa acreditación posterior no se presenta como condición previa documentada para las otras ejecuciones.
+
+La ejecución actual sustituye la proyección histórica de 207 para este cierre. No modifica los resultados de ejecuciones anteriores. `npm run test:todo` no se ejecutó.
+
+El [checklist estático](scripts/check-security.ts) aprobó 37/37 controles críticos. Mantuvo las recomendaciones AUTH-13, AUTH-15 y CFG-05 como advertencias no bloqueantes del análisis estático. No se consideran vulnerabilidades confirmadas únicamente por esos avisos.
 
 ## 6. Estado de implementación y verificaciones pendientes
 
@@ -316,7 +336,7 @@ En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-con
 | 31 | Mensajes fijos y trazas desactivadas | Cuatro clases de sugerencia y errores | Incluidos en 25/25 | Sin bloqueo identificado | Mantener cobertura en desarrollo |
 | 32 | Parser y respuesta 413 específica | Siete criterios | 17/21 a 21/21, PR #96 | Archivado, CA-18 a CA-24 consolidados | Sin pendientes de archivado |
 
-**Pedidos.** Están archivados [consulta-pedido](openspec/changes/archive/2026-12-19-consulta-pedido/tasks.md) y [gestion-pedidos](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md). También está archivado [dataloader-pedidos](openspec/changes/archive/2026-12-20-dataloader-pedidos/tasks.md) (15/15). También está archivado [cola-barra](openspec/changes/archive/2026-12-20-cola-barra/tasks.md) (12/12). La [compatibilidad del frontend](openspec/changes/compatibilidad-seguridad-frontend/tasks.md) conserva 0/19 tareas marcadas.
+**Pedidos.** Están archivados [consulta-pedido](openspec/changes/archive/2026-12-19-consulta-pedido/tasks.md) y [gestion-pedidos](openspec/changes/archive/2026-12-19-gestion-pedidos/tasks.md). También está archivado [dataloader-pedidos](openspec/changes/archive/2026-12-20-dataloader-pedidos/tasks.md) (15/15). También está archivado [cola-barra](openspec/changes/archive/2026-12-20-cola-barra/tasks.md) (12/12). La [compatibilidad del frontend](openspec/changes/archive/2026-12-21-compatibilidad-seguridad-frontend/tasks.md) está archivada con 19/19 tareas completadas.
 
 **Aislamiento.** La [decisión 56](decisiones.md) exige base PostgreSQL exclusiva y rol dedicado sin privilegios sobre desarrollo o producción. Hay que verificar la identidad efectiva antes de reset o seed. El [pool](src/db.ts) toma sus parámetros de configuración. El [Compose](docker-compose.yml) y el nombre del entorno por sí solos no acreditan aislamiento.
 

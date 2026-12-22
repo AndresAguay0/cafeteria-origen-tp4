@@ -79,3 +79,36 @@ Se completa el auxiliar de infraestructura correspondiente al integrante E.
 La adaptación de las suites de seguridad, la acreditación de sus criterios de aceptación y la regresión conjunta quedan pendientes de la implementación correspondiente al integrante C.
 
 No se acredita ejecución en Docker.
+
+## UUID externo opcional
+
+El auxiliar admite un tercer argumento opcional que permite
+correlacionar el usuario con otros recursos de un escenario.
+
+```typescript
+import { randomUUID } from 'node:crypto';
+
+const uuid = randomUUID();
+
+await conUsuarioExclusivo('admin', async usuario => {
+  // Ejecutar el caso con la identidad exclusiva.
+}, { uuid });
+```
+
+El UUID debe ser de versión 4, con formato canónico de 36 caracteres en minúsculas.
+
+El username generado será `fx_` seguido del UUID completo, con una longitud total de 39 caracteres.
+
+Las llamadas de dos argumentos conservan su comportamiento anterior y la generación aleatoria del username.
+
+Las opciones inválidas se rechazan antes de adquirir una conexión. El UUID no constituye prueba suficiente de propiedad del usuario.
+
+Se mantienen las comprobaciones de colisiones, identidad, hash, privilegios, recuperación del alta y limpieza.
+
+El callback debe retirar sus recursos dependientes antes
+de finalizar y conservar los atributos utilizados para
+acreditar la propiedad del usuario.
+
+La ejecución real de los consumidores que requieren reserva exclusiva permanece condicionada a su acreditación según `reserva-exclusiva-testing`.
+
+Si el username ya existe o se produce una colisión durante el alta, el auxiliar informa el fallo sin modificar ni eliminar la fila ajena y sin generar un nombre alternativo.

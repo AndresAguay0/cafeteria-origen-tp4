@@ -1,6 +1,7 @@
 import type { DependenciasPedidos } from './dependenciasPedidos';
 import { z } from 'zod';
 
+import { NOTAS_ORIGEN } from '../../catalogo';
 import * as catalogo from '../../services/catalogo.service';
 import * as comentarios from '../../services/comentarios.service';
 import { listarPedidos, obtenerDetalle } from '../../services/pedidos.service';
@@ -8,7 +9,15 @@ import * as reportes from '../../services/reportes.service';
 import * as usuarios from '../../services/usuarios.service';
 import type { Comentario, UsuarioSesion, UsuarioSinClave } from '../../tipos';
 import type { Contexto } from '../contexto';
-import type { Producto, QueryPedidoArgs, QueryPedidosArgs, QueryProductoArgs, QueryProductosArgs } from '../generated/types';
+import type {
+  Producto,
+  QueryPedidoArgs,
+  QueryPedidosArgs,
+  QueryProductoArgs,
+  QueryProductosArgs,
+  QueryResolvers,
+  Variedad,
+} from '../generated/types';
 import { delegarListado, pedidoAGraphQL } from './pedido';
 import { productoAGraphQL, tipoCatalogo } from './producto';
 import { requerirRol } from '../seguridad';
@@ -64,6 +73,10 @@ const esquemaReportePorOrigen = z
   })
   .refine(periodoOrdenado);
 
+function tieneNotaDeOrigen(nombre: string): nombre is keyof typeof NOTAS_ORIGEN {
+  return Object.hasOwn(NOTAS_ORIGEN, nombre);
+}
+
 export function crearResolversQuery({ obtenerDetalle, listarPedidos }: DependenciasPedidos) {
   return {
     ...otrasConsultas,
@@ -110,6 +123,16 @@ const otrasConsultas = {
     const fila = await catalogo.obtener(idNumero, { soloActivos: true });
     return fila ? productoAGraphQL(fila) : null;
   },
+
+  variedades: (async (): Promise<Variedad[]> => {
+    const nombres = await catalogo.variedades();
+    return nombres.map((nombre) => {
+      if (!tieneNotaDeOrigen(nombre)) {
+        throw new Error('El catálogo contiene una variedad sin nota de origen.');
+      }
+      return { nombre, descripcion: NOTAS_ORIGEN[nombre] };
+    });
+  }) satisfies NonNullable<QueryResolvers['variedades']>,
 
   /** Usuario de la sesión, o `null` si no hay sesión, venció o no existe (dec. 6). */
   yo: (_padre: unknown, _args: unknown, ctx: Contexto): UsuarioSesion | null => ctx.usuario,
