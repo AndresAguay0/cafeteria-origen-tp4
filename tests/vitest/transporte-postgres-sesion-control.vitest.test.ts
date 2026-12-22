@@ -5,7 +5,8 @@ import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
 const destino = {
   destino: { instancia: 'instancia-test', base: 'origen_test' },
   ruta: { host: 'db-test', puerto: 5432 },
-  usuario: 'origen_test_control',
+  usuario: 'origen_test_app',
+  password: 'credencial-simulada-no-real',
 } satisfies DestinoSesionControl;
 
 const inventario = {
@@ -38,7 +39,7 @@ function diferida() {
   return { promesa, resolver };
 }
 
-async function crearTransporte(
+async function prepararTransporte(
   respuesta: unknown = {
     host: '172.28.0.2',
     puerto: 5432,
@@ -62,6 +63,19 @@ async function crearTransporte(
   const configuracion = {
     ...destino, dedicada: true, options: '-c default_transaction_read_only=on',
   } satisfies ConfiguracionConexionControl;
+  return { puertos, clientes, configuraciones, configuracion };
+}
+
+async function crearTransporte(
+  respuesta: unknown = {
+    host: '172.28.0.2',
+    puerto: 5432,
+    base: 'origen_test',
+  },
+  inventarioControl: InventarioDocker = inventario,
+) {
+  const preparado = await prepararTransporte(respuesta, inventarioControl);
+  const { puertos, clientes, configuraciones, configuracion } = preparado;
   const cliente = puertos.crearCliente(configuracion);
   return { puertos, cliente, clientes, configuraciones };
 }
@@ -74,7 +88,8 @@ describe('transporte PostgreSQL de sesión de control (RED aislado)', () => {
     const caso = await crearTransporte();
     expect(caso.clientes).toHaveLength(1);
     expect(caso.configuraciones).toEqual([expect.objectContaining({
-      host: 'db-test', port: 5432, database: 'origen_test', user: 'origen_test_control',
+      host: 'db-test', port: 5432, database: 'origen_test', user: 'origen_test_app',
+      password: 'credencial-simulada-no-real',
       options: '-c default_transaction_read_only=on',
     })]);
     await caso.cliente.connect();
@@ -150,6 +165,34 @@ describe('transporte PostgreSQL de sesión de control (RED aislado)', () => {
     cierre.resolver();
     await pendiente;
     expect(confirmado).toBe(true);
+  });
+});
+
+describe('CA-8: credenciales explícitas del transporte PostgreSQL', () => {
+  it.each([
+    ['ausente', { password: undefined }],
+    ['vacía', { password: '' }],
+    ['rol no autorizado', { usuario: 'origen_test_control' }],
+  ])('rechaza credencial %s antes de construir pg.Client', async (_caso, reemplazos) => {
+    const preparado = await prepararTransporte();
+    const configuracion = { ...preparado.configuracion, ...reemplazos } as ConfiguracionConexionControl;
+    let error: unknown;
+    try {
+      preparado.puertos.crearCliente(configuracion);
+    } catch (observado) {
+      error = observado;
+    }
+    expect(error).toBeInstanceOf(Error);
+    expect(preparado.clientes).toHaveLength(0);
+    expect(String(error)).not.toContain('credencial-simulada-no-real');
+  });
+
+  it('CA-8: pasa la contraseña explícita al cliente sin usar los fallbacks de pg', async () => {
+    const preparado = await crearTransporte();
+    expect(preparado.configuraciones[0]).toEqual(expect.objectContaining({
+      user: 'origen_test_app',
+      password: 'credencial-simulada-no-real',
+    }));
   });
 });
 

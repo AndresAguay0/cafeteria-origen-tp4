@@ -7,6 +7,8 @@ export interface DestinoSesionControl {
   readonly destino: DestinoCanonico;
   readonly ruta: RutaTesting;
   readonly usuario: string;
+  // Se entrega explícitamente desde la configuración autorizada; nunca se deriva del entorno del proceso.
+  readonly password: string;
 }
 
 export interface ConfiguracionConexionControl extends DestinoSesionControl {
@@ -92,7 +94,7 @@ export async function conectarSesionControl(
 ): Promise<SesionControlVerificable> {
   const destino = Object.freeze({ ...solicitado.destino });
   const ruta = Object.freeze({ ...solicitado.ruta });
-  const { usuario } = solicitado;
+  const { usuario, password } = solicitado;
   const { puerto } = ruta;
   if (!identificadorExplicito(destino.instancia) || !identificadorExplicito(destino.base) ||
       !identificadorExplicito(usuario) || !identificadorExplicito(ruta.host) ||
@@ -100,7 +102,7 @@ export async function conectarSesionControl(
     throw new Error('El destino de control requiere una configuración explícita.');
   }
 
-  const cliente = puertos.crearCliente({ destino, ruta, usuario, dedicada: true, options: '-c default_transaction_read_only=on' });
+  const cliente = puertos.crearCliente({ destino, ruta, usuario, password, dedicada: true, options: '-c default_transaction_read_only=on' });
   const perdida = new AbortController();
   let identidad: IdentidadBackendControl | undefined;
   let bloqueoPropio = false;

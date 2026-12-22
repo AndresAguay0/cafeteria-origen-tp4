@@ -9,6 +9,7 @@ const esperado = {
   destino: { instancia: 'instancia-simulada', base: 'origen_test' },
   ruta: { host: '127.0.0.1', puerto: 15432 },
   usuario: 'origen_test_app',
+  password: 'credencial-simulada-no-real',
 } satisfies DestinoSesionControl;
 const backend = { pid: 201, inicio: '2026-01-01T00:00:00.000Z', lectura: true, lecturaPorDefecto: true };
 const propio = { pid: backend.pid, inicio: backend.inicio, propio: true };
