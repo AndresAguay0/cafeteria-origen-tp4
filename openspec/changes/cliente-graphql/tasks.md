@@ -10,17 +10,25 @@ Cada criterio tendrá al menos una prueba cuyo nombre empiece con su CA-N. Regis
 ## 2. Solicitud y respuesta exitosa
 
 - [x] 2.1 Rojo — CA-1, CA-2, CA-3, CA-4 y CA-5. Cargar el script aislado, comprobar que solo publica `globalThis.consultar`, simular `fetch` y restaurar los globales. Verificar que fallan por falta del cliente o del comportamiento pedido y registrar la salida de Vitest.
-- [ ] 2.2 Verde — CA-1, CA-2, CA-3, CA-4 y CA-5. Exponer solo `globalThis.consultar(operacion, variables)` con auxiliares privadas en `src/public/js/graphql.js`, enviar el POST JSON con sesión del mismo origen y devolver `data`. Verificar los cinco criterios con Vitest y ejecutar `npm test`.
+- [x] 2.2 Verde — CA-1, CA-2, CA-3, CA-4 y CA-5. Exponer solo `globalThis.consultar(operacion, variables)` con auxiliares privadas en `src/public/js/graphql.js`, enviar el POST JSON con sesión del mismo origen y devolver `data`. Verificar los cinco criterios con Vitest y ejecutar `npm test`.
 
 ## 3. Errores GraphQL y privacidad
 
 - [x] 3.1 Rojo — CA-6, CA-7, CA-8, CA-9 y CA-12. Probar errores con HTTP 200, 400 y 405, datos parciales, primer error, instancias de `Error`, conservación de un mensaje simulado distinto del predeterminado, mensajes inválidos con código esperado y códigos internos, desconocidos o ausentes con detalles técnicos. Registrar los fallos de Vitest y comprobar que siguen pasando los casos de éxito.
-- [ ] 3.2 Verde — CA-6, CA-7, CA-8, CA-9 y CA-12. Priorizar los errores sobre el estado HTTP y los datos. Usar `Error` con `extensions.code`, conservar mensajes públicos válidos y aplicar los respaldos de CA-12. Verificar que se conserva el código esperado incluso con mensaje inválido, la ausencia de detalles del servidor y `npm test` en verde.
+- [x] 3.2 Verde — CA-6, CA-7, CA-8, CA-9 y CA-12. Priorizar los errores sobre el estado HTTP y los datos. Usar `Error` con `extensions.code`, conservar mensajes públicos válidos y aplicar los respaldos de CA-12. Verificar que se conserva el código esperado incluso con mensaje inválido, la ausencia de detalles del servidor y `npm test` en verde.
 
 ## 4. Red y respuestas inválidas
 
 - [x] 4.1 Rojo — CA-10 y CA-11. Simular fallos de red, JSON inválido, estructuras incorrectas y HTTP no exitoso sin errores GraphQL. Comprobar `instanceof Error`, el mensaje de respaldo y la ausencia de `extensions`. Registrar qué aserciones fallan en Vitest.
-- [ ] 4.2 Verde — CA-10 y CA-11. Rechazar con `Error` y el mensaje local correspondiente sin `extensions` ni causa original. Comprobar con Vitest los rechazos exactos y ejecutar `npm test`.
+- [x] 4.2 Verde — CA-10 y CA-11. Rechazar con `Error` y el mensaje local correspondiente sin `extensions` ni causa original. Comprobar con Vitest los rechazos exactos y ejecutar `npm test`.
+
+### Evidencia histórica del cierre documental
+
+El [cierre de cola-barra](../archive/2026-12-20-cola-barra/tasks.md) registrado en `8d0603e` acredita `npm test` en Docker con PostgreSQL aislado. Aprobaron 308 pruebas Node y 391 Vitest, sin fallos ni cancelaciones.
+
+- **2.2** — `aaa4472` → `a64cdb4`. CA-1 a CA-5 verifican la única función pública del ciclo, el POST JSON con sesión del mismo origen y la devolución de `data`.
+- **3.2** — `459c0c2` → `ffa2a4c`. CA-6 a CA-9 y CA-12 cubren prioridad del primer error, código, mensajes de respaldo y descarte de detalles internos.
+- **4.2** — `a45e95c` → `af35c8a`. CA-10 y CA-11 comprueban errores locales de red y respuesta inválida sin extensiones ni causa original.
 
 ## 5. Verificación conjunta
 
