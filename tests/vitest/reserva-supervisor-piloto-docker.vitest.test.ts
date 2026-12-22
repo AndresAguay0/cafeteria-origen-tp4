@@ -98,8 +98,15 @@ function escenario(opciones: {
   };
   const cierreReal = crearSupervisorCierre(registro);
   const puertos: PuertosSupervisorPilotoDocker = {
-    async preflight() {
+    async preflight(
+      autorizado,
+      ejecucion,
+      acreditado?: Readonly<InventarioDocker>,
+    ) {
       traza.push('preflight efectivo');
+      expect(autorizado).toBe(perfil);
+      expect(ejecucion).toBe(marca.ejecucion);
+      expect(acreditado).toBe(opciones.inventario ?? inventario);
       return {
         proyecto: perfil.proyecto,
         identidades: {
