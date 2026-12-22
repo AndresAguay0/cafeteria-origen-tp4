@@ -18,3 +18,10 @@ El doble de spawn debe reiniciarse antes de configurar
 el proceso simulado de cada caso. La carga del módulo
 bajo prueba no debe eliminar el comportamiento configurado.
 Se conservan las expectativas de CA-2 y CA-11 sin cambios.
+
+### Dobles de composición del supervisor
+
+Los dobles de drenaje deben implementar el contrato
+PuertosDrenaje completo, incluidas las señales de pérdida.
+No deben sustituirse por objetos vacíos mediante
+conversiones forzadas de tipos.
