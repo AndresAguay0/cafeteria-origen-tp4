@@ -499,6 +499,27 @@ test('CA-14: omite los turnos mientras hay una consulta pendiente', async () => 
   expect(vista.consultar).toHaveBeenCalledTimes(3);
 });
 
+test('CA-16: omite el turno automático durante una mutación y prioriza la reconciliación pendiente', async () => {
+  const vista = await abrirBarra();
+  let resolverMutacion!: (datos: unknown) => void;
+  let resolverLectura!: (datos: unknown) => void;
+  vista.consultar.mockReturnValueOnce(new Promise(resolve => { resolverMutacion = resolve; }));
+  buscarAvanceBarra(vista, '12').click();
+  const turno = vista.temporizador.mock.calls[0][0] as () => void;
+  turno();
+  expect(vista.consultar).toHaveBeenCalledTimes(2);
+  vista.consultar.mockReturnValueOnce(new Promise(resolve => { resolverLectura = resolve; }));
+  resolverMutacion({ cambiarEstadoPedido: { id: '12', estado: 'EN_PREPARACION' } });
+  await setImmediate();
+  expect(vista.consultar).toHaveBeenCalledTimes(3);
+  expect(vista.consultar.mock.calls[2][0]).toContain('ConsultarBarra');
+  expect(resolverLectura).toBeTypeOf('function');
+  turno();
+  expect(vista.consultar).toHaveBeenCalledTimes(3);
+  resolverLectura(datosBarra);
+  await setImmediate();
+});
+
 test('CA-15: la actualización manual reinicia el intervalo', async () => {
   const vista = await abrirBarra();
 
@@ -1327,3 +1348,18 @@ test.each(['abandono', 'expiracion'] as const)(
       .not.toHaveBeenCalled();
   }
 );
+
+test('CA-27 y CA-29: descarta la finalización de una mutación tras perder permisos', async () => {
+  const vista = await abrirBarra('BARISTA');
+  const pendiente = diferidaBarra();
+  vista.consultar.mockReturnValueOnce(pendiente.promesa);
+  buscarAvanceBarra(vista, '12').click();
+  vista.notificar({ generacion: 2, identidad: { id: '8', usuario: 'luna', nombre: 'Lucía', rol: 'CLIENTE' }, motivo: 'permiso-reducido' });
+  comprobarColaRetirada(vista);
+  const llamadas = vista.consultar.mock.calls.length;
+  pendiente.resolver({ cambiarEstadoPedido: { id: '12', estado: 'EN_PREPARACION' } });
+  await setImmediate();
+  comprobarColaRetirada(vista);
+  expect(vista.consultar).toHaveBeenCalledTimes(llamadas);
+  expect(vista.sesion.informarError).not.toHaveBeenCalled();
+});
