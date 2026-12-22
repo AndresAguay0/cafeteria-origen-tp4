@@ -1,4 +1,5 @@
 import type { DestinoCanonico, InventarioDocker, RutaTesting } from '../../src/testing/reserva-exclusiva';
+import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
 
 interface RecursoDockerObservado {
   readonly id: string;
@@ -39,7 +40,65 @@ export interface InspeccionDockerTesting {
   };
 }
 
+function recursoEnProyecto(
+  recurso: RecursoDockerObservado | undefined, daemon: string, proyecto: string,
+): recurso is RecursoDockerObservado {
+  return identificadorExplicito(recurso?.id) && recurso.daemon === daemon && recurso.proyecto === proyecto;
+}
+
+function esPuerto(valor: unknown): valor is number {
+  return typeof valor === 'number' && Number.isInteger(valor) && valor > 0 && valor <= 65535;
+}
+
+function idsSinAmbiguedad(ids: readonly string[]): boolean {
+  return Array.isArray(ids) && [...ids].every(identificadorExplicito) && new Set(ids).size === ids.length;
+}
+
+function inventariarObservadores(observados: InspeccionDockerTesting['observadores']): InventarioDocker['observadores'] {
+  if (!Array.isArray(observados)) return undefined;
+  const observadores: NonNullable<InventarioDocker['observadores']>[number][] = [];
+  for (const observado of observados) {
+    if (!identificadorExplicito(observado?.id) || (observado.acceso !== 'lectura' && observado.acceso !== 'escritura')) {
+      return undefined;
+    }
+    observadores.push({ id: observado.id, acceso: observado.acceso });
+  }
+  return idsSinAmbiguedad(observadores.map(({ id }) => id)) ? observadores : undefined;
+}
+
 // Los datos que no se pueden acreditar quedan ausentes para que el supervisor los rechace.
-export function adaptarInventarioDocker(_ruta: RutaTesting, _inspeccion: InspeccionDockerTesting): InventarioDocker {
-  throw new Error('RED de reserva: adaptación del inventario Docker aún sin implementar.');
+export function adaptarInventarioDocker(ruta: RutaTesting, inspeccion: InspeccionDockerTesting): InventarioDocker {
+  const { daemon, postgres, red, volumen, resolucion, frontera } = inspeccion;
+  if (!identificadorExplicito(daemon) || !identificadorExplicito(postgres?.proyecto) ||
+      !recursoEnProyecto(postgres, daemon, postgres.proyecto) ||
+      !recursoEnProyecto(red, daemon, postgres.proyecto) || !recursoEnProyecto(volumen, daemon, postgres.proyecto) ||
+      postgres.volumenDatos !== volumen.id || red.privada !== true ||
+      typeof red.compartidaConDesarrollo !== 'boolean' || typeof volumen.compartidoConDesarrollo !== 'boolean' ||
+      !idsSinAmbiguedad(red.miembros) || !red.miembros.includes(postgres.id)) return {};
+
+  if (!identificadorExplicito(postgres.destino?.instancia) || !identificadorExplicito(postgres.destino.base) ||
+      !identificadorExplicito(ruta.host) || ruta.puerto !== 5432 || resolucion?.ruta?.host !== ruta.host ||
+      resolucion.ruta.puerto !== ruta.puerto || resolucion.daemon !== daemon || resolucion.red !== red.id ||
+      !Array.isArray(resolucion.contenedores) || resolucion.contenedores.length !== 1 ||
+      resolucion.contenedores[0] !== postgres.id) return {};
+
+  if (!Array.isArray(postgres.puertosPublicados) || ![...postgres.puertosPublicados].every(esPuerto) ||
+      typeof frontera?.esquemaPreparado !== 'boolean' || typeof frontera.accesoRestringidoVigente !== 'boolean' ||
+      typeof frontera.appPreexistenteActiva !== 'boolean') return {};
+
+  const observadores = inventariarObservadores(inspeccion.observadores);
+  if (!observadores) return {};
+
+  // Proyectar campos explícitos evita trasladar datos ajenos al contrato de admisión.
+  return {
+    destino: { instancia: postgres.destino.instancia, base: postgres.destino.base },
+    ruta: { host: resolucion.ruta.host, puerto: resolucion.ruta.puerto },
+    daemon, proyecto: postgres.proyecto, contenedor: postgres.id,
+    red: red.id, volumen: volumen.id, miembros: [...red.miembros], observadores,
+    contenedorDestinoEfectivo: resolucion.contenedores[0],
+    postgresPublicado: postgres.puertosPublicados.length !== 0,
+    compartidoConDesarrollo: red.compartidaConDesarrollo || volumen.compartidoConDesarrollo,
+    esquemaPreparado: frontera.esquemaPreparado, accesoRestringidoVigente: frontera.accesoRestringidoVigente,
+    appPreexistenteActiva: frontera.appPreexistenteActiva,
+  };
 }
