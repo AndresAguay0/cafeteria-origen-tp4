@@ -5,7 +5,8 @@ Cada prueba cita su CA-N. Mantener las regresiones correctas del TP4 aunque pase
 ## 1. Preparación
 
 - [ ] 1.1 Verificar aprobación por PR y acuerdo de accesos con el equipo. Coordinar el bloqueo y relevo de reseñas, la futura sección de cuenta, CSRF, ruta de subida, centralización REST e invalidación de tokens con los responsables.
-- [ ] 1.2 Coordinar Vitest y DOM con E, aislamiento de globales y almacenamiento, simulación de consultar y línea de base sin Docker. Evitar duplicar pruebas de transporte y backend.
+- [x] 1.2 Coordinar Vitest y DOM con E, aislamiento de globales y almacenamiento, simulación de consultar y línea de base sin Docker. Evitar duplicar pruebas de transporte y backend.
+  - Revisión documental del 22/12/2026: Cierre documental de preparación. La confirmación de E acredita Vitest, jsdom selectivo, dobles de `consultar`, aislamiento de globales y almacenamiento. La suite `tests/vitest/frontend-sesion.dom.vitest.test.ts` usa jsdom, contexto aislado y doble de consulta, separando el comportamiento de sesión del transporte y backend. Se incorpora la línea de base común sin Docker y el informe aislado de 1473 Vitest. No cierra la verificación manual ni la integración real de otras tareas. Confirmación de Ailén Villalba (E) a las 01:28; ampliación a las 03:44, comunicadas por Valentina en esta revisión. Es una confirmación posterior a los ciclos RED, no una coordinación previa. Véanse las fuentes y los límites en [Preparación y coordinación](../../../docs/cierre-frontend-integrante-d.md#preparación-y-coordinación).
 
 ## 2. Recuperación e identidad
 
