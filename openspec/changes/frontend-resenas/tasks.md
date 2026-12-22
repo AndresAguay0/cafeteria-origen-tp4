@@ -5,7 +5,8 @@ Cada criterio exige al menos una prueba cuyo nombre cite su CA-N. Mantener regre
 ## 1. Preparación
 
 - [ ] 1.1 Verificar aprobación por PR, responsables de backend y acuerdos sobre orden, autor, texto, espacios, Unicode y datos históricos. Contrastar los motivos de sesión y el relevo de CA-17 con la versión aprobada de frontend-sesion. Confirmar alcance de frontend-admin.
-- [ ] 1.2 Coordinar con E Vitest, DOM aislado y ejecución sin Docker. Simular consultar, notificaciones de sesión y promesas controlables sin duplicar pruebas de transporte, autenticación ni autorización del backend.
+- [x] 1.2 Coordinar con E Vitest, DOM aislado y ejecución sin Docker. Simular consultar, notificaciones de sesión y promesas controlables sin duplicar pruebas de transporte, autenticación ni autorización del backend.
+  - Revisión documental del 22/12/2026: Cierre documental de preparación. E confirma Vitest, DOM aislado y ejecución sin Docker. `tests/vitest/frontend-resenas-formulario.dom.vitest.test.ts` acredita dobles de `consultar`, suscripciones de sesión y promesas controlables para respuestas tardías; `frontend-resenas-consulta.dom.vitest.test.ts` aísla el DOM y las consultas. Se prueba el contrato visual sin repetir la implementación de transporte, autenticación o autorización del backend. El informe de 1473 Vitest acredita ejecución aislada, no el recorrido con API real ni Playwright de 7.1. Confirmación de Ailén Villalba (E) a las 01:28; ampliación a las 03:44, comunicadas por Valentina en esta revisión. Es una confirmación posterior a los ciclos RED, no una coordinación previa. Véanse las fuentes y los límites en [Preparación y coordinación](../../../docs/cierre-frontend-integrante-d.md#preparación-y-coordinación).
 
 ## 2. Consulta y presentación pública
 
