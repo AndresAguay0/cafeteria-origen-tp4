@@ -474,6 +474,29 @@ test('CA-13: bloquea envíos repetidos mientras publica', async () => {
   expect(vista.puntaje.disabled).toBe(false);
 });
 
+// Pendientes: Enter nativo en navegador e invocación directa del manejador registrado.
+test('CA-13: un clic durante el envío pendiente mantiene una sola publicación y bloquea la edición', async () => {
+  const vista = await abrirFormulario('autenticada');
+  let resolver!: (datos: unknown) => void;
+  const pendiente = new Promise<unknown>(resolve => { resolver = resolve; });
+  const anterior = vista.consultar.getMockImplementation()!;
+  vista.consultar.mockImplementation(async (documento, variables) =>
+    getOperationAST(parse(documento))?.operation === 'mutation'
+      ? pendiente
+      : anterior(documento, variables));
+
+  vista.texto.value = 'Opinión vigente';
+  vista.enviar();
+  expect(vista.boton.disabled).toBe(true);
+  vista.boton.click();
+  expect(vista.publicaciones()).toHaveLength(1);
+  expect(vista.texto.disabled || vista.texto.readOnly).toBe(true);
+  expect(vista.puntaje.disabled).toBe(true);
+  resolver({ crearResena: { id: '15' } });
+  await setImmediate();
+  expect(vista.publicaciones()).toHaveLength(1);
+});
+
 test('CA-14: confirma, limpia el borrador y actualiza una sola vez', async () => {
   const vista = await abrirFormulario('autenticada');
 
@@ -660,6 +683,56 @@ test.each([
   ).toBe(advertencia);
 
   expect(vista.boton.disabled).toBe(false);
+});
+
+test('CA-19: una respuesta parcial sin confirmación conserva el aviso tras coincidencia pública', async () => {
+  const vista = await abrirFormulario('autenticada');
+  vista.consultar.mockRejectedValueOnce(Object.assign(new Error('Parcial'), {
+    data: { crearResena: { id: null } },
+    errors: [{ message: 'fallo parcial' }],
+  }));
+  vista.texto.value = 'Coincidencia pública';
+  vista.puntaje.value = '4';
+  vista.enviar();
+  await setImmediate();
+  vista.consultar.mockResolvedValueOnce({ resenas: [{ autor: 'Lucía', texto: 'Coincidencia pública', puntaje: 4 }] });
+  vista.dom.querySelector<HTMLButtonElement>('#actualizar-resenas')!.click();
+  await setImmediate();
+  expect(vista.publicaciones()).toHaveLength(1);
+  expect(vista.dom.getElementById('resena-feedback')?.textContent).toBe(advertencia);
+});
+
+test('CA-23: descarta la finalización obsoleta tras el cambio a una cuenta autorizada', async () => {
+  const vista = await abrirFormulario('autenticada');
+  let resolver!: (datos: unknown) => void;
+  const pendiente = new Promise<unknown>(resolve => { resolver = resolve; });
+  vista.consultar.mockReturnValueOnce(pendiente);
+  vista.texto.value = 'Opinión de la cuenta anterior';
+  expect(vista.sesion.suscribir).toHaveBeenCalled();
+  expect(vista.formulario.checkValidity()).toBe(true);
+  const publicaciones = () => vista.consultar.mock.calls.filter(([documento]) => {
+    const op = getOperationAST(parse(documento));
+    return op?.operation === 'mutation' && op.name?.value === 'PublicarResena';
+  });
+  expect(publicaciones()).toHaveLength(0);
+  vista.enviar();
+  expect(publicaciones()).toHaveLength(1);
+  expect(vista.boton.disabled).toBe(true);
+  vista.notificar({ estado: 'anonima', identidad: null, motivo: 'cierre' });
+  vista.notificar({ estado: 'autenticada', identidad: { id: '8', usuario: 'sol', nombre: 'Sol', rol: 'CLIENTE' }, motivo: 'inicio' });
+  vista.texto.value = 'Borrador de Sol';
+  expect(vista.boton.disabled).toBe(true);
+  vista.enviar();
+  expect(publicaciones()).toHaveLength(1);
+  const mensaje = vista.dom.getElementById('resena-feedback')!;
+  const anterior = mensaje.textContent;
+  resolver({ crearResena: { id: '15' } });
+  await setImmediate();
+  expect(publicaciones()).toHaveLength(1);
+  expect(vista.boton.disabled).toBe(false);
+  expect(mensaje.textContent).toBe(anterior);
+  expect(vista.texto.value).toBe('Borrador de Sol');
+  expect(vista.texto.value).not.toBe('Opinión de la cuenta anterior');
 });
 
 test.each([
