@@ -1,8 +1,11 @@
 import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { posix } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import type { TransporteComandosDocker } from './inspeccion-docker-host';
 import type { PerfilTesting } from '../../src/testing/reserva-exclusiva';
 import { formatosInspeccionDocker } from './inspeccion-docker-host';
+import type { ResultadoCierre } from './cierre-reserva';
 
 export interface ConfiguracionTransporteDocker {
   readonly contexto: string;
@@ -191,6 +194,120 @@ export function crearTransporteComandosDocker(
       } finally {
         if (esInfo) verificacionPendiente = false;
       }
+    },
+  };
+}
+
+export async function crearProyectoComposePiloto(configuracion: {
+  readonly contexto: string;
+  readonly daemonId: string;
+  readonly proyecto: string;
+  readonly checkout: string;
+}) {
+  const { contexto, daemonId, proyecto, checkout } = configuracion;
+  if (!identificador(contexto) || !identificador(daemonId) ||
+    !/^piloto-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(proyecto) ||
+    !checkout.startsWith('/') || !identificador(checkout) || posix.normalize(checkout) !== checkout) throw fallo();
+
+  const entorno: NodeJS.ProcessEnv = process.env.PATH ? { PATH: process.env.PATH } : {};
+  const entornoCompose = {
+    ...entorno,
+    PILOTO_DB_ADMIN_PASSWORD: randomBytes(32).toString('hex'),
+    PILOTO_DB_PASSWORD: randomBytes(32).toString('hex'),
+  };
+  const compose = [
+    'compose', '--env-file', '/dev/null', '-f', posix.join(checkout, 'docker-compose.reserva-piloto.yml'),
+    '-p', proyecto,
+  ];
+  const filtro = `label=com.docker.compose.project=${proyecto}`;
+  const volumen = `${proyecto}_datos_piloto`;
+  const redNombre = `${proyecto}_red_piloto`;
+
+  async function ejecutar(args: readonly string[], plazoMs = timeoutPredeterminadoMs): Promise<string> {
+    try {
+      const proceso = spawn('docker', ['--context', contexto, ...args], {
+        cwd: checkout, shell: false, windowsHide: true,
+        env: args[0] === 'compose' ? entornoCompose : entorno,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      return (await esperarCierre(proceso, plazoMs, salidaPredeterminadaBytes)).stdout.trim();
+    } catch { throw fallo(); }
+  }
+
+  async function comprobarDaemon() {
+    const identidad = await ejecutar(['info', '--format', formatoDaemon]);
+    if (identidad !== JSON.stringify(daemonId)) throw fallo();
+  }
+
+  async function listar() {
+    const [contenedores, redes, volumenes] = await Promise.all([
+      ejecutar(['container', 'ls', '--all', '--no-trunc', '--filter', filtro, '--format', '{{.ID}}']),
+      ejecutar(['network', 'ls', '--no-trunc', '--filter', filtro, '--format', '{{.ID}}']),
+      ejecutar(['volume', 'ls', '--filter', filtro, '--format', '{{.Name}}']),
+    ]);
+    return { contenedores: contenedores ? contenedores.split(/\r?\n/).sort() : [], redes, volumenes };
+  }
+
+  async function proyectoAusente() {
+    const recursos = await listar();
+    if (recursos.contenedores.length || recursos.redes || recursos.volumenes) return false;
+    const [redNombrada, volumenNombrado] = await Promise.all([
+      ejecutar(['network', 'ls', '--filter', `name=${redNombre}`, '--format', '{{.Name}}']),
+      ejecutar(['volume', 'ls', '--filter', `name=${volumen}`, '--format', '{{.Name}}']),
+    ]);
+    return !redNombrada && !volumenNombrado;
+  }
+
+  await comprobarDaemon();
+  if (!await proyectoAusente()) throw fallo();
+  await ejecutar([...compose, 'up', '--build', '--no-start', 'db-test', 'control-piloto'], 600_000);
+  await comprobarDaemon();
+  const [contenedor, control, observados] = await Promise.all([
+    ejecutar([...compose, 'ps', '--all', '--quiet', 'db-test']),
+    ejecutar([...compose, 'ps', '--all', '--quiet', 'control-piloto']),
+    listar(),
+  ]);
+  const red = observados.redes;
+  function coincide(observado: Awaited<ReturnType<typeof listar>>) {
+    return observado.redes === red && observado.volumenes === volumen &&
+      observado.contenedores.length === 2 && observado.contenedores.includes(contenedor) &&
+      observado.contenedores.includes(control);
+  }
+  if (![contenedor, control, red].every(id => /^[a-f0-9]{64}$/.test(id)) ||
+    contenedor === control || !coincide(observados)) throw fallo();
+
+  return {
+    recursos: Object.freeze({ contenedor, control, red, volumen }),
+    passwordTesting: entornoCompose.PILOTO_DB_PASSWORD,
+    async iniciarControl() {
+      await comprobarDaemon();
+      if (!coincide(await listar())) throw fallo();
+      await ejecutar(['start', contenedor], 60_000);
+      await comprobarDaemon();
+      if (!coincide(await listar())) throw fallo();
+      return spawn('docker', ['--context', contexto, 'start', '--attach', '--interactive', control], {
+        cwd: checkout, shell: false, windowsHide: true, env: entorno, stdio: 'pipe',
+      });
+    },
+    async confirmarControlCerrado(): Promise<boolean> {
+      await comprobarDaemon();
+      if (await ejecutar(['wait', control]) !== '0') return false;
+      const observado: unknown = JSON.parse(await ejecutar([
+        'container', 'inspect', '--format', formatosInspeccionDocker.contenedor, control,
+      ]));
+      return typeof observado === 'object' && observado !== null &&
+        'Id' in observado && observado.Id === control && 'Proyecto' in observado && observado.Proyecto === proyecto &&
+        'Running' in observado && observado.Running === false;
+    },
+    async descartarPropio(cierre: ResultadoCierre): Promise<'confirmado' | 'incierto'> {
+      if (cierre.estado !== 'liberada') return 'incierto';
+      try {
+        await comprobarDaemon();
+        if (!coincide(await listar())) return 'incierto';
+        await ejecutar([...compose, 'down', '--volumes'], 60_000);
+        await comprobarDaemon();
+        return await proyectoAusente() ? 'confirmado' : 'incierto';
+      } catch { return 'incierto'; }
     },
   };
 }

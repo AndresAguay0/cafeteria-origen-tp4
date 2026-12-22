@@ -5,6 +5,7 @@
 !scripts/testing/almacen-marcas-disco.ts
 !scripts/testing/bootstrap-reserva.ts
 !scripts/testing/cierre-reserva.ts
+!scripts/testing/control-piloto-docker.ts
 !scripts/testing/custodia-registro-piloto.ts
 !scripts/testing/inspeccion-docker-host.ts
 !scripts/testing/inventario-docker.ts

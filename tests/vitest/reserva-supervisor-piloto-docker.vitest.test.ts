@@ -25,7 +25,7 @@ const archivoPiloto = 'tests/integration/catalogo-variedades.integration.test.ts
 const archivoAislado = 'tests/vitest/catalogo-variedades.vitest.test.ts';
 const falloSuite = new Error('fallo interno de suite');
 const solicitudParticipante = {
-  ejecucion: marca.ejecucion, destino, proceso: { pid: 4321, inicio: 'inicio-4321' },
+  ejecucion: marca.ejecucion, destino,
   modo: 'test', seleccion: [archivoPiloto], capacidades: ['leer'],
 } as const;
 
@@ -38,6 +38,8 @@ function escenario(opciones: {
   readonly nuevaAdmisionTrasRetiro?: boolean;
   readonly evidenciaPreflightIncompatible?: boolean;
   readonly controlPreflight?: string;
+  readonly verificarIdentidadTardia?: boolean;
+  readonly fallaLanzamiento?: boolean;
 } = {}) {
   const traza: string[] = [];
   const seleccionesCargadas: (readonly string[])[] = [];
@@ -137,23 +139,27 @@ function escenario(opciones: {
       expect(persistida).toEqual(marca);
       return sesion;
     },
-    participante(contexto) {
+    async participante(contexto) {
       traza.push('asignar participante');
+      if (opciones.verificarIdentidadTardia) {
+        expect(contexto.solicitud).not.toHaveProperty('proceso');
+        expect(bloqueoPropio).toBe(true);
+      }
+      if (opciones.fallaLanzamiento) throw new Error('No se pudo identificar el proceso lanzado.');
       expect(contexto.marca).toEqual(marca);
       expect(contexto.sesion).toBe(sesion);
       const desconexion = new AbortController().signal;
+      const proceso = { pid: 4321, inicio: 'inicio-4321' };
       return {
-        entrada: {
-          solicitud: contexto.solicitud,
-          entorno: { NODE_ENV: 'test', DB_NAME: destino.base },
-        },
+        proceso,
+        entorno: { NODE_ENV: 'test', DB_NAME: destino.base },
         efectos: {
           canal: {
             desconexion,
             async solicitar(solicitud) {
               traza.push('acreditar participante');
               expect(bloqueoPropio).toBe(true);
-              expect(solicitud).toEqual(contexto.solicitud);
+              expect(solicitud).toEqual({ ...contexto.solicitud, proceso });
               return { aceptada: true, participante: solicitud };
             },
           },
@@ -256,6 +262,20 @@ it('CA-2/CA-7: acredita antes de cargar el CA-1 de catálogo «devuelve variedad
     'instalar guarda', 'importar suite',
   ]);
   expect(caso.seleccionesCargadas).toEqual([[archivoPiloto]]);
+});
+
+it('CA-4: obtiene la identidad del participante recién después de adquirir la marca y el bloqueo', async () => {
+  const caso = escenario({ verificarIdentidadTardia: true });
+  await expect(caso.ejecutar()).resolves.toMatchObject({ admitida: true });
+  expect(caso.seleccionesCargadas).toEqual([[archivoPiloto]]);
+});
+
+it('CA-4/CA-13: si el lanzamiento no acredita al proceso, no importa la suite ni retira la marca', async () => {
+  const caso = escenario({ fallaLanzamiento: true });
+  await expect(caso.ejecutar()).rejects.toThrow('No se pudo identificar el proceso lanzado.');
+  expect(caso.seleccionesCargadas).toEqual([]);
+  expect(caso.traza).not.toContain('crear contexto de drenaje');
+  expect(caso.marcaPersistida()).toEqual(marca);
 });
 
 it.each([

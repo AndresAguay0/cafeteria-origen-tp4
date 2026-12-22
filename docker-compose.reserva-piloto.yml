@@ -27,7 +27,8 @@ services:
       context: .
       dockerfile: docker/testing/piloto-control.Dockerfile
     working_dir: /piloto
-    command: [node, --version]
+    command: [node, --import, tsx, scripts/testing/control-piloto-docker.ts]
+    stdin_open: true
     environment:
       NODE_ENV: test
       DB_HOST: db-test

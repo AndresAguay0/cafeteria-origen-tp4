@@ -1,10 +1,11 @@
 import { entradaCoincide, evidenciaDockerCoincide, identificadorExplicito, type InventarioDocker, type PerfilTesting, type RutaTesting } from '../../src/testing/reserva-exclusiva';
 import type { MarcaPersistente, ControlRecorrido, PuertosDrenaje, ResultadoCierre, SupervisorCierreReserva, RegistroCierreReserva } from './cierre-reserva';
-import { arrancarParticipante, type EntradaParticipante, type EfectosBootstrap, type SalidaBootstrap, type SolicitudParticipante } from './bootstrap-reserva';
+import { arrancarParticipante, type EntornoExplicito, type IdentidadProceso, type EfectosBootstrap, type SalidaBootstrap, type SolicitudParticipante } from './bootstrap-reserva';
 import type { RegistroReserva } from './reserva-exclusiva';
 import type { SesionControlVerificable } from './sesion-control';
 
 type PerfilDocker = Extract<PerfilTesting, { readonly tipo: 'docker' }>;
+type PlanParticipantePiloto = Omit<SolicitudParticipante, 'proceso'>;
 
 export interface EvidenciaPreflightDocker {
   readonly proyecto: string;
@@ -23,9 +24,12 @@ export interface EvidenciaPreflightDocker {
   readonly catalogoVacio: boolean;
 }
 
-export interface ContextoPilotoDocker {
+interface ReservaPilotoDocker {
   readonly marca: MarcaPersistente;
   readonly sesion: SesionControlVerificable;
+}
+
+export interface ContextoPilotoDocker extends ReservaPilotoDocker {
   readonly solicitud: SolicitudParticipante;
 }
 
@@ -44,10 +48,17 @@ export interface PuertosSupervisorPilotoDocker {
     perfil: PerfilDocker,
     inventario: InventarioDocker,
   ): Promise<SesionControlVerificable>;
-  participante(contexto: ContextoPilotoDocker): {
-    readonly entrada: EntradaParticipante;
+  // Si el lanzamiento falla antes de devolver la identidad, este puerto conserva
+  // el handle y se ocupa de detener el proceso. El supervisor conserva la marca.
+  participante(contexto: ReservaPilotoDocker & { readonly solicitud: PlanParticipantePiloto }): {
+    readonly proceso: IdentidadProceso;
+    readonly entorno: EntornoExplicito;
     readonly efectos: EfectosBootstrap;
-  };
+  } | Promise<{
+    readonly proceso: IdentidadProceso;
+    readonly entorno: EntornoExplicito;
+    readonly efectos: EfectosBootstrap;
+  }>;
   recorrido(contexto: ContextoPilotoDocker): ControlRecorrido;
   drenaje(contexto: ContextoPilotoDocker): PuertosDrenaje;
   readonly cierre: SupervisorCierreReserva;
@@ -57,7 +68,7 @@ export interface SolicitudPilotoDocker {
   readonly ejecucion: string;
   readonly perfil: PerfilDocker;
   readonly ruta: RutaTesting;
-  readonly solicitud: SolicitudParticipante;
+  readonly solicitud: PlanParticipantePiloto;
   readonly plazoCierreMs: number;
 }
 
@@ -73,14 +84,14 @@ export async function ejecutarPilotoDocker(
   solicitud: SolicitudPilotoDocker,
   puertos: PuertosSupervisorPilotoDocker,
 ): Promise<ResultadoPilotoDocker> {
-  const { ejecucion, perfil, ruta, plazoCierreMs } = solicitud;
+  const { ejecucion, perfil, ruta, plazoCierreMs, solicitud: plan } = solicitud;
   const rutaSuite = 'tests/integration/catalogo-variedades.integration.test.ts';
   if (!identificadorExplicito(ejecucion) || !entradaCoincide(perfil, ruta) ||
-    solicitud.solicitud.ejecucion !== ejecucion ||
-    solicitud.solicitud.destino.instancia !== perfil.destino.instancia ||
-    solicitud.solicitud.destino.base !== perfil.destino.base ||
-    solicitud.solicitud.seleccion.length !== 1 || solicitud.solicitud.seleccion[0] !== rutaSuite ||
-    solicitud.solicitud.capacidades.some(capacidad => capacidad === 'preparar' || capacidad === 'escuchar')) {
+    plan.ejecucion !== ejecucion || plan.modo !== 'test' || 'proceso' in plan ||
+    plan.destino.instancia !== perfil.destino.instancia ||
+    plan.destino.base !== perfil.destino.base ||
+    plan.seleccion.length !== 1 || plan.seleccion[0] !== rutaSuite ||
+    plan.capacidades.length !== 1 || plan.capacidades[0] !== 'leer') {
     return { admitida: false, etapa: 'perfil' };
   }
 
@@ -168,12 +179,32 @@ export async function ejecutarPilotoDocker(
     return { admitida: false, etapa: 'control' };
   }
 
-  const contexto: ContextoPilotoDocker = Object.freeze({ marca, sesion, solicitud: solicitud.solicitud });
+  const asignacion = Object.freeze({
+    ...plan,
+    destino: Object.freeze({ ...plan.destino }),
+    seleccion: Object.freeze([...plan.seleccion]),
+    capacidades: Object.freeze([...plan.capacidades]),
+  });
+  let configurado: Awaited<ReturnType<PuertosSupervisorPilotoDocker['participante']>>;
+  let proceso: IdentidadProceso;
+  try {
+    if (sesion.perdida.aborted) throw new Error('La reserva se perdió antes de lanzar el participante.');
+    configurado = await puertos.participante(Object.freeze({ marca, sesion, solicitud: asignacion }));
+    proceso = Object.freeze({ ...configurado.proceso });
+    if (!Number.isSafeInteger(proceso.pid) || proceso.pid <= 0 || !identificadorExplicito(proceso.inicio)) {
+      throw new Error('No se pudo identificar el participante lanzado.');
+    }
+  } catch (error: unknown) {
+    try { await sesion.cerrar(); } catch { /* La marca persiste sin evidencia de cierre. */ }
+    throw error;
+  }
+  const contexto: ContextoPilotoDocker = Object.freeze({
+    marca, sesion, solicitud: Object.freeze({ ...asignacion, proceso }),
+  });
   let bootstrap: SalidaBootstrap;
   let falloSuite: unknown;
   let huboFalloSuite = false;
   try {
-    const configurado = puertos.participante(contexto);
     const canal = configurado.efectos.canal;
     const efectos: EfectosBootstrap = {
       ...(canal ? { canal: { ...canal, desconexion: AbortSignal.any([canal.desconexion, sesion.perdida]) } } : {}),
@@ -199,7 +230,7 @@ export async function ejecutarPilotoDocker(
         if (sesion.perdida.aborted) throw new Error('La reserva se perdió durante la ejecución de la suite.');
       },
     };
-    const entrada: EntradaParticipante = { ...configurado.entrada, solicitud: solicitud.solicitud };
+    const entrada = { entorno: configurado.entorno, solicitud: contexto.solicitud };
     bootstrap = await arrancarParticipante(entrada, efectos);
   } catch (error: unknown) {
     falloSuite = error;
@@ -210,7 +241,8 @@ export async function ejecutarPilotoDocker(
   let cierre: ResultadoCierre = { estado: 'retenida' };
   try {
     const recorrido = puertos.recorrido(contexto);
-    if (recorrido.marca.ejecucion !== marca.ejecucion || recorrido.marca.revision !== marca.revision ||
+    if (recorrido.hijo.pid !== proceso.pid || recorrido.hijo.inicio !== proceso.inicio ||
+      recorrido.marca.ejecucion !== marca.ejecucion || recorrido.marca.revision !== marca.revision ||
       recorrido.marca.destino.instancia !== marca.destino.instancia || recorrido.marca.destino.base !== marca.destino.base) {
       return { admitida: false, bootstrap, cierre, etapa: 'cierre' };
     }

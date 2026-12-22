@@ -1,4 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { ejecutarEntradaPilotoDocker, seleccionPilotoDocker, type PuertosEntradaPilotoDocker } from '../../scripts/testing/entrada-piloto-docker';
 import type { PuertosSupervisorPilotoDocker } from '../../scripts/testing/supervisor-piloto-docker';
 
@@ -11,6 +13,7 @@ const dobles = vi.hoisted(() => ({
   preflight: vi.fn(),
   inspeccion: vi.fn(),
   supervisor: vi.fn(),
+  crearProyecto: vi.fn(),
 }));
 vi.mock('node:fs/promises', () => ({ lstat: dobles.lstat }));
 vi.mock('../../scripts/testing/almacen-marcas-disco', () => ({ crearAlmacenMarcasDisco: dobles.almacen }));
@@ -20,8 +23,12 @@ vi.mock('../../scripts/testing/custodia-registro-piloto', () => ({ crearCustodia
 vi.mock('../../scripts/testing/preflight-piloto-docker', () => ({ crearPreflightPilotoDocker: dobles.preflight }));
 vi.mock('../../scripts/testing/inspeccion-docker-host', () => ({ inspeccionarDockerHost: dobles.inspeccion }));
 vi.mock('../../scripts/testing/supervisor-piloto-docker', () => ({ ejecutarPilotoDocker: dobles.supervisor }));
+vi.mock('../../scripts/testing/transporte-comandos-docker', () => ({ crearProyectoComposePiloto: dobles.crearProyecto }));
 
-const rutas = { checkout: '/home/piloto/repo', directorioProyecto: '/tmp/piloto', directorioRegistro: '/var/lib/piloto/marcas' };
+const rutas = {
+  checkout: '/home/piloto/repo', directorioProyecto: '/tmp/piloto', directorioRegistro: '/var/lib/piloto/marcas',
+  contexto: 'piloto-local', daemonId: 'daemon',
+};
 const destino = { instancia: 'instancia-piloto', base: 'origen_test' };
 const ruta = { host: 'db-test', puerto: 5432 };
 
@@ -29,7 +36,22 @@ function preparar() {
   const descartarPropio = vi.fn(async () => 'confirmado' as const);
   const inspeccion = { docker: { ejecutar: vi.fn() }, observarFrontera: vi.fn() };
   const control = { abrirSonda: vi.fn(), conectarControl: vi.fn(), participante: vi.fn(), recorrido: vi.fn(), drenaje: vi.fn() };
-  const aprovisionar = vi.fn<PuertosEntradaPilotoDocker['aprovisionar']>(async proyecto => ({
+  const proceso = Object.assign(new EventEmitter(), {
+    stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
+  });
+  proceso.stdin.once('data', datos => {
+    const { id } = JSON.parse(String(datos));
+    proceso.stdout.write(JSON.stringify({ id, ok: true, resultado: { listo: true } }) + '\n');
+  });
+  proceso.stdin.once('end', () => { proceso.stdout.end(); proceso.emit('close', 0, null); });
+  const creado = {
+    recursos: { contenedor: 'db', control: 'control', red: 'red', volumen: 'datos' },
+    passwordTesting: 'valor-ficticio-de-prueba', descartarPropio,
+    iniciarControl: vi.fn(async () => proceso),
+    confirmarControlCerrado: vi.fn(async () => true),
+  };
+  dobles.crearProyecto.mockResolvedValue(creado);
+  const conectarProyecto = vi.fn<PuertosEntradaPilotoDocker['conectarProyecto']>(async proyecto => ({
     solicitud: {
       ejecucion: proyecto, ruta, plazoCierreMs: 5000,
       perfil: {
@@ -38,12 +60,12 @@ function preparar() {
       },
       solicitud: {
         ejecucion: proyecto, destino, modo: 'test', seleccion: [seleccionPilotoDocker.archivo],
-        capacidades: ['leer'], proceso: { pid: 42, inicio: '123' },
+        capacidades: ['leer'],
       },
     },
-    idControl: 'control', inspeccion, control, descartarPropio,
+    inspeccion, control,
   }));
-  return { aprovisionar, descartarPropio, inspeccion, control };
+  return { autorizarDaemon: vi.fn(async () => true), conectarProyecto, creado, descartarPropio, inspeccion, control };
 }
 
 beforeEach(() => {
@@ -55,7 +77,8 @@ it('CA-2/CA-7: si falta el caso de A no aprovisiona ni abre el registro', async 
   const c = preparar();
   dobles.lstat.mockRejectedValueOnce(new Error('No existe'));
   await expect(ejecutarEntradaPilotoDocker(rutas, c)).rejects.toThrow(/caso de integración/);
-  expect(c.aprovisionar).not.toHaveBeenCalled();
+  expect(dobles.crearProyecto).not.toHaveBeenCalled();
+  expect(c.conectarProyecto).not.toHaveBeenCalled();
   expect(dobles.almacen).not.toHaveBeenCalled();
 });
 
@@ -72,16 +95,27 @@ it('CA-2/CA-8/CA-12: compone custodia, preflight y cierre propios antes del desc
     await puertos.preflight(solicitud.perfil, solicitud.ejecucion, inventario);
     expect(preflight).toHaveBeenCalledWith(solicitud.perfil, solicitud.ejecucion, inventario);
     expect(puertos.registro).toBe(registro);
-    expect(puertos.conectarControl).toBe(c.control.conectarControl);
+    expect(typeof puertos.conectarControl).toBe('function');
+    expect(c.creado.iniciarControl).toHaveBeenCalledOnce();
     expect(c.descartarPropio).not.toHaveBeenCalled();
     return { admitida: true, bootstrap: { codigoSalida: 0 }, cierre: { estado: 'liberada' } };
   });
 
   await expect(ejecutarEntradaPilotoDocker(rutas, c)).resolves.toMatchObject({ admitida: true });
-  expect(c.aprovisionar).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^piloto-/), seleccionPilotoDocker);
+  expect(c.conectarProyecto).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^piloto-/), {
+    recursos: c.creado.recursos, passwordTesting: c.creado.passwordTesting,
+  }, seleccionPilotoDocker);
   expect(dobles.cierre).toHaveBeenCalledWith(registro);
   expect(dobles.custodia).toHaveBeenCalledWith(expect.objectContaining({ directorio: rutas.directorioRegistro }), c.inspeccion.docker);
   expect(c.descartarPropio).toHaveBeenCalledOnce();
+});
+
+it('CA-2: si falta acreditar la autoridad no crea ni arranca el proyecto', async () => {
+  const c = preparar();
+  c.autorizarDaemon.mockResolvedValueOnce(false);
+  await expect(ejecutarEntradaPilotoDocker(rutas, c)).rejects.toThrow(/autoridad Docker/);
+  expect(dobles.crearProyecto).not.toHaveBeenCalled();
+  expect(c.creado.iniciarControl).not.toHaveBeenCalled();
 });
 
 it('CA-11/CA-13: conserva el proyecto si el supervisor no confirma la liberación', async () => {
