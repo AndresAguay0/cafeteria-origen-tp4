@@ -36,6 +36,7 @@ function escenario(opciones: {
   readonly fallaSuite?: boolean;
   readonly seleccion?: readonly string[];
   readonly nuevaAdmisionTrasRetiro?: boolean;
+  readonly evidenciaPreflightIncompatible?: boolean;
 } = {}) {
   const traza: string[] = [];
   const seleccionesCargadas: (readonly string[])[] = [];
@@ -89,13 +90,32 @@ function escenario(opciones: {
       expect(esperada).toEqual(marca);
       expect(sesionCerrada).toBe(true);
       if (cancelacion?.aborted || persistida?.revision !== esperada.revision ||
-          persistida.ejecucion !== esperada.ejecucion) return false;
+        persistida.ejecucion !== esperada.ejecucion) return false;
       persistida = opciones.nuevaAdmisionTrasRetiro ? marcaSiguiente : undefined;
       return true;
     },
   };
   const cierreReal = crearSupervisorCierre(registro);
   const puertos: PuertosSupervisorPilotoDocker = {
+    async preflight() {
+      traza.push('preflight efectivo');
+      return {
+        proyecto: perfil.proyecto,
+        identidades: {
+          postgres: perfil.contenedor,
+          control: 'supervisor-piloto',
+          red: perfil.red,
+          volumen: perfil.volumen,
+        },
+        registroHost: {
+          custodiaAcreditada: !opciones.evidenciaPreflightIncompatible,
+          filesystemLocal: true,
+          permisosPrivados: true,
+        },
+        esquemaVerificado: true,
+        catalogoVacio: true,
+      };
+    },
     async inspeccionar(autorizado) {
       traza.push('inspeccionar Docker');
       expect(autorizado).toBe(perfil);
@@ -243,6 +263,22 @@ it('CA-2: evidencia Docker incompatible no adquiere marca ni abre la sesión', a
   const caso = escenario({ inventario: { ...inventario, postgresPublicado: true } });
   await expect(caso.ejecutar()).resolves.toMatchObject({ admitida: false, etapa: 'perfil' });
   expect(caso.traza).toEqual(['inspeccionar Docker']);
+});
+
+it('CA-2/CA-11: el preflight verifica custodia del registro, recursos, esquema y catálogo antes de reservar', async () => {
+  const caso = escenario();
+  await caso.ejecutar();
+  expect(caso.traza).toContain('preflight efectivo');
+  expect(caso.traza).toContain('crear marca');
+  expect(caso.traza.indexOf('preflight efectivo')).toBeLessThan(caso.traza.indexOf('crear marca'));
+});
+
+it('CA-2/CA-11: custodia incompatible rechaza antes de crear la marca o iniciar suite', async () => {
+  const caso = escenario({ evidenciaPreflightIncompatible: true });
+  await expect(caso.ejecutar()).resolves.toMatchObject({ admitida: false, etapa: 'perfil' });
+  expect(caso.traza).toContain('preflight efectivo');
+  expect(caso.traza).not.toContain('crear marca');
+  expect(caso.traza).not.toContain('importar suite');
 });
 
 it('CA-12: mantiene la marca y sesión propias hasta que el supervisor confirme drenaje y cierre', async () => {

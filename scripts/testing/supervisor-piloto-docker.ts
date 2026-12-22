@@ -6,6 +6,23 @@ import type { SesionControlVerificable } from './sesion-control';
 
 type PerfilDocker = Extract<PerfilTesting, { readonly tipo: 'docker' }>;
 
+export interface EvidenciaPreflightDocker {
+  readonly proyecto: string;
+  readonly identidades: {
+    readonly postgres: string;
+    readonly control: string;
+    readonly red: string;
+    readonly volumen: string;
+  };
+  readonly registroHost: {
+    readonly custodiaAcreditada: boolean;
+    readonly filesystemLocal: boolean;
+    readonly permisosPrivados: boolean;
+  };
+  readonly esquemaVerificado: boolean;
+  readonly catalogoVacio: boolean;
+}
+
 export interface ContextoPilotoDocker {
   readonly marca: MarcaPersistente;
   readonly sesion: SesionControlVerificable;
@@ -13,6 +30,7 @@ export interface ContextoPilotoDocker {
 }
 
 export interface PuertosSupervisorPilotoDocker {
+  preflight?(perfil: PerfilDocker, ejecucion: string): Promise<EvidenciaPreflightDocker>;
   inspeccionar(perfil: PerfilDocker): Promise<InventarioDocker>;
   readonly registro: RegistroReserva & RegistroCierreReserva;
   conectarControl(
