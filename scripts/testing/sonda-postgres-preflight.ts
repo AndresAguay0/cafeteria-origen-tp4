@@ -39,6 +39,14 @@ export interface PuertosSondaPostgresPreflight {
   crearCliente(configuracion: ConfiguracionClienteSondaPreflight): ClienteSondaPreflight;
 }
 
+export function crearPuertosPgSondaPreflight(): PuertosSondaPostgresPreflight {
+  return {
+    crearCliente() {
+      throw new Error('No se pudo crear el transporte PostgreSQL de la sonda.');
+    },
+  };
+}
+
 export function abrirSondaPostgresPreflight(
   inventario: Readonly<InventarioDocker>,
   credenciales: CredencialesSondaPreflight,

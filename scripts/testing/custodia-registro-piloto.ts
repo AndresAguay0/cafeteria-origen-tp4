@@ -1,5 +1,22 @@
 import type { CustodiaRegistroPiloto } from './preflight-piloto-docker';
 import { posix } from 'node:path';
+import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
+import type { TransporteComandosDocker } from './inspeccion-docker-host';
+import type { PuertosPreflightPilotoDocker } from './preflight-piloto-docker';
+
+export function crearCustodiaRegistroHostLinux(
+  _configuracion: {
+    readonly directorio: string;
+    readonly checkout: string;
+    readonly directorioProyecto: string;
+    readonly inventario: Readonly<InventarioDocker>;
+  },
+  _docker: TransporteComandosDocker,
+): PuertosPreflightPilotoDocker['observarCustodia'] {
+  return async () => {
+    throw new Error('No se pudo observar la custodia del registro en el host Linux.');
+  };
+}
 
 function rutaAbsolutaCanonica(ruta: string): boolean {
   return ruta.startsWith('/') && !ruta.includes('\\') &&
