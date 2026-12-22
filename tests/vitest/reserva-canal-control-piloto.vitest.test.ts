@@ -4,7 +4,13 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { servirControlPiloto } from '../../scripts/testing/control-piloto-docker';
 import { conectarCanalControlPiloto } from '../../scripts/testing/entrada-piloto-docker';
 
-const dobles = vi.hoisted(() => ({ sonda: vi.fn(), sesion: vi.fn() }));
+const dobles = vi.hoisted(() => ({ sonda: vi.fn(), sesion: vi.fn(), fork: vi.fn(), proc: vi.fn(), procesos: vi.fn() }));
+vi.mock('node:child_process', async importar => ({
+  ...await importar<typeof import('node:child_process')>(), fork: dobles.fork,
+}));
+vi.mock('node:fs/promises', async importar => ({
+  ...await importar<typeof import('node:fs/promises')>(), readFile: dobles.proc, readdir: dobles.procesos,
+}));
 vi.mock('node:process', () => ({ platform: 'linux' }));
 vi.mock('../../scripts/testing/sonda-postgres-preflight', () => ({
   abrirSondaPostgresPreflight: dobles.sonda, crearPuertosPgSondaPreflight: () => ({}),
@@ -76,4 +82,56 @@ it('CA-8/CA-11: rechaza una orden ajena al protocolo antes de abrir conexiones',
   await expect(c.servidor).rejects.toThrow(/canal del control/);
   expect(dobles.sonda).not.toHaveBeenCalled();
   expect(dobles.sesion).not.toHaveBeenCalled();
+});
+
+it('CA-4/CA-13: lanza el proceso identificado, acredita el canal y drena tras su salida', async () => {
+  const c = preparar();
+  const hijo = Object.assign(new EventEmitter(), {
+    pid: 777, connected: true, exitCode: null, signalCode: null,
+    send: vi.fn((mensaje: { tipo?: string; autorizado?: boolean }, callback: (error: Error | null) => void) => {
+      callback(null);
+      if (mensaje.tipo === 'ejecutar') queueMicrotask(() => hijo.emit('message', { id: 1, proposito: 'acreditar' }));
+      if (mensaje.autorizado === true) queueMicrotask(() => {
+        hijo.connected = false;
+        hijo.emit('disconnect');
+        hijo.emit('close', 0, null);
+      });
+    }),
+  });
+  dobles.fork.mockReturnValue(hijo);
+  dobles.proc.mockResolvedValue(`777 (node) S ${'0 '.repeat(18)}9876 0`);
+  dobles.procesos.mockResolvedValue([String(process.pid), 'sys']);
+  const destinoPiloto = { ...inventario, proyecto: 'ejecucion' };
+  dobles.sonda.mockResolvedValue({
+    observarSesion: async () => ({ direccion: inventario.direccionPostgres, puerto: 5432, base: destino.base, soloLectura: true }),
+    leerCatalogo: async () => ({ esquemaVerificado: true, catalogoVacio: true }),
+    cerrar: async () => 'confirmado',
+  });
+  let bloqueo = false;
+  dobles.sesion.mockResolvedValue({
+    perdida: new AbortController().signal, validarDestino: async () => true,
+    identidadBackend: () => ({ pid: 42, inicio: 'inicio' }),
+    async intentarBloqueo() { bloqueo = true; return true; },
+    async verificarBloqueo() { if (!bloqueo) throw new Error('Sin bloqueo'); },
+    async liberarBloqueo() { bloqueo = false; },
+    sinOtrosBackends: async () => true, cerrar: async () => undefined,
+  });
+  const canal = await conectarCanalControlPiloto(c.proceso);
+  try {
+    await canal.abrirSonda({ inventario: destinoPiloto, destino, ruta, direccionPostgres: inventario.direccionPostgres, soloLectura: true });
+    const sesion = await canal.conectarControl(perfil, destinoPiloto);
+    expect(dobles.fork).not.toHaveBeenCalled();
+    await sesion.intentarBloqueo([0x454245, 1]);
+    const marca = { destino, ejecucion: 'ejecucion', revision: 'revision' };
+    const plan = { ejecucion: marca.ejecucion, destino, modo: 'test', capacidades: ['leer'],
+      seleccion: ['tests/integration/catalogo-variedades.integration.test.ts'] } as const;
+    const asignado = await canal.participante({ marca, sesion, solicitud: plan });
+    expect(asignado.proceso).toEqual({ pid: 777, inicio: '9876' });
+    await asignado.efectos.cargarSuite(plan.seleccion);
+    const recorrido = canal.drenaje({ marca, sesion, solicitud: { ...plan, proceso: asignado.proceso } });
+    await expect(recorrido.bloquearTrabajo()).resolves.toBe('confirmado');
+    await expect(recorrido.inspeccionarCatalogo(marca)).resolves.toMatchObject({ visibilidad: 'completa', activos: [] });
+    await sesion.liberarBloqueo();
+    await sesion.cerrar();
+  } finally { await canal.cerrarCanal(); }
 });

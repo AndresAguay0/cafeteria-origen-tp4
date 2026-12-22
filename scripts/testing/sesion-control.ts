@@ -38,6 +38,7 @@ export interface PuertosSesionControl {
 }
 
 export interface SesionControlVerificable extends SesionControl {
+  sinOtrosBackends?(): Promise<boolean>;
   readonly perdida: AbortSignal;
   identidadBackend(): IdentidadBackendControl | undefined;
   verificarBloqueo(): Promise<void>;
@@ -190,6 +191,16 @@ export async function conectarSesionControl(
   return {
     perdida: perdida.signal,
     identidadBackend: () => identidad,
+    async sinOtrosBackends() {
+      await verificarBloqueo();
+      const fila = await consultar(`
+        SELECT NOT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_stat_activity
+          WHERE datname = current_database() AND pid <> pg_backend_pid()
+        ) AS vacio`);
+      await verificarBloqueo();
+      return fila.vacio === true;
+    },
     async validarDestino(esperado) {
       iniciarTransicion();
       try {

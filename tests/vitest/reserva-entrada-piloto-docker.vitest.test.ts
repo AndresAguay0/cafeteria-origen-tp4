@@ -42,9 +42,9 @@ function preparar() {
   const proceso = Object.assign(new EventEmitter(), {
     stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
   });
-  proceso.stdin.once('data', datos => {
-    const { id } = JSON.parse(String(datos));
-    proceso.stdout.write(JSON.stringify({ id, ok: true, resultado: { listo: true } }) + '\n');
+  proceso.stdin.on('data', datos => {
+    const { id, tipo } = JSON.parse(String(datos));
+    proceso.stdout.write(JSON.stringify({ id, ok: true, resultado: tipo === 'salir' ? { fin: true } : { listo: true } }) + '\n');
   });
   proceso.stdin.once('end', () => { proceso.stdout.end(); proceso.emit('close', 0, null); });
   const creado = {

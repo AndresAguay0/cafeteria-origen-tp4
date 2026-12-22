@@ -37,12 +37,26 @@ beforeEach(() => {
       if (tipo === 'container' && (creado || ocupado)) stdout = creado ? `${idDb}\n${idControl}${ajeno ? '\n' + 'd'.repeat(64) : ''}` : idDb;
       if (tipo === 'network' && creado) stdout = idRed;
       if (tipo === 'volume' && creado) stdout = `${proyecto}_datos_piloto`;
+      if (tipo === 'exec' && args.at(-1) === '/proc/1/comm') stdout = 'postgres';
+      if (tipo === 'exec' && args.at(-1) === '/proc/net/tcp6') stdout = '0: 00000000:1538 00000000:0000 0A';
       proceso.stdout.end(stdout);
       proceso.stderr.end();
       proceso.emit('close', 0, null);
     });
     return proceso;
   });
+});
+
+it('CA-2: espera al PostgreSQL final y su socket antes de adjuntar el control sin enviar SQL', async () => {
+  const creado = await transporte.crearProyectoComposePiloto(config);
+  await creado.iniciarControl();
+  const comandos = spawn.mock.calls.map(([, argumentos]) => argumentos);
+  const pid = comandos.findIndex(argumentos => argumentos.at(-1) === '/proc/1/comm');
+  const sockets = comandos.findIndex(argumentos => argumentos.at(-1) === '/proc/net/tcp6');
+  const control = comandos.findIndex(argumentos => argumentos.includes('--attach'));
+  expect(pid).toBeGreaterThan(-1);
+  expect(sockets).toBeGreaterThan(pid);
+  expect(control).toBeGreaterThan(sockets);
 });
 
 it('CA-2: verifica el daemon y crea únicamente el proyecto nuevo, con claves de un solo uso fuera de argumentos', async () => {

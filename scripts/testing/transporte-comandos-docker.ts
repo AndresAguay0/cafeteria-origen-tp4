@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { setTimeout as esperar } from 'node:timers/promises';
 import { posix } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import type { TransporteComandosDocker } from './inspeccion-docker-host';
@@ -21,6 +22,7 @@ export interface ConfiguracionTransporteDocker {
 const timeoutPredeterminadoMs = 10_000;
 const salidaPredeterminadaBytes = 64 * 1024;
 const formatoDaemon = '{{json .ID}}';
+export const formatoEndpointContexto = '{{json .Endpoints.docker.Host}}';
 const plantillaContenedor = '{"Id":{{json .Id}},"Proyecto":{{json (index .Config.Labels "com.docker.compose.project")}},"Running":{{json .State.Running}},"NetworkMode":{{json .HostConfig.NetworkMode}},"Networks":{{json .NetworkSettings.Networks}},"Ports":{{json .NetworkSettings.Ports}}}';
 
 function identificador(valor: string): boolean {
@@ -40,6 +42,7 @@ function argumentosAutorizados(
   if (argumentos.length === 5 && argumentos[0] === 'container' &&
       argumentos[1] === 'inspect' && argumentos[2] === '--format' &&
       (argumentos[3] === formatosInspeccionDocker.contenedor ||
+        argumentos[3] === formatosInspeccionDocker.frontera ||
         argumentos[3] === formatosInspeccionDocker.montajesCustodia) &&
       (argumentos[4] === recursos.contenedor || argumentos[4] === recursos.control)) return true;
   if (argumentos.length === 5 && argumentos[0] === 'network' &&
@@ -157,9 +160,11 @@ export function crearTransporteComandosDocker(
   return {
     async ejecutar(argumentos) {
       const esInfo = argumentos[0] === 'info';
-      if (!argumentosAutorizados(argumentos, configuracion.recursos) ||
+      const esContexto = argumentos.length === 5 && argumentos[0] === 'context' && argumentos[1] === 'inspect' &&
+        argumentos[2] === configuracion.contexto && argumentos[3] === '--format' && argumentos[4] === formatoEndpointContexto;
+      if ((!esContexto && !argumentosAutorizados(argumentos, configuracion.recursos)) ||
           (configuracion.cancelacion?.aborted ?? false) ||
-          (esInfo && verificacionPendiente) || (!esInfo && !daemonAcreditado)) throw fallo();
+          (esInfo && verificacionPendiente) || (!esInfo && !esContexto && !daemonAcreditado)) throw fallo();
       if (esInfo) {
         daemonAcreditado = false;
         verificacionPendiente = true;
@@ -283,6 +288,21 @@ export async function crearProyectoComposePiloto(configuracion: {
       await comprobarDaemon();
       if (!coincide(await listar())) throw fallo();
       await ejecutar(['start', contenedor], 60_000);
+      const plazo = Date.now() + 70_000;
+      for (;;) {
+        // El entrypoint oficial solo ejecuta postgres como PID 1 después
+        // de terminar la inicialización y apagar el servidor temporal.
+        const procesoFinal = await ejecutar(['exec', contenedor, 'cat', '/proc/1/comm']);
+        if (procesoFinal === 'postgres') {
+          const sockets = await ejecutar(['exec', contenedor, 'cat', '/proc/net/tcp', '/proc/net/tcp6']);
+          if (sockets.split(/\r?\n/).some(linea => {
+            const [, local, , estado] = linea.trim().split(/\s+/);
+            return local?.endsWith(':1538') && estado === '0A';
+          })) break;
+        }
+        if (Date.now() >= plazo) throw fallo();
+        await esperar(1000);
+      }
       await comprobarDaemon();
       if (!coincide(await listar())) throw fallo();
       return spawn('docker', ['--context', contexto, 'start', '--attach', '--interactive', control], {

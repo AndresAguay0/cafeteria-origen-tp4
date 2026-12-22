@@ -14,6 +14,7 @@ type PerfilDocker = Extract<PerfilTesting, { tipo: 'docker' }>;
 
 export interface PuertosInspeccionDockerHost {
   readonly docker: TransporteComandosDocker;
+  resolverDbTest?(): Promise<readonly string[]>;
   observarFrontera(recursos: {
     readonly daemon: string;
     readonly proyecto: string;
@@ -50,6 +51,7 @@ interface VolumenObservado {
 const plantillaProyecto = '{{json (index .Labels "com.docker.compose.project")}}';
 const plantillaProyectoContenedor = '{{json (index .Config.Labels "com.docker.compose.project")}}';
 export const formatosInspeccionDocker = {
+  frontera: '{"Id":{{json .Id}},"Privileged":{{json .HostConfig.Privileged}},"PidMode":{{json .HostConfig.PidMode}},"IpcMode":{{json .HostConfig.IpcMode}},"CapAdd":{{json .HostConfig.CapAdd}},"Devices":{{json .HostConfig.Devices}},"SecurityOpt":{{json .HostConfig.SecurityOpt}}}',
   montajesCustodia: `{"Id":{{json .Id}},"Proyecto":${plantillaProyectoContenedor},"Montajes":[{{range $i, $montaje := .Mounts}}{{if $i}},{{end}}{"Type":{{json $montaje.Type}},"Name":{{json $montaje.Name}},"Destination":{{json $montaje.Destination}}}{{end}}]}`,
   volumenCustodia: `{"Name":{{json .Name}},"Proyecto":${plantillaProyecto},"Clave":{{json (index .Labels "com.docker.compose.volume")}},"Driver":{{json .Driver}},"Scope":{{json .Scope}},"Options":{{json .Options}}}`,
   contenedor: `{"Id":{{json .Id}},"Proyecto":${plantillaProyectoContenedor},"Running":{{json .State.Running}},"NetworkMode":{{json .HostConfig.NetworkMode}},"Networks":{{json .NetworkSettings.Networks}},"Ports":{{json .NetworkSettings.Ports}}}`,
@@ -162,9 +164,9 @@ export async function inspeccionarDockerHost(
         !supervisor.Ports || typeof supervisor.Ports !== 'object' || Array.isArray(supervisor.Ports) ||
         Object.keys(supervisor.Ports).length !== 0) return {};
 
-    const resolucionTexto = await ejecutar(['exec', control, 'getent', 'ahostsv4', perfil.ruta.host]);
-    if (!resolucionTexto) return {};
-    const direcciones = direccionesResueltas(resolucionTexto, perfil.ruta.host);
+    const direcciones = puertos.resolverDbTest
+      ? await puertos.resolverDbTest()
+      : direccionesResueltas(await ejecutar(['exec', control, 'getent', 'ahostsv4', perfil.ruta.host]) ?? '', perfil.ruta.host);
     if (direcciones.length !== 1 || direcciones[0] !== ipPostgres) return {};
 
     const evidenciaFrontera = await puertos.observarFrontera({
