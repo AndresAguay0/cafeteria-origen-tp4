@@ -52,7 +52,8 @@ function exigirConfiguracionCompatible(configuracion: ConfiguracionConexionContr
     !destino || !ruta || configuracion.destino.instancia !== destino.instancia ||
     configuracion.destino.base !== destino.base ||
     configuracion.ruta.host !== ruta.host || configuracion.ruta.puerto !== ruta.puerto ||
-    !configuracion.usuario) {
+    configuracion.usuario !== 'origen_test_app' ||
+    typeof configuracion.password !== 'string' || configuracion.password.length === 0) {
     throw new Error('La sesión de control no coincide con la evidencia Docker autorizada.');
   }
 }
@@ -66,6 +67,7 @@ export function crearPuertosPostgresSesionControl(inventario: InventarioDocker):
         port: configuracion.ruta.puerto,
         database: configuracion.destino.base,
         user: configuracion.usuario,
+        password: configuracion.password,
         options: configuracion.options,
         ssl: false,
         connectionTimeoutMillis: 5000,
