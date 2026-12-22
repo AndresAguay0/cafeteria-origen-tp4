@@ -61,9 +61,15 @@ usa el Compose de testing. No se instalan datos iniciales. El host aporta claves
 obligatorias del piloto (`PILOTO_DB_ADMIN_PASSWORD` y `PILOTO_DB_PASSWORD`),
 nuevas para cada ejecución y distintas entre ambos roles. El control recibe
 solo la de `origen_test_app`.
-El aprovisionamiento debe comprobar efectivamente el esquema y el catálogo
-vacío antes de admitir la suite. Las sondas de aprovisionamiento deben terminar
-antes de abrir la sesión dedicada de control.
+El host aprovisiona el proyecto y ejecuta el DDL de inicialización antes de
+invocar al supervisor. Dentro del supervisor, la inspección verifica el
+aislamiento efectivo del destino sin conectarse a PostgreSQL. La evidencia
+del esquema que usa el inspector proviene del aprovisionamiento del host.
+Solo después de admitir el inventario, el preflight comprueba el esquema y
+el catálogo vacío con sondas de solo lectura vinculadas a ese inventario.
+Las sondas deben terminar y cerrar sus conexiones antes de crear la marca.
+Luego se abre la sesión dedicada de control y se acredita al participante.
+El arranque del contenedor no acredita por sí solo disponibilidad ni esquema.
 
 El supervisor del host conserva la autoridad Docker y el registro de
 `crearRegistroPersistente` sobre `crearAlmacenMarcasDisco`. El directorio vive en
