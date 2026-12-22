@@ -35,6 +35,26 @@ integración debe restringir la ejecución al caso acordado. La prueba de Vitest
 de catálogo queda en su recorrido aislado. El piloto no habilita reset ni seed.
 La prueba de integración y sus datos de caso corresponden a A.
 
+El bootstrap importa exclusivamente el archivo acordado tras instalar la
+guarda y verifica que su exportación `nombreCaso` sea exactamente
+`CA-1: devuelve variedades distintas con descripción`. Invoca y espera
+`ejecutarCaso` con tres fachadas de propósito fijo (preparación,
+persistencia y limpieza) y una instancia real de Apollo cuyo resolver usa
+el proveedor reservado con propósito petición. Apollo se ejecuta en el
+proceso sin abrir un listener ni cargar la extensión destructiva de testing.
+El único lote de preparación devuelve los pares de ID y nombre propios.
+La limpieza admite exclusivamente esos pares, usa ambos campos como
+predicado y exige una confirmación completa del borrado. Una respuesta
+ambigua o un fallo conserva la barrera y no autoriza borrar filas dudosas.
+El caso exige catálogo inicialmente vacío, `NODE_ENV=test` y contexto sin
+sesión. No se admite reset ni seed.
+
+El piloto puede usar Docker Desktop con el contexto WSL autorizado. La
+autoridad debe acreditar quién tiene acceso al daemon y a las credenciales
+y comprobar el aislamiento observable de los recursos del proyecto.
+La identidad del daemon o una etiqueta Compose por sí solas no acreditan
+esa custodia.
+
 El supervisor de cierre es el único que puede retirar atómicamente la revisión
 propia. La composición le entrega la marca y la sesión del recorrido y consume
 su resultado sin releer el registro para decidir otro retiro. Una marca creada
