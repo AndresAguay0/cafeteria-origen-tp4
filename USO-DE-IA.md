@@ -410,6 +410,14 @@ Valentina se hizo cargo del cliente GraphQL y de las pantallas de sesión, catá
 
 **Resultado** — Los siete PR de especificación se identifican en el informe. La [exportación compacta de Codex](docs/sesiones/2026-12-14-sdd-frontend.txt) llega a la publicación del [#38](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/38) y explica las omisiones editoriales. El [#39](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/39) incorporó el registro. Para la implementación inicial del cliente, sesión, catálogo, carrito y panel se dispone de commits y tareas. Falta recuperar los intercambios originales para atribuir propuestas concretas de esas etapas.
 
+### Registros recuperados · Antecedentes del 17/12/2026
+
+**Solicitud humana e incorporación documental** — Valentina pidió conservar e incorporar sin reescribir los tres registros recuperados de la computadora original después del corte eléctrico: [preparación del cliente GraphQL](docs/sesiones/2026-12-17-preparacion-cliente-graphql.md), [preparación de administración](docs/sesiones/2026-12-17-preparacion-frontend-admin.md) y [preparación de sesión](docs/sesiones/2026-12-17-preparacion-frontend-sesion.md). Codex incorporó los enlaces y esta nota de procedencia en la bitácora y el informe de cierre.
+
+**Procedencia y límites** — Son resúmenes históricos con antecedentes del 17/12/2026, no exportaciones completas de conversaciones. Los commits corroboran fechas de cambios versionados, pero no acreditan por sí solos las fechas de los acuerdos humanos. Las referencias a rutas REST, subida de archivos y CSRF describen una etapa histórica, no necesariamente el contrato vigente. Los resultados de pruebas son históricos y no fueron ejecutados nuevamente. Se conserva la distinción entre propuestas del agente, solicitudes de Valentina y acuerdos humanos registrados, sin reconstruir diálogos ni atribuir aprobaciones no acreditadas. Los documentos complementan la evidencia disponible, pero no permiten cerrar nuevas tareas completas de OpenSpec.
+
+**Conversaciones pendientes de recuperar** — Los tres resúmenes de preparación ya están incorporados; sus conversaciones originales completas siguen pendientes, junto con los intercambios de implementación inicial mencionados en la entrada anterior. El [informe de cierre](docs/cierre-frontend-integrante-d.md#intervención-humana-y-uso-de-ia) mantiene el detalle de las demás sesiones originales faltantes.
+
 ### 19 de diciembre de 2026 · Implementación de la barra
 
 **Herramienta y objetivo** — Valentina usó ChatGPT como asistente conversacional para trabajar sobre la cola por estado, la actualización cada diez segundos y los permisos de lectura y avance. Revisó las propuestas, programó y ejecutó las pruebas manualmente.
