@@ -1,11 +1,15 @@
 import { Client } from 'pg';
 import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
 import type { ClienteSesionControl, ConfiguracionConexionControl, PuertosSesionControl } from './sesion-control';
+import { isIP } from 'node:net';
 
 const intervaloVigilanciaMs = 1000;
 
 function evidenciaDockerCompleta(inventario: InventarioDocker): boolean {
-  return typeof inventario.destino?.instancia === 'string' && inventario.destino.instancia.length > 0 &&
+  return typeof inventario.direccionPostgres === 'string' &&
+    isIP(inventario.direccionPostgres) !== 0 &&
+    typeof inventario.destino?.instancia === 'string' &&
+    inventario.destino.instancia.length > 0 &&
     typeof inventario.destino.base === 'string' && inventario.destino.base.length > 0 &&
     typeof inventario.ruta?.host === 'string' && inventario.ruta.host.length > 0 &&
     inventario.ruta.puerto === 5432 && inventario.postgresPublicado === false &&
@@ -27,7 +31,13 @@ function leerDestinoEfectivo(filas: readonly unknown[], inventario: InventarioDo
   const fila = filas[0];
   if (fila === null || typeof fila !== 'object' || Array.isArray(fila)) return undefined;
   const evidencia = fila as Record<string, unknown>;
-  if (evidencia.host !== ruta.host || evidencia.puerto !== ruta.puerto || evidencia.base !== destino.base) return undefined;
+  if (
+    typeof inventario.direccionPostgres !== 'string' ||
+    isIP(inventario.direccionPostgres) === 0 ||
+    evidencia.host !== inventario.direccionPostgres ||
+    evidencia.puerto !== ruta.puerto ||
+    evidencia.base !== destino.base
+  ) return undefined;
   return {
     destino: { instancia: destino.instancia, base: destino.base },
     ruta: { host: ruta.host, puerto: ruta.puerto },
@@ -38,11 +48,11 @@ function exigirConfiguracionCompatible(configuracion: ConfiguracionConexionContr
   const destino = inventario.destino;
   const ruta = inventario.ruta;
   if (!evidenciaDockerCompleta(inventario) || configuracion.dedicada !== true ||
-      configuracion.options !== '-c default_transaction_read_only=on' ||
-      !destino || !ruta || configuracion.destino.instancia !== destino.instancia ||
-      configuracion.destino.base !== destino.base ||
-      configuracion.ruta.host !== ruta.host || configuracion.ruta.puerto !== ruta.puerto ||
-      !configuracion.usuario) {
+    configuracion.options !== '-c default_transaction_read_only=on' ||
+    !destino || !ruta || configuracion.destino.instancia !== destino.instancia ||
+    configuracion.destino.base !== destino.base ||
+    configuracion.ruta.host !== ruta.host || configuracion.ruta.puerto !== ruta.puerto ||
+    !configuracion.usuario) {
     throw new Error('La sesión de control no coincide con la evidencia Docker autorizada.');
   }
 }
@@ -76,7 +86,7 @@ export function crearPuertosPostgresSesionControl(inventario: InventarioDocker):
           if (!conectado || cerrando) return undefined;
           try {
             const { rows } = await cliente.query(
-              'SELECT inet_server_addr()::text AS host, inet_server_port() AS puerto, current_database() AS base',
+              'SELECT host(inet_server_addr()) AS host, inet_server_port() AS puerto, current_database() AS base',
             );
             if (cerrando) return undefined;
             return leerDestinoEfectivo(rows, inventario);

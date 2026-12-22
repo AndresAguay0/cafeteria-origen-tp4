@@ -54,6 +54,7 @@ export type InventarioDocker = Partial<EvidenciaBase & TopologiaDocker & {
   readonly postgresPublicado: boolean;
   readonly appPreexistenteActiva: boolean;
   readonly compartidoConDesarrollo: boolean;
+  readonly direccionPostgres: string;
 }>;
 
 export function identificadorExplicito(valor: unknown): valor is string {

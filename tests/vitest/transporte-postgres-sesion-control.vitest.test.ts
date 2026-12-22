@@ -16,6 +16,7 @@ const inventario = {
   contenedorDestinoEfectivo: 'postgres-test', postgresPublicado: false,
   compartidoConDesarrollo: false, esquemaPreparado: true, accesoRestringidoVigente: true,
   appPreexistenteActiva: false,
+  direccionPostgres: '172.28.0.2',
 } satisfies InventarioDocker;
 
 interface RespuestaDestino {
@@ -39,7 +40,7 @@ function diferida() {
 
 async function crearTransporte(
   respuesta: unknown = {
-    host: 'db-test',
+    host: '172.28.0.2',
     puerto: 5432,
     base: 'origen_test',
   },
@@ -203,17 +204,18 @@ describe('CA-2 y CA-8: evidencia efectiva del transporte PostgreSQL', () => {
     ).resolves.toBeUndefined();
   });
 
-  it('CA-8: rechaza una IP sin evidencia autorizada', async () => {
-    const caso = await crearTransporte({
+  it('CA-8: rechaza una IP sin evidencia autorizada antes de conectar', async () => {
+    const inventarioSinDireccion = {
+      ...inventario,
+      direccionPostgres: undefined,
+    };
+
+    await expect(crearTransporte({
       host: '172.28.0.2',
       puerto: 5432,
       base: 'origen_test',
-    });
-
-    await caso.cliente.connect();
-
-    await expect(
-      caso.cliente.identificarDestino()
-    ).resolves.toBeUndefined();
+    }, inventarioSinDireccion)).rejects.toThrow(
+      'La sesión de control no coincide con la evidencia Docker autorizada.'
+    );
   });
 });
