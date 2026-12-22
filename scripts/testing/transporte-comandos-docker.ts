@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import type { TransporteComandosDocker } from './inspeccion-docker-host';
 import type { PerfilTesting } from '../../src/testing/reserva-exclusiva';
+import { formatosInspeccionDocker } from './inspeccion-docker-host';
 
 export interface ConfiguracionTransporteDocker {
   readonly contexto: string;
@@ -20,36 +21,39 @@ const formatoDaemon = '{{json .ID}}';
 const plantillaContenedor = '{"Id":{{json .Id}},"Proyecto":{{json (index .Config.Labels "com.docker.compose.project")}},"Running":{{json .State.Running}},"NetworkMode":{{json .HostConfig.NetworkMode}},"Networks":{{json .NetworkSettings.Networks}},"Ports":{{json .NetworkSettings.Ports}}}';
 
 function identificador(valor: string): boolean {
-  return valor.length > 0 && valor.trim() === valor && !/[\0\r\n]/.test(valor);
+  return valor.length > 0 && valor.trim() === valor && !valor.startsWith('-') && !/[\0\r\n]/.test(valor);
 }
 
-function argumentosAutorizados(argumentos: readonly string[]): boolean {
+function argumentosAutorizados(
+  argumentos: readonly string[],
+  recursos: ConfiguracionTransporteDocker['recursos'],
+): boolean {
   if (argumentos.some(argumento => !argumento || /[\0\r\n]/.test(argumento))) return false;
   if (argumentos.length === 3 && argumentos[0] === 'info' &&
       argumentos[1] === '--format' && argumentos[2] === formatoDaemon) return true;
+  if (!recursos || !identificador(recursos.contenedor) || !identificador(recursos.control) ||
+      !identificador(recursos.red) || !identificador(recursos.volumen) ||
+      !identificador(recursos.ruta.host) || recursos.ruta.puerto !== 5432) return false;
   if (argumentos.length === 5 && argumentos[0] === 'container' &&
       argumentos[1] === 'inspect' && argumentos[2] === '--format' &&
-      argumentos[3] === plantillaContenedor && identificador(argumentos[4]!)) return true;
+      argumentos[3] === formatosInspeccionDocker.contenedor &&
+      (argumentos[4] === recursos.contenedor || argumentos[4] === recursos.control)) return true;
   if (argumentos.length === 5 && argumentos[0] === 'network' &&
       argumentos[1] === 'inspect' && argumentos[2] === '--format' &&
-      /^\{.*"Internal":\{\{json \.Internal\}\}.*\}$/.test(argumentos[3]!) &&
-      identificador(argumentos[4]!)) return true;
+      argumentos[3] === formatosInspeccionDocker.red && argumentos[4] === recursos.red) return true;
   if (argumentos.length === 5 && argumentos[0] === 'volume' &&
       argumentos[1] === 'inspect' && argumentos[2] === '--format' &&
-      /^\{.*"Name":\{\{json \.Name\}\}.*\}$/.test(argumentos[3]!) &&
-      identificador(argumentos[4]!)) return true;
+      argumentos[3] === formatosInspeccionDocker.volumen && argumentos[4] === recursos.volumen) return true;
   if (argumentos.length === 5 && argumentos[0] === 'container' &&
       argumentos[1] === 'inspect' && argumentos[2] === '--format' &&
-      argumentos[3] === '{{range .Mounts}}{{if and (eq .Type "volume") (eq .Destination "/var/lib/postgresql/data")}}{{println .Name}}{{end}}{{end}}' &&
-      identificador(argumentos[4]!)) return true;
+      argumentos[3] === formatosInspeccionDocker.montaje && argumentos[4] === recursos.contenedor) return true;
   if (argumentos.length === 8 && argumentos[0] === 'container' &&
       argumentos[1] === 'ls' && argumentos[2] === '--all' && argumentos[3] === '--no-trunc' &&
-      argumentos[4] === '--filter' && argumentos[5]?.startsWith('volume=') &&
-      identificador(argumentos[5].slice('volume='.length)) &&
+      argumentos[4] === '--filter' && argumentos[5] === `volume=${recursos.volumen}` &&
       argumentos[6] === '--format' && argumentos[7] === '{{.ID}}') return true;
   return argumentos.length === 5 && argumentos[0] === 'exec' &&
-    identificador(argumentos[1]!) && argumentos[2] === 'getent' &&
-    argumentos[3] === 'ahostsv4' && identificador(argumentos[4]!);
+    argumentos[1] === recursos.control && argumentos[2] === 'getent' &&
+    argumentos[3] === 'ahostsv4' && argumentos[4] === recursos.ruta.host;
 }
 
 function fallo(): Error {
@@ -143,11 +147,17 @@ export function crearTransporteComandosDocker(
     throw fallo();
   }
   let daemonAcreditado = false;
+  let verificacionPendiente = false;
   return {
     async ejecutar(argumentos) {
-      if (!argumentosAutorizados(argumentos) ||
+      const esInfo = argumentos[0] === 'info';
+      if (!argumentosAutorizados(argumentos, configuracion.recursos) ||
           (configuracion.cancelacion?.aborted ?? false) ||
-          (argumentos[0] !== 'info' && !daemonAcreditado)) throw fallo();
+          (esInfo && verificacionPendiente) || (!esInfo && !daemonAcreditado)) throw fallo();
+      if (esInfo) {
+        daemonAcreditado = false;
+        verificacionPendiente = true;
+      }
       try {
         const entorno: NodeJS.ProcessEnv = {};
         if (process.env.PATH) entorno.PATH = process.env.PATH;
@@ -165,7 +175,7 @@ export function crearTransporteComandosDocker(
           configuracion.maxSalidaBytes ?? salidaPredeterminadaBytes,
           configuracion.cancelacion,
         );
-        if (argumentos[0] === 'info') {
+        if (esInfo) {
           let idObservado: unknown;
           try { idObservado = JSON.parse(respuesta.stdout); } catch { throw fallo(); }
           if (idObservado !== configuracion.daemonId) throw fallo();
@@ -173,7 +183,10 @@ export function crearTransporteComandosDocker(
         }
         return respuesta;
       } catch {
+        daemonAcreditado = false;
         throw fallo();
+      } finally {
+        if (esInfo) verificacionPendiente = false;
       }
     },
   };
