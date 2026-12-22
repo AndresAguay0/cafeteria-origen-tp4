@@ -30,7 +30,7 @@ export interface ContextoPilotoDocker {
 }
 
 export interface PuertosSupervisorPilotoDocker {
-  preflight?(perfil: PerfilDocker, ejecucion: string): Promise<EvidenciaPreflightDocker>;
+  preflight(perfil: PerfilDocker, ejecucion: string): Promise<EvidenciaPreflightDocker>;
   inspeccionar(perfil: PerfilDocker): Promise<InventarioDocker>;
   readonly registro: RegistroReserva & RegistroCierreReserva;
   conectarControl(
@@ -70,11 +70,11 @@ export async function ejecutarPilotoDocker(
   const { ejecucion, perfil, ruta, plazoCierreMs } = solicitud;
   const rutaSuite = 'tests/integration/catalogo-variedades.integration.test.ts';
   if (!identificadorExplicito(ejecucion) || !entradaCoincide(perfil, ruta) ||
-      solicitud.solicitud.ejecucion !== ejecucion ||
-      solicitud.solicitud.destino.instancia !== perfil.destino.instancia ||
-      solicitud.solicitud.destino.base !== perfil.destino.base ||
-      solicitud.solicitud.seleccion.length !== 1 || solicitud.solicitud.seleccion[0] !== rutaSuite ||
-      solicitud.solicitud.capacidades.some(capacidad => capacidad === 'preparar' || capacidad === 'escuchar')) {
+    solicitud.solicitud.ejecucion !== ejecucion ||
+    solicitud.solicitud.destino.instancia !== perfil.destino.instancia ||
+    solicitud.solicitud.destino.base !== perfil.destino.base ||
+    solicitud.solicitud.seleccion.length !== 1 || solicitud.solicitud.seleccion[0] !== rutaSuite ||
+    solicitud.solicitud.capacidades.some(capacidad => capacidad === 'preparar' || capacidad === 'escuchar')) {
     return { admitida: false, etapa: 'perfil' };
   }
 
@@ -84,7 +84,52 @@ export async function ejecutarPilotoDocker(
   } catch {
     return { admitida: false, etapa: 'perfil' };
   }
-  if (!evidenciaDockerCoincide(perfil, inventario)) return { admitida: false, etapa: 'perfil' };
+
+  if (!evidenciaDockerCoincide(perfil, inventario)) {
+    return { admitida: false, etapa: 'perfil' };
+  }
+
+  let preflight: EvidenciaPreflightDocker;
+  try {
+    preflight = await puertos.preflight(perfil, ejecucion);
+  } catch {
+    return { admitida: false, etapa: 'perfil' };
+  }
+
+  if (!preflight) {
+    return { admitida: false, etapa: 'perfil' };
+  }
+
+  const identidades = preflight.identidades;
+  const recursos = identidades && [
+    identidades.postgres,
+    identidades.control,
+    identidades.red,
+    identidades.volumen,
+  ];
+
+  const controles = perfil.miembros.filter(miembro =>
+    miembro !== perfil.contenedor &&
+    !perfil.observadores.some(o => o.id === miembro)
+  );
+
+  if (!identificadorExplicito(preflight.proyecto) ||
+    !recursos ||
+    !recursos.every(identificadorExplicito) ||
+    new Set(recursos).size !== recursos.length ||
+    preflight.registroHost?.custodiaAcreditada !== true ||
+    preflight.registroHost.filesystemLocal !== true ||
+    preflight.registroHost.permisosPrivados !== true ||
+    preflight.esquemaVerificado !== true ||
+    preflight.catalogoVacio !== true ||
+    inventario.proyecto !== preflight.proyecto ||
+    inventario.contenedor !== identidades.postgres ||
+    inventario.red !== identidades.red ||
+    inventario.volumen !== identidades.volumen ||
+    controles.length !== 1 ||
+    identidades.control !== controles[0]) {
+    return { admitida: false, etapa: 'perfil' };
+  }
 
   let marca: MarcaPersistente;
   try {
@@ -93,8 +138,8 @@ export async function ejecutarPilotoDocker(
     }
     const propia = await puertos.registro.leer(perfil.destino);
     if (!propia || propia.ejecucion !== ejecucion ||
-        propia.destino.instancia !== perfil.destino.instancia || propia.destino.base !== perfil.destino.base ||
-        !identificadorExplicito(propia.revision)) return { admitida: false, etapa: 'registro' };
+      propia.destino.instancia !== perfil.destino.instancia || propia.destino.base !== perfil.destino.base ||
+      !identificadorExplicito(propia.revision)) return { admitida: false, etapa: 'registro' };
     marca = propia;
   } catch {
     return { admitida: false, etapa: 'registro' };
@@ -160,7 +205,7 @@ export async function ejecutarPilotoDocker(
   try {
     const recorrido = puertos.recorrido(contexto);
     if (recorrido.marca.ejecucion !== marca.ejecucion || recorrido.marca.revision !== marca.revision ||
-        recorrido.marca.destino.instancia !== marca.destino.instancia || recorrido.marca.destino.base !== marca.destino.base) {
+      recorrido.marca.destino.instancia !== marca.destino.instancia || recorrido.marca.destino.base !== marca.destino.base) {
       return { admitida: false, bootstrap, cierre, etapa: 'cierre' };
     }
     const recursos = puertos.drenaje(contexto);
@@ -197,6 +242,8 @@ export async function ejecutarPilotoDocker(
 
   if (huboFalloSuite) throw falloSuite;
   if (bootstrap.codigoSalida !== 0) return { admitida: false, bootstrap, cierre, etapa: 'bootstrap' };
-  return { admitida: cierre.estado === 'liberada', bootstrap, cierre,
-    ...(cierre.estado === 'retenida' ? { etapa: 'cierre' as const } : {}) };
+  return {
+    admitida: cierre.estado === 'liberada', bootstrap, cierre,
+    ...(cierre.estado === 'retenida' ? { etapa: 'cierre' as const } : {})
+  };
 }

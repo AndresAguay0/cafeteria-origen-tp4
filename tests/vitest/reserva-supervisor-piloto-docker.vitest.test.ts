@@ -37,6 +37,7 @@ function escenario(opciones: {
   readonly seleccion?: readonly string[];
   readonly nuevaAdmisionTrasRetiro?: boolean;
   readonly evidenciaPreflightIncompatible?: boolean;
+  readonly controlPreflight?: string;
 } = {}) {
   const traza: string[] = [];
   const seleccionesCargadas: (readonly string[])[] = [];
@@ -103,7 +104,7 @@ function escenario(opciones: {
         proyecto: perfil.proyecto,
         identidades: {
           postgres: perfil.contenedor,
-          control: 'supervisor-piloto',
+          control: opciones.controlPreflight ?? 'supervisor-piloto',
           red: perfil.red,
           volumen: perfil.volumen,
         },
@@ -241,10 +242,11 @@ it('CA-2/CA-7: acredita antes de cargar el CA-1 de catálogo «devuelve variedad
   await expect(caso.ejecutar()).resolves.toEqual({
     admitida: true, bootstrap: { codigoSalida: 0 }, cierre: { estado: 'liberada' },
   });
-  expect(caso.traza.filter(paso => paso !== 'leer marca').slice(0, 9)).toEqual([
-    'inspeccionar Docker', 'crear marca', 'conectar control', 'validar destino',
-    'adquirir bloqueo', 'asignar participante', 'acreditar participante', 'instalar guarda',
-    'importar suite',
+  expect(caso.traza.filter(paso => paso !== 'leer marca').slice(0, 10)).toEqual([
+    'inspeccionar Docker', 'preflight efectivo', 'crear marca',
+    'conectar control', 'validar destino', 'adquirir bloqueo',
+    'asignar participante', 'acreditar participante',
+    'instalar guarda', 'importar suite',
   ]);
   expect(caso.seleccionesCargadas).toEqual([[archivoPiloto]]);
 });
@@ -280,7 +282,22 @@ it('CA-2/CA-11: custodia incompatible rechaza antes de crear la marca o iniciar 
   expect(caso.traza).not.toContain('crear marca');
   expect(caso.traza).not.toContain('importar suite');
 });
+it.each(['control-ajeno', 'observador-piloto'])(
+  'CA-2: rechaza identidad de control incompatible: %s',
+  async control => {
+    const caso = escenario({ controlPreflight: control });
 
+    await expect(caso.ejecutar()).resolves.toMatchObject({
+      admitida: false,
+      etapa: 'perfil',
+    });
+
+    expect(caso.traza).toContain('preflight efectivo');
+    expect(caso.traza).not.toContain('crear marca');
+    expect(caso.traza).not.toContain('conectar control');
+    expect(caso.traza).not.toContain('importar suite');
+  },
+);
 it('CA-12: mantiene la marca y sesión propias hasta que el supervisor confirme drenaje y cierre', async () => {
   const caso = escenario();
   await expect(caso.ejecutar()).resolves.toMatchObject({ cierre: { estado: 'liberada' } });
