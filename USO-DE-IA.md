@@ -719,6 +719,46 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 
 **Evidencia** — [Especificación aprobada](openspec/changes/fixtures-usuario-uuid-externo/), [pruebas aisladas](tests/vitest/usuario-exclusivo-uuid-externo.vitest.test.ts) y [documentación del auxiliar](docs/testing-fixtures-exclusivas.md).
 
+## 2026-12-22 · Integrante E (Ailén Villalba) · Implementación de reserva exclusiva del entorno de testing
+
+**Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Implementar la infraestructura de reserva exclusiva necesaria para ejecutar pruebas de integración sobre un destino PostgreSQL privado, conservando las garantías de aislamiento y limpieza.
+
+**Propuesta del agente** — Incorporar la identificación del destino, el registro persistente de reservas, el supervisor, la acreditación de procesos, el proveedor de conexiones reservado y el aprovisionamiento de un entorno Docker descartable.
+
+**Revisión humana** — Se revisaron las propuestas y las pruebas aisladas, se exigió conservar las barreras ante incertidumbre y se limitó la primera integración operativa al caso CA-1 de catálogo de variedades proporcionado por el integrante A.
+
+**Decisión adoptada** — Ejecutar un piloto específico en Docker Desktop con Ubuntu WSL 2, utilizando PostgreSQL privado, sin reset ni seed y sin modificar las bases de desarrollo existentes.
+
+**Resultado verificado** — Se implementó la entrada operativa del piloto. Las verificaciones aisladas de la integración registraron 73/73 pruebas aprobadas, además de typecheck y git diff --check satisfactorios.
+
+**Limitaciones** — Las pruebas aisladas no acreditan por sí mismas el ciclo operativo completo ni la adopción por las suites consumidoras.
+
+**Evidencia** — [Especificación](openspec/changes/reserva-exclusiva-testing/) · [Guía de testing](docs/base-testing.md) · Commits `c49a53b` y `77f5a26`.
+
+---
+
+## 2026-12-22 · Integrante E (Ailén Villalba) · Validación real del piloto CA-1 y corrección del drenaje
+
+**Herramienta utilizada** — OpenAI Codex y ChatGPT.
+
+**Solicitud y diagnóstico** — Validar el piloto de catálogo de variedades en Docker Desktop con Ubuntu WSL 2, previa autorización del integrante A y comprobación de las condiciones de aislamiento.
+
+**Intervención humana** — Se preparó el entorno WSL 2, se verificaron el contexto Docker, los permisos del socket y el registro persistente, y se ejecutó manualmente el piloto autorizado.
+
+**Resultado observado** — El participante CA-1 terminó exitosamente. Se acreditaron la sonda de solo lectura, el esquema, el catálogo vacío, la reserva y la identidad del participante. Sin embargo, la confirmación del drenaje posterior devolvió un resultado negativo. El supervisor conservó la marca y los recursos privados.
+
+**Propuesta del agente** — Codex identificó como causa probable la permanencia de un proceso auxiliar de esbuild asociado a tsx. Se incorporó el cierre de su servicio y una espera acotada de hasta 500 ms para comprobar nuevamente los procesos existentes.
+
+**Decisión adoptada** — Mantener la exigencia de ausencia de procesos adicionales y la comprobación obligatoria de backends. Ante cualquier incertidumbre, conservar la reserva sin habilitar una liberación automática.
+
+**Resultado de la corrección** — Aprobaron 50/50 pruebas aisladas, npm run typecheck y git diff --check. La corrección se registró en el commit `6d07956`.
+
+**Limitaciones** — La causa del proceso adicional no se confirmó directamente durante el incidente. La recuperación autorizada de la reserva retenida y la segunda ejecución real permanecen pendientes. No se considera acreditado el ciclo completo del piloto.
+
+**Evidencia** — [Guía de testing](docs/base-testing.md) · [Control del piloto](scripts/testing/control-piloto-docker.ts) · [Pruebas de regresión](tests/vitest/reserva-canal-control-piloto.vitest.test.ts) · Commit `6d07956`.
+
 ## 2026-12-21 · Integrante A (Alesio Fabián Cragno) · Implementación parcial SDD/TDD de catálogo de variedades
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
