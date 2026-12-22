@@ -1,6 +1,8 @@
 services:
   db-test:
-    image: postgres:16-alpine
+    build:
+      context: .
+      dockerfile: docker/testing/piloto-postgres.Dockerfile
     entrypoint:
       - /bin/sh
       - -ec
@@ -18,12 +20,12 @@ services:
       DB_PASSWORD: "${PILOTO_DB_PASSWORD:?Falta la clave exclusiva del rol de testing}"
     volumes:
       - datos_piloto:/var/lib/postgresql/data
-      - ./docker/testing/preparar.sql:/docker-entrypoint-initdb.d/01-preparar.sql:ro
-      - ./docker/initdb/01-esquema.sql:/initdb/01-esquema.sql:ro
     networks: [red_piloto]
 
   control-piloto:
-    image: node:22-alpine
+    build:
+      context: .
+      dockerfile: docker/testing/piloto-control.Dockerfile
     working_dir: /piloto
     command: [node, --version]
     environment:
@@ -45,3 +47,4 @@ networks:
 
 volumes:
   datos_piloto:
+    driver: local

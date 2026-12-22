@@ -90,17 +90,19 @@ it.each(['/home/testing/checkout', '/var/tmp/piloto-uno', directorio])(
 );
 
 it.each(['/var/lib/reserva', directorio, `${directorio}/sub`])(
-  'CA-13: rechaza el solapamiento con el origen real de un montaje (%s)', async origen => {
+  'CA-13: rechaza un bind mount sin resolver su origen en el host (%s)', async origen => {
     const c = await preparar();
-    c.ejecutar.mockImplementation(async args => ({
-      codigo: 0, stderr: '', stdout: JSON.stringify({
+    let resolucionesAntesDeDocker = 0;
+    c.ejecutar.mockImplementation(async args => {
+      resolucionesAntesDeDocker = c.realpath.mock.calls.length;
+      return { codigo: 0, stderr: '', stdout: JSON.stringify({
         Id: args.at(-1), Proyecto: proyecto,
-        Montajes: [{ Type: 'bind', Source: '/mnt/alias' }],
-      }),
-    }));
-    c.realpath.mockImplementation(async ruta => ruta === '/mnt/alias' ? origen : ruta);
+        Montajes: [{ Type: 'bind', Source: origen }],
+      }) };
+    });
     await expect(c.observar(directorio)).rejects.toThrow();
-    expect(c.realpath).toHaveBeenCalledWith('/mnt/alias');
+    expect(c.ejecutar).toHaveBeenCalled();
+    expect(c.realpath).toHaveBeenCalledTimes(resolucionesAntesDeDocker);
   },
 );
 

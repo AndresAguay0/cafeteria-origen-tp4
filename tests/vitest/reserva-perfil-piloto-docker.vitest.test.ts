@@ -69,15 +69,16 @@ it('CA-2: el proyecto de cada ejecución es dueño de su red y del volumen de da
   for (const servicio of Object.values(perfil.services)) expect(servicio.container_name).toBeUndefined();
 });
 
-it('CA-2/CA-9: el aprovisionamiento monta solo el esquema y el preparador, sin seed', () => {
+it('CA-2/CA-9: la imagen incorpora el esquema y el preparador, sin montar SQL ni instalar seed', () => {
   const db = leerPerfil().services['db-test'];
-  expect(montajes(db).filter(({ target }) => target !== '/var/lib/postgresql/data')).toEqual(
-    expect.arrayContaining([
-      { type: 'bind', source: './docker/testing/preparar.sql', target: '/docker-entrypoint-initdb.d/01-preparar.sql', read_only: true },
-      { type: 'bind', source: './docker/initdb/01-esquema.sql', target: '/initdb/01-esquema.sql', read_only: true },
-    ]),
-  );
-  expect(montajes(db)).toHaveLength(3);
+  expect(montajes(db)).toEqual([
+    { type: 'volume', source: 'datos_piloto', target: '/var/lib/postgresql/data', read_only: false },
+  ]);
+  const receta = readFileSync('docker/testing/piloto-postgres.Dockerfile', 'utf8');
+  expect(receta.split(/\r?\n/).filter(linea => /^(COPY|ADD)\b/i.test(linea))).toEqual([
+    'COPY docker/testing/preparar.sql /docker-entrypoint-initdb.d/01-preparar.sql',
+    'COPY docker/initdb/01-esquema.sql /initdb/01-esquema.sql',
+  ]);
 });
 
 it('CA-2/CA-8: exige claves explícitas del piloto y entrega al control solo la del rol dedicado', () => {

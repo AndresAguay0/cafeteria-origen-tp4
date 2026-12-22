@@ -44,7 +44,9 @@ function argumentosAutorizados(
       argumentos[3] === formatosInspeccionDocker.red && argumentos[4] === recursos.red) return true;
   if (argumentos.length === 5 && argumentos[0] === 'volume' &&
       argumentos[1] === 'inspect' && argumentos[2] === '--format' &&
-      argumentos[3] === formatosInspeccionDocker.volumen && argumentos[4] === recursos.volumen) return true;
+      (argumentos[3] === formatosInspeccionDocker.volumen ||
+        argumentos[3] === formatosInspeccionDocker.volumenCustodia) &&
+      argumentos[4] === recursos.volumen) return true;
   if (argumentos.length === 5 && argumentos[0] === 'container' &&
       argumentos[1] === 'inspect' && argumentos[2] === '--format' &&
       argumentos[3] === formatosInspeccionDocker.montaje && argumentos[4] === recursos.contenedor) return true;
