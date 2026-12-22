@@ -11,6 +11,7 @@ interface RecursoDockerObservado {
 export interface InspeccionDockerTesting {
   readonly daemon?: string;
   readonly postgres?: RecursoDockerObservado & {
+    readonly direccionPostgres?: string;
     readonly destino: DestinoCanonico;
     readonly volumenDatos: string;
     readonly puertosPublicados?: readonly number[];
@@ -28,6 +29,7 @@ export interface InspeccionDockerTesting {
     readonly acceso: 'lectura' | 'escritura' | 'desconocido';
   }[];
   readonly resolucion?: {
+    readonly direccionPostgres?: string;
     readonly ruta: RutaTesting;
     readonly daemon: string;
     readonly red: string;

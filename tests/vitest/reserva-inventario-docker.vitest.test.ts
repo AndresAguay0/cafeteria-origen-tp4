@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, describe } from 'vitest';
 import { adaptarInventarioDocker } from '../../scripts/testing/inventario-docker';
 import type { InspeccionDockerTesting } from '../../scripts/testing/inventario-docker';
 import { ejecutarConReserva } from '../../scripts/testing/reserva-exclusiva';
@@ -106,4 +106,60 @@ it.each(observacionesIncompatibles)('CA-2: la inspección con %s no autoriza efe
   const traza: string[] = [];
   expect(await admitir(evidencia, traza)).toEqual({ admitida: false, etapa: 'perfil' });
   expect(traza).toEqual([]);
+});
+
+describe('CA-2: acreditación de dirección PostgreSQL', () => {
+  const observacion = {
+    ...inspeccion,
+    postgres: {
+      ...inspeccion.postgres,
+      direccionPostgres: '172.28.0.2',
+    },
+    resolucion: {
+      ...inspeccion.resolucion,
+      direccionPostgres: '172.28.0.2',
+    },
+  };
+
+  it('CA-2: proyecta la IP efectiva acreditada', () => {
+    expect(
+      adaptarInventarioDocker(perfil.ruta, observacion)
+    ).toMatchObject({
+      direccionPostgres: '172.28.0.2',
+    });
+  });
+
+  it('CA-2: rechaza una resolución hacia otra IP', () => {
+    expect(adaptarInventarioDocker(perfil.ruta, {
+      ...observacion,
+      resolucion: {
+        ...observacion.resolucion,
+        direccionPostgres: '172.28.0.3',
+      },
+    })).toEqual({});
+  });
+
+  it('CA-2: rechaza una dirección no acreditada', () => {
+    expect(adaptarInventarioDocker(perfil.ruta, {
+      ...observacion,
+      postgres: {
+        ...observacion.postgres,
+        direccionPostgres: undefined,
+      },
+    })).toEqual({});
+  });
+
+  it('CA-2: rechaza un alias presentado como IP', () => {
+    expect(adaptarInventarioDocker(perfil.ruta, {
+      ...observacion,
+      postgres: {
+        ...observacion.postgres,
+        direccionPostgres: 'db-test',
+      },
+      resolucion: {
+        ...observacion.resolucion,
+        direccionPostgres: 'db-test',
+      },
+    })).toEqual({});
+  });
 });

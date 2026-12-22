@@ -31,6 +31,7 @@ const evidenciaDocker = {
   contenedorDestinoEfectivo: docker.contenedor, esquemaPreparado: true,
   accesoRestringidoVigente: true, postgresPublicado: false,
   appPreexistenteActiva: false, compartidoConDesarrollo: false,
+  direccionPostgres: '172.28.0.2',
 } satisfies InventarioDocker;
 
 function registroSimulado() {
@@ -155,6 +156,8 @@ it.each(rechazosLocales)('CA-1: rechaza %s antes de conectar o cargar la suite',
 });
 
 const rechazosDocker = [
+  ['dirección PostgreSQL ausente', { direccionPostgres: undefined }],
+  ['dirección PostgreSQL inválida', { direccionPostgres: 'db-test' }],
   ['daemon ausente', { daemon: undefined }],
   ['daemon distinto', { daemon: 'otro-daemon' }],
   ['proyecto distinto', { proyecto: 'desarrollo' }],
