@@ -99,3 +99,41 @@ propio tras acreditar el cierre. Ante incertidumbre se retiene la marca y el
 descarte queda sujeto a recuperación autorizada. El RED sobre el manifiesto
 verifica requisitos declarativos. La evidencia efectiva se verifica por
 separado y sigue siendo necesaria para cualquier ejecución operativa.
+
+### Imágenes del piloto y custodia del volumen gestionado por Docker
+
+Construir dos imágenes dedicadas desde el Compose independiente, con
+`docker/testing/piloto-postgres.Dockerfile` y
+`docker/testing/piloto-control.Dockerfile`. La de
+PostgreSQL incorpora `docker/testing/preparar.sql` como
+`/docker-entrypoint-initdb.d/01-preparar.sql` y el DDL compartido como
+`/initdb/01-esquema.sql`, respetando el include relativo del preparador.
+La de control incorpora el código autorizado del piloto y las dependencias
+instaladas desde el archivo de bloqueo. Cada Dockerfile usa copias explícitas
+y su propio archivo de exclusión con lista de inclusión. El contexto y las
+capas excluyen archivos de entorno, credenciales, metadatos de Git y
+documentos privados. Las claves se entregan al aprovisionar, fuera de la
+construcción de imágenes. El piloto sigue sin seed ni reset.
+
+Ningún servicio utiliza bind mounts. PostgreSQL monta únicamente el volumen
+de datos del proyecto en `/var/lib/postgresql/data`. Compose declara el
+driver `local`, sin opciones, nombre global ni recurso externo. Control
+no tiene montajes. El registro sigue bajo custodia privada del host.
+
+La custodia contrasta el inventario acreditado con observaciones del mismo
+daemon autorizado. Exige identidad y proyecto de ambos contenedores, el
+montaje único de tipo `volume` en PostgreSQL, nombre idéntico al volumen
+autorizado y destino exacto. La inspección del volumen debe confirmar nombre,
+proyecto, clave de Compose `datos_piloto`, ámbito y driver `local`, y
+opciones explícitamente nulas o vacías. Una consulta completa de usuarios
+del volumen, incluidos los detenidos, debe identificar únicamente al
+PostgreSQL del proyecto. Se rechazan montajes adicionales, opciones del
+driver y resultados ausentes o ambiguos. El aprovisionamiento sigue
+obligado a crear recursos nuevos y rechazar recursos externos. Una etiqueta
+o nombre observado no acredita por sí solo esa procedencia.
+
+La evidencia Docker se decide por identidad y tipo de recurso. `Source` y
+`Mountpoint` no se resuelven con `realpath` en WSL. Las rutas del registro,
+del checkout y del directorio de aprovisionamiento se verifican por separado
+en el host. La decisión de custodia requiere las observaciones efectivas y
+mantiene vigente la verificación de frontera aprobada.
