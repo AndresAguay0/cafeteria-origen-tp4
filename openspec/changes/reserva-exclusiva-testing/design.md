@@ -11,3 +11,10 @@ La ausencia de una dirección IP acreditada impide construir el cliente.
 No se admite el alias DNS como respaldo.
 
 Esta aclaración conserva los requisitos de CA-2 y CA-8.
+
+### Ciclo de vida del doble de transporte Docker
+
+El doble de spawn debe reiniciarse antes de configurar
+el proceso simulado de cada caso. La carga del módulo
+bajo prueba no debe eliminar el comportamiento configurado.
+Se conservan las expectativas de CA-2 y CA-11 sin cambios.
