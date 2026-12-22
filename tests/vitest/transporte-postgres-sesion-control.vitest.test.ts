@@ -75,6 +75,7 @@ describe('transporte PostgreSQL de sesión de control (RED aislado)', () => {
 
   it('control 2.2: acredita dirección, puerto y current_database desde la sesión efectiva', async () => {
     const caso = await crearTransporte();
+    await caso.cliente.connect();
     await expect(caso.cliente.identificarDestino()).resolves.toEqual({ destino: destino.destino, ruta: destino.ruta });
     expect(caso.clientes[0]?.query).toHaveBeenCalledTimes(1);
     const [sql, parametros] = caso.clientes[0]?.query.mock.calls[0] ?? [];
@@ -93,11 +94,13 @@ describe('transporte PostgreSQL de sesión de control (RED aislado)', () => {
     ['respuesta ambigua', [{ host: 'db-test', puerto: 5432, base: 'origen_test' }, { host: 'db-test', puerto: 5432, base: 'origen_test' }]],
   ])('control 2.2: no acredita %s contra el inventario Docker del supervisor', async (_caso, respuesta) => {
     const caso = await crearTransporte(respuesta);
+    await caso.cliente.connect();
     await expect(caso.cliente.identificarDestino()).resolves.toBeUndefined();
   });
 
   it('control 2.2: una consulta de evidencia fallida no cae a la ruta solicitada como valor por defecto', async () => {
     const caso = await crearTransporte();
+    await caso.cliente.connect();
     caso.clientes[0]!.query.mockRejectedValueOnce(new Error('fallo de catálogo simulado'));
     await expect(caso.cliente.identificarDestino()).resolves.toBeUndefined();
   });
