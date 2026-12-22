@@ -454,7 +454,9 @@
 
 **Intervención del agente** — OpenAI Codex consultó el historial de Git y documentó las pruebas R3–R6 del commit RED `811bd69` y la extracción de 13 operaciones GraphQL a constantes en el commit GREEN `e106495`.
 
-**Pendientes** — Verificar el entorno con Node 22 y ejecutar `npm test`. Las tareas 7.1 y 7.2 siguen abiertas.
+**Validación externa del PR #182** — El equipo validó `2bb5137602d5d87e506e84ad4edcc17424cde231` con Node v22.24.0. Aprobaron typecheck, `codegen:check`, OpenSpec estricto de `cliente-graphql` y Vitest (1198/1198 en 61 archivos). Con desarrollo detenido y `origen_test` aislada, `npm test` aprobó 308/308 de Node y 1198/1198 de Vitest. Seguridad aprobó 213/213. Ambos comandos terminaron con salida 0. El equipo ejecutó el checklist sobre el clon de la rama, sin el comando Docker de `AGENTS.md`, y aprobó 37/37 controles críticos.
+
+**Revisión y cierre** — Codex contrastó los commits y el registro exploratorio con los resultados comunicados por el equipo y documentó el cierre de 7.1 y 7.2. Con desarrollo encendido, CA-7 de `ca-6-8-runner-aggregation.vitest.test.ts` agotó el límite de 60 segundos. La posible incidencia de la carga de la máquina queda para revisión de E. AUTH-13, AUTH-15 y CFG-05 siguen pendientes fuera del PR.
 
 **Evidencia** — [Sesión abreviada de CA-18](docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md)
 
