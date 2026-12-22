@@ -37,7 +37,14 @@ function diferida() {
   return { promesa, resolver };
 }
 
-async function crearTransporte(respuesta: unknown = { host: 'db-test', puerto: 5432, base: 'origen_test' }) {
+async function crearTransporte(
+  respuesta: unknown = {
+    host: 'db-test',
+    puerto: 5432,
+    base: 'origen_test',
+  },
+  inventarioControl: InventarioDocker = inventario,
+) {
   vi.resetModules();
   const clientes: ClienteSimulado[] = [];
   const configuraciones: unknown[] = [];
@@ -50,7 +57,7 @@ async function crearTransporte(respuesta: unknown = { host: 'db-test', puerto: 5
   }
   vi.doMock('pg', () => ({ Client: ClientSimulado, default: { Client: ClientSimulado } }));
   const modulo = await import('../../scripts/testing/transporte-postgres-sesion-control');
-  const puertos = modulo.crearPuertosPostgresSesionControl(inventario);
+  const puertos = modulo.crearPuertosPostgresSesionControl(inventarioControl);
   const configuracion = {
     ...destino, dedicada: true, options: '-c default_transaction_read_only=on',
   } satisfies ConfiguracionConexionControl;
@@ -142,5 +149,71 @@ describe('transporte PostgreSQL de sesión de control (RED aislado)', () => {
     cierre.resolver();
     await pendiente;
     expect(confirmado).toBe(true);
+  });
+});
+
+describe('CA-2 y CA-8: evidencia efectiva del transporte PostgreSQL', () => {
+  const inventarioConDireccion = {
+    ...inventario,
+    direccionPostgres: '172.28.0.2',
+  };
+
+  it('CA-8: acredita la IP efectiva observada por Docker', async () => {
+    const caso = await crearTransporte({
+      host: '172.28.0.2',
+      puerto: 5432,
+      base: 'origen_test',
+    }, inventarioConDireccion);
+
+    await caso.cliente.connect();
+
+    await expect(
+      caso.cliente.identificarDestino()
+    ).resolves.toEqual({
+      destino: destino.destino,
+      ruta: destino.ruta,
+    });
+  });
+
+  it('CA-8: un alias DNS no acredita la dirección efectiva', async () => {
+    const caso = await crearTransporte({
+      host: 'db-test',
+      puerto: 5432,
+      base: 'origen_test',
+    }, inventarioConDireccion);
+
+    await caso.cliente.connect();
+
+    await expect(
+      caso.cliente.identificarDestino()
+    ).resolves.toBeUndefined();
+  });
+
+  it('CA-8: rechaza una dirección efectiva diferente', async () => {
+    const caso = await crearTransporte({
+      host: '172.28.0.3',
+      puerto: 5432,
+      base: 'origen_test',
+    }, inventarioConDireccion);
+
+    await caso.cliente.connect();
+
+    await expect(
+      caso.cliente.identificarDestino()
+    ).resolves.toBeUndefined();
+  });
+
+  it('CA-8: rechaza una IP sin evidencia autorizada', async () => {
+    const caso = await crearTransporte({
+      host: '172.28.0.2',
+      puerto: 5432,
+      base: 'origen_test',
+    });
+
+    await caso.cliente.connect();
+
+    await expect(
+      caso.cliente.identificarDestino()
+    ).resolves.toBeUndefined();
   });
 });
