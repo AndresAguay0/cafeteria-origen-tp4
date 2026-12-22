@@ -1,25 +1,85 @@
-import type { CustodiaRegistroPiloto } from './preflight-piloto-docker';
+import { lstat, realpath, statfs } from 'node:fs/promises';
 import { posix } from 'node:path';
+import { geteuid, platform } from 'node:process';
 import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
-import type { TransporteComandosDocker } from './inspeccion-docker-host';
-import type { PuertosPreflightPilotoDocker } from './preflight-piloto-docker';
+import { formatosInspeccionDocker, type TransporteComandosDocker } from './inspeccion-docker-host';
+import type { CustodiaRegistroPiloto, PuertosPreflightPilotoDocker } from './preflight-piloto-docker';
 
 export function crearCustodiaRegistroHostLinux(
-  _configuracion: {
+  configuracion: {
     readonly directorio: string;
     readonly checkout: string;
     readonly directorioProyecto: string;
     readonly inventario: Readonly<InventarioDocker>;
   },
-  _docker: TransporteComandosDocker,
+  docker: TransporteComandosDocker,
 ): PuertosPreflightPilotoDocker['observarCustodia'] {
-  return async () => {
-    throw new Error('No se pudo observar la custodia del registro en el host Linux.');
+  const { directorio, checkout, directorioProyecto, inventario } = configuracion;
+  const { proyecto, miembros, contenedor, volumen } = inventario;
+  const fallo = () => new Error('No se pudo observar la custodia del registro en el host Linux.');
+  return async ruta => {
+    if (platform !== 'linux' || typeof geteuid !== 'function' || ruta !== directorio ||
+      ![directorio, checkout, directorioProyecto].every(rutaAbsolutaCanonica) ||
+      !proyecto || !miembros?.length || new Set(miembros).size !== miembros.length ||
+      !miembros.every(id => /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(id))) throw fallo();
+    const obtenerUidEfectivo = geteuid;
+
+    return crearObservadorCustodiaRegistroLinux(directorio, proyecto, {
+      async inspeccionarDirectorio() {
+        const uidEfectivo = obtenerUidEfectivo();
+        if (!Number.isSafeInteger(uidEfectivo) || uidEfectivo < 0 || directorio === '/') throw fallo();
+        let componente = '/';
+        for (const segmento of directorio.slice(1).split('/').slice(0, -1)) {
+          componente = posix.join(componente, segmento);
+          const estado = await lstat(componente);
+          if (estado.isSymbolicLink() || !estado.isDirectory() ||
+            (estado.uid !== 0 && estado.uid !== uidEfectivo) || (estado.mode & 0o022) !== 0) throw fallo();
+        }
+        const estado = await lstat(directorio);
+        const rutaReal = await realpath(directorio);
+        const [checkoutReal, proyectoReal] = await Promise.all([realpath(checkout), realpath(directorioProyecto)]);
+        if (![checkoutReal, proyectoReal].every(rutaAbsolutaCanonica)) throw fallo();
+        const filesystem = await statfs(directorio);
+        return {
+          sistema: platform, uidEfectivo, rutaSolicitada: directorio, rutaReal,
+          existe: true, esDirectorio: estado.isDirectory(),
+          tieneEnlacesSimbolicos: estado.isSymbolicLink(),
+          filesystem: filesystem.type === 0xef53 ? 'local' : 'desconocido',
+          propietarioUid: estado.uid, modo: estado.mode & 0o7777,
+          fueraDelCheckout: !rutasSeSolapan(rutaReal, checkoutReal),
+          ajenoAlProyecto: !rutasSeSolapan(rutaReal, proyectoReal),
+        };
+      },
+      async observarMontajesProyecto() {
+        for (const id of miembros) {
+          const resultado = await docker.ejecutar([
+            'container', 'inspect', '--format', formatosInspeccionDocker.montajesCustodia, id,
+          ]);
+          if (resultado.codigo !== 0 || resultado.stderr.trim() !== '') throw fallo();
+          const observado: unknown = JSON.parse(resultado.stdout);
+          if (!observado || typeof observado !== 'object' ||
+            !('Id' in observado) || observado.Id !== id ||
+            !('Proyecto' in observado) || observado.Proyecto !== proyecto ||
+            !('Montajes' in observado) || !Array.isArray(observado.Montajes)) throw fallo();
+          if (id === contenedor && volumen && observado.Montajes.length === 0) throw fallo();
+          for (const montaje of observado.Montajes as readonly unknown[]) {
+            if (!montaje || typeof montaje !== 'object' ||
+              !('Type' in montaje) || !('Source' in montaje) ||
+              typeof montaje.Source !== 'string' || !rutaAbsolutaCanonica(montaje.Source)) throw fallo();
+            const origenLocal = await realpath(montaje.Source);
+            if (!rutaAbsolutaCanonica(origenLocal) || rutasSeSolapan(origenLocal, directorio)) throw fallo();
+            // Resolver la ruta en WSL no acredita el mismo objeto en el espacio de montajes del daemon.
+            throw fallo();
+          }
+        }
+        return { inventarioCompleto: true, rutasHostMontadas: [] };
+      },
+    })(ruta);
   };
 }
 
 function rutaAbsolutaCanonica(ruta: string): boolean {
-  return ruta.startsWith('/') && !ruta.includes('\\') &&
+  return ruta.startsWith('/') && !/[\\\0\r\n]/.test(ruta) && (ruta === '/' || !ruta.endsWith('/')) &&
     posix.normalize(ruta) === ruta && ruta.split('/').every(segmento => segmento !== '..');
 }
 

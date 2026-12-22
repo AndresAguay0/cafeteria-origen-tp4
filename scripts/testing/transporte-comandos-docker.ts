@@ -36,7 +36,8 @@ function argumentosAutorizados(
       !identificador(recursos.ruta.host) || recursos.ruta.puerto !== 5432) return false;
   if (argumentos.length === 5 && argumentos[0] === 'container' &&
       argumentos[1] === 'inspect' && argumentos[2] === '--format' &&
-      argumentos[3] === formatosInspeccionDocker.contenedor &&
+      (argumentos[3] === formatosInspeccionDocker.contenedor ||
+        argumentos[3] === formatosInspeccionDocker.montajesCustodia) &&
       (argumentos[4] === recursos.contenedor || argumentos[4] === recursos.control)) return true;
   if (argumentos.length === 5 && argumentos[0] === 'network' &&
       argumentos[1] === 'inspect' && argumentos[2] === '--format' &&
