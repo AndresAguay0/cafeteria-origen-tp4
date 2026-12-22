@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { ejecutarPilotoDocker, type PuertosSupervisorPilotoDocker } from '../../scripts/testing/supervisor-piloto-docker';
-import type { MarcaPersistente } from '../../scripts/testing/cierre-reserva';
+import { crearSupervisorCierre, type MarcaPersistente } from '../../scripts/testing/cierre-reserva';
 import type { InventarioDocker, PerfilTesting } from '../../src/testing/reserva-exclusiva';
 
 const destino = { instancia: 'instancia-piloto', base: 'origen_test' };
@@ -20,47 +20,93 @@ const inventario = {
   esquemaPreparado: true, accesoRestringidoVigente: true,
 } satisfies InventarioDocker;
 const marca: MarcaPersistente = { destino, ejecucion: 'piloto-A', revision: 'revision-A' };
+const marcaSiguiente: MarcaPersistente = { destino, ejecucion: 'piloto-B', revision: 'revision-B' };
+const archivoPiloto = 'tests/integration/catalogo-variedades.integration.test.ts';
+const archivoAislado = 'tests/vitest/catalogo-variedades.vitest.test.ts';
+const falloSuite = new Error('fallo interno de suite');
 const solicitudParticipante = {
   ejecucion: marca.ejecucion, destino, proceso: { pid: 4321, inicio: 'inicio-4321' },
-  modo: 'test', seleccion: ['tests/vitest/catalogo-variedades.vitest.test.ts'], capacidades: ['leer'],
+  modo: 'test', seleccion: [archivoPiloto], capacidades: ['leer'],
 } as const;
 
 function escenario(opciones: {
   readonly inventario?: InventarioDocker;
   readonly bloqueo?: boolean;
-  readonly cierre?: 'liberada' | 'retenida';
+  readonly catalogoIncierto?: boolean;
   readonly fallaSuite?: boolean;
+  readonly seleccion?: readonly string[];
+  readonly nuevaAdmisionTrasRetiro?: boolean;
 } = {}) {
   const traza: string[] = [];
+  const seleccionesCargadas: (readonly string[])[] = [];
+  let persistida: MarcaPersistente | undefined;
+  let drenando = false;
+  let bloqueoPropio = false;
+  let sesionCerrada = false;
   const sesion = {
     perdida: new AbortController().signal,
     identidadBackend: () => ({ pid: 987, inicio: 'backend-987' }),
     async validarDestino() { traza.push('validar destino'); return true; },
-    async intentarBloqueo() { traza.push('adquirir bloqueo'); return opciones.bloqueo ?? true; },
-    async verificarBloqueo() { traza.push('verificar bloqueo'); },
-    async liberarBloqueo() { traza.push('liberar bloqueo'); },
-    async cerrar() { traza.push('cerrar sesión'); },
+    async intentarBloqueo() {
+      traza.push('adquirir bloqueo');
+      bloqueoPropio = opciones.bloqueo ?? true;
+      return bloqueoPropio;
+    },
+    async verificarBloqueo() { expect(bloqueoPropio && !sesionCerrada).toBe(true); },
+    async liberarBloqueo() {
+      expect(persistida).toEqual(marca);
+      expect(bloqueoPropio && !sesionCerrada).toBe(true);
+      traza.push('liberar bloqueo');
+      bloqueoPropio = false;
+    },
+    async cerrar() {
+      expect(bloqueoPropio).toBe(false);
+      expect(persistida).toEqual(marca);
+      traza.push('cerrar sesión');
+      sesionCerrada = true;
+    },
   };
+  const registro: PuertosSupervisorPilotoDocker['registro'] = {
+    async intentarCrear(destinoSolicitado, ejecucion) {
+      expect(destinoSolicitado).toEqual(destino);
+      expect(ejecucion).toBe(marca.ejecucion);
+      traza.push('crear marca');
+      if (persistida !== undefined) return false;
+      persistida = marca;
+      return true;
+    },
+    async retirarPropia() {
+      traza.push('retiro por fuera del supervisor');
+      return false;
+    },
+    async leer(destinoSolicitado) {
+      expect(destinoSolicitado).toEqual(destino);
+      traza.push('leer marca');
+      return persistida;
+    },
+    async retirarSiCoincide(esperada, cancelacion) {
+      traza.push(drenando ? 'retirar marca coincidente' : 'retiro por fuera del supervisor');
+      expect(esperada).toEqual(marca);
+      expect(sesionCerrada).toBe(true);
+      if (cancelacion?.aborted || persistida?.revision !== esperada.revision ||
+          persistida.ejecucion !== esperada.ejecucion) return false;
+      persistida = opciones.nuevaAdmisionTrasRetiro ? marcaSiguiente : undefined;
+      return true;
+    },
+  };
+  const cierreReal = crearSupervisorCierre(registro);
   const puertos: PuertosSupervisorPilotoDocker = {
     async inspeccionar(autorizado) {
       traza.push('inspeccionar Docker');
       expect(autorizado).toBe(perfil);
       return opciones.inventario ?? inventario;
     },
-    registro: {
-      async intentarCrear() { traza.push('crear marca'); return true; },
-      async retirarPropia() { traza.push('retirar marca'); return true; },
-      async leer() { traza.push('leer marca'); return marca; },
-      async retirarSiCoincide(esperada) {
-        traza.push('retirar marca coincidente');
-        expect(esperada).toEqual(marca);
-        return true;
-      },
-    },
+    registro,
     async conectarControl(autorizado, observada) {
       traza.push('conectar control');
       expect(autorizado).toBe(perfil);
       expect(observada).toEqual(inventario);
+      expect(persistida).toEqual(marca);
       return sesion;
     },
     participante(contexto) {
@@ -78,6 +124,7 @@ function escenario(opciones: {
             desconexion,
             async solicitar(solicitud) {
               traza.push('acreditar participante');
+              expect(bloqueoPropio).toBe(true);
               expect(solicitud).toEqual(contexto.solicitud);
               return { aceptada: true, participante: solicitud };
             },
@@ -85,8 +132,10 @@ function escenario(opciones: {
           async instalarGuarda() { traza.push('instalar guarda'); },
           async cargarSuite(seleccion) {
             traza.push('importar suite');
-            expect(seleccion).toEqual(solicitudParticipante.seleccion);
-            if (opciones.fallaSuite) throw new Error('fallo interno de suite');
+            expect(persistida).toEqual(marca);
+            expect(bloqueoPropio && !sesionCerrada).toBe(true);
+            seleccionesCargadas.push([...seleccion]);
+            if (opciones.fallaSuite) throw falloSuite;
           },
         },
       };
@@ -103,13 +152,12 @@ function escenario(opciones: {
       expect(contexto.sesion).toBe(sesion);
       return {
         supervisorPerdido: new AbortController().signal,
-        reloj: {
-          programar: (plazoMs, vencer) => {
-            const timer = setTimeout(vencer, plazoMs);
-            return () => clearTimeout(timer);
-          },
+        reloj: { programar: () => () => undefined },
+        async bloquearTrabajo() {
+          traza.push('bloquear trabajo');
+          expect(persistida).toEqual(marca);
+          return 'confirmado';
         },
-        async bloquearTrabajo() { return 'confirmado'; },
         async cerrarHijo() { return contexto.solicitud.proceso; },
         async cerrarArbol() {
           return {
@@ -120,48 +168,75 @@ function escenario(opciones: {
           };
         },
         async cerrarListeners() { return 'confirmado'; },
-        async cerrarPools() { return 'confirmado'; },
+        async cerrarPools() {
+          traza.push('cerrar pools');
+          return 'confirmado';
+        },
         async cerrarConexiones() { return 'confirmado'; },
-        async inspeccionarCatalogo() {
+        async inspeccionarCatalogo(marcaObservada) {
+          traza.push('inspeccionar catálogo');
+          expect(marcaObservada).toEqual(marca);
+          expect(persistida).toEqual(marca);
           return {
-            visibilidad: 'completa',
+            visibilidad: opciones.catalogoIncierto ? 'parcial' : 'completa',
             activos: [],
             actividad: 'ninguna',
           };
         },
         sesion: {
           bloqueoPerdido: sesion.perdida,
-          async liberarBloqueo() { return 'confirmado'; },
-          async cerrar() { return 'confirmado'; },
+          async liberarBloqueo() { await sesion.liberarBloqueo(); return 'confirmado'; },
+          async cerrar() { await sesion.cerrar(); return 'confirmado'; },
         },
       };
     },
     cierre: {
-      async drenar(recorrido, _plazo, _puertos) {
+      ...cierreReal,
+      async drenar(recorrido, plazo, recursos) {
         traza.push('drenar recorrido');
-        expect(recorrido.marca).toEqual(marca);
-        return { estado: opciones.cierre ?? 'liberada' };
+        drenando = true;
+        try {
+          return await cierreReal.drenar(recorrido, plazo, recursos);
+        } finally {
+          drenando = false;
+          traza.push('fin de drenaje');
+        }
       },
-      async recuperar() { return { estado: 'retenida' }; },
     },
   };
   return {
     traza,
+    seleccionesCargadas,
+    marcaPersistida: () => persistida,
     ejecutar: () => ejecutarPilotoDocker({
       ejecucion: marca.ejecucion, perfil, ruta: perfil.ruta,
-      solicitud: solicitudParticipante, plazoCierreMs: 5000,
+      solicitud: { ...solicitudParticipante, seleccion: opciones.seleccion ?? [archivoPiloto] },
+      plazoCierreMs: 5000,
     }, puertos),
   };
 }
 
-it('CA-1/CA-2: inspecciona y acredita Docker antes de crear marca, abrir control o acreditar suite', async () => {
+it('CA-2/CA-7: acredita antes de cargar el CA-1 de catálogo «devuelve variedades distintas con descripción»', async () => {
   const caso = escenario();
   await expect(caso.ejecutar()).resolves.toEqual({
     admitida: true, bootstrap: { codigoSalida: 0 }, cierre: { estado: 'liberada' },
   });
-  expect(caso.traza.indexOf('inspeccionar Docker')).toBeLessThan(caso.traza.indexOf('crear marca'));
-  expect(caso.traza.indexOf('adquirir bloqueo')).toBeLessThan(caso.traza.indexOf('acreditar participante'));
-  expect(caso.traza.indexOf('instalar guarda')).toBeLessThan(caso.traza.indexOf('importar suite'));
+  expect(caso.traza.filter(paso => paso !== 'leer marca').slice(0, 9)).toEqual([
+    'inspeccionar Docker', 'crear marca', 'conectar control', 'validar destino',
+    'adquirir bloqueo', 'asignar participante', 'acreditar participante', 'instalar guarda',
+    'importar suite',
+  ]);
+  expect(caso.seleccionesCargadas).toEqual([[archivoPiloto]]);
+});
+
+it.each([
+  { motivo: 'archivo de Vitest', seleccion: [archivoAislado] },
+  { motivo: 'selección ampliada', seleccion: [archivoPiloto, archivoAislado] },
+])('CA-7: rechaza $motivo antes de adquirir la marca', async ({ seleccion }) => {
+  const caso = escenario({ seleccion });
+  await expect(caso.ejecutar()).resolves.toMatchObject({ admitida: false, etapa: 'perfil' });
+  expect(caso.traza).not.toContain('crear marca');
+  expect(caso.traza).not.toContain('importar suite');
 });
 
 it('CA-2: evidencia Docker incompatible no adquiere marca ni abre la sesión', async () => {
@@ -172,16 +247,31 @@ it('CA-2: evidencia Docker incompatible no adquiere marca ni abre la sesión', a
 
 it('CA-12: mantiene la marca y sesión propias hasta que el supervisor confirme drenaje y cierre', async () => {
   const caso = escenario();
-  await caso.ejecutar();
-  expect(caso.traza.indexOf('importar suite')).toBeLessThan(caso.traza.indexOf('drenar recorrido'));
-  expect(caso.traza.indexOf('drenar recorrido')).toBeLessThan(caso.traza.indexOf('retirar marca coincidente'));
-  expect(caso.traza).not.toContain('retirar marca');
+  await expect(caso.ejecutar()).resolves.toMatchObject({ cierre: { estado: 'liberada' } });
+  expect(caso.traza.filter(paso => paso !== 'leer marca').slice(-9)).toEqual([
+    'preparar drenaje', 'drenar recorrido', 'bloquear trabajo', 'cerrar pools',
+    'inspeccionar catálogo', 'liberar bloqueo', 'cerrar sesión', 'retirar marca coincidente',
+    'fin de drenaje',
+  ]);
+  expect(caso.traza.at(-1)).toBe('fin de drenaje');
+  expect(caso.marcaPersistida()).toBeUndefined();
+});
+
+it('CA-5/CA-12: la nueva marca tras el retiro no altera el cierre ni se lee o retira desde el piloto', async () => {
+  const caso = escenario({ nuevaAdmisionTrasRetiro: true });
+  await expect(caso.ejecutar()).resolves.toMatchObject({ admitida: true, cierre: { estado: 'liberada' } });
+  expect(caso.traza.at(-1)).toBe('fin de drenaje');
+  expect(caso.traza.filter(paso => paso.includes('retir'))).toEqual(['retirar marca coincidente']);
+  expect(caso.marcaPersistida()).toEqual(marcaSiguiente);
 });
 
 it('CA-13: cierre incierto conserva la marca propia', async () => {
-  const caso = escenario({ cierre: 'retenida' });
+  const caso = escenario({ catalogoIncierto: true });
   await expect(caso.ejecutar()).resolves.toMatchObject({ cierre: { estado: 'retenida' } });
+  expect(caso.traza).toContain('inspeccionar catálogo');
+  expect(caso.traza).not.toContain('liberar bloqueo');
   expect(caso.traza).not.toContain('retirar marca coincidente');
+  expect(caso.marcaPersistida()).toEqual(marca);
 });
 
 it('CA-5: bloqueo ocupado impide acreditar o importar la suite y conserva la marca', async () => {
@@ -190,11 +280,15 @@ it('CA-5: bloqueo ocupado impide acreditar o importar la suite y conserva la mar
   expect(caso.traza).not.toContain('acreditar participante');
   expect(caso.traza).not.toContain('importar suite');
   expect(caso.traza).not.toContain('retirar marca coincidente');
+  expect(caso.marcaPersistida()).toEqual(marca);
 });
 
-it('CA-11: propaga fallo de la suite y aun así requiere drenaje confirmado antes de retirar la marca', async () => {
+it('CA-11/CA-13: drena y propaga el fallo original sin retirar la marca aunque los recursos cierren', async () => {
   const caso = escenario({ fallaSuite: true });
-  await expect(caso.ejecutar()).rejects.toThrow('fallo interno de suite');
-  expect(caso.traza).toContain('drenar recorrido');
-  expect(caso.traza).not.toContain('retirar marca coincidente');
+  await expect(caso.ejecutar()).rejects.toBe(falloSuite);
+  expect(caso.traza).toContain('bloquear trabajo');
+  expect(caso.traza).toContain('cerrar pools');
+  expect(caso.traza).toContain('fin de drenaje');
+  expect(caso.traza.filter(paso => paso.includes('retir'))).toEqual([]);
+  expect(caso.marcaPersistida()).toEqual(marca);
 });
