@@ -3,6 +3,8 @@ import { platform } from 'node:process';
 import { fork, type ChildProcess } from 'node:child_process';
 import { readFile, readdir } from 'node:fs/promises';
 import { lookup } from 'node:dns/promises';
+import { setTimeout as esperar } from 'node:timers/promises';
+import { stop as detenerEsbuild } from 'esbuild';
 import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
 import { acreditarParticipante, type IdentidadProceso, type SolicitudParticipante } from './bootstrap-reserva';
 import { seleccionPilotoDocker } from './supervisor-piloto-docker';
@@ -282,8 +284,22 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
         if (!hijo || !solicitudHijo || !salidaHijo) throw fallo();
         if (hijo.connected) hijo.disconnect();
         const fin = await salidaHijo;
-        const otros = (await readdir('/proc')).filter(nombre => /^\d+$/.test(nombre) && nombre !== String(process.pid));
-        drenajeConfirmado = otros.length === 0 && ejecutando && fin.codigo === 0 && fin.senal === null;
+        drenajeConfirmado = false;
+        if (ejecutando && fin.codigo === 0 && fin.senal === null) {
+          // tsx puede dejar vivo el servicio esbuild del propio control.
+          // Su API pide la parada, pero la salida se comprueba en /proc.
+          await detenerEsbuild();
+          const limite = performance.now() + 500;
+          for (;;) {
+            const otros = (await readdir('/proc')).some(nombre => /^\d+$/.test(nombre) && nombre !== String(process.pid));
+            if (!otros) {
+              drenajeConfirmado = true;
+              break;
+            }
+            if (performance.now() >= limite) break;
+            await esperar(25);
+          }
+        }
         return { confirmado: drenajeConfirmado, proceso: solicitudHijo.proceso };
       }
       case 'catalogo':

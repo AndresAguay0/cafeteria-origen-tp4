@@ -4,7 +4,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { servirControlPiloto } from '../../scripts/testing/control-piloto-docker';
 import { conectarCanalControlPiloto } from '../../scripts/testing/entrada-piloto-docker';
 
-const dobles = vi.hoisted(() => ({ sonda: vi.fn(), sesion: vi.fn(), fork: vi.fn(), proc: vi.fn(), procesos: vi.fn() }));
+const dobles = vi.hoisted(() => ({
+  sonda: vi.fn(), sesion: vi.fn(), fork: vi.fn(), proc: vi.fn(), procesos: vi.fn(), detenerEsbuild: vi.fn(),
+}));
+vi.mock('esbuild', () => ({ stop: dobles.detenerEsbuild }));
 vi.mock('node:child_process', async importar => ({
   ...await importar<typeof import('node:child_process')>(), fork: dobles.fork,
 }));
@@ -84,7 +87,10 @@ it('CA-8/CA-11: rechaza una orden ajena al protocolo antes de abrir conexiones',
   expect(dobles.sesion).not.toHaveBeenCalled();
 });
 
-it('CA-4/CA-13: lanza el proceso identificado, acredita el canal y drena tras su salida', async () => {
+it.each([
+  { escenario: 'el auxiliar se cierra', confirmado: true },
+  { escenario: 'persiste un PID adicional', confirmado: false },
+])('CA-4/CA-13: verifica el drenaje si $escenario', async ({ confirmado }) => {
   const c = preparar();
   const hijo = Object.assign(new EventEmitter(), {
     pid: 777, connected: true, exitCode: null, signalCode: null,
@@ -100,7 +106,11 @@ it('CA-4/CA-13: lanza el proceso identificado, acredita el canal y drena tras su
   });
   dobles.fork.mockReturnValue(hijo);
   dobles.proc.mockResolvedValue(`777 (node) S ${'0 '.repeat(18)}9876 0`);
-  dobles.procesos.mockResolvedValue([String(process.pid), 'sys']);
+  dobles.procesos.mockResolvedValue([String(process.pid), '888', 'sys']);
+  dobles.detenerEsbuild.mockImplementation(async () => {
+    if (confirmado) dobles.procesos.mockResolvedValueOnce([String(process.pid), '888', 'sys'])
+      .mockResolvedValue([String(process.pid), 'sys']);
+  });
   const destinoPiloto = { ...inventario, proyecto: 'ejecucion' };
   dobles.sonda.mockResolvedValue({
     observarSesion: async () => ({ direccion: inventario.direccionPostgres, puerto: 5432, base: destino.base, soloLectura: true }),
@@ -129,9 +139,12 @@ it('CA-4/CA-13: lanza el proceso identificado, acredita el canal y drena tras su
     expect(asignado.proceso).toEqual({ pid: 777, inicio: '9876' });
     await asignado.efectos.cargarSuite(plan.seleccion);
     const recorrido = canal.drenaje({ marca, sesion, solicitud: { ...plan, proceso: asignado.proceso } });
-    await expect(recorrido.bloquearTrabajo()).resolves.toBe('confirmado');
-    await expect(recorrido.inspeccionarCatalogo(marca)).resolves.toMatchObject({ visibilidad: 'completa', activos: [] });
-    await sesion.liberarBloqueo();
-    await sesion.cerrar();
+    await expect(recorrido.bloquearTrabajo()).resolves.toBe(confirmado ? 'confirmado' : 'incierto');
+    expect(dobles.detenerEsbuild).toHaveBeenCalledOnce();
+    if (confirmado) {
+      await expect(recorrido.inspeccionarCatalogo(marca)).resolves.toMatchObject({ visibilidad: 'completa', activos: [] });
+      await sesion.liberarBloqueo();
+      await sesion.cerrar();
+    }
   } finally { await canal.cerrarCanal(); }
 });
