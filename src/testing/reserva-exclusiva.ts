@@ -1,3 +1,5 @@
+import { isIP } from 'node:net';
+
 export interface DestinoCanonico {
   readonly instancia: string;
   readonly base: string;
@@ -68,9 +70,9 @@ function mismaRuta(autorizada: RutaTesting, efectiva?: RutaTesting): boolean {
 export function entradaCoincide(perfil: PerfilTesting, ruta: RutaTesting): boolean {
   const { puerto } = ruta;
   if (!identificadorExplicito(ruta.host) || typeof puerto !== 'number' ||
-      !Number.isInteger(puerto) || puerto < 1 || puerto > 65535 ||
-      !identificadorExplicito(perfil.destino.instancia) || !identificadorExplicito(perfil.destino.base) ||
-      !mismaRuta(ruta, perfil.ruta)) return false;
+    !Number.isInteger(puerto) || puerto < 1 || puerto > 65535 ||
+    !identificadorExplicito(perfil.destino.instancia) || !identificadorExplicito(perfil.destino.base) ||
+    !mismaRuta(ruta, perfil.ruta)) return false;
 
   switch (perfil.tipo) {
     case 'local': return ruta.host === '127.0.0.1';
@@ -111,15 +113,17 @@ function idsObservadoresDeLectura(observadores: readonly Observador[] | undefine
 
 export function evidenciaDockerCoincide(perfil: PerfilBase & TopologiaDocker, evidencia: InventarioDocker): boolean {
   if (!evidenciaComunCoincide(perfil, evidencia) ||
-      evidencia.postgresPublicado !== false || evidencia.appPreexistenteActiva !== false ||
-      evidencia.compartidoConDesarrollo !== false || evidencia.contenedorDestinoEfectivo !== perfil.contenedor) {
+    typeof evidencia.direccionPostgres !== 'string' ||
+    isIP(evidencia.direccionPostgres) === 0 ||
+    evidencia.postgresPublicado !== false || evidencia.appPreexistenteActiva !== false ||
+    evidencia.compartidoConDesarrollo !== false || evidencia.contenedorDestinoEfectivo !== perfil.contenedor) {
     return false;
   }
 
   const campos = ['daemon', 'proyecto', 'contenedor', 'red', 'volumen'] as const;
   if (!campos.every(campo => identificadorExplicito(perfil[campo]) && evidencia[campo] === perfil[campo]) ||
-      !Array.isArray(perfil.miembros) || !Array.isArray(evidencia.miembros) ||
-      !perfil.miembros.includes(perfil.contenedor) || !mismosIds(perfil.miembros, evidencia.miembros)) {
+    !Array.isArray(perfil.miembros) || !Array.isArray(evidencia.miembros) ||
+    !perfil.miembros.includes(perfil.contenedor) || !mismosIds(perfil.miembros, evidencia.miembros)) {
     return false;
   }
 

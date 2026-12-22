@@ -1,5 +1,6 @@
 import type { DestinoCanonico, InventarioDocker, RutaTesting } from '../../src/testing/reserva-exclusiva';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
+import { isIP } from 'node:net';
 
 interface RecursoDockerObservado {
   readonly id: string;
@@ -72,21 +73,25 @@ function inventariarObservadores(observados: InspeccionDockerTesting['observador
 export function adaptarInventarioDocker(ruta: RutaTesting, inspeccion: InspeccionDockerTesting): InventarioDocker {
   const { daemon, postgres, red, volumen, resolucion, frontera } = inspeccion;
   if (!identificadorExplicito(daemon) || !identificadorExplicito(postgres?.proyecto) ||
-      !recursoEnProyecto(postgres, daemon, postgres.proyecto) ||
-      !recursoEnProyecto(red, daemon, postgres.proyecto) || !recursoEnProyecto(volumen, daemon, postgres.proyecto) ||
-      postgres.volumenDatos !== volumen.id || red.privada !== true ||
-      typeof red.compartidaConDesarrollo !== 'boolean' || typeof volumen.compartidoConDesarrollo !== 'boolean' ||
-      !idsSinAmbiguedad(red.miembros) || !red.miembros.includes(postgres.id)) return {};
+    !recursoEnProyecto(postgres, daemon, postgres.proyecto) ||
+    !recursoEnProyecto(red, daemon, postgres.proyecto) || !recursoEnProyecto(volumen, daemon, postgres.proyecto) ||
+    postgres.volumenDatos !== volumen.id || red.privada !== true ||
+    typeof red.compartidaConDesarrollo !== 'boolean' || typeof volumen.compartidoConDesarrollo !== 'boolean' ||
+    !idsSinAmbiguedad(red.miembros) || !red.miembros.includes(postgres.id)) return {};
 
   if (!identificadorExplicito(postgres.destino?.instancia) || !identificadorExplicito(postgres.destino.base) ||
-      !identificadorExplicito(ruta.host) || ruta.puerto !== 5432 || resolucion?.ruta?.host !== ruta.host ||
-      resolucion.ruta.puerto !== ruta.puerto || resolucion.daemon !== daemon || resolucion.red !== red.id ||
-      !Array.isArray(resolucion.contenedores) || resolucion.contenedores.length !== 1 ||
-      resolucion.contenedores[0] !== postgres.id) return {};
-
+    !identificadorExplicito(ruta.host) || ruta.puerto !== 5432 || resolucion?.ruta?.host !== ruta.host ||
+    resolucion.ruta.puerto !== ruta.puerto || resolucion.daemon !== daemon || resolucion.red !== red.id ||
+    !Array.isArray(resolucion.contenedores) || resolucion.contenedores.length !== 1 ||
+    resolucion.contenedores[0] !== postgres.id) return {};
+  if (
+    typeof postgres.direccionPostgres !== 'string' ||
+    isIP(postgres.direccionPostgres) === 0 ||
+    resolucion.direccionPostgres !== postgres.direccionPostgres
+  ) return {};
   if (!Array.isArray(postgres.puertosPublicados) || ![...postgres.puertosPublicados].every(esPuerto) ||
-      typeof frontera?.esquemaPreparado !== 'boolean' || typeof frontera.accesoRestringidoVigente !== 'boolean' ||
-      typeof frontera.appPreexistenteActiva !== 'boolean') return {};
+    typeof frontera?.esquemaPreparado !== 'boolean' || typeof frontera.accesoRestringidoVigente !== 'boolean' ||
+    typeof frontera.appPreexistenteActiva !== 'boolean') return {};
 
   const observadores = inventariarObservadores(inspeccion.observadores);
   if (!observadores) return {};
@@ -98,6 +103,7 @@ export function adaptarInventarioDocker(ruta: RutaTesting, inspeccion: Inspeccio
     daemon, proyecto: postgres.proyecto, contenedor: postgres.id,
     red: red.id, volumen: volumen.id, miembros: [...red.miembros], observadores,
     contenedorDestinoEfectivo: resolucion.contenedores[0],
+    direccionPostgres: postgres.direccionPostgres,
     postgresPublicado: postgres.puertosPublicados.length !== 0,
     compartidoConDesarrollo: red.compartidaConDesarrollo || volumen.compartidoConDesarrollo,
     esquemaPreparado: frontera.esquemaPreparado, accesoRestringidoVigente: frontera.accesoRestringidoVigente,

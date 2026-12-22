@@ -16,12 +16,19 @@ const ubicacion = { daemon: perfil.daemon, proyecto: perfil.proyecto };
 const inspeccion = {
   daemon: perfil.daemon,
   postgres: {
+    direccionPostgres: '172.28.0.2',
     ...ubicacion, id: perfil.contenedor, destino: perfil.destino, volumenDatos: perfil.volumen, puertosPublicados: [],
   },
   red: { ...ubicacion, id: perfil.red, privada: true, compartidaConDesarrollo: false, miembros: perfil.miembros },
   volumen: { ...ubicacion, id: perfil.volumen, compartidoConDesarrollo: false },
   observadores: perfil.observadores,
-  resolucion: { ruta: perfil.ruta, daemon: perfil.daemon, red: perfil.red, contenedores: [perfil.contenedor] },
+  resolucion: {
+    ruta: perfil.ruta,
+    daemon: perfil.daemon,
+    red: perfil.red,
+    contenedores: [perfil.contenedor],
+    direccionPostgres: '172.28.0.2',
+  },
   frontera: { esquemaPreparado: true, accesoRestringidoVigente: true, appPreexistenteActiva: false },
 } as const satisfies InspeccionDockerTesting;
 
@@ -55,6 +62,7 @@ function admitir(
 it('CA-2: proyecta una inspección privada y coherente al inventario aprobado por el supervisor', async () => {
   const evidencia = adaptarInventarioDocker(perfil.ruta, inspeccion);
   expect(evidencia).toEqual({
+    direccionPostgres: '172.28.0.2',
     destino: perfil.destino, ruta: perfil.ruta, daemon: perfil.daemon, proyecto: perfil.proyecto,
     contenedor: perfil.contenedor, red: perfil.red, volumen: perfil.volumen, miembros: perfil.miembros,
     observadores: perfil.observadores, contenedorDestinoEfectivo: perfil.contenedor,
