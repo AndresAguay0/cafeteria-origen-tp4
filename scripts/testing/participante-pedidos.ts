@@ -38,7 +38,16 @@ export async function ejecutarCasosPedidos(signal: AbortSignal): Promise<void> {
   });
   const fin = finished(eventos, { cleanup: true });
   eventos.resume();
-  await fin;
+  // Con isolation: 'none', Node cierra el stream en beforeExit. El IPC
+  // sigue operativo, pero su listener no debe impedir llegar a beforeExit.
+  // Cada autorización pendiente conserva su propio temporizador referenciado.
+  const canal = process.channel;
+  canal?.unref();
+  try {
+    await fin;
+  } finally {
+    if (process.connected) canal?.ref();
+  }
   signal.throwIfAborted();
   if (pendientes.size || gruposOmitidos !== 1 || gruposEjecutados !== 1) {
     errores.push(new Error('La selección reservada de pedidos quedó incompleta.'));

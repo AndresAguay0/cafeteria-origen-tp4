@@ -125,6 +125,7 @@ async function ejecutarHijoPiloto() {
     const { ejecutarParticipantePedidosPostgres } = await import('./participante-pedidos');
     await ejecutarParticipantePedidosPostgres(entrada, canal, inventario, process.env.DB_PASSWORD, instalacion,
       () => autorizar('escuchar'));
+    if (!await autorizar('completado')) throw fallo();
   } else if (coincideSeleccionPiloto(seleccionPilotoDocker, solicitud.seleccion, solicitud.capacidades)) {
     const { ejecutarParticipanteCatalogoPostgres } = await import('./caso-piloto-catalogo');
     await ejecutarParticipanteCatalogoPostgres(entrada, canal, inventario, process.env.DB_PASSWORD, instalacion);
@@ -152,6 +153,7 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
   let solicitudHijo: SolicitudParticipante | undefined;
   let ejecutando = false;
   let trabajoBloqueado = false;
+  let trabajoCompletado = false;
   let drenajeConfirmado = false;
   let catalogoVacio = false;
   async function atender(mensaje: Record<string, unknown>): Promise<object> {
@@ -231,7 +233,10 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
           let salida: { codigo: number | null; senal: NodeJS.Signals | null } | undefined;
           const registrarFin = (codigo: number | null, senal: NodeJS.Signals | null) => {
             if (finHijo) return;
-            finHijo = { exitoso: ejecutando && !trabajoBloqueado && codigo === 0 && senal === null };
+            finHijo = {
+              exitoso: ejecutando && !trabajoBloqueado && (!pedidos || trabajoCompletado) &&
+                codigo === 0 && senal === null,
+            };
             resolve(finHijo);
           };
           // No hay pipes de stdio del participante. Si cerramos IPC desde el padre,
@@ -270,7 +275,7 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
             if (!objeto(peticion) || peticion.id !== ++ultimo || typeof peticion.proposito !== 'string') throw fallo();
             const proposito = peticion.proposito;
             let autorizado = false;
-            if (!trabajoBloqueado && ejecutando && proceso.connected) {
+            if (!trabajoBloqueado && !trabajoCompletado && ejecutando && proceso.connected) {
               const actual = await identidadLinux(identidad.pid);
               await control.verificarBloqueo();
               if (actual.inicio === identidad.inicio && !trabajoBloqueado && !control.perdida.aborted) {
@@ -281,6 +286,8 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
                     estado: () => 'activo',
                     registrar() { registrado = true; },
                   }).aceptada;
+                } else if (proposito === 'completado') {
+                  autorizado = trabajoCompletado = pedidos && registrado;
                 } else {
                   autorizado = registrado && (proposito === 'vigencia' || propositos.includes(proposito) ||
                     (pedidos && proposito === 'escuchar'));
@@ -307,7 +314,10 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
         ));
         return { iniciado: true };
       case 'estado':
-        return { terminado: !!finHijo, exitoso: !trabajoBloqueado && finHijo?.exitoso === true };
+        return {
+          ...(solicitudHijo?.seleccion[0] === seleccionPedidosDocker.archivo && { completado: trabajoCompletado }),
+          terminado: !!finHijo, exitoso: !trabajoBloqueado && finHijo?.exitoso === true,
+        };
       case 'drenar': {
         const exitoObservado = !trabajoBloqueado && finHijo?.exitoso === true;
         trabajoBloqueado = true;
