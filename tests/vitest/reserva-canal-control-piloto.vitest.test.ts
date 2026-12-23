@@ -1,8 +1,10 @@
-import { EventEmitter } from 'node:events';
+import { spawn } from 'node:child_process';
+import { EventEmitter, once } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { servirControlPiloto } from '../../scripts/testing/control-piloto-docker';
 import { conectarCanalControlPiloto } from '../../scripts/testing/entrada-piloto-docker';
+import { capacidadesSeleccionPiloto, seleccionPedidosDocker } from '../../scripts/testing/supervisor-piloto-docker';
 
 const dobles = vi.hoisted(() => ({
   sonda: vi.fn(), sesion: vi.fn(), fork: vi.fn(), proc: vi.fn(), procesos: vi.fn(), detenerEsbuild: vi.fn(),
@@ -86,6 +88,80 @@ it('CA-8/CA-11: rechaza una orden ajena al protocolo antes de abrir conexiones',
   expect(dobles.sonda).not.toHaveBeenCalled();
   expect(dobles.sesion).not.toHaveBeenCalled();
 });
+
+it('CA-19/CA-20, CA-13: observa la salida real aunque el controlador haya desconectado IPC', async () => {
+  const { fork: forkReal } = await vi.importActual<typeof import('node:child_process')>('node:child_process');
+  const hijo = forkReal('-e', [`
+    const assert = require('node:assert/strict');
+    process.once('message', async ({ tipo }) => {
+      assert.equal(tipo, 'ejecutar');
+      process.on('message', () => {});
+      await require('node:test').test('recorrido aislado', () => assert.ok(process.connected));
+      // Una petición inválida hace que el controlador retire el canal.
+      process.send({ id: 1, proposito: null });
+    });
+  `], { execArgv: ['--import', 'tsx'], stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+  const salida = once(hijo, 'exit');
+  dobles.fork.mockReturnValue(hijo);
+  dobles.proc.mockResolvedValue(`${hijo.pid} (node) S ${'0 '.repeat(18)}9876 0`);
+  const inventarioPiloto = { ...inventario, proyecto: 'pedidos' };
+  dobles.sonda.mockResolvedValue({
+    observarSesion: async () => ({ direccion: inventario.direccionPostgres, puerto: 5432, base: destino.base, soloLectura: true }),
+    leerCatalogo: async () => ({ esquemaVerificado: true, catalogoVacio: true }),
+    cerrar: async () => 'confirmado',
+  });
+  dobles.sesion.mockResolvedValue({
+    perdida: new AbortController().signal,
+    validarDestino: async () => true,
+    identidadBackend: () => ({ pid: 42, inicio: 'inicio' }),
+    verificarBloqueo: async () => undefined,
+    cerrar: async () => undefined,
+  });
+  const c = preparar();
+  const canal = await conectarCanalControlPiloto(c.proceso, undefined, async () => {}, async () => true);
+  try {
+    await canal.abrirSonda({
+      inventario: inventarioPiloto, destino, ruta, direccionPostgres: inventario.direccionPostgres, soloLectura: true,
+    });
+    const sesion = await canal.conectarControl(perfil, inventarioPiloto);
+    const marca = { destino, ejecucion: 'pedidos', revision: 'revision' };
+    const solicitud = { ejecucion: marca.ejecucion, destino, modo: 'test' as const,
+      capacidades: capacidadesSeleccionPiloto(seleccionPedidosDocker), seleccion: [seleccionPedidosDocker.archivo] };
+    const asignado = await canal.participante({ marca, sesion, solicitud });
+    const resultado = asignado.efectos.cargarSuite(solicitud.seleccion).catch((error: unknown) => error);
+    expect(await salida).toEqual([0, null]);
+    const reloj = AbortSignal.timeout(1000);
+    const observado = await Promise.race([resultado, once(reloj, 'abort').then(() => 'sigue pendiente')]);
+    expect(observado).toEqual(expect.objectContaining({ message: expect.stringContaining('Falló la selección') }));
+    const drenaje = canal.drenaje({ marca, sesion, solicitud: { ...solicitud, proceso: asignado.proceso } });
+    await expect(drenaje.bloquearTrabajo()).resolves.toBe('incierto');
+    expect(dobles.detenerEsbuild).not.toHaveBeenCalled();
+  } finally {
+    if (hijo.exitCode === null && hijo.signalCode === null) hijo.kill('SIGKILL');
+    await canal.cerrarCanal();
+  }
+}, 12_000);
+
+it('CA-13: el vencimiento del cierre desvincula al host de un adjunto que sigue vivo', async () => {
+  const proceso = spawn(process.execPath, ['-e', `
+    const lineas = require('node:readline').createInterface({ input: process.stdin });
+    lineas.on('line', linea => {
+      const { id, tipo } = JSON.parse(linea);
+      const resultado = tipo === 'inicio' ? { listo: true } : { fin: true };
+      process.stdout.write(JSON.stringify({ id, ok: true, resultado }) + '\\n');
+    });
+    setInterval(() => {}, 1000);
+  `], { stdio: 'pipe' });
+  const unref = vi.spyOn(proceso, 'unref');
+  try {
+    const canal = await conectarCanalControlPiloto(proceso);
+    await expect(canal.cerrarCanal()).rejects.toThrow(/canal del control/);
+    expect(unref).toHaveBeenCalledOnce();
+    expect(proceso.stdout.destroyed && proceso.stderr.destroyed).toBe(true);
+  } finally {
+    proceso.kill('SIGKILL');
+  }
+}, 15_000);
 
 it.each([
   { escenario: 'el auxiliar se cierra', estado: 'sale', confirmado: true },
