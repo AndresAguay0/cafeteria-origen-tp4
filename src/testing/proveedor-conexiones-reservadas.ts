@@ -279,7 +279,17 @@ function construirProveedorReservado(instalacion: InstalacionProveedorReservado)
           entorno.database !== contexto.destino.base || entorno.usuario !== contexto.usuario) {
         throw new Error('Destino de pruebas no autorizado.');
       }
-      await operar({ query: (sql, parametros) => consultaDirecta(sql, parametros, finalidad) });
+      let faseActiva = true;
+      try {
+        await operar({
+          async query<Fila extends QueryResultRow>(sql: string, parametros: unknown[]) {
+            if (!faseActiva) throw new Error('La fase de consultas del usuario de prueba ya finalizó.');
+            return consultaDirecta<Fila>(sql, parametros, finalidad);
+          },
+        });
+      } finally {
+        faseActiva = false;
+      }
       exigirVigencia();
     },
     retener(motivo) {
