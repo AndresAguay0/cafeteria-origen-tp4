@@ -1020,6 +1020,40 @@ El original completo se conserva localmente fuera del repositorio.
 
 ---
 
+---
+
+### 2026-12-23 · Integrante E (Ailén Villalba) · Usuarios exclusivos bajo reserva compartida
+
+**Herramienta utilizada** — Codex, con razonamiento Medium, y ChatGPT para coordinación, revisión humana asistida y control del alcance.
+
+**Problema detectado** — El auxiliar `conUsuarioExclusivo` dependía de `pool.options` y de propiedades de conexiones que la fachada reservada no expone. Esta incompatibilidad impedía utilizar los usuarios exclusivos desde las pruebas que requieren la infraestructura de reserva, incluidas las pendientes del integrante C.
+
+**Propuesta del agente** — Adaptar la fixture al proveedor reservado mediante un acceso interno vinculado al pool efectivamente instalado, conservando la firma pública, el UUID externo y las garantías históricas de propiedad y limpieza.
+
+**Intervención humana** — Se coordinó con el integrante C el contrato compartido y se priorizó esta implementación, conservando mediante stash el trabajo RED de migración funcional TP4. Se revisaron las regresiones y los cambios de implementación antes de cada commit.
+
+Durante la revisión del GREEN original se detectó que el acceso a consultas podía conservarse y reutilizarse después de finalizar el callback autorizado. Se solicitó una revisión focalizada al agente, que confirmó la incompatibilidad. Se exigieron dos regresiones adicionales antes de implementar la corrección.
+
+**Decisión adoptada** — Reutilizar las guardas, acreditaciones y mecanismos de retención existentes, sin fabricar metadatos ni introducir un segundo sistema de supervisión. Limitar el acceso a consultas a la duración de cada fase mediante un indicador independiente invalidado en `finally`.
+
+Se preservó el recorrido histórico únicamente cuando no existe un proveedor reservado instalado. No se ampliaron las responsabilidades de E a los consumidores específicos de seguridad del integrante C.
+
+**Resultado verificado** — El RED original obtuvo 9 fallos esperados y 99 regresiones históricas aprobadas. El GREEN original obtuvo 116 pruebas aprobadas.
+
+Las dos regresiones focalizadas posteriores confirmaron que era posible adquirir conexiones y despachar consultas fuera de la fase autorizada. Tras la corrección, la selección conjunta obtuvo 118 pruebas aprobadas y 0 fallidas.
+
+Los chequeos de tipos general y de Vitest, así como `git diff --check`, finalizaron correctamente.
+
+**Limitaciones** — La evidencia corresponde a pruebas aisladas con puertos simulados, entorno saneado, `envFile: false`, bloqueo de red y guarda de PostgreSQL. No se ejecutaron PostgreSQL, Docker ni baterías generales.
+
+La corrección impide iniciar consultas después del cierre de la fase. Las operaciones previamente iniciadas permanecen bajo las guardas existentes.
+
+Quedan pendientes los contratos compartidos de sesiones, la admisión reservada de seguridad, las selecciones persistentes de CSRF y la validación operativa autorizada. No se marcaron tareas OpenSpec como completadas.
+
+**Evidencia** — Commits `9c313a4` (RED original), `8fc8e61` (GREEN original) y `f189e68` (RED focalizado), junto con el commit GREEN definitivo de esta rama.
+
+Sesión exportada: [ailen-tdd-usuarios-exclusivos-reservados.md](docs/sesiones/ailen-tdd-usuarios-exclusivos-reservados.md).
+
 ## 2026-12-23 · Integrante A (Alesio Fabián Cragno) · Verificación operativa de catálogo de variedades
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec para preparar la prueba, ejecutar las verificaciones aisladas y registrar la evidencia. El integrante A realizó manualmente la revalidación operativa en Docker Desktop sobre Ubuntu WSL 2.
