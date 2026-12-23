@@ -1,0 +1,98 @@
+import { EventEmitter } from 'node:events';
+import { expect, it, vi } from 'vitest';
+import type { AlcanceSeguridad, CasoSeguridad } from '../../scripts/testing/admision-seguridad';
+import type { SolicitudParticipante } from '../../scripts/testing/bootstrap-reserva';
+import { ejecutarHijoPiloto } from '../../scripts/testing/control-piloto-docker';
+
+const { leerProceso } = vi.hoisted(() => ({ leerProceso: vi.fn() }));
+vi.mock('node:fs/promises', async importar => ({
+  ...await importar<typeof import('node:fs/promises')>(),
+  readFile: leerProceso,
+}));
+
+function diferida() {
+  let resolver!: () => void;
+  const promesa = new Promise<void>(resolve => { resolver = resolve; });
+  return { promesa, resolver };
+}
+
+it('CA-24/CA-25: el hijo IPC ejecuta el recorrido local autorizado de E y confirma el fin después de su cierre', async () => {
+  const traza: string[] = [];
+  const proceso = { pid: 777, inicio: '9876' };
+  const destino = { instancia: 'instancia-simulada', base: 'origen_test' };
+  const ruta = { host: 'db-test', puerto: 5432 };
+  const seleccionCalificada = {
+    cambio: 'adopcion-reserva-seguridad', capacidades: ['sesion-cookies'],
+    archivo: 'recorrido-e-simulado', bloque: 'bloque-e-simulado',
+    revision: 'revision-simulada', perfil: 'perfil-simulado',
+  };
+  const planAutorizado = {
+    ejecucion: 'ejecucion-simulada', modo: 'test', destino,
+    seleccion: [seleccionCalificada.archivo], capacidades: ['leer', 'preparar', 'escuchar'], seleccionCalificada,
+  } as const;
+  const solicitud: SolicitudParticipante = { ...planAutorizado, proceso };
+  const inventarioDocker = { destino, ruta, proyecto: planAutorizado.ejecucion, direccionPostgres: '172.28.0.2' };
+  const caso: CasoSeguridad = {
+    cambio: seleccionCalificada.cambio, archivo: seleccionCalificada.archivo, bloque: seleccionCalificada.bloque,
+    capacidad: 'sesion-cookies', criterio: 'CA-24', tipo: 'caso',
+  };
+  const alcance: AlcanceSeguridad = { participante: solicitud, inventario: [caso] };
+
+  leerProceso.mockResolvedValue(`777 (node) S ${'0 '.repeat(18)}9876 0`);
+  const ipc = Object.assign(new EventEmitter(), {
+    pid: proceso.pid,
+    // Configuración sintética del hijo. No modifica process.env ni abre un destino.
+    env: { NODE_ENV: 'test', DB_NAME: destino.base, DB_PASSWORD: planAutorizado.ejecucion },
+    send: vi.fn((mensaje: object, confirmar: (error: Error | null) => void) => {
+      expect(mensaje).toMatchObject({ id: expect.any(Number), proposito: expect.any(String) });
+      const { id, proposito } = mensaje as { id: number; proposito: string };
+      traza.push(`IPC ${proposito}`);
+      queueMicrotask(() => {
+        confirmar(null);
+        ipc.emit('message', { id, autorizado: true });
+      });
+    }),
+  });
+  const cierreIniciado = diferida();
+  const cierreAcreditado = diferida();
+  const ejecutar = vi.fn<NonNullable<Parameters<typeof ejecutarHijoPiloto>[1]>['ejecutar']>(
+    async (entrada, canal, inventarioObservado, instalacion) => {
+      expect(entrada.solicitud).toEqual(solicitud);
+      expect(inventarioObservado).toEqual(inventarioDocker);
+      expect(instalacion.contexto).toMatchObject({ destino, ruta, participante: String(proceso.pid) });
+      expect(instalacion.puertos.sesion.perdida).toBe(canal.desconexion);
+      expect(await canal.solicitar(solicitud)).toEqual({ aceptada: true, participante: solicitud });
+      expect(await instalacion.acreditarParticipante({ ...instalacion.contexto, capacidades: ['peticion'] })).toBe(true);
+      expect(await canal.solicitarEscuchaPrivada?.(alcance, canal.desconexion)).toEqual({ autorizada: true, alcance });
+      traza.push('recorrido E espera evidencia de cierre');
+      cierreIniciado.resolver();
+      await cierreAcreditado.promesa;
+      traza.push('recorrido E acredita el cierre');
+      return { codigoSalida: 0, resultados: [{ caso, resultado: 'aprobado' }] };
+    },
+  );
+
+  const desenlace = ejecutarHijoPiloto(ipc, { planAutorizado, ejecutar }).then(
+    () => ({ estado: 'terminó' as const }),
+    (error: unknown) => {
+      traza.push(error instanceof Error ? error.message : 'error del hijo');
+      return { estado: 'rechazó' as const };
+    },
+  );
+  ipc.emit('message', { tipo: 'ejecutar', solicitud, inventario: inventarioDocker });
+  try {
+    expect(await Promise.race([cierreIniciado.promesa.then(() => 'cierre pendiente'), desenlace]),
+      traza.join(' → ') || 'El hijo no despachó el recorrido local de E.').toBe('cierre pendiente');
+    expect(traza).toEqual(['IPC acreditar', 'IPC vigencia', 'IPC escuchar', 'recorrido E espera evidencia de cierre']);
+  } finally {
+    cierreAcreditado.resolver();
+    await desenlace;
+  }
+  expect(await desenlace).toEqual({ estado: 'terminó' });
+  expect(leerProceso).toHaveBeenCalledExactlyOnceWith('/proc/777/stat', 'utf8');
+  expect(ejecutar).toHaveBeenCalledOnce();
+  expect(traza.slice(-2)).toEqual(['recorrido E acredita el cierre', 'IPC completado']);
+  expect(ipc.send).toHaveBeenLastCalledWith({
+    id: 4, proposito: 'completado', resultados: [{ caso, resultado: 'aprobado' }],
+  }, expect.any(Function));
+});

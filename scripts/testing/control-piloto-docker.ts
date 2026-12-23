@@ -7,7 +7,8 @@ import { setTimeout as esperar } from 'node:timers/promises';
 import { stop as detenerEsbuild } from 'esbuild';
 import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
 import {
-  acreditarParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type IdentidadProceso, type SolicitudParticipante,
+  acreditarParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type CanalParticipante,
+  type EntradaParticipante, type IdentidadProceso, type SalidaBootstrap, type SolicitudParticipante,
 } from './bootstrap-reserva';
 import {
   capacidadesSeleccionPiloto, coincideSeleccionPiloto, seleccionPedidosDocker, seleccionPilotoDocker,
@@ -60,28 +61,50 @@ async function identidadLinux(pid: number): Promise<IdentidadProceso> {
 
 const propositos = ['preparacion', 'peticion', 'persistencia', 'limpieza'];
 
-async function ejecutarHijoPiloto() {
-  if (!process.send) throw fallo();
+interface IpcHijoPiloto {
+  readonly pid: number;
+  readonly env: NodeJS.ProcessEnv;
+  on(evento: 'message', recibir: (mensaje: unknown) => void): void;
+  once(evento: 'message', recibir: (mensaje: unknown) => void): void;
+  once(evento: 'disconnect', recibir: () => void): void;
+  send?(mensaje: object, confirmar: (error: Error | null) => void): void;
+}
+
+type InstalacionHijoPiloto = Parameters<typeof import('./caso-piloto-catalogo').ejecutarParticipanteCatalogoPostgres>[4];
+
+interface RecorridoSeguridadHijo {
+  readonly planAutorizado: SolicitudPilotoDocker['solicitud'];
+  ejecutar(
+    entrada: EntradaParticipante, canal: CanalParticipante, inventario: Readonly<InventarioDocker>,
+    instalacion: InstalacionHijoPiloto,
+  ): Promise<SalidaBootstrap>;
+}
+
+export async function ejecutarHijoPiloto(
+  proceso: IpcHijoPiloto = process,
+  _recorridoSeguridad?: RecorridoSeguridadHijo,
+) {
+  if (!proceso.send) throw fallo();
   const perdido = new AbortController();
-  const enviar = (mensaje: object) => process.send?.(mensaje, error => { if (error) perdido.abort(); });
-  process.once('disconnect', () => perdido.abort());
+  const enviar = (mensaje: object) => proceso.send?.(mensaje, error => { if (error) perdido.abort(); });
+  proceso.once('disconnect', () => perdido.abort());
   const configuracion = await new Promise<unknown>((resolve, reject) => {
-    process.once('message', resolve);
+    proceso.once('message', resolve);
     perdido.signal.addEventListener('abort', () => reject(fallo()), { once: true });
   });
   if (!objeto(configuracion) || configuracion.tipo !== 'ejecutar' || !objeto(configuracion.solicitud) ||
       !objeto(configuracion.inventario)) throw fallo();
   const solicitud = configuracion.solicitud as unknown as SolicitudParticipante;
   const inventario: InventarioDocker = configuracion.inventario;
-  const identidad = await identidadLinux(process.pid);
+  const identidad = await identidadLinux(proceso.pid);
   const ruta = inventario.ruta;
   if (solicitud.seleccionCalificada !== undefined ||
       solicitud.proceso.pid !== identidad.pid || solicitud.proceso.inicio !== identidad.inicio ||
-      !ruta || !process.env.DB_PASSWORD) throw fallo();
+      !ruta || !proceso.env.DB_PASSWORD) throw fallo();
 
   const pendientes = new Map<number, (valido: boolean) => void>();
   let id = 0;
-  process.on('message', (mensaje: unknown) => {
+  proceso.on('message', (mensaje: unknown) => {
     if (!objeto(mensaje) || typeof mensaje.id !== 'number' || !pendientes.has(mensaje.id)) {
       perdido.abort();
       return;
@@ -102,16 +125,16 @@ async function ejecutarHijoPiloto() {
       enviar({ id: correlacion, proposito });
     });
   }
-  const entrada = { solicitud, entorno: process.env };
+  const entrada = { solicitud, entorno: proceso.env };
   const canal = {
     desconexion: perdido.signal,
     async solicitar() {
       return await autorizar('acreditar') ? { aceptada: true as const, participante: solicitud } : { aceptada: false as const };
     },
   };
-  const instalacion: Parameters<typeof import('./caso-piloto-catalogo').ejecutarParticipanteCatalogoPostgres>[4] = {
+  const instalacion: InstalacionHijoPiloto = {
     contexto: {
-      ejecucion: solicitud.ejecucion, participante: String(process.pid),
+      ejecucion: solicitud.ejecucion, participante: String(proceso.pid),
       destino: solicitud.destino, ruta, usuario: 'origen_test_app',
     },
     acreditarParticipante: () => autorizar('vigencia'),
@@ -127,12 +150,12 @@ async function ejecutarHijoPiloto() {
   };
   if (coincideSeleccionPiloto(seleccionPedidosDocker, solicitud.seleccion, solicitud.capacidades)) {
     const { ejecutarParticipantePedidosPostgres } = await import('./participante-pedidos');
-    await ejecutarParticipantePedidosPostgres(entrada, canal, inventario, process.env.DB_PASSWORD, instalacion,
+    await ejecutarParticipantePedidosPostgres(entrada, canal, inventario, proceso.env.DB_PASSWORD, instalacion,
       () => autorizar('escuchar'));
     if (!await autorizar('completado')) throw fallo();
   } else if (coincideSeleccionPiloto(seleccionPilotoDocker, solicitud.seleccion, solicitud.capacidades)) {
     const { ejecutarParticipanteCatalogoPostgres } = await import('./caso-piloto-catalogo');
-    await ejecutarParticipanteCatalogoPostgres(entrada, canal, inventario, process.env.DB_PASSWORD, instalacion);
+    await ejecutarParticipanteCatalogoPostgres(entrada, canal, inventario, proceso.env.DB_PASSWORD, instalacion);
   } else throw fallo();
   if (perdido.signal.aborted) throw fallo();
 }
