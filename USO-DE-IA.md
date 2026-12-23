@@ -1,4 +1,4 @@
-# Uso de IA — Bitácora del equipo
+]633;E;{   git show origin/feat/reserva-exclusiva-testing-impl:USO-DE-IA.md | sed -n '1,872p'\x3b   git show HEAD:USO-DE-IA.md | sed -n '852,951p'\x3b   git show origin/feat/reserva-exclusiva-testing-impl:USO-DE-IA.md | sed -n '873,$p'\x3b } > USO-DE-IA.md;6a70004d-abd4-4940-9ad7-2a626ac36031]633;C]633;E;{   git show origin/dev:USO-DE-IA.md | sed -n '1,792p'\x3b   git show HEAD:USO-DE-IA.md | sed -n '722,801p'\x3b   git show origin/dev:USO-DE-IA.md | sed -n '793,$p'\x3b } > USO-DE-IA.md;6a70004d-abd4-4940-9ad7-2a626ac36031]633;C# Uso de IA — Bitácora del equipo
 
 ## Integrante A — Alesio Fabián Cragno
 
@@ -477,9 +477,19 @@ Valentina se hizo cargo del cliente GraphQL y de las pantallas de sesión, catá
 
 **Pendientes** — Coordinación de Playwright con la integrante E y cierre formal de las tareas de preparación e integración que aún requieran confirmación.
 
-### 21 de diciembre de 2026 · Evidencia posterior a la integración
+### 2026-12-21 · CA-18 de cliente-graphql · Operaciones constantes del panel
 
-**Operaciones constantes del panel** — Valentina solicitó a Codex documentar el ciclo reproducido tras el corte eléctrico. Codex consultó los commits RED `811bd69` y GREEN `e106495` del CA-18 de `cliente-graphql`. Valentina informó 1198/1198 en Vitest con Node 24. La validación externa integral posterior del commit `2bb5137602d5d87e506e84ad4edcc17424cde231` fue realizada por Andrés Aguayo con Node v22.24.0. El equipo confirmó typecheck, Codegen, OpenSpec estricto, Vitest 1198/1198, npm test con 308/308 Node y 1198/1198 Vitest, seguridad 213/213 y checklist 37/37. El checklist se corrió sobre el clon de la rama. El timeout de CA-7 con desarrollo encendido queda para revisión de E. El [resumen documental de la rama](https://github.com/AndresAguay0/cafeteria-origen-tp4/blob/2bb5137602d5d87e506e84ad4edcc17424cde231/docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md) corresponde al [#182](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/182).
+**Intervención humana** — Valentina informó que se reprodujo el ciclo RED/GREEN tras un corte eléctrico y aportó el resultado de Vitest (1198/1198) con Node 24.
+
+**Intervención del agente** — OpenAI Codex consultó el historial de Git y documentó las pruebas R3–R6 del commit RED `811bd69` y la extracción de 13 operaciones GraphQL a constantes en el commit GREEN `e106495`.
+
+**Validación externa del PR #182** — Andrés Aguayo y el equipo validaron `2bb5137602d5d87e506e84ad4edcc17424cde231` con Node v22.24.0. Aprobaron typecheck, `codegen:check`, OpenSpec estricto de `cliente-graphql` y Vitest (1198/1198 en 61 archivos). Con desarrollo detenido y `origen_test` aislada, `npm test` aprobó 308/308 de Node y 1198/1198 de Vitest. Seguridad aprobó 213/213. Ambos comandos terminaron con salida 0. El equipo ejecutó el checklist sobre el clon de la rama, sin el comando Docker de `AGENTS.md`, y aprobó 37/37 controles críticos.
+
+**Revisión y cierre** — Codex contrastó los commits y el registro exploratorio con los resultados comunicados por el equipo y documentó el cierre de 7.1 y 7.2. Con desarrollo encendido, CA-7 de `ca-6-8-runner-aggregation.vitest.test.ts` agotó el límite de 60 segundos. La posible incidencia de la carga de la máquina queda para revisión de E. AUTH-13, AUTH-15 y CFG-05 siguen pendientes fuera del PR.
+
+**Evidencia** — [Sesión abreviada de CA-18](docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md) · [PR #182](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/182).
+
+### 21 de diciembre de 2026 · Evidencia posterior a la integración
 
 **Cierre de tareas** — Valentina pidió a Codex justificar cada casilla con registros históricos. El [#183](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/183) documentó 26 cierres en `931ce30`. Se conservaron pendientes la comprobación manual de sesión y ocho tareas de cobertura de reseñas y barra. La revisión posterior se centró en esos huecos.
 
@@ -494,6 +504,18 @@ Valentina se hizo cargo del cliente GraphQL y de las pantallas de sesión, catá
 **Intervención de Codex** — Se añadieron casos para reseñas CA-13, CA-19 y CA-23, y barra CA-13, CA-15, CA-21 y CA-24. Durante el ajuste se corrigieron dobles y aserciones que confundían consultas de lectura, mutaciones y reconciliaciones. No se cambió producción ni se obtuvo un rojo funcional. Los eventos nativos de Enter y teclado se dejaron pendientes de Playwright porque jsdom no prueba esa interacción del navegador.
 
 **Resultado comunicado y registrado** — Las ocho pruebas aprobaron en su primera ejecución. Vitest aprobó 175/175 en cuatro archivos. Typecheck y `git diff --check` aprobaron. El commit `5f7e05d` contiene únicamente las dos suites. `npm test` integral queda pendiente para esta revisión. No se realizaron más ejecuciones al actualizar esta entrada.
+
+### Integración del PR #192 · cobertura final de reseñas y barra
+
+**Intervención** — En `test/cobertura-final-resenas-barra`, Codex añadió tres pruebas a las suites existentes: reseñas CA-20 y barra CA-16 y CA-27/CA-29. La revisión de la integrante corrigió la secuencia de la prueba CA-16: la promesa de reconciliación se configuró después de resolver la mutación y por eso la lectura ya no estaba pendiente al disparar el turno. El ajuste fue solo al doble; se mantuvo la aserción de exclusión. No se detectó defecto productivo ni hubo fase roja legítima.
+
+**Resultado** — La ejecución focalizada inicial fue 177/178 y la final 178/178 en cuatro archivos. Typecheck y `git diff --check` aprobaron con Node v24.16.0. El cambio `40ba9be` quedó integrado en el PR #192 mediante `5bd27ac`. No se ejecutó `npm test` agregado y no se marcaron tareas OpenSpec. Para el alcance de CA-13, el bloqueo ajeno de reseñas no es un estado alcanzable mientras otra publicación ocupa el transporte. Las variantes de salida o reautenticación durante la mutación de barra siguen pendientes de evidencia específica.
+
+### 22/12/2026 · Acuerdos de preparación e integración
+
+**Confirmaciones comunicadas por Valentina** — Alesio Cragno (A) confirmó el contrato de barra de decisión 50 y PR #124/#150, incluidos FIFO/ASC, límites, alias, coste, pedidos vacíos y transiciones. También confirmó para carrito `pedido: null` sin errores conforme a consulta-pedido CA-4/5, `NOT_FOUND` diferenciado y la justificación respecto de la consigna. Andrés Aguayo (B) confirmó los contratos de sesión, permisos, contraseña, invalidación de roles y sesiones, autoría/orden/validación/historial de reseñas y moderación. Ailén Villalba (E) confirmó infraestructura aprobada por PR #42: módulos aislados, jsdom selectivo, dobles tipados, temporizadores, promesas y restauración del estado; debe revisar todavía los dobles concretos de administración.
+
+**Cierres documentales y límites** — Se cerraron carrito 1.2 y reseñas 1.1 tras contrastar acuerdos con contratos aprobados y evidencia histórica. Se registró el antecedente de `npm test` con `origen_test` para carrito, sin presentarlo como resultado actual. Permanecen pendientes cliente-graphql 1.2 y barra 1.2 por temporalidad previa a RED/implementación; barra 1.1 por acuerdo de recuperación por tasa con C; sesión 1.1 y administración 1.1 por acuerdos específicos aún faltantes; administración 1.2 hasta la revisión de dobles por E. La reserva exclusiva está implementada y el piloto de catálogo fue exitoso, pero la validación operativa CA-19/20 aún no se acredita ni integra. Los recorridos Playwright están implementados y su validación coordinada sigue pendiente. No se declara habilitado el entorno ni se marcan tareas OpenSpec por falta de la validación integral agregada posterior.
 
 **Coordinación pendiente** — Valentina revisó doce tareas de preparación y coordinación. Siete esperan confirmación o evidencia de E sobre testing y entorno. Cinco necesitan acuerdos funcionales entre integrantes. No se marcaron como cerradas porque la evidencia disponible aún no cumple todos los requisitos. Esta entrada resume el trabajo y no es una exportación original.
 
@@ -807,7 +829,6 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 **Limitaciones** — La causa del proceso adicional no se confirmó directamente durante el incidente. La recuperación autorizada de la reserva retenida y la segunda ejecución real permanecen pendientes. No se considera acreditado el ciclo completo del piloto.
 
 **Evidencia** — [Guía de testing](docs/base-testing.md) · [Control del piloto](scripts/testing/control-piloto-docker.ts) · [Pruebas de regresión](tests/vitest/reserva-canal-control-piloto.vitest.test.ts) · Commit `6d07956`.
-
 
 ---
 

@@ -6,6 +6,7 @@ Cada criterio tendrá al menos una prueba cuyo nombre empiece con su CA-N. Regis
 
 - [x] 1.1 Confirmar la aprobación grupal del PR de `spec: cliente-graphql` y verificar que la rama de implementación parte de la especificación aprobada.
 - [ ] 1.2 Pendiente con E antes del primer rojo. Confirmar ruta, extensión y descubrimiento de las pruebas del cliente con Vitest. Verificar que `npm test` corre unitarios, resolvers e integración sin Docker, con base en memoria o de prueba (consigna, pág. 10). Registrar también la línea de base de `AGENTS.md` con `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security`. Resolver con el equipo cualquier fallo previo.
+  - Estado comunicado el 22/12/2026: E confirma la infraestructura Vitest y que la reserva exclusiva continúa en validación operativa; el piloto de catálogo fue exitoso, sin habilitar todavía uso general. Cliente y barra cuentan con recorridos Playwright implementados cuya validación coordinada espera la acreditación del entorno. Esto no satisface la coordinación anterior al primer RED ni acredita `npm test` integral sin Docker; 1.2 sigue pendiente.
   - Revisión documental del 22/12/2026: Permanece abierta. Se acreditan ruta y descubrimiento (`tests/vitest/**/*.vitest.test.{ts,js}`), aislamiento y la línea de base común. No se acredita la coordinación con E antes del primer RED ni una ejecución integral de `npm test` sin Docker que cubra unitarios, resolvers e integración en el estado del cliente. Las 1473 pruebas Vitest no incluyen Node Test Runner. La base original y los resultados Docker históricos no sustituyen ese requisito. Confirmación de Ailén Villalba (E) a las 01:28; ampliación a las 03:44, comunicadas por Valentina en esta revisión. Es una confirmación posterior a los ciclos RED, no una coordinación previa. Véanse las fuentes y los límites en [Preparación y coordinación](../../../docs/cierre-frontend-integrante-d.md#preparación-y-coordinación).
 
 ## 2. Solicitud y respuesta exitosa
@@ -57,8 +58,10 @@ La integración real de `yo` requiere el endpoint y el resolver de B. Coordinarl
 
 ## 7. Operaciones administrativas constantes (C.2)
 
-- [ ] 7.1 Rojo — CA-18. Verificar que R3 y R4 detecten las 13 operaciones inline de `admin.js`. Confirmar que R5 preserve las huellas originales de los 16 documentos y sus vínculos en `63fd2da` y que R6 mantenga la protección de imágenes (CA-1, CA-13 y CA-17).
-- [ ] 7.2 Verde — CA-18. Extraer las 13 operaciones a constantes sin cambiar documentos, variables, consumidores, permisos, concurrencia ni manejo de errores. Verificar R3–R6, las pruebas del panel y el extractor de documentos reales.
+- [x] 7.1 Rojo — CA-18. Verificar que R3 y R4 detecten las 13 operaciones inline de `admin.js`. Confirmar que R5 preserve las huellas originales de los 16 documentos y sus vínculos en `63fd2da` y que R6 mantenga la protección de imágenes (CA-1, CA-13 y CA-17).
+  - `811bd69` agregó R3–R6. La ejecución exploratoria registrada abajo dio fallos en R3 y R4 y aprobó R5 y R6. Git confirma que `admin.js` y `graphql.js` eran idénticos a los de `63fd2da`. El diff con `e106495` identifica los 13 literales en las llamadas.
+- [x] 7.2 Verde — CA-18. Extraer las 13 operaciones a constantes sin cambiar documentos, variables, consumidores, permisos, concurrencia ni manejo de errores. Verificar R3–R6, las pruebas del panel y el extractor de documentos reales.
+  - `e106495` solo agregó las constantes y sustituyó los 13 argumentos en `admin.js`. El equipo validó `2bb5137` con Node v22.24.0. Pasaron Vitest (1198/1198, incluidos R3–R6 y el panel), `npm test` y seguridad (213/213, incluida la suite de límites que importa el extractor de documentos reales). [Resultados y entorno del PR #182](../../../docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md).
 
 ### Pendiente grupal de cierre (C.1)
 
