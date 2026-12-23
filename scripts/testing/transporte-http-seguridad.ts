@@ -44,7 +44,7 @@ export async function abrirCasoSupertestSeguridad(
   return abrirCasoTransporteHttpSeguridad<{ req: IncomingMessage; res: ServerResponse }, ReturnType<typeof supertest.agent>>(
     identidad, AbortSignal.any([vigencia, perdidaListener.signal]), {
       almacenSesiones: puertos.almacenSesiones,
-      crearCliente: origen => puertos.crearAgente(origen.href),
+      crearCliente: origen => puertos.crearAgente(origen.origin),
       atender: ({ req, res }, registrarTrabajo) => puertos.atender(req, res, registrarTrabajo),
       async escuchar({ host, puerto }, atender) {
         const servidor = puertos.crearServidor((req, res) => {
