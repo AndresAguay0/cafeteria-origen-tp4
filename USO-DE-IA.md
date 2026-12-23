@@ -994,6 +994,28 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 
 El original completo se conserva localmente fuera del repositorio.
 
+---
+
+### 2026-12-23 · Integrante E (Ailén Villalba) · Especificación de adopción de reserva para la migración funcional del TP4
+
+**Herramienta utilizada** — ChatGPT, con revisión humana y comprobaciones manuales mediante Git Bash y OpenSpec.
+
+**Problema detectado** — Los siete casos funcionales complementarios preparados en el commit aba2439 requieren una integración operativa que no está autorizada automáticamente por los pilotos de catálogo y pedidos. Existe además una incompatibilidad entre la fachada de conexiones reservadas y las comprobaciones del auxiliar de usuarios exclusivos.
+
+**Propuesta del agente** — Redactar un cambio OpenSpec independiente que reutilice la infraestructura existente y establezca requisitos de acreditación, preparación, usuarios exclusivos, sesiones, HTTP GraphQL, propiedad de pedidos, limpieza transaccional, selección y cierre supervisado.
+
+**Intervención humana** — Se proporcionaron los contratos vigentes, se creó una rama independiente desde origin/dev y se realizaron las comprobaciones manuales de estructura y validación estricta.
+
+**Decisión adoptada** — Mantener la adopción separada de la implementación funcional, preservar las aserciones originales y someter la propuesta a revisión del equipo antes de implementar. No ampliar automáticamente las autorizaciones existentes ni modificar contratos compartidos sin acuerdo.
+
+**Resultado verificado** — Se prepararon cuatro documentos OpenSpec con diez criterios de aceptación, ocho decisiones técnicas y veinticuatro tareas. La validación mediante openspec validate adopcion-reserva-migracion-funcional-tp4 --strict resultó favorable.
+
+**Limitaciones** — La especificación todavía requiere aprobación. No se ejecutaron pruebas funcionales, PostgreSQL, Docker, reset ni seed. La interfaz definitiva y la integración al runner permanecen pendientes de acuerdo.
+
+**Evidencia** — [Especificación de adopción](openspec/changes/adopcion-reserva-migracion-funcional-tp4/), revisión base 5f7aedd y preparación funcional aba2439. No se utilizó una sesión nueva de Codex.
+
+---
+
 ## 2026-12-23 · Integrante A (Alesio Fabián Cragno) · Verificación operativa de catálogo de variedades
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec para preparar la prueba, ejecutar las verificaciones aisladas y registrar la evidencia. El integrante A realizó manualmente la revalidación operativa en Docker Desktop sobre Ubuntu WSL 2.

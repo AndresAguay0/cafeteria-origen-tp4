@@ -86,7 +86,23 @@ La rama `test/frontend-regresiones-finales` registró en el commit `5f7e05d` och
 
 **Integración de cobertura final — PR #192.** El PR `test/cobertura-final-resenas-barra` se integró mediante `5bd27ac` (cambio de pruebas `40ba9be`). En Node v24.16.0, la ejecución focalizada inicial quedó en 177/178 y la final en 178/178 pruebas de cuatro archivos; typecheck y `git diff --check` aprobaron. Se añadieron tres casos: reseñas CA-20 (primer login con borrador anónimo y cierre incierto confirmado por `yo: null`); barra CA-16 (turno automático durante mutación y reconciliación pendiente); barra CA-27/CA-29 (finalización de mutación obsoleta tras perder permisos). El fallo inicial de CA-16 fue del doble: configuraba la promesa de reconciliación después de resolver la mutación. Se corrigió el orden y se conservó la aserción de exclusión. No hubo defecto productivo ni fase roja legítima.
 
-El nuevo caso de reseñas amplía 5.1; sigue sin cubrirse en esta ampliación la secuencia completa de borradores editados y aviso de incertidumbre hasta su eliminación tras `yo: null`. En 6.1, CA-13 mantiene una sola publicación activa hasta que termina su transporte, por lo que no es alcanzable una publicación ajena activa cuyo bloqueo pueda liberar una finalización antigua; se registra como impedimento contractual, no se simula. La nueva cobertura de barra aporta a 4.1 la colisión de turno con mutación/reconciliación pendiente, y a 7.1 la finalización obsoleta tras perder permisos. Siguen pendientes para 7.1 las variantes de cierre confirmado, abandono y reautenticación del mismo usuario mientras la mutación sigue activa. La evidencia histórica también deja 3.1 y 6.1 de barra como candidatas a cierre por cobertura registrada; esto no equivale a marcarlas ni sustituye la validación integral. Ninguna tarea OpenSpec se marca en esta revisión: no se ejecutó `npm test` agregado después de estas regresiones.
+### Balance del 23/12/2026
+
+Sobre `dev` en `7818397`, los siete cambios de D suman **88 de 109 tareas cerradas**. Se acredita [cliente GraphQL 5.1](../openspec/changes/cliente-graphql/tasks.md#5-verificación-conjunta) con los PR #67 y #182. Los resultados de esa revisión preceden a las regresiones posteriores.
+
+Las autorizaciones de verdes iniciales documentadas para #184 (`b25c289`) y #186 (`5f7e05d`) corresponden a esas ampliaciones. El resultado de #192 acredita 178/178 focalizadas. Falta acreditar `npm test` posterior para marcar las siguientes tareas. Los pilotos de catálogo y pedidos de E (#195 y #196) validaron la reserva para esos pilotos y no autorizan por sí solos otras ejecuciones.
+
+| Tarea abierta | Evidencia y condición restante |
+|---|---|
+| Reseñas 4.1 | Clic, manejador directo y bloqueo cubiertos. Falta Enter nativo durante el envío. |
+| Reseñas 5.1 | CA-16 a CA-20 incluyen rechazo parcial, coincidencia pública y primer login. El caso de #192 notifica cierre después de simular incertidumbre. No observa la consulta real de `yo` ni comprueba al reingresar que desaparecieron las ediciones y el aviso protegidos. |
+| Reseñas 6.1 | CA-23 cubre reautenticación, rechazo obsoleto y bloqueos por verificación o cierre. CA-13 impide dos publicaciones simultáneas. Aclarar con el equipo cómo acreditar el bloqueo ajeno y la restricción de permisos, dado que CA-8 admite los cuatro roles autenticados. |
+| Barra 3.1, 4.1 y 6.1 | Candidatas tras validación agregada. CA-6 a CA-12 cubren límites, alias y duplicados. CA-13 a CA-17 cubren reloj, actualización manual, colisiones y reconciliación. CA-23 a CA-26 cubren respuestas parciales, confirmaciones inválidas, tasa, recuperación y propiedad del bloqueo. |
+| Barra 5.1 y 7.1 | Falta teclado nativo en 5.1. En 7.1 hay retirada de datos, almacenamiento, abandono y expiración con lectura pendiente, cambios de generación y pérdida de permisos durante una mutación. Falta acreditar el cierre explícito confirmado con operación pendiente. |
+
+La [verificación manual](verificacion-manual-frontend.md) aporta `yo: null` a sesión 2.2 y catálogo inicial y filtro EXPRESO/Colombia a catálogo 6.1. Falta observar identidad, generaciones y retirada de datos en navegador. El carrito local, la lectura de reseñas y el acceso anónimo al panel fueron informados por Valentina. El PR #164 aporta compra y seguimiento públicos y avance de barra. Siguen pendientes los registros integrales de catálogo 6.1, carrito, sesión y reseñas 7.1, barra 8.1 y administración 11.1, incluida la matriz real de roles.
+
+Los acuerdos de A, B y E se detallan abajo. Sigue pendiente acreditar con C la recuperación por tasa en barra 1.1 y completar los acuerdos de sesión y administración 1.1. En cliente 6.7, `eec4727` acredita la conexión del panel, pero falta constancia de coordinación con CA-30 de la migración CSRF. Cliente y barra 1.2 mantienen sus requisitos de anterioridad.
 
 ### Preparación y coordinación
 
@@ -137,6 +153,12 @@ E informa que la reserva exclusiva está implementada y que el piloto real de ca
 
 Esta revisión es exclusivamente documental: no ejecutó pruebas, no usó Docker ni PostgreSQL, no modificó producción, validaciones, permisos o manejo de errores y no archivó especificaciones. No se consultaron, modificaron ni incorporaron los tres documentos locales sin seguimiento de preparación del 17/12. Los cierres usan evidencia histórica y la confirmación comunicada; no representan nuevos ciclos RED/GREEN. No se hizo commit ni push.
 
+### Preparación del panel del 23/12/2026
+
+**[frontend-admin 1.2](../openspec/changes/frontend-admin/tasks.md#1-preparación) cerrada documentalmente.** El 22/12, Ailén Villalba (E) confirmó que la infraestructura de Vitest del PR #42 contempla jsdom selectivo, módulos aislados, dobles tipados y restauración del estado entre casos. El 23/12/2026, según comunicó Valentina, Ailén confirmó que revisó los dobles existentes de [acceso](../tests/vitest/frontend-admin-acceso.dom.vitest.test.ts), [imágenes](../tests/vitest/frontend-admin-imagenes.dom.vitest.test.ts) y [concurrencia](../tests/vitest/frontend-admin-concurrencia.dom.vitest.test.ts) y que son adecuados para la cobertura aislada. La revisión incluye `consultar`, `sesion`, `File` y `FileReader`.
+
+El [registro del 21/12](sesiones/2026-12-21-integracion-frontend-admin-abreviada.md) acredita el entorno aislado de integración mediante proyectos de prueba separados y secretos independientes según la decisión 56. En el segundo proyecto, `npm test` aprobó 308/308 casos Node y 1039/1039 Vitest. Son resultados históricos. E aclaró que la cobertura aislada no sustituye la integración real por roles de **11.1**, que sigue abierta.
+
 ## Intervención humana y uso de IA
 
 La [sección de Valentina en USO-DE-IA](../USO-DE-IA.md#integrante-d--valentina-vitale) detalla las solicitudes, las propuestas y las correcciones. Valentina revisó la separación entre transporte y estado visual, pidió aclaraciones por PR y conservó las regresiones durante las integraciones. En el panel, Codex corrigió una inversión de mensajes al resolver el conflicto de CA-26 y el ciclo `ee7f3b3` → `57fd4e9` corrigió el orden de argumentos al comunicar errores de moderación. En [#184](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/184) Valentina pidió revisar los fallos de las propias pruebas antes de atribuirlos a producción.
@@ -149,7 +171,7 @@ La [sección de Valentina en USO-DE-IA](../USO-DE-IA.md#integrante-d--valentina-
 
 ## Pendientes y conclusión
 
-- **Preparación e integración.** El corte previo dejó doce tareas abiertas. La actualización limitada del 22/12 cierra sesión 1.2, catálogo 1.1, carrito/pedidos 1.1 y reseñas 1.2 con evidencia histórica y confirmación posterior de E. Cliente 1.2, administración 1.2 y barra 1.2 siguen pendientes por los motivos de la tabla; las cinco tareas de acuerdos funcionales quedan fuera de esta revisión y sin cambios. Siguen pendientes recorridos con API real y Playwright, incluida la comprobación de sesión en navegador. npm test integral permanece pendiente para la revisión final de regresiones.
+- **Preparación e integración.** El 23/12 se cerró administración 1.2. Siguen pendientes cliente 1.2, barra 1.2 y los acuerdos de sesión, administración y barra 1.1. Quedan por acreditar la verificación manual de sesión en navegador, los recorridos con API real y Playwright por roles de administración 11.1 y el `npm test` integral posterior a las últimas regresiones.
 - **Regresiones finales.** El commit `5f7e05d` añade ocho casos que pasaron inicialmente con autorización grupal expresa. Vitest quedó en 175/175 en cuatro archivos, con typecheck y `git diff --check` aprobados. No hubo fallo funcional ni cambio productivo. Enter y teclado nativo requieren Playwright. `npm test` integral sigue pendiente.
 - **Barra.** El PR #184 incorporó cobertura de validación de listas, confirmaciones, errores y almacenamiento. Las comprobaciones de teclado nativo quedan para Playwright.
 - **Cierre común.** El retiro definitivo de REST corresponde al integrante que finalice último sus tareas de implementación e integración, según el acuerdo grupal. El PR #185 está integrado en `dev` mediante `e9e9886`. El PR #182 estaba abierto y validado en la última consulta confirmada. No se verificó después su estado y este informe no asume que se haya mergeado. Ninguna especificación se archiva en este cierre documental.

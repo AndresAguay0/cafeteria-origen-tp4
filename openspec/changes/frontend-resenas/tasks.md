@@ -45,7 +45,7 @@ El cierre de la tarea 4.4 de `compatibilidad-seguridad-frontend` en `1c43d39` do
 - **5.2** — `b1bad1b`, `da287bf` → `6814d7c`. Los casos de rechazo, incertidumbre y cambio de cuenta verifican la protección del borrador y del aviso por identidad.
 - **6.2** — `f188e51` → `1e62e92` y regresiones `6db24b0`, `706bc23`. En `app.js`, `publicacionVigente` comprueba titular, identidad, generación y permiso. Solo el titular libera el envío y actualiza los controles de inmediato. Las pruebas cubren texto literal, consultas obsoletas y reingreso con la misma u otra cuenta.
 
-Quedan abiertas 4.1, 5.1 y 6.1. El doble envío por evento no acredita por separado Enter y la llamada directa al manejador. Falta un rechazo parcial explícito en 5.1. En 6.1 faltan casos de permisos restringidos y de finalización antigua con un bloqueo ajeno activo.
+El [balance del 23/12](../../../docs/cierre-frontend-integrante-d.md#balance-del-23122026) actualiza los faltantes de 4.1, 5.1 y 6.1 tras los PR #184, #186 y #192. Ya hay casos de invocación directa, rechazo parcial y bloqueo de sesión. Las tres tareas siguen abiertas.
 
 ## 7. Integración
 
