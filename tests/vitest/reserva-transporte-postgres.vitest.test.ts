@@ -93,7 +93,7 @@ it.each([
     destino: inventario.destino, ejecucion: 'piloto-uno', proceso: { pid: 42, inicio: 'uno' }, modo: 'test',
     seleccion: ['tests/integration/catalogo-variedades.integration.test.ts'], capacidades: ['leer'],
   };
-  await ejecutarParticipanteCatalogoPostgres({ solicitud, entorno: { NODE_ENV: 'test', DB_NAME: 'origen_test' } }, {
+  const recorrido = ejecutarParticipanteCatalogoPostgres({ solicitud, entorno: { NODE_ENV: 'test', DB_NAME: 'origen_test' } }, {
     desconexion: perdida.signal,
     async solicitar(participante) { return { aceptada: true, participante }; },
   }, inventario, 'ficticia', {
@@ -107,6 +107,16 @@ it.each([
     },
   });
 
+  // CA-11: una escritura incierta impide un cierre exitoso.
+  if (revierte) {
+    await expect(recorrido).resolves.toBeUndefined();
+  } else {
+    await expect(recorrido).rejects.toThrow(
+      'No se pudo acreditar el participante de CA-1.',
+    );
+  }
+
+  expect(perdida.signal.aborted).toBe(!revierte);
   expect(conectar).toHaveBeenCalledOnce();
   expect.soft(query.mock.calls.map(([sql]) => sql).filter(sql => [borrar, 'BEGIN', 'ROLLBACK'].includes(sql)))
     .toEqual(revierte ? ['BEGIN', borrar, 'ROLLBACK'] : ['BEGIN', borrar]);

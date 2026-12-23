@@ -179,7 +179,7 @@ it('CA-19/CA-23/CA-25: el participante entrega a Supertest el listener Node acre
   expect(escuchar.mock.calls[0]?.slice(0, 2)).toEqual([0, '127.0.0.1']);
   expect(crearServidor).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
   expect(crearAgente).toHaveBeenCalledOnce();
-  expect([servidor, 'http://127.0.0.1:15430', 'http://127.0.0.1:15430/']).toContain(crearAgente.mock.calls[0]?.[0]);
+  expect(crearAgente.mock.calls[0]?.[0]).toBe('http://127.0.0.1:15430');
   expect(caso?.cliente).toBe(crearAgente.mock.results[0]?.value);
   expect(caso?.almacenSesiones).toBe(sesiones);
   await expect(caso?.cerrarListener()).resolves.toBe('confirmado');

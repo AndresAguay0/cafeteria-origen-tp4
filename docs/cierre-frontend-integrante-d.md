@@ -5,6 +5,17 @@
 
 **Actualización documental del 22/12/2026:** limitada a siete tareas de preparación y coordinación de testing de D; se conserva el corte y los antecedentes del 21/12. Ver [Preparación y coordinación](#preparación-y-coordinación).
 
+## Acuerdos contractuales del 23/12/2026
+
+Se cierran dos de las cuatro tareas revisadas. Este cuadro actualiza los estados históricos que se conservan más abajo. Los cierres se basan en contratos aprobados e integrados y no atribuyen una fecha a la coordinación humana.
+
+| Tarea | Estado | Evidencia de cierre o requisito pendiente |
+|---|---|---|
+| [cliente-graphql 6.7](../openspec/changes/cliente-graphql/tasks.md) | Cerrada | Decisión 17 y PR #143, #160, #161, #162 y #168. Cliente CA-15 y CA-16, migración CSRF CA-30 y administración CA-37 y CA-38 cubren la consulta del token, el POST único a `/api/admin/imagenes` y el descarte de resultados obsoletos. `eec4727` vincula el panel con el transporte real. |
+| [frontend-sesion 1.1](../openspec/changes/frontend-sesion/tasks.md) | Cerrada | PR #35, #109, #143, #153 y #161. Sesión CA-16 y CA-17 y la confirmación de B acreditan los accesos y el relevo de reseñas. Administración CA-31 a CA-33 y CA-37 y CA-38, junto con migración CSRF CA-30, cubren cuenta propia, subida centralizada e invalidación del token temporal. Las decisiones 17, 29, 32, 44 y 54 definen CSRF, permisos, regeneración y cierre de sesiones. |
+| [frontend-admin 1.1](../openspec/changes/frontend-admin/tasks.md) | Pendiente | Falta acreditar la aprobación de cuenta y moderación antes de los respectivos ciclos de CA-31 a CA-35 y la revisión de C sobre costo y profundidad de consultas agrupadas, restricciones de archivos y seguridad de mensajes. |
+| [frontend-barra 1.1](../openspec/changes/frontend-barra/tasks.md) | Pendiente | Falta acreditar el acuerdo específico con C sobre la recuperación ante `TOO_MANY_REQUESTS` definida en CA-24. |
+
 ## Responsabilidades y arquitectura
 
 La [distribución original](sesiones/2026-12-14-sdd-frontend.txt#L107) asignó a D el cliente compartido, las pantallas, la preservación del estado, el manejo de errores, las especificaciones y sus pruebas. A aportó catálogo, pedidos y DataLoader. B trabajó sobre autenticación, autorización y operaciones administrativas. C coordinó seguridad y límites. E asumió infraestructura, aislamiento de datos, Docker y recorridos Playwright.
@@ -105,6 +116,15 @@ La [verificación manual](verificacion-manual-frontend.md) aporta `yo: null` a s
 Los acuerdos de A, B y E se detallan abajo. Sigue pendiente acreditar con C la recuperación por tasa en barra 1.1 y completar los acuerdos de sesión y administración 1.1. En cliente 6.7, `eec4727` acredita la conexión del panel, pero falta constancia de coordinación con CA-30 de la migración CSRF. Cliente y barra 1.2 mantienen sus requisitos de anterioridad.
 
 ### Preparación y coordinación
+
+#### Revisión del 23/12/2026 de cliente-graphql 1.2 y frontend-barra 1.2
+
+Ailén confirmó por el historial de Git que Vitest y los mocks compartidos ya estaban incorporados. Se verificó que `30f32f4`, `c74c72b` y `8f69b6e` son ancestros de ambos primeros RED, `aaa4472` (cliente) y `b6d8050` (barra). Esto acredita disponibilidad previa. Las confirmaciones del 22/12 y la comprobación de Git dejan sin demostrar cuándo se coordinó con E.
+
+- **Cliente 1.2 sigue abierta.** Se acreditan ruta, extensión, descubrimiento y antecedentes Docker. Falta acreditar la confirmación con E antes del primer RED y el resultado integral de `npm test` sin Docker para el cliente, con unitarios, resolvers e integración, incluida la resolución del bloqueo de Node por `ENOTFOUND db`.
+- **Barra 1.2 sigue abierta.** Se reconoce la base sin Docker y el uso de dobles de consulta y sesión. E confirmó también el soporte de temporizadores simulados y promesas controlables con restauración. Falta acreditar la coordinación con E antes de implementar sobre Vitest, DOM aislado y esos recursos.
+
+**Validación focalizada informada por Ailén** sobre `4846bca` con Node 22.23.3 y Vitest 5.0.5. Hubo 18 aprobados, 1 fallido y 10 omitidos por filtro. Cinco fallos anteriores no se reprodujeron. CA-15 persistió por timeout de 7666 ms frente al límite de 5000 ms. Esta ejecución parcial no acredita la suite integral. Según lo informado, el PR #204 se integró y la reserva exclusiva de PostgreSQL sigue sin acreditación operativa.
 
 Se revisaron doce tareas abiertas en los siete cambios. Siete requieren confirmación o evidencia de coordinación con E sobre Vitest, DOM, aislamiento, líneas de base y recorridos. Las otras cinco requieren acuerdos funcionales entre integrantes sobre acceso, contratos, transiciones, cola y alcance de cambios. Los documentos actuales acreditan algunos contratos y resultados parciales, pero no satisfacen todos los requisitos de esas tareas. Las doce permanecen abiertas hasta registrar las confirmaciones y evidencias faltantes.
 
