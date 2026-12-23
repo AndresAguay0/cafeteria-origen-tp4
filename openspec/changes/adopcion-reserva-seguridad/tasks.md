@@ -12,8 +12,8 @@
 
 ## 3. TDD aislado de peticiones, fixtures y cierre
 
-- [ ] 3.1 Escribir los tests CA-19 a CA-24 y las comprobaciones CA-25 de orden y aislamiento. Modelar un almacén compartido y otro discordante, login con respuesta perdida, trabajo HTTP que sobrevive al cliente, pérdida de vigencia, escrituras inciertas, propiedad ajena y cierres incompletos. Con puertos simulados y centinelas de efectos externos, registrar RED por ausencia del mecanismo contractual.
-- [ ] 3.2 Adoptar el proveedor y la fixture compartidos, conservar firma y UUID y enlazar la escucha privada y el drenaje por caso al cierre de la fixture. Conectar retención y cierre al supervisor vigente. Verificar GREEN aislado de CA-19 a CA-25, precedencia del drenaje sobre las bajas, errores agregados y ausencia de efectos externos. Documentar el contrato de ciclo de vida y las señales que impiden limpiar.
+- [x] 3.1 Escribir los tests CA-19 a CA-24 y las comprobaciones CA-25 de orden y aislamiento. Modelar un almacén compartido y otro discordante, login con respuesta perdida, trabajo HTTP que sobrevive al cliente, pérdida de vigencia, escrituras inciertas, propiedad ajena y cierres incompletos. Con puertos simulados y centinelas de efectos externos, registrar RED por ausencia del mecanismo contractual.
+- [x] 3.2 Adoptar el proveedor y la fixture compartidos, conservar firma y UUID y enlazar la escucha privada y el drenaje por caso al cierre de la fixture. Conectar retención y cierre al supervisor vigente. Verificar GREEN aislado de CA-19 a CA-25, precedencia del drenaje sobre las bajas, errores agregados y ausencia de efectos externos. Documentar el contrato de ciclo de vida y las señales que impiden limpiar.
 
 ## 4. Revisión e integración
 

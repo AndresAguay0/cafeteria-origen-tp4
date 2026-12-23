@@ -1139,6 +1139,39 @@ Sesión exportada: [ailen-tdd-usuarios-exclusivos-reservados.md](docs/sesiones/a
 
 ---
 
+---
+
+### 2026-12-23 · Integrante E (Ailén Villalba) · TDD de revocación, transporte y cierre reservado de seguridad
+
+**Herramienta utilizada** — Codex CLI con razonamiento Medium y asistencia de ChatGPT para delimitar el alcance, revisar resultados y preparar verificaciones manuales.
+
+**Problema detectado** — Faltaba integrar la revocación, el drenaje HTTP, la limpieza de recursos propios, el participante IPC y el lanzador Docker reservado, preservando las garantías compartidas requeridas por C.
+
+**Propuesta del agente** — Reutilizar la fixture de usuarios exclusivos, el proveedor reservado, las guardas, el canal IPC y el supervisor existentes. Incorporar únicamente los enlaces necesarios para acreditar un recorrido controlado de E.
+
+**Intervención humana** — Se revisaron los resultados RED/GREEN antes de registrar los commits. Se limitaron las modificaciones a la infraestructura acordada mediante PR #203. Se realizaron verificaciones manuales focalizadas de los enlaces operativos y del hijo IPC, comprobando la integridad de las regresiones y los resultados esperados. Se excluyeron los consumidores de C y las ampliaciones opcionales.
+
+**Decisión adoptada** — Mantener el despacho operativo bloqueado hasta obtener la autorización correspondiente. Reutilizar los mecanismos existentes y exigir evidencia positiva de drenaje, limpieza y cierre supervisado antes de liberar la marca.
+
+**Resultado verificado** —
+
+| Ciclo | RED | GREEN | Regresiones directas |
+| --- | --- | --- | --- |
+| Revocación y cierre | 253cdb2 | aa541b0 | 54 aprobadas |
+| Transporte y cierre | e48e5de | aa57efa | 11 aprobadas |
+| Enlaces operativos | 9be7924 | b5a5d8d | 2 aprobadas |
+| Hijo IPC | 4ac0aad | fffc744 | 5 aprobadas |
+| Recorrido de E | 3d724c7 | 06a7435 | 28 aprobadas |
+| Lanzador Docker | e40994e | 6109a8b | 37 regresiones y 5 comprobaciones de autorización aprobadas |
+
+Los GREEN focalizados correspondientes finalizaron correctamente. Ambos proyectos TypeScript y las comprobaciones de diferencias también finalizaron correctamente según las ejecuciones registradas. Los centinelas de las corridas finales informaron cero efectos externos.
+
+**Limitaciones** — Las ejecuciones correspondieron a pruebas aisladas con puertos simulados. Durante las etapas previas se registraron vencimientos de ejecución y un lanzamiento de Node aislado involuntario por un filtro histórico; esas corridas no constituyen evidencia aprobada. No se acreditaron Docker, PostgreSQL, Supertest ni la aplicación real de forma operativa. CA-26, la revisión conjunta y la entrega definitiva de las interfaces permanecen pendientes.
+
+**Evidencia** — [Sesión exportada de Codex](docs/sesiones/ailen-tdd-revocacion-limpieza-cierre-seguridad.md).
+
+---
+
 ## 2026-12-23 · Integrante A (Alesio Fabián Cragno) · Verificación operativa de catálogo de variedades
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec para preparar la prueba, ejecutar las verificaciones aisladas y registrar la evidencia. El integrante A realizó manualmente la revalidación operativa en Docker Desktop sobre Ubuntu WSL 2.

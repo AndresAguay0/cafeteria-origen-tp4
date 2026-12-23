@@ -100,3 +100,17 @@ La validación posterior de los consumidores reales exige su propia selección e
 - La coincidencia parcial por número admite casos homónimos. Usar la identidad completa de la selección y comprobar su inventario.
 - Una respuesta perdida o un socket cerrado puede ocultar actividad pendiente. Mantener cerradas la admisión y las bajas hasta recibir evidencia del servidor.
 - El estado global de módulos puede mezclar mapa, hooks o configuración. Cargar tras acreditar, en el proceso asignado por el supervisor y con el grafo revisado.
+
+## Contrato de ciclo de vida implementado
+
+La infraestructura reservada conserva la firma de conUsuarioExclusivo(rol, caso, opciones?) y el soporte de UUID externo. La preparación y limpieza utilizan el proveedor acreditado y quedan limitadas a los recursos cuya propiedad puede comprobarse.
+
+El transporte HTTP privado comparte el almacén efectivo de sesiones con la fixture. El cierre de cada caso impide nuevas peticiones y exige confirmar la finalización del handler y del trabajo asociado antes de retirar las dependencias, sesiones propias y usuario exclusivo, incluso si se pierde la respuesta del login.
+
+Las sesiones ajenas se preservan. La coincidencia parcial de identidad, la pérdida de vigencia, la incertidumbre de escritura o drenaje y los residuos de limpieza impiden continuar con las bajas afectadas y requieren conservar la barrera. Los errores originales y de limpieza se mantienen sin informar éxito ante un fallo contractual capturado por la suite.
+
+La entrada, el participante IPC y el supervisor comparten el alcance autorizado. Los resultados individuales acompañan la confirmación de cierre. La decisión final de liberación de la marca permanece bajo responsabilidad del supervisor existente.
+
+La implementación y sus regresiones fueron verificadas de forma aislada. La activación operativa continúa condicionada a CA-26, al perfil aprobado, a la revisión integrada, al destino privado, a la custodia y a la ventana autorizada. No se habilitan automáticamente las selecciones de C ni las baterías generales.
+
+C conserva la responsabilidad de adaptar sus casos, agentes, hooks, auxiliares CSRF, preparar recursos exclusivos y efectuar la limpieza específica de sus escenarios.
