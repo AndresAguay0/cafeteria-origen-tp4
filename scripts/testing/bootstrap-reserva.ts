@@ -1,6 +1,9 @@
 import type { DestinoCanonico } from '../../src/testing/reserva-exclusiva';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
 import { posix } from 'node:path';
+import type {
+  AcreditacionEscuchaSeguridad, AlcanceSeguridad, PuertosAdmisionSeguridad, ResultadoCasoSeguridad,
+} from './admision-seguridad';
 
 export type EntornoExplicito = Readonly<Record<string, string | undefined>>;
 export type CapacidadParticipante = 'leer' | 'preparar' | 'escuchar';
@@ -57,6 +60,7 @@ export type Acreditacion =
 export interface CanalParticipante {
   readonly desconexion: AbortSignal;
   solicitar(solicitud: SolicitudParticipante): Promise<Acreditacion>;
+  solicitarEscuchaPrivada?(alcance: AlcanceSeguridad, vigencia: AbortSignal): Promise<AcreditacionEscuchaSeguridad>;
 }
 
 export interface EntradaParticipante {
@@ -67,10 +71,11 @@ export interface EntradaParticipante {
 
 export interface EfectosBootstrap {
   readonly canal?: CanalParticipante;
+  readonly admisionSeguridad?: PuertosAdmisionSeguridad;
   // Comprueba el registro autorizado de la asignación sin evaluar el grafo de la suite.
   acreditarCarga?(participante: SolicitudParticipante, vigencia: AbortSignal): Promise<boolean>;
   instalarGuarda(participante: SolicitudParticipante): Promise<void>;
-  cargarSuite(seleccion: readonly string[]): Promise<void>;
+  cargarSuite(seleccion: readonly string[]): Promise<void | readonly ResultadoCasoSeguridad[]>;
 }
 
 export interface EntradaRunner {
@@ -97,7 +102,9 @@ export interface Lanzamiento {
   readonly seleccionCalificada?: SeleccionCalificada;
 }
 
-export type SalidaBootstrap = { readonly codigoSalida: 0 } | { readonly codigoSalida: 1 };
+export type SalidaBootstrap =
+  | { readonly codigoSalida: 0; readonly resultados?: readonly ResultadoCasoSeguridad[] }
+  | { readonly codigoSalida: 1 };
 
 const configuracionDeCarga = /^(?:NODE_OPTIONS|NODE_PATH|DOTENV_.*|TSX_TSCONFIG_PATH)$/i;
 const configuracionDeDestino = /^(?:NODE_ENV|DB_.*|PG.*|DATABASE_URL)$/i;
@@ -242,6 +249,15 @@ export async function arrancarParticipante(
     const respuesta = await esperarAcreditacion(canal, desconexion, esperado);
     if (desconexion.aborted || respuesta?.aceptada !== true ||
         !coincideParticipante(esperado, respuesta.participante)) return { codigoSalida: 1 };
+
+    const admision = efectos.admisionSeguridad;
+    if (admision) {
+      if (esperado.seleccionCalificada) {
+        await admision.acreditarGrafo?.({ participante: esperado, inventario: admision.inventario }, desconexion);
+      }
+      // Sin comprobación del grafo y del inventario, este recorrido queda cerrado antes de la carga.
+      return { codigoSalida: 1 };
+    }
 
     if (esperado.seleccionCalificada &&
         (await efectos.acreditarCarga?.(esperado, desconexion) !== true || desconexion.aborted)) return { codigoSalida: 1 };
