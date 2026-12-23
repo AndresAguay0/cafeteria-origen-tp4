@@ -28,7 +28,7 @@ describe('Pedidos', { skip: seleccionReservadaPedidos() }, () => {
         { productoId: espresso.id, cantidad: 2 },
         { productoId: muffin.id, cantidad: 1 },
       ],
-    });
+    }, 'anónimo');
     const id = Number(res.body?.id);
     if (Number.isInteger(id)) pedidosCreados.push(id);
 
@@ -48,7 +48,7 @@ describe('Pedidos', { skip: seleccionReservadaPedidos() }, () => {
       mesa: '1',
       cliente: 'Beto',
       items: [{ productoId: filtrado.id, cantidad: 3 }],
-    });
+    }, 'anónimo');
     const id = Number(res.body?.id);
     if (Number.isInteger(id)) pedidosCreados.push(id);
 
@@ -70,7 +70,7 @@ describe('Pedidos', { skip: seleccionReservadaPedidos() }, () => {
       mesa: '7',
       cliente: 'Caro',
       items: [{ productoId: etiopia.id, cantidad: 1 }],
-    });
+    }, 'anónimo');
     const id = Number(creado.body?.id);
     if (Number.isInteger(id)) pedidosCreados.push(id);
 
@@ -88,13 +88,13 @@ describe('Pedidos', { skip: seleccionReservadaPedidos() }, () => {
       mesa: '2',
       cliente: 'Dani',
       items: [{ productoId: colombia.id, cantidad: 1 }],
-    });
+    }, 'anónimo');
     const id = Number(creado.body?.id);
     if (Number.isInteger(id)) pedidosCreados.push(id);
 
     const res = await patchConToken(agente(), `/api/pedidos/${creado.body.id}/estado`, {
       estado: 'preparando',
-    });
+    }, 'anónimo');
 
     assert.equal(res.status, 200);
     assert.equal(res.body.estado, 'preparando');
@@ -253,7 +253,7 @@ describe('Pedidos reservados', () => {
         mesa: '3',
         cliente,
         items: [{ productoId: muffin.id, cantidad: 100 }],
-      }),
+      }, 'anónimo'),
       res => {
         assert.equal(res.status, 201);
         assert.equal(res.body.items.length, 1);
@@ -283,7 +283,7 @@ describe('Pedidos reservados', () => {
         const datos = omitido === 'mesa' ? { cliente: marca } : { mesa: marca };
         const antes = await contarFilas();
         await comprobarCreacionLocal(
-          () => postConToken(agente(), '/api/pedidos', { ...datos, items }),
+          () => postConToken(agente(), '/api/pedidos', { ...datos, items }, 'anónimo'),
           async (res, errores) => {
             try { assert.equal(res.status, 400); } catch (fallo) { errores.push(fallo); }
             try { assert.deepEqual(res.body, { error }); } catch (fallo) { errores.push(fallo); }

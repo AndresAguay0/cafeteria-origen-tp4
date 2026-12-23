@@ -2,6 +2,7 @@ import { test, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   agente,
+  agenteConSesionExplicita,
   prepararBase,
   login,
   crearUsuarioDePrueba,
@@ -61,10 +62,10 @@ describe('Autenticación', () => {
   test('el logout responde 200', async () => {
     await crearUsuarioDePrueba('func_logout', 'Clave_Funcional_2024!', 'mozo');
 
-    const http = agente();
-    await login(http, 'func_logout', 'Clave_Funcional_2024!');
+    const http = agenteConSesionExplicita();
+    await http.login('func_logout', 'Clave_Funcional_2024!');
 
-    const res = await postConToken(http, '/api/auth/logout', {});
+    const res = await postConToken(http, '/api/auth/logout', {}, 'autenticado');
     assert.equal(res.status, 200);
   });
 });

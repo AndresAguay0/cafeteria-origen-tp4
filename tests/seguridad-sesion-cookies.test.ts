@@ -6,6 +6,7 @@ import request from 'supertest';
 import app from '../src/app';
 import { cerrarSesionesDe, sesiones } from '../src/middleware/sesion';
 import { prepararBase, crearUsuarioDePrueba, borrarUsuarioDePrueba } from './helpers';
+import { datosGraphql, enviarGraphql, tokenCsrf } from './transporte-csrf-tp4';
 
 /**
  * Tests de seguridad de las cookies mal codificadas (change sesion-cookies, dec. 47).
@@ -148,17 +149,19 @@ describe('Seguridad · Cookies mal codificadas', () => {
     const esperado: Resultados = {};
 
     for (const { orden, cabecera } of ordenes(cookie)) {
-      const yoRest = await obtener('/api/auth/yo', cabecera);
-      const csrf = await obtener('/api/auth/csrf-token', cabecera);
+      const http = request(app);
+      const yoGraphql = await enviarGraphql(http, { query: YO }, cabecera);
+      const csrf = await tokenCsrf(http, cabecera);
+      const yoRest = await http.get('/api/auth/yo').set('Cookie', cabecera);
       obtenido[orden] = {
-        graphql: resumen(await graphql(cabecera, YO)),
+        graphql: { estado: yoGraphql.status, data: datosGraphql(yoGraphql) },
         yo: { estado: yoRest.status, usuario: yoRest.body.usuario?.username ?? null },
-        csrf: { estado: csrf.status, esElTokenDeLaSesion: csrf.body.csrfToken === token },
+        esElTokenDeLaSesion: csrf === token,
       };
       esperado[orden] = {
-        graphql: { estado: 200, errores: null, data: { yo: { usuario: USUARIO_PRUEBA } } },
+        graphql: { estado: 200, data: { yo: { usuario: USUARIO_PRUEBA } } },
         yo: { estado: 200, usuario: USUARIO_PRUEBA },
-        csrf: { estado: 200, esElTokenDeLaSesion: true },
+        esElTokenDeLaSesion: true,
       };
     }
 
@@ -166,16 +169,18 @@ describe('Seguridad · Cookies mal codificadas', () => {
   });
 
   test('CA-2: trata una cookie sid mal codificada como una petición sin sesión', async () => {
+    const http = request(app);
+    const yoGraphql = await enviarGraphql(http, { query: YO }, SID_ROTA);
     const obtenido = {
-      graphql: resumen(await graphql(SID_ROTA, YO)),
-      yo: (await obtener('/api/auth/yo', SID_ROTA)).status,
-      csrf: (await obtener('/api/auth/csrf-token', SID_ROTA)).status,
+      graphql: { estado: yoGraphql.status, data: datosGraphql(yoGraphql) },
+      csrf: await tokenCsrf(http, SID_ROTA),
+      yo: (await http.get('/api/auth/yo').set('Cookie', SID_ROTA)).status,
     };
 
     assert.deepEqual(obtenido, {
-      graphql: { estado: 200, errores: null, data: { yo: null } },
+      graphql: { estado: 200, data: { yo: null } },
       yo: 401,
-      csrf: 401,
+      csrf: null,
     });
   });
 

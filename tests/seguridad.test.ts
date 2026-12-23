@@ -47,19 +47,10 @@ import {
   limpiarDatosDePrueba,
 } from './helpers';
 import type { Pedido, PedidoItem, ProductoConPrecio } from '../src/tipos';
+import { tokenCsrf } from './transporte-csrf-tp4';
 
 /** Cuerpo JSON de una petición. */
 type Cuerpo = Record<string, unknown>;
-
-/** Cualquier cliente HTTP que sepa hacer un GET (agente o `conSesion`). */
-interface ClienteGet {
-  get(url: string): PromiseLike<request.Response>;
-}
-
-interface InfoCsrf {
-  token: string;
-  cookies: string;
-}
 
 /**
  * Limpia los datos que dejaron corridas anteriores de la batería.
@@ -76,52 +67,17 @@ before(async () => {
 /* ------------------------------- utilidades ------------------------------ */
 
 /**
- * Construye una cabecera Cookie con todas las cookies de una respuesta.
- * Sirve para el patrón double-submit del token anti-CSRF: la cookie `csrf`
- * tiene que viajar junto con el token.
+ * Construye una cabecera Cookie con las cookies de una respuesta.
  */
 function cookiesDe(res: request.Response): string {
   const setCookie = (res.headers['set-cookie'] as unknown as string[] | undefined) || [];
   return setCookie.map((c) => c.split(';')[0]).join('; ');
 }
 
-/** Une dos cabeceras Cookie sin repetir cookies. */
-function unirCookies(a?: string, b?: string): string {
-  const partes = `${a || ''}; ${b || ''}`.split(';').map((s) => s.trim()).filter(Boolean);
-  const vistas = new Set<string>();
-  const unicas: string[] = [];
-  for (const p of partes) {
-    const nombre = p.split('=')[0];
-    if (vistas.has(nombre)) continue;
-    vistas.add(nombre);
-    unicas.push(p);
-  }
-  return unicas.join('; ');
-}
-
-/**
- * Busca el token anti-CSRF en las rutas habituales o en un input hidden.
- * Devuelve { token, cookies } o null.
- */
-async function obtenerTokenCsrf(http: ClienteGet): Promise<InfoCsrf | null> {
-  const rutas = ['/api/csrf-token', '/api/auth/csrf-token', '/api/auth/csrf', '/api/csrf'];
-  for (const ruta of rutas) {
-    try {
-      const res = await http.get(ruta);
-      if (res.status === 200 && res.body) {
-        const token = res.body.token || res.body.csrfToken;
-        if (token) return { token, cookies: cookiesDe(res) };
-      }
-    } catch (err) { /* esa ruta no existe */ }
-  }
-  for (const pagina of ['/', '/admin.html']) {
-    try {
-      const res = await http.get(pagina);
-      const m = /name="_csrf"\s+value="([^"]+)"/.exec(res.text || '');
-      if (m) return { token: m[1], cookies: '' };
-    } catch (err) { /* sin formularios renderizados en el server */ }
-  }
-  return null;
+async function tokenDeSesion(http: ReturnType<typeof request>, cookie: string): Promise<string> {
+  const token = await tokenCsrf(http, cookie);
+  if (token === null) throw new Error('La sesión de prueba no tiene token anti-CSRF.');
+  return token;
 }
 
 /** Extrae el valor de la cookie `sid` de una cabecera Set-Cookie cruda. */
@@ -325,12 +281,8 @@ describe('Seguridad · CSRF', () => {
     const { res: loginRes, cookies } = await autenticar('sec_csrf', 'Sec_Clave_2024!');
     assert.equal(loginRes.status, 200, 'No se pudo iniciar sesión con el usuario de prueba.');
 
-    const info = await obtenerTokenCsrf(conSesion(cookies));
-    assert.ok(
-      info && info.token,
-      'No se encontró ningún token anti-CSRF. La app debe generar un token aleatorio por sesión, ' +
-        'exponerlo (por ejemplo GET /api/csrf-token) y validarlo en el servidor.'
-    );
+    const http = request(app);
+    const token = await tokenDeSesion(http, cookies);
 
     const producto = await productoPorNombre('Espresso Pocillo Brasil');
     const cuerpoPedido = {
@@ -340,16 +292,15 @@ describe('Seguridad · CSRF', () => {
     };
 
     // Sin token: tiene que ser rechazado.
-    const sinToken = await conSesion(cookies).post('/api/pedidos', cuerpoPedido);
+    const sinToken = await http.post('/api/pedidos').set('Cookie', cookies).send(cuerpoPedido);
     assert.ok(
       sinToken.status >= 400,
       `La API aceptó un POST sin token anti-CSRF (status ${sinToken.status}).`
     );
 
     // Con token: tiene que funcionar.
-    const conToken = await conSesion(unirCookies(cookies, info.cookies))
-      .post('/api/pedidos', Object.assign({}, cuerpoPedido, { _csrf: info.token }))
-      .set('X-CSRF-Token', info.token);
+    const conToken = await http.post('/api/pedidos').set('Cookie', cookies)
+      .set('X-CSRF-Token', token).send(cuerpoPedido);
     assert.ok(
       conToken.status < 500,
       `La API devolvió ${conToken.status} al enviar el token: revisá la verificación.`
@@ -442,15 +393,14 @@ describe('Seguridad · Validación de entrada', () => {
   test('no se aceptan archivos ejecutables ni se escribe fuera de uploads', async () => {
     await crearUsuarioDePrueba('sec_upload', 'Sec_Clave_2024!', 'admin');
     const { cookies } = await autenticar('sec_upload', 'Sec_Clave_2024!');
-    const info = await obtenerTokenCsrf(conSesion(cookies));
-    const http = conSesion(unirCookies(cookies, info ? info.cookies : ''));
-    const token = info ? info.token : '';
+    const http = request(app);
+    const token = await tokenDeSesion(http, cookies);
 
     const contenido = Buffer.from('<script>alert(1)</script>').toString('base64');
 
     const res = await http
-      .post('/api/admin/imagenes', { nombre: 'prueba.html', contenidoBase64: contenido })
-      .set('X-CSRF-Token', token);
+      .post('/api/admin/imagenes').set('Cookie', cookies)
+      .set('X-CSRF-Token', token).send({ nombre: 'prueba.html', contenidoBase64: contenido });
 
     if (res.status === 200) {
       assert.ok(
@@ -471,11 +421,10 @@ describe('Seguridad · Validación de entrada', () => {
     // Path traversal: el nombre del cliente no puede escribir fuera de uploads.
     const nombreMalicioso = '../../pwned-prueba.html';
     await http
-      .post('/api/admin/imagenes', {
+      .post('/api/admin/imagenes').set('Cookie', cookies).set('X-CSRF-Token', token).send({
         nombre: nombreMalicioso,
         contenidoBase64: contenido,
-      })
-      .set('X-CSRF-Token', token);
+      });
 
     const posibles = [
       path.join(__dirname, '..', '..', 'pwned-prueba.html'),
@@ -578,22 +527,33 @@ describe('Seguridad · Autenticación y sesiones', () => {
     assert.equal(loginRes.status, 200, 'No se pudo iniciar sesión con el usuario de prueba.');
     assert.ok(sid, 'No se pudo leer la cookie de sesión.');
 
-    const antes = await request(app).get('/api/auth/yo').set('Cookie', `sid=${sid}`);
+    const http = request(app);
+    const antes = await http.get('/api/auth/yo').set('Cookie', cookies);
     assert.equal(antes.status, 200, 'La sesión no estaba activa antes del logout.');
+    assert.equal(antes.body.usuario?.username, 'sec_logout');
+    assert.equal(antes.body.usuario?.rol, 'barista');
+    const sesion = sesiones.get(sid);
+    assert.ok(sesion, 'La sid original debe existir en el almacén.');
 
-    const info = await obtenerTokenCsrf(conSesion(cookies));
-    await request(app)
-      .post('/api/auth/logout')
-      .set('Cookie', unirCookies(cookies, info ? info.cookies : ''))
-      .set('X-CSRF-Token', info ? info.token : '')
-      .send(info ? { _csrf: info.token } : {});
+    const token = await tokenDeSesion(http, cookies);
+    assert.ok(token === sesion.csrfToken, 'El token debe pertenecer a la sesión original.');
+    const logout = await http.post('/api/auth/logout').set('Cookie', cookies).set('X-CSRF-Token', token).send({});
+    assert.equal(logout.status, 200);
+    assert.deepEqual(logout.body, { mensaje: 'Sesión cerrada.' });
+    const vencimiento = cookieCruda(logout);
+    assert.ok(/^sid=;/i.test(vencimiento) && /;\s*Path=\/(?:;|$)/i.test(vencimiento));
+    const expira = /;\s*Expires=([^;]+)/i.exec(vencimiento);
+    assert.ok(/;\s*Max-Age=0(?:;|$)/i.test(vencimiento) ||
+      (expira !== null && Date.parse(expira[1]) < Date.now()), 'El logout debe vencer la cookie sid.');
+    assert.equal(sesiones.has(sid), false, 'El logout debe retirar la sesión original del almacén.');
 
-    const despues = await request(app).get('/api/auth/yo').set('Cookie', `sid=${sid}`);
+    const despues = await http.get('/api/auth/yo').set('Cookie', cookies);
     assert.equal(
       despues.status,
       401,
       'La sesión sigue viva en el servidor después del logout: hay que borrarla del almacén de sesiones, no sólo la cookie.'
     );
+    assert.equal(await tokenCsrf(http, cookies), null);
   });
 
   test('un usuario sin rol admin NO puede entrar al panel', async () => {
@@ -648,13 +608,13 @@ describe('Seguridad · Inyección de comandos', () => {
   test('el endpoint de conexión NO ejecuta el comando inyectado', async () => {
     await crearUsuarioDePrueba('sec_cmd', 'Sec_Clave_2024!', 'admin');
     const { cookies } = await autenticar('sec_cmd', 'Sec_Clave_2024!');
-    const info = await obtenerTokenCsrf(conSesion(cookies));
-    const http = conSesion(unirCookies(cookies, info ? info.cookies : ''));
+    const http = request(app);
+    const token = await tokenDeSesion(http, cookies);
 
     const marcador = 'INYECCION_DETECTADA';
     const res = await http
-      .post('/api/admin/probar-conexion', { host: `127.0.0.1; echo ${marcador}` })
-      .set('X-CSRF-Token', info ? info.token : '');
+      .post('/api/admin/probar-conexion').set('Cookie', cookies)
+      .set('X-CSRF-Token', token).send({ host: `127.0.0.1; echo ${marcador}` });
 
     const salida = `${res.body.salida || ''}\n${res.body.error || ''}`;
     assert.ok(
@@ -667,12 +627,12 @@ describe('Seguridad · Inyección de comandos', () => {
   test('el endpoint de conexión NO ejecuta un segundo comando encadenado', async () => {
     await crearUsuarioDePrueba('sec_cmd2', 'Sec_Clave_2024!', 'admin');
     const { cookies } = await autenticar('sec_cmd2', 'Sec_Clave_2024!');
-    const info = await obtenerTokenCsrf(conSesion(cookies));
-    const http = conSesion(unirCookies(cookies, info ? info.cookies : ''));
+    const http = request(app);
+    const token = await tokenDeSesion(http, cookies);
 
     const res = await http
-      .post('/api/admin/probar-conexion', { host: '127.0.0.1 && id' })
-      .set('X-CSRF-Token', info ? info.token : '');
+      .post('/api/admin/probar-conexion').set('Cookie', cookies)
+      .set('X-CSRF-Token', token).send({ host: '127.0.0.1 && id' });
 
     const salida = `${res.body.salida || ''}\n${res.body.error || ''}`;
     assert.ok(
