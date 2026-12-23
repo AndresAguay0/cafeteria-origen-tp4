@@ -169,6 +169,21 @@ La [sección de Valentina en USO-DE-IA](../USO-DE-IA.md#integrante-d--valentina-
 
 **Sesiones por recuperar.** Ya se dispone de los tres resúmenes de preparación enlazados arriba; siguen faltando las conversaciones originales completas correspondientes. Tampoco se localizaron exportaciones independientes de la implementación del cliente y las imágenes, sesión, catálogo, carrito y pedidos, los ciclos iniciales del panel ni la integración final de reseñas. También faltan los originales de la reproducción de CA-18 y de los trabajos [#183](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/183) y [#184](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/184). El resumen del [#182](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/182) y los mensajes de los commits permiten seguir las decisiones sin reconstruir diálogos.
 
+## Validación aislada del 23/12/2026
+
+Valentina Vitale informó los resultados de la revisión `814fe8a` con el árbol de trabajo limpio. La ejecución se realizó en Windows, con el repositorio dentro de OneDrive y Node v24.16.0. El proyecto exige Node 22.
+
+`npm run typecheck` y `npm run codegen:check` aprobaron. En 304,58 segundos, `npm run test:vitest` aprobó **1814/1820 pruebas y 93/97 archivos**. Las suites de reseñas y barra aprobaron **178/178**.
+
+| Suite de infraestructura | Fallos | Observación |
+|---|---:|---|
+| `base-testing-entornos` | 1 | Se agotó el tiempo de espera. |
+| `ca-2-node-runner` | 1 | `ETIMEDOUT`. |
+| `ca-6-8-runner-aggregation` | 3 | Se observaron `ETIMEDOUT` y errores `EPERM` durante la limpieza. |
+| `reserva-pedidos-node` | 1 | No se recibió evidencia dentro del plazo. |
+
+La causa de los seis fallos queda sin determinar. Windows, la ubicación en OneDrive y la versión de Node son posibles factores ambientales. Esta ejecución aislada no acredita `npm test` integral.
+
 ## Pendientes y conclusión
 
 - **Preparación e integración.** El 23/12 se cerró administración 1.2. Siguen pendientes cliente 1.2, barra 1.2 y los acuerdos de sesión, administración y barra 1.1. Quedan por acreditar la verificación manual de sesión en navegador, los recorridos con API real y Playwright por roles de administración 11.1 y el `npm test` integral posterior a las últimas regresiones.
