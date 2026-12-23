@@ -1113,6 +1113,32 @@ Sesión exportada: [ailen-tdd-usuarios-exclusivos-reservados.md](docs/sesiones/a
 
 ---
 
+---
+
+### 2026-12-23 · Integrante E (Ailén Villalba) · TDD de identidad de sesiones y drenaje HTTP reservado
+
+**Herramienta utilizada** — Codex CLI, razonamiento Medium, con asistencia de ChatGPT para la planificación, revisión del alcance contractual y revisión humana de los cambios.
+
+**Problema detectado** — La infraestructura de seguridad reservada todavía permitía utilizar un almacén HTTP de sesiones distinto del empleado por la fixture. Además, la pérdida de una respuesta HTTP podía provocar la retirada de sesiones y la eliminación del usuario exclusivo mientras el handler o su trabajo asociado continuaban activos. Ante un drenaje incierto, tampoco se garantizaba la conservación de los recursos dependientes.
+
+**Propuesta del agente** — Implementar un ciclo HTTP por caso mediante AsyncLocalStorage, vinculado a la carga acreditada del bootstrap, con asignación única del puerto, comparación por referencia del almacén real de sesiones, cierre de admisión y confirmación independiente del fin de las solicitudes y del trabajo asociado. Reutilizar la retención del proveedor reservado y conservar la firma de conUsuarioExclusivo y el UUID externo.
+
+**Intervención humana** — Se delimitó el ciclo a CA-19, CA-20 y las comprobaciones correspondientes de CA-25 de adopcion-reserva-seguridad, aprobada mediante PR #203. Se revisaron las tres pruebas RED, las declaraciones del puerto HTTP, la implementación GREEN, la integración con la fixture y las tres regresiones adicionales. Se verificó que las pruebas RED permanecieran intactas y que no se incorporaran modificaciones ajenas al alcance.
+
+**Decisión adoptada** — Registrar el GREEN como avance aislado, sin considerarlo una acreditación operativa ni una entrega definitiva al integrante C. Conservar el despacho operativo de seguridad cerrado hasta completar las garantías pendientes. No marcar todavía las tareas 3.1 y 3.2 de OpenSpec.
+
+**Resultado verificado** — El RED presentó 3 fallos contractuales esperados y 12 regresiones directas aprobadas. El GREEN obtuvo 3/3 pruebas RED originales, 3/3 regresiones nuevas y 16/16 regresiones directas aprobadas, con 161 pruebas fuera del filtro de regresiones directas. Ambos proyectos TypeScript y git diff --check finalizaron correctamente. Los centinelas registraron cero efectos externos, con NODE_ENV=test, entorno saneado sin DB_*, envFile: false y guarda PostgreSQL anterior al setup de estado.
+
+**Limitaciones** — El SQL, el acceso reservado y el transporte HTTP se simularon. Las suites históricas de fixture que introducen DB_* quedaron fuera de esta ejecución. Todavía deben implementarse y acreditarse el adaptador que observe el trabajo efectivo del servidor, la revocación durante preparación, petición y limpieza, la retención y el cierre supervisado integral, la integración con Supertest y los contratos persistentes de CSRF. No se ejecutaron Docker, PostgreSQL real, aplicación real, sockets reales ni procesos operativos. La infraestructura todavía no se considera lista para su entrega al integrante C.
+
+**Evidencia** —
+
+- RED: `59071be`.
+- GREEN aislado: `a01cc82`.
+- [Sesión exportada de Codex](docs/sesiones/ailen-tdd-drenaje-http-reserva-seguridad.md).
+
+---
+
 ## 2026-12-23 · Integrante A (Alesio Fabián Cragno) · Verificación operativa de catálogo de variedades
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec para preparar la prueba, ejecutar las verificaciones aisladas y registrar la evidencia. El integrante A realizó manualmente la revalidación operativa en Docker Desktop sobre Ubuntu WSL 2.
