@@ -1,4 +1,6 @@
 import type { SeleccionCalificada, SolicitudParticipante } from './bootstrap-reserva';
+import type { ConfirmacionCierre } from './cierre-reserva';
+import type { Sesion } from '../../src/tipos';
 
 type IdentidadCriterio = Pick<SeleccionCalificada, 'cambio' | 'archivo' | 'bloque'> & {
   readonly capacidad: string;
@@ -36,11 +38,20 @@ export type ObservarResultadosSeguridad = (
   alcance: AlcanceSeguridad, vigencia: AbortSignal,
 ) => Promise<readonly ResultadoCasoSeguridad[] | undefined>;
 
+export interface HttpCasoSeguridad {
+  readonly almacenSesiones: ReadonlyMap<string, Sesion>;
+  cerrarAdmision(): void;
+  confirmarFinSolicitudes(): Promise<ConfirmacionCierre>;
+  confirmarFinTrabajoAsociado(): Promise<ConfirmacionCierre>;
+  limpiarDependencias(): Promise<void>;
+}
+
 export interface PuertosAdmisionSeguridad {
   readonly inventario: readonly CasoSeguridad[];
   readonly modulosAutorizados: readonly string[];
   acreditarGrafo?(alcance: AlcanceSeguridad, vigencia: AbortSignal): Promise<EvidenciaGrafoSeguridad | undefined>;
   escucharPrivado(alcance: AlcanceSeguridad): Promise<void>;
+  abrirCasoHttp?(username: string): HttpCasoSeguridad;
 }
 
 interface ContratoSeguridad {
