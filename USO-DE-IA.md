@@ -495,6 +495,12 @@ Valentina se hizo cargo del cliente GraphQL y de las pantallas de sesión, catá
 
 **Resultado comunicado y registrado** — Las ocho pruebas aprobaron en su primera ejecución. Vitest aprobó 175/175 en cuatro archivos. Typecheck y `git diff --check` aprobaron. El commit `5f7e05d` contiene únicamente las dos suites. `npm test` integral queda pendiente para esta revisión. No se realizaron más ejecuciones al actualizar esta entrada.
 
+### Integración del PR #192 · cobertura final de reseñas y barra
+
+**Intervención** — En `test/cobertura-final-resenas-barra`, Codex añadió tres pruebas a las suites existentes: reseñas CA-20 y barra CA-16 y CA-27/CA-29. La revisión de la integrante corrigió la secuencia de la prueba CA-16: la promesa de reconciliación se configuró después de resolver la mutación y por eso la lectura ya no estaba pendiente al disparar el turno. El ajuste fue solo al doble; se mantuvo la aserción de exclusión. No se detectó defecto productivo ni hubo fase roja legítima.
+
+**Resultado** — La ejecución focalizada inicial fue 177/178 y la final 178/178 en cuatro archivos. Typecheck y `git diff --check` aprobaron con Node v24.16.0. El cambio `40ba9be` quedó integrado en el PR #192 mediante `5bd27ac`. No se ejecutó `npm test` agregado y no se marcaron tareas OpenSpec. Para el alcance de CA-13, el bloqueo ajeno de reseñas no es un estado alcanzable mientras otra publicación ocupa el transporte. Las variantes de salida o reautenticación durante la mutación de barra siguen pendientes de evidencia específica.
+
 **Coordinación pendiente** — Valentina revisó doce tareas de preparación y coordinación. Siete esperan confirmación o evidencia de E sobre testing y entorno. Cinco necesitan acuerdos funcionales entre integrantes. No se marcaron como cerradas porque la evidencia disponible aún no cumple todos los requisitos. Esta entrada resume el trabajo y no es una exportación original.
 
 ---
