@@ -319,6 +319,20 @@ La ejecución actual sustituye la proyección histórica de 207 para este cierre
 
 El [checklist estático](scripts/check-security.ts) aprobó 37/37 controles críticos. Mantuvo las recomendaciones AUTH-13, AUTH-15 y CFG-05 como advertencias no bloqueantes del análisis estático. No se consideran vulnerabilidades confirmadas únicamente por esos avisos.
 
+### Validación externa del PR #182 · CA-18 de cliente-graphql
+
+El equipo validó `2bb5137602d5d87e506e84ad4edcc17424cde231` de `fix/operaciones-constantes-frontend-admin` con Node v22.24.0. La corrida integral aprobada usó `origen_test` aislada con el entorno de desarrollo detenido.
+
+| Comprobación | Resultado comunicado por el equipo |
+|---|---|
+| `npm test` | Node 308/308 y Vitest 1198/1198, 1506/1506 en total. Salida 0 |
+| Vitest por separado | 1198/1198 en 61 archivos |
+| `npm run test:seguridad` | 213/213. Salida 0 |
+| `npm run check:security` | 37/37 controles críticos. El equipo lo ejecutó sobre el clon de la rama, fuera del comando Docker de `AGENTS.md` |
+| Typecheck, `codegen:check` y `openspec validate cliente-graphql --strict` | Aprobados |
+
+AUTH-13, AUTH-15 y CFG-05 siguen pendientes fuera del alcance del PR. En una ejecución con desarrollo encendido, CA-7 de `ca-6-8-runner-aggregation.vitest.test.ts` agotó el límite de 60 segundos. El equipo señaló la carga de la máquina como posible causa. E tiene pendiente revisarla. La [sesión abreviada de CA-18](docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md) distingue esta validación del registro inicial.
+
 ## 6. Estado de implementación y verificaciones pendientes
 
 Estado documental en `aff96f5`. Las cifras de tareas corresponden a las casillas de OpenSpec.

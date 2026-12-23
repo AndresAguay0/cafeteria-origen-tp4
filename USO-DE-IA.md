@@ -1,4 +1,4 @@
-# Uso de IA — Bitácora del equipo
+]633;E;{   git show origin/dev:USO-DE-IA.md | sed -n '1,792p'\x3b   git show HEAD:USO-DE-IA.md | sed -n '722,801p'\x3b   git show origin/dev:USO-DE-IA.md | sed -n '793,$p'\x3b } > USO-DE-IA.md;6a70004d-abd4-4940-9ad7-2a626ac36031]633;C# Uso de IA — Bitácora del equipo
 
 ## Integrante A — Alesio Fabián Cragno
 
@@ -398,6 +398,35 @@
 
 ## Integrante D — Valentina Vitale
 
+### Alcance y fuentes de la intervención
+
+Valentina se hizo cargo del cliente GraphQL y de las pantallas de sesión, catálogo, carrito y pedidos, administración, reseñas y barra. El [informe de cierre](docs/cierre-frontend-integrante-d.md) relaciona cada criterio con su especificación, sus pruebas y los resultados disponibles. Las entradas que siguen resumen las decisiones de trabajo. Solo los enlaces identificados como sesiones remiten a registros de los intercambios.
+
+### 14 de diciembre de 2026 · Especificaciones de las siete funcionalidades
+
+**Solicitud y herramienta** — Valentina pidió a OpenAI Codex contrastar la consigna con el esquema y las decisiones del equipo, identificar dependencias y preparar los cambios de OpenSpec para revisión antes de programar. Codex propuso separar el transporte compartido de las responsabilidades de cada pantalla y organizar los escenarios por ciclos de pruebas.
+
+**Revisión humana y correcciones** — En la primera propuesta del cliente, CA-9 atribuía al transporte la conservación del estado visual. Valentina pidió trasladarla a las pantallas y revisó el tratamiento de mensajes públicos para evitar perder errores útiles. El contrato distingue errores GraphQL incluso con HTTP 200, descarta datos parciales y conserva códigos esperados. Para el catálogo y el carrito se separaron la acción de agregar y el envío del pedido. Para sesión, reseñas y barra se definieron la vigencia de respuestas, el cuidado del borrador y el acceso por rol. En el panel se distinguieron las propuestas que requerían aprobación.
+
+**Resultado** — Los siete PR de especificación se identifican en el informe. La [exportación compacta de Codex](docs/sesiones/2026-12-14-sdd-frontend.txt) llega a la publicación del [#38](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/38) y explica las omisiones editoriales. El [#39](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/39) incorporó el registro. Para la implementación inicial del cliente, sesión, catálogo, carrito y panel se dispone de commits y tareas. Falta recuperar los intercambios originales para atribuir propuestas concretas de esas etapas.
+
+### Registros recuperados · Antecedentes del 17/12/2026
+
+**Solicitud humana e incorporación documental** — Valentina pidió conservar e incorporar sin reescribir los tres registros recuperados de la computadora original después del corte eléctrico: [preparación del cliente GraphQL](docs/sesiones/2026-12-17-preparacion-cliente-graphql.md), [preparación de administración](docs/sesiones/2026-12-17-preparacion-frontend-admin.md) y [preparación de sesión](docs/sesiones/2026-12-17-preparacion-frontend-sesion.md). Codex incorporó los enlaces y esta nota de procedencia en la bitácora y el informe de cierre.
+
+**Procedencia y límites** — Son resúmenes históricos con antecedentes del 17/12/2026, no exportaciones completas de conversaciones. Los commits corroboran fechas de cambios versionados, pero no acreditan por sí solos las fechas de los acuerdos humanos. Las referencias a rutas REST, subida de archivos y CSRF describen una etapa histórica, no necesariamente el contrato vigente. Los resultados de pruebas son históricos y no fueron ejecutados nuevamente. Se conserva la distinción entre propuestas del agente, solicitudes de Valentina y acuerdos humanos registrados, sin reconstruir diálogos ni atribuir aprobaciones no acreditadas. Los documentos complementan la evidencia disponible, pero no permiten cerrar nuevas tareas completas de OpenSpec.
+
+**Conversaciones pendientes de recuperar** — Los tres resúmenes de preparación ya están incorporados; sus conversaciones originales completas siguen pendientes, junto con los intercambios de implementación inicial mencionados en la entrada anterior. El [informe de cierre](docs/cierre-frontend-integrante-d.md#intervención-humana-y-uso-de-ia) mantiene el detalle de las demás sesiones originales faltantes.
+
+### 19 de diciembre de 2026 · Implementación de la barra
+
+**Herramienta y objetivo** — Valentina usó ChatGPT como asistente conversacional para trabajar sobre la cola por estado, la actualización cada diez segundos y los permisos de lectura y avance. Revisó las propuestas, programó y ejecutó las pruebas manualmente.
+
+**Problemas y decisiones** — En CA-25 el aviso de incertidumbre persistía tras recuperar el pedido. La solución vinculó el aviso al conjunto de pedidos inciertos. En CA-26 y CA-29 una respuesta antigua podía reemplazar el mensaje de la sesión actual. Se comprobó la generación antes de actualizar la vista y se dejó la lectura pendiente a cargo del coordinador vigente.
+
+**Resultado** — La [sesión abreviada de barra](docs/sesiones/2026-12-19-implementacion-tdd-frontend-barra-abreviada.md) registra 57/57 casos específicos y 357/357 en Vitest. La verificación posterior de los alias en el servidor pertenece a otra etapa.
+
+
 ### 2026-12-19 · Implementación TDD de `frontend-resenas`
 
 **Herramienta utilizada** — ChatGPT como asistente conversacional, OpenSpec, Git y Vitest. Implementación y ejecución manual por la integrante D, sin utilizar el agente Codex durante esta etapa.
@@ -447,6 +476,48 @@
 **Evidencia** — Merge `9318db1`, RED CA-19 `2baa498`, GREEN CA-19 `9e990c6` y PR #110.
 
 **Pendientes** — Coordinación de Playwright con la integrante E y cierre formal de las tareas de preparación e integración que aún requieran confirmación.
+
+### 2026-12-21 · CA-18 de cliente-graphql · Operaciones constantes del panel
+
+**Intervención humana** — Valentina informó que se reprodujo el ciclo RED/GREEN tras un corte eléctrico y aportó el resultado de Vitest (1198/1198) con Node 24.
+
+**Intervención del agente** — OpenAI Codex consultó el historial de Git y documentó las pruebas R3–R6 del commit RED `811bd69` y la extracción de 13 operaciones GraphQL a constantes en el commit GREEN `e106495`.
+
+**Validación externa del PR #182** — Andrés Aguayo y el equipo validaron `2bb5137602d5d87e506e84ad4edcc17424cde231` con Node v22.24.0. Aprobaron typecheck, `codegen:check`, OpenSpec estricto de `cliente-graphql` y Vitest (1198/1198 en 61 archivos). Con desarrollo detenido y `origen_test` aislada, `npm test` aprobó 308/308 de Node y 1198/1198 de Vitest. Seguridad aprobó 213/213. Ambos comandos terminaron con salida 0. El equipo ejecutó el checklist sobre el clon de la rama, sin el comando Docker de `AGENTS.md`, y aprobó 37/37 controles críticos.
+
+**Revisión y cierre** — Codex contrastó los commits y el registro exploratorio con los resultados comunicados por el equipo y documentó el cierre de 7.1 y 7.2. Con desarrollo encendido, CA-7 de `ca-6-8-runner-aggregation.vitest.test.ts` agotó el límite de 60 segundos. La posible incidencia de la carga de la máquina queda para revisión de E. AUTH-13, AUTH-15 y CFG-05 siguen pendientes fuera del PR.
+
+**Evidencia** — [Sesión abreviada de CA-18](docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md) · [PR #182](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/182).
+
+### 21 de diciembre de 2026 · Evidencia posterior a la integración
+
+**Cierre de tareas** — Valentina pidió a Codex justificar cada casilla con registros históricos. El [#183](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/183) documentó 26 cierres en `931ce30`. Se conservaron pendientes la comprobación manual de sesión y ocho tareas de cobertura de reseñas y barra. La revisión posterior se centró en esos huecos.
+
+**Errores de Codex y revisión humana** — En el [#184](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/184), Codex usó un dato de prueba antes de declararlo, contó consultas de inicio como publicaciones y comprobó la incertidumbre después de una reconciliación que ya había recuperado el pedido. También supuso dos publicaciones simultáneas que CA-13 impide. Valentina pidió identificar las operaciones por su documento GraphQL, demostrar que la primera publicación había comenzado y controlar la respuesta de reconciliación. Codex corrigió los dobles y el orden de las promesas, verificó el cambio de cuenta y sustituyó una comprobación de almacenamiento que podía pasar sin observar escrituras. A pedido de Valentina, ajustó los nombres de los casos a lo que realmente simulan.
+
+**Decisión y resultado** — Valentina comunicó la autorización grupal para registrar verdes iniciales en estas regresiones. Los fallos durante la preparación no acreditaron un defecto de producción. Pasaron los cinco casos focalizados y después 167/167 pruebas de reseñas y barra, el control de tipos y `git diff --check`. El commit `b25c289` conserva la evidencia y las limitaciones. En ese ciclo no se ejecutó `npm test`. Este relato resume la intervención y no constituye una exportación original.
+
+### Regresiones finales y revisión de coordinación
+
+**Solicitud humana** — En la rama `test/frontend-regresiones-finales`, Valentina indicó incorporar exclusivamente los casos que faltaban de las suites existentes y distinguir resultados funcionales de problemas en dobles. Después confirmó expresamente la autorización grupal de verdes iniciales para ocho regresiones.
+
+**Intervención de Codex** — Se añadieron casos para reseñas CA-13, CA-19 y CA-23, y barra CA-13, CA-15, CA-21 y CA-24. Durante el ajuste se corrigieron dobles y aserciones que confundían consultas de lectura, mutaciones y reconciliaciones. No se cambió producción ni se obtuvo un rojo funcional. Los eventos nativos de Enter y teclado se dejaron pendientes de Playwright porque jsdom no prueba esa interacción del navegador.
+
+**Resultado comunicado y registrado** — Las ocho pruebas aprobaron en su primera ejecución. Vitest aprobó 175/175 en cuatro archivos. Typecheck y `git diff --check` aprobaron. El commit `5f7e05d` contiene únicamente las dos suites. `npm test` integral queda pendiente para esta revisión. No se realizaron más ejecuciones al actualizar esta entrada.
+
+### Integración del PR #192 · cobertura final de reseñas y barra
+
+**Intervención** — En `test/cobertura-final-resenas-barra`, Codex añadió tres pruebas a las suites existentes: reseñas CA-20 y barra CA-16 y CA-27/CA-29. La revisión de la integrante corrigió la secuencia de la prueba CA-16: la promesa de reconciliación se configuró después de resolver la mutación y por eso la lectura ya no estaba pendiente al disparar el turno. El ajuste fue solo al doble; se mantuvo la aserción de exclusión. No se detectó defecto productivo ni hubo fase roja legítima.
+
+**Resultado** — La ejecución focalizada inicial fue 177/178 y la final 178/178 en cuatro archivos. Typecheck y `git diff --check` aprobaron con Node v24.16.0. El cambio `40ba9be` quedó integrado en el PR #192 mediante `5bd27ac`. No se ejecutó `npm test` agregado y no se marcaron tareas OpenSpec. Para el alcance de CA-13, el bloqueo ajeno de reseñas no es un estado alcanzable mientras otra publicación ocupa el transporte. Las variantes de salida o reautenticación durante la mutación de barra siguen pendientes de evidencia específica.
+
+### 22/12/2026 · Acuerdos de preparación e integración
+
+**Confirmaciones comunicadas por Valentina** — Alesio Cragno (A) confirmó el contrato de barra de decisión 50 y PR #124/#150, incluidos FIFO/ASC, límites, alias, coste, pedidos vacíos y transiciones. También confirmó para carrito `pedido: null` sin errores conforme a consulta-pedido CA-4/5, `NOT_FOUND` diferenciado y la justificación respecto de la consigna. Andrés Aguayo (B) confirmó los contratos de sesión, permisos, contraseña, invalidación de roles y sesiones, autoría/orden/validación/historial de reseñas y moderación. Ailén Villalba (E) confirmó infraestructura aprobada por PR #42: módulos aislados, jsdom selectivo, dobles tipados, temporizadores, promesas y restauración del estado; debe revisar todavía los dobles concretos de administración.
+
+**Cierres documentales y límites** — Se cerraron carrito 1.2 y reseñas 1.1 tras contrastar acuerdos con contratos aprobados y evidencia histórica. Se registró el antecedente de `npm test` con `origen_test` para carrito, sin presentarlo como resultado actual. Permanecen pendientes cliente-graphql 1.2 y barra 1.2 por temporalidad previa a RED/implementación; barra 1.1 por acuerdo de recuperación por tasa con C; sesión 1.1 y administración 1.1 por acuerdos específicos aún faltantes; administración 1.2 hasta la revisión de dobles por E. La reserva exclusiva está implementada y el piloto de catálogo fue exitoso, pero la validación operativa CA-19/20 aún no se acredita ni integra. Los recorridos Playwright están implementados y su validación coordinada sigue pendiente. No se declara habilitado el entorno ni se marcan tareas OpenSpec por falta de la validación integral agregada posterior.
+
+**Coordinación pendiente** — Valentina revisó doce tareas de preparación y coordinación. Siete esperan confirmación o evidencia de E sobre testing y entorno. Cinco necesitan acuerdos funcionales entre integrantes. No se marcaron como cerradas porque la evidencia disponible aún no cumple todos los requisitos. Esta entrada resume el trabajo y no es una exportación original.
 
 ---
 
