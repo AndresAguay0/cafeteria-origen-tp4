@@ -396,6 +396,78 @@
 
 ---
 
+### 2026-12-23 · Compatibilidad del entorno de seguridad (Fabricio Maida)
+
+**Herramienta utilizada** — Codex.
+
+**Intervención humana y decisión adoptada** — Se adaptó la delegación de cinco casos dependientes del entorno de desarrollo sin sustituir la infraestructura de E. Se preservaron los cuerpos históricos y la guarda de PostgreSQL.
+
+**Resultado y limitaciones** — PR #158: evidencia histórica de seguridad 207/207, Node 523/523 y Vitest 549/549 en test:todo, funcional 857/857, checklist 37/37 y typecheck aprobado. Archivado por PR #159. No son resultados de la revisión actual.
+
+**Evidencia** — [Registro retrospectivo](docs/sesiones/2026-12-23-c-compatibilidad-entorno-seguridad.md).
+
+---
+
+### 2026-12-23 · Migración del token CSRF a GraphQL (Fabricio Maida)
+
+**Herramienta utilizada** — Codex.
+
+**Intervención humana y decisión adoptada** — Se especificó y añadió csrfToken al contexto y Query, conservando la identidad de la sesión y el endpoint REST transitorio. Se usaron sesiones sintéticas propias para las pruebas HTTP.
+
+**Resultado y limitaciones** — PR #160: RED cc02a26 con seis rechazos HTTP 400; GREEN e4347d2. Seguridad histórica 213/213, Node 529/529 y Vitest 549/549 en test:todo. Quedan 7/18 tareas completadas; faltan integración y retirada del GET REST.
+
+**Evidencia** — [Registro retrospectivo](docs/sesiones/2026-12-23-c-csrf-token-graphql.md).
+
+---
+
+### 2026-12-23 · Adopción de reserva para falla 30 (Fabricio Maida)
+
+**Herramienta utilizada** — Codex.
+
+**Intervención humana y decisión adoptada** — C pidió no sustituir a E. Se prepararon diez escenarios de autorización con doce registros de admisión, recursos propios y cierre condicionado al drenaje.
+
+**Resultado y limitaciones** — PR #220 integrado; commit acc8533. No se ejecutaron los diez escenarios reservados. 0/22 tareas acreditadas. Pendiente composición y acreditación con E.
+
+**Evidencia** — [Registro retrospectivo](docs/sesiones/2026-12-23-c-reserva-falla-30.md).
+
+---
+
+### 2026-12-23 · Adaptación reservada de seguridad TP4 (Fabricio Maida)
+
+**Herramienta utilizada** — Codex y ChatGPT.
+
+**Intervención humana y decisión adoptada** — Se adaptó el transporte CSRF y se prepararon consumidores específicos. Una revisión independiente detectó cuatro problemas: continuidad ADMIN, calibración, sesiones ajenas e identidad de archivo. Se corrigieron y revisaron estáticamente.
+
+**Resultado y limitaciones** — Draft PR en feat/adopcion-reserva-tests-tp4-impl, commit bf2a5f662e780e864e4ae94898ecdcedbdf43361. 36 casos aislados preparados, ocho registros reservados y cuatro cuerpos parciales. Sin ejecución de estos casos. 0/23 tareas. Typecheck focalizado informado con Node 26.12.0, no versión objetivo 22.
+
+**Evidencia** — [Registro retrospectivo](docs/sesiones/2026-12-23-c-adaptacion-tp4-reservada.md).
+
+---
+
+### 2026-12-23 · Revisión de seguridad del panel administrativo (Fabricio Maida)
+
+**Herramienta utilizada** — ChatGPT.
+
+**Intervención humana y decisión adoptada** — C solicitó revisar el ZIP de dev sin Codex. Se revisaron límites, autorización, transporte CSRF, archivos y renderizado.
+
+**Resultado y limitaciones** — Revisión estática favorable con observación: conexion.service.ts:48–66 devuelve salida y errores del proceso; falta acreditar confidencialidad según decisión 21 de frontend-admin. No se demuestra XSS ni fuga efectiva. No se ejecutaron pruebas.
+
+**Evidencia** — [Registro retrospectivo](docs/sesiones/2026-12-23-c-revision-frontend-admin.md).
+
+---
+
+### 2026-12-23 · Revisión de seguridad de la barra (Fabricio Maida)
+
+**Herramienta utilizada** — ChatGPT.
+
+**Intervención humana y decisión adoptada** — Se contrastó CA-24 con la política de pausa, bloqueo de escrituras y recuperación manual. Se mantuvieron los límites existentes.
+
+**Resultado y limitaciones** — Costo 802, profundidad 4, dos aliases y 50 pedidos por columna. Política favorable: sin reenvío automático, restaurar reloj solo tras lectura válida. barra.js:632–637 inicia reloj antes de confirmar lectura; línea 208 rechaza ítems vacíos admitidos por A. Hallazgos para D; sin ejecución ni modificación.
+
+**Evidencia** — [Registro retrospectivo](docs/sesiones/2026-12-23-c-revision-frontend-barra.md).
+
+---
+
 ## Integrante D — Valentina Vitale
 
 ### Alcance y fuentes de la intervención
