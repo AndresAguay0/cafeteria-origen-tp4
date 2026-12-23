@@ -120,6 +120,21 @@ Las líneas de base anteriores se registran como antecedentes comunes de prepara
 | [frontend-resenas 1.2](../openspec/changes/frontend-resenas/tasks.md#1-preparación) | Cerrada | Confirmación de E sobre DOM aislado y ejecución sin Docker, más [suite de formulario](../tests/vitest/frontend-resenas-formulario.dom.vitest.test.ts) con dobles de consulta, notificaciones de sesión y promesas controlables. La cobertura trata contratos visuales sin repetir autenticación ni autorización del backend. La integración real de 7.1 sigue separada. |
 | [frontend-barra 1.2](../openspec/changes/frontend-barra/tasks.md#1-preparación) | Pendiente | Se reconoce infraestructura, aislamiento, temporizadores, dobles y base histórica. Falta acreditar el requisito explícito de disponer de ello **con E antes de implementar**, incluido el acuerdo sobre promesas controlables. La confirmación del 22/12 no demuestra esa anterioridad. |
 
+### Acuerdos actuales del 22/12/2026
+
+Esta ampliación registra confirmaciones actuales de Ailén Villalba (E), Andrés Aguayo (B) y Alesio Cragno (A), comunicadas por Valentina. No las presenta como acuerdos anteriores a los ciclos RED.
+
+| Tarea | Estado documental | Evidencia y límite |
+|---|---|---|
+| [frontend-carrito-pedidos 1.2](../openspec/changes/frontend-carrito-pedidos/tasks.md#1-preparación) | Cerrada | A confirmó `pedido: null` sin errores para inexistente o ID fuera de dominio según consulta-pedido CA-4/5, validación local y manejo separado de `NOT_FOUND`, y autorizó documentar la diferencia con la consigna. Se enlazaron PR #83, `fd2ee44`, `f8cdeba`, PR #89, `fd54590`, `7f64687` y el mapa de regresiones del diseño de catálogo. Se verificó el antecedente histórico de `npm test` en Docker con `origen_test` (536 Vitest y 123 Node, salida 0); no es una ejecución actual. |
+| [frontend-resenas 1.1](../openspec/changes/frontend-resenas/tasks.md#1-preparación) | Cerrada | B confirmó los contratos de autor, orden/límite, puntaje, texto exacto, espacios, Unicode, datos históricos y alcance de moderación. Se contrastaron decisiones 21, 24 y 42 y el relevo de CA-17 de sesión. No implica cierre de integración REST. |
+| [frontend-sesion 1.1](../openspec/changes/frontend-sesion/tasks.md#1-preparación) | Pendiente | B confirmó cookie, login/logout/yo, error uniforme, accesos, duración, contraseña, roles y decisión 44. Faltan acuerdos específicos sobre cuenta, CSRF, subida, centralización REST e invalidación de tokens. |
+| [frontend-admin 1.1 y 1.2](../openspec/changes/frontend-admin/tasks.md#1-preparación) | Pendientes | B confirmó acuerdos de sesión, permisos, contraseña e invalidación. E confirma infraestructura aprobada por PR #42, pero aún debe revisar los dobles concretos de administración. |
+| [frontend-barra 1.1](../openspec/changes/frontend-barra/tasks.md#1-preparación) | Pendiente | A confirmó decisión 50 y PR #124/#150: FIFO/ASC de la cola, DESC predeterminado/fijo donde corresponde, 50 por estado, alias sin instantánea común, cuatro consultas SQL, profundidad 4, costo 802, ítems vacíos y transiciones. Falta acordar con C la recuperación por tasa. |
+| [cliente-graphql 1.2](../openspec/changes/cliente-graphql/tasks.md#1-preparación) y [frontend-barra 1.2](../openspec/changes/frontend-barra/tasks.md#1-preparación) | Pendientes | Las confirmaciones actuales de E no satisfacen los requisitos temporales anteriores al primer RED/implementación. |
+
+E informa que la reserva exclusiva está implementada y que el piloto real de catálogo fue exitoso; la validación operativa CA-19/20 sigue en curso y todavía no está acreditada ni integrada. Los recorridos Playwright de cliente y barra están implementados, pero su validación operativa coordinada queda pendiente hasta acreditar el entorno. No se declara habilitada la reserva ni se atribuyen ejecuciones nuevas.
+
 Esta revisión es exclusivamente documental: no ejecutó pruebas, no usó Docker ni PostgreSQL, no modificó producción, validaciones, permisos o manejo de errores y no archivó especificaciones. No se consultaron, modificaron ni incorporaron los tres documentos locales sin seguimiento de preparación del 17/12. Los cierres usan evidencia histórica y la confirmación comunicada; no representan nuevos ciclos RED/GREEN. No se hizo commit ni push.
 
 ## Intervención humana y uso de IA
