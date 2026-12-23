@@ -163,42 +163,42 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       version: "1.0"
       references: "0d38a532e6f8"
     ---
-    
+
     OpenSpec helps people and coding agents agree on what software should do, and keeps that agreement true as the code changes. Each change is planned as an update to the specs, reviewed before code is written, and merged into them once it is built.
-    
+
     Use the reference or workflow skill that matches the request.
-    
+
     **How OpenSpec fits together**
-    
+
     - `openspec/specs/` says how the system behaves today.
     - `openspec/changes/<name>/` holds one planned change: its proposal, spec updates, design and tasks.
     - A change usually goes: explore (optional), propose, apply, verify (optional), archive. Archiving updates the specs and moves the change to `openspec/changes/archive/`.
-    
+
     **Project check:** General help, setup, and troubleshooting (`references/answers.md`) do not require a project root. For project-specific requests, check the root before answering, deciding whether OpenSpec applies, or choosing a workflow: run `openspec list --json` (with `--store <id>` when a store is selected). Read the JSON even if the command exits non-zero.
-    
+
     If an OpenSpec JSON error has `recovery: agent`, follow its `fix`, tell the user what you did, and retry the failed command. If recovery fails or requires permissions you don't have, stop and report the error. If `recovery: user`, stop and show the user the error and its fix.
-    
+
     If `root` is an object, continue. If `"root": null`, check the status before assuming the project is uninitialized. Commands such as `openspec new change` can create a root as a side effect.
-    
+
     If `"root": null` and a `status` error message starts with `Declared in` or `Invalid store declaration in` and names this project's `openspec/config.yaml` (or `config.yml`), the project uses OpenSpec but its declared store cannot be resolved. Stop and show the user that error's `message` and `fix`. Do not follow the branches below.
-    
+
     Otherwise, with no root, what happens next depends on how this workflow was reached:
-    
+
     - **Auto-selected**: you chose this workflow yourself, without the user naming OpenSpec, naming this skill, or invoking this skill by name. Stop using OpenSpec and answer the request normally, as you would with no OpenSpec installed. Do not ask them to set anything up and do not mention OpenSpec setup.
     - **Explicit OpenSpec request**: the user named OpenSpec, named this skill, or invoked this skill by name. Stop and ask how to proceed: set this project up (`openspec init`), target a store they already have (`--store <id>`), or continue without OpenSpec for this request. Wait for their answer.
-    
+
     In both branches, never create the root as a side effect: do not run `openspec init` until the user asks for it, do not hand-create `openspec/` files, and do not let a command create it.
-    
+
     **Read the matching reference**
-    
+
     - Status or next steps â†’ `references/where-things-stand.md`
     - Writing or editing project guidance in `openspec/config.yaml` or `config.yml` â†’ `references/project-config.md`
     - General help, setup, lifecycle actions or troubleshooting â†’ `references/answers.md`
-    
+
     **Pick the skill**
-    
+
     When the user asks for work, find the row that matches, then use that skill and follow its steps.
-    
+
     | The user wants to | Use |
     |---|---|
     | think an idea or problem through before deciding what to build | `openspec-explore` |
@@ -213,12 +213,12 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     | finish a change and archive it | `openspec-archive-change` |
     | archive several finished changes at once | `openspec-bulk-archive-change` |
     | take a guided first run through OpenSpec | `openspec-onboard` |
-    
+
     - If the request could mean more than one row, ask which, naming the choices.
     - If the required skill is unavailable, stop at that step and tell the user which skill to add using `openspec config profile`, then `openspec update`. Do not substitute another workflow unless the user explicitly requests an alternative.
-    
+
     **Several steps at once**
-    
+
     For requests with several steps, such as "implement this change, then archive it", run them in order, one skill at a time. Follow each skill's instructions and finish it before starting the next. Stop if a skill needs user input or is unavailable, and explain what remains. If you know a later skill is unavailable, mention it before starting.
     ---
     name: openspec-apply-change
@@ -230,39 +230,39 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       author: openspec
       version: "1.0"
     ---
-    
+
     Implement tasks from an OpenSpec change.
-    
+
     **Store selection:** If the user names a store (a store is a standalone OpenSpec repo registered on this machine) or the work lives in one, run `openspec store list --json` to discover registered store ids, then pass `--store <id>` on the commands that read or write specs and changes (`new change`, `status`, `instructions`, `lifecycle actions`, `list`, `show`, `validate`, `archive`, `doctor`, `context`, `schemas`, `view`). Once selected, treat `--store <id>` as sticky for the rest of the workflow. Every unscoped example of those commands below is shorthand: before running it, append the flag. For example, run `openspec status --change "<name>" --json --store "<id>"`, not the unscoped form shown below. Other commands do not take the flag. Hints printed by commands already carry the flag; keep it on follow-ups. Without a store, commands act on the nearest local `openspec/` root.
-    
+
     **Project check:** These steps expect a project that already uses OpenSpec. Before the first step that writes anything (`new change`, `archive`, `sync specs`, or authoring an artifact file), confirm the project has a root: run `openspec list --json` (with `--store <id>` when a store is selected). Read the JSON even if the command exits non-zero.
-    
+
     If an OpenSpec JSON error has `recovery: agent`, follow its `fix`, tell the user what you did, and retry the failed command. If recovery fails or requires permissions you don't have, stop and report the error. If `recovery: user`, stop and show the user the error and its fix.
-    
+
     If `root` is an object, continue. If `"root": null`, check the status before assuming the project is uninitialized. Commands such as `openspec new change` can create a root as a side effect.
-    
+
     If `"root": null` and a `status` error message starts with `Declared in` or `Invalid store declaration in` and names this project's `openspec/config.yaml` (or `config.yml`), the project uses OpenSpec but its declared store cannot be resolved. Stop before writing and show the user that error's `message` and `fix`. Do not follow the branches below.
-    
+
     Otherwise, with no root, what happens next depends on how this workflow was reached:
-    
+
     - **Auto-selected**: you chose this workflow yourself, without the user naming OpenSpec, naming this skill, or invoking this skill by name. Stop using OpenSpec and answer the request normally, as you would with no OpenSpec installed. Do not ask them to set anything up and do not mention OpenSpec setup.
     - **Explicit OpenSpec request**: the user named OpenSpec, named this skill, or invoked this skill by name. Stop before writing and ask how to proceed: set this project up (`openspec init`), target a store they already have (`--store <id>`), or continue without OpenSpec for this request. Wait for their answer.
-    
+
     In both branches, never create the root as a side effect: do not run `openspec init` until the user asks for it, do not hand-create `openspec/` files, and do not let a command create it.
-    
+
     **Input**: Optionally specify a change name (e.g., `openspec-apply-change add-auth`). If omitted, check if it can be inferred from conversation context. If vague or ambiguous you MUST prompt for available changes.
-    
+
     **Steps**
-    
+
     1. **Select the change**
-    
+
        If a name is provided, use it. Otherwise:
        - Infer from conversation context if the user mentioned a change
        - Auto-select if only one active change exists
        - If ambiguous, run `openspec list --json` to get available changes and ask the user to select one
-    
+
        Always announce: "Using change: <name>" and how to override (e.g., `openspec-apply-change <other>`).
-    
+
     2. **Check status to understand the schema**
        ```bash
        openspec status --change "<name>" --json
@@ -271,13 +271,13 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
        - `schemaName`: The workflow being used (e.g., "spec-driven")
        - `planningHome`, `changeRoot`, and `actionContext`: planning scope and edit constraints
        - Which artifact contains the tasks (typically "tasks" for spec-driven, check status for others)
-    
+
     3. **Get apply instructions**
-    
+
        ```bash
        openspec instructions apply --change "<name>" --json
        ```
-    
+
        This returns:
        - `contextFiles`: artifact ID -> array of concrete file paths (varies by schema - could be proposal/specs/design/tasks or spec/tests/implementation/docs)
        - Progress (total, complete, remaining)
@@ -287,20 +287,20 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
        - Optional `operationGuidance`: current advisory guidance for apply
        - `missingArtifacts` (when present): required artifact ids with no output
        - Optional `lifecycle` (`before`, `completed`, `handling`) or `lifecycleError`: project lifecycle actions for this run. Older CLIs omit both. When both are absent, skip every lifecycle step below.
-    
+
        **Handle states:**
        - If `state: "blocked"`: show the message and pause implementation. Skip lifecycle actions.
          - If `missingArtifacts` is non-empty: show the missing artifacts and the recovery step from the CLIâ€™s `instruction` field. Keep the selected store on any follow-up command.
          - Otherwise, follow the CLI instruction to create or repair the schema-configured tracking file from existing planning artifacts. Do not assume another artifact is ready or start implementation while blocked.
        - If `state: "all_done"`: report that all tracked tasks are complete and suggest review or verification as appropriate before archiving. Skip `lifecycle.before`. If `lifecycle.completed` is present, read every `contextFiles` path first, then handle it following `lifecycle.handling`. If `lifecycleError` is present, report it and finish.
        - Otherwise: proceed to implementation
-    
+
        Treat `context` as a required prompt-level input. Read and consider it, and
        apply relevant project facts, conventions, and constraints while implementing.
        Treat `operationGuidance` as optional additive advice. Read and consider every
        entry, and follow entries that are applicable and compatible with the built-in
        workflow.
-    
+
        Keep both fields separate from CLI-returned state, missing artifacts, tasks,
        progress, `contextFiles`, and the built-in `instruction`. They are not
        evidence of task completion, do not replace the built-in instruction, and do
@@ -309,31 +309,31 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
        conflict and preserve the controlling value. If guidance is inapplicable or
        conflicts with those controlling inputs, do not follow it and explain why.
        These are prompt-level behavior contracts, not enforceable checks.
-    
+
     4. **Read context files**
-    
+
        Read every file path listed under `contextFiles` from the apply instructions output.
        The files depend on the schema being used:
        - **spec-driven**: proposal, specs, design, tasks
        - Other schemas: follow the contextFiles from CLI output
-    
+
        Do not copy `context` or `operationGuidance` verbatim into implementation
        files or planning artifacts unless the user separately asks for that content.
-    
+
        When ready to implement, once per start or resume and before any edits:
        - If `lifecycleError` is present: report its `issues` and `fix`, and stop before editing anything.
        - If `lifecycle.before` is present: handle it following `lifecycle.handling`.
-    
+
     5. **Show current progress**
-    
+
        Display:
        - Schema being used
        - Progress: "N/M tasks complete"
        - Remaining tasks overview
        - Dynamic instruction from CLI
-    
+
     6. **Implement tasks (loop until done or blocked)**
-    
+
        For each pending task:
        - Show which task is being worked on
        - Make the code changes required
@@ -342,76 +342,76 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
        - Mark the task complete at its returned `sourcePath` and `line`: `- [ ]` â†’ `- [x]`
        - Rerun the apply instructions and confirm that task is now done and progress changed
        - Continue to next task
-    
+
        Ignore `lifecycle` and `lifecycleError` on these reruns. Lifecycle actions come only from the Step 3 read.
-    
+
        **Pause if:**
        - Task is unclear â†’ ask for clarification
        - Implementation reveals a design issue â†’ suggest updating artifacts
        - A task needs work beyond what the spec and tasks describe, or you are tempted to drop, narrow, defer, or accept exceptions to specified behavior to make it fit â†’ surface the added scope and ask; do not absorb it silently
        - Error or blocker encountered â†’ report and wait for guidance
        - User interrupts
-    
+
     7. **On completion or pause, show status**
-    
+
        Display:
        - Tasks completed this session
        - Overall progress: "N/M tasks complete"
        - If all done (the latest apply response has `state: "all_done"` on tracked schemas, or implementation finished without pausing on schemas without task tracking): report completion and suggest review or verification as appropriate before archiving. Then, if `lifecycle.completed` from Step 3 is present, handle it once following `lifecycle.handling`. If `lifecycleError` is present, report it and finish.
        - If paused: explain why and wait for guidance. Do not handle `lifecycle.completed`.
-    
+
     **Output During Implementation**
-    
+
     ```
     ## Implementing: <change-name> (schema: <schema-name>)
-    
+
     Working on task 3/7: <task description>
     [...implementation happening...]
     âœ“ Task complete
-    
+
     Working on task 4/7: <task description>
     [...implementation happening...]
     âœ“ Task complete
     ```
-    
+
     **Output On Completion**
-    
+
     ```
     ## Implementation Complete
-    
+
     **Change:** <change-name>
     **Schema:** <schema-name>
     **Progress:** 7/7 tasks complete âœ“
-    
+
     ### Completed This Session
     - [x] Task 1
     - [x] Task 2
     ...
-    
+
     All tracked tasks are complete. Review or verify the change as appropriate
     before archiving. Review the completed work, then ask to archive this change.
     ```
-    
+
     **Output On Pause (Issue Encountered)**
-    
+
     ```
     ## Implementation Paused
-    
+
     **Change:** <change-name>
     **Schema:** <schema-name>
     **Progress:** 4/7 tasks complete
-    
+
     ### Issue Encountered
     <description of the issue>
-    
+
     **Options:**
     1. <option 1>
     2. <option 2>
     3. Other approach
-    
+
     What would you like to do?
     ```
-    
+
     **Guardrails**
     - Keep going through tasks until done or blocked
     - Always read context files before starting (from the apply instructions output)
@@ -432,11 +432,11 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     - Take lifecycle actions only from the Step 3 read, never from `openspec lifecycle actions`
     - Handle `lifecycle.before` once before edits and `lifecycle.completed` once when Apply finishes implementing (`state: "all_done"` on tracked schemas, or after finishing without pausing on schemas without task tracking), never when blocked or paused
     - What an action does, including pausing for input, comes from its own `instructions`
-    
+
     **Fluid Workflow Integration**
-    
+
     This skill supports the "actions on a change" model:
-    
+
     - **Can be invoked anytime**: Before all artifacts are done (if tasks exist), after partial implementation, interleaved with other actions
     - **Allows artifact updates**: If implementation reveals design issues, suggest updating artifacts - not phase-locked, work fluidly
     ✓ • 108ms
@@ -609,13 +609,13 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     $ Get-Command openspec -ErrorAction SilentlyContinue
         Get-Content -Encoding utf8 -LiteralPath vitest.config.ts,scripts/vitest-state-setup.ts,scripts/vitest-pg-guard.ts
         Test-Path node_modules/vitest/vitest.mjs
-    
+
     CommandType     Name                                               Version    Source
     -----------     ----                                               -------    ------
     ExternalScript  openspec.ps1                                                  C:\nvm4w\nodejs\openspec.ps1
     import { defineConfig } from 'vitest/config';
     import { resolve } from 'node:path';
-    
+
     export default defineConfig({
       test: {
         include: ['tests/vitest/**/*.vitest.test.{ts,js}'],
@@ -628,23 +628,23 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       },
     });
     import { afterEach, beforeEach, vi } from 'vitest';
-    
+
     type PropertySnapshot = PropertyDescriptor | undefined;
     type StorageEntry = readonly [key: string, value: string];
-    
+
     interface TestStateSnapshot {
       fetch: PropertySnapshot;
       consultar: PropertySnapshot;
       localStorage: Storage | undefined;
       localStorageEntries: StorageEntry[] | undefined;
     }
-    
+
     let snapshot: TestStateSnapshot | undefined;
-    
+
     beforeEach(() => {
       let storage: Storage | undefined;
       let storageEntries: StorageEntry[] | undefined;
-    
+
       if (typeof window !== 'undefined') {
         storage = window.localStorage;
         storageEntries = [];
@@ -653,7 +653,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           if (key !== null) storageEntries.push([key, storage.getItem(key) ?? '']);
         }
       }
-    
+
       snapshot = {
         fetch: Object.getOwnPropertyDescriptor(globalThis, 'fetch'),
         consultar: Object.getOwnPropertyDescriptor(globalThis, 'consultar'),
@@ -661,7 +661,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         localStorageEntries: storageEntries,
       };
     });
-    
+
     afterEach(() => {
       const errors: Error[] = [];
       const attempt = (operation: string, action: () => void): void => {
@@ -675,11 +675,11 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           );
         }
       };
-    
+
       attempt('vi.restoreAllMocks', () => vi.restoreAllMocks());
       attempt('vi.resetAllMocks', () => vi.resetAllMocks());
       attempt('vi.unstubAllGlobals', () => vi.unstubAllGlobals());
-    
+
       const currentSnapshot = snapshot;
       attempt('descriptor de fetch', () => {
         restoreDescriptor('fetch', currentSnapshot?.fetch);
@@ -687,7 +687,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       attempt('descriptor de globalThis.consultar', () => {
         restoreDescriptor('consultar', currentSnapshot?.consultar);
       });
-    
+
       if (currentSnapshot?.localStorage && currentSnapshot.localStorageEntries) {
         const storage = currentSnapshot.localStorage;
         let currentKeys: string[] = [];
@@ -697,7 +697,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
             (_, index) => storage.key(index)
           ).filter((key): key is string => key !== null);
         });
-    
+
         for (const key of currentKeys) {
           attempt(`borrado de localStorage[${key}]`, () => {
             storage.removeItem(key);
@@ -709,7 +709,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           });
         }
       }
-    
+
       let fakeTimers = false;
       attempt('comprobación de timers falsos', () => {
         fakeTimers = vi.isFakeTimers();
@@ -718,13 +718,13 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         attempt('vi.clearAllTimers', () => vi.clearAllTimers());
         attempt('vi.useRealTimers', () => vi.useRealTimers());
       }
-    
+
       snapshot = undefined;
       if (errors.length > 0) {
         throw new AggregateError(errors, 'No se pudo restaurar completamente el estado del test.');
       }
     });
-    
+
     function restoreDescriptor(property: 'fetch' | 'consultar', descriptor: PropertySnapshot): void {
       if (descriptor === undefined) {
         if (!Reflect.deleteProperty(globalThis, property)) {
@@ -736,7 +736,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     }
     import { EventEmitter } from 'node:events';
     import { vi } from 'vitest';
-    
+
     function isQueryStream(value: unknown): boolean {
       return (
         typeof value === 'object' &&
@@ -745,23 +745,23 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         typeof value.submit === 'function'
       );
     }
-    
+
     function findCallback(arguments_: readonly unknown[]): unknown {
       return arguments_.find((argument) => typeof argument === 'function');
     }
-    
+
     vi.doMock('pg', async (importOriginal) => {
       type Pg = typeof import('pg');
       const { default: porDefecto, ...nombradas } = await importOriginal<Pg & { readonly default?: Pg }>();
       const postgresAccessBlocked = new Error(
         'CA-8: las consultas a PostgreSQL están deshabilitadas en las suites Vitest.'
       );
-    
+
       class GuardedConnection extends EventEmitter {
         protected queryCallback(arguments_: readonly unknown[]): unknown {
           return findCallback(arguments_);
         }
-    
+
         query(...arguments_: unknown[]): Promise<never> | void {
           const callback = this.queryCallback(arguments_);
           if (typeof callback === 'function') {
@@ -773,7 +773,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           }
           return Promise.reject(postgresAccessBlocked);
         }
-    
+
         end(callback?: () => void): Promise<void> | void {
           if (callback) {
             callback();
@@ -782,7 +782,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           return Promise.resolve();
         }
       }
-    
+
       class GuardedPool extends GuardedConnection {
         connect(...arguments_: unknown[]): Promise<never> | void {
           const callback = findCallback(arguments_);
@@ -793,7 +793,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           return Promise.reject(postgresAccessBlocked);
         }
       }
-    
+
       class GuardedClient extends GuardedConnection {
         protected override queryCallback(arguments_: readonly unknown[]): unknown {
           const callback = super.queryCallback(arguments_);
@@ -804,7 +804,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           }
           return undefined;
         }
-    
+
         connect(callback?: (error: Error) => void): Promise<never> | void {
           if (typeof callback === 'function') {
             callback(postgresAccessBlocked);
@@ -813,13 +813,13 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           return Promise.reject(postgresAccessBlocked);
         }
       }
-    
+
       const protegidas = { Pool: GuardedPool, Client: GuardedClient };
       return { ...nombradas, ...protegidas, default: { ...nombradas, ...porDefecto, ...protegidas } };
     });
     True
-    
-    
+
+
     ✓ • 238ms
 
 ## Activity
@@ -832,10 +832,10 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     import { validarEntornoTesting } from '../src/testing/arranque';
     import { verificarPrivilegiosTesting } from '../src/testing/aislamiento';
     import type { Rol } from '../src/tipos';
-    
+
     type Identidad = { id: number; username: string };
     type UsuarioExclusivo = Readonly<Identidad & { password: string }>;
-    
+
     async function conConexionVerificada(operacion: (cliente: PoolClient) => Promise<void>) {
       const { host, database, usuario } = validarEntornoTesting(process.env);
       const port = Number(process.env.DB_PORT);
@@ -845,7 +845,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           throw new Error('Destino de pruebas no autorizado.');
         }
       }
-    
+
       comprobarDestino(pool.options);
       const cliente = await pool.connect();
       let descartar = true;
@@ -858,14 +858,14 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         cliente.release(descartar);
       }
     }
-    
+
     // Los errores de PostgreSQL pueden incluir la fila completa en detail.
     function errorDeFixture(error: unknown, etapa: string): unknown {
       return error instanceof Error && ('code' in error || 'detail' in error)
         ? new Error(`Falló la operación de ${etapa} del usuario de prueba.`)
         : error;
     }
-    
+
     /** El caso debe retirar sus sesiones y demás dependencias antes de devolver el control. */
     export async function conUsuarioExclusivo(
       rol: Rol,
@@ -873,13 +873,13 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       opciones?: Readonly<{ uuid: string }>
     ): Promise<void> {
       let username: string;
-    
+
       if (opciones === undefined) {
         username = 'fx_' + randomBytes(14).toString('hex');
       } else {
         const formatoUuid =
           /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-    
+
         if (
           typeof opciones !== 'object' ||
           opciones === null ||
@@ -890,10 +890,10 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         ) {
           throw new Error('UUID externo de prueba inválido.');
         }
-    
+
         username = 'fx_' + opciones.uuid;
       }
-    
+
       if (username.length > 39) {
         throw new Error('Longitud de la marca de prueba inválida.');
       }
@@ -902,11 +902,11 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       const errores: unknown[] = [];
       let id: number | undefined;
       let altaIntentada = false;
-    
+
       async function crear(cliente: PoolClient) {
         const previa = await cliente.query('SELECT id FROM usuarios WHERE username = $1', [username]);
         if (previa.rows.length) throw new Error('Nombre de prueba ocupado.');
-    
+
         altaIntentada = true;
         const alta = await cliente.query<{ id: number }>(
           `INSERT INTO usuarios (username, password, rol, nombre)
@@ -918,7 +918,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         }
         id = alta.rows[0].id;
       }
-    
+
       async function limpiar(cliente: PoolClient) {
         // Si se perdió la respuesta, el hash con sal propia distingue el alta de una
         // inserción concurrente. Nunca se recupera por nombre solamente.
@@ -942,7 +942,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           throw new Error('No se confirmó la eliminación del usuario de prueba.');
         }
       }
-    
+
       try {
         try {
           await conConexionVerificada(crear);
@@ -971,7 +971,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     import { Pool, type QueryResult, type QueryResultRow } from 'pg';
     import config from './config';
     import { fijarProveedorReservado } from './testing/proveedor-conexiones-reservadas';
-    
+
     export const pool = fijarProveedorReservado() ?? new Pool({
       host: config.db.host,
       port: config.db.port,
@@ -981,12 +981,12 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       max: 10,
       idleTimeoutMillis: 30000,
     });
-    
+
     pool.on('error', (err) => {
       if (config.nodeEnv === 'test') console.error('[db] Error en el pool de pruebas.');
       else console.error('[db] error inesperado en el pool:', err.message);
     });
-    
+
     /**
      * Ejecuta una consulta y devuelve el resultado de `pg`.
      * @param text   Consulta SQL (preferiblemente parametrizada: $1, $2, ...)
@@ -1004,28 +1004,28 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     import { verificarPrivilegiosTesting, type ClienteTesting } from './aislamiento';
     import type { DestinoCanonico, RutaTesting } from './reserva-exclusiva';
     import { identificadorExplicito } from './reserva-exclusiva';
-    
+
     export type PropositoOperacion = 'preparacion' | 'peticion' | 'persistencia' | 'limpieza' | 'commit' | 'reset' | 'seed';
     export type MotivoPerdida = 'canal' | 'bloqueo' | 'destino' | 'privilegios' | 'frontera' | 'actividad';
-    
+
     export interface OperacionReservada {
       readonly proposito: PropositoOperacion;
       readonly sql: string;
       readonly parametros: readonly unknown[];
       readonly tokenReset?: string;
     }
-    
+
     export interface EvidenciaConexion {
       readonly destino: DestinoCanonico;
       readonly ruta: RutaTesting;
     }
-    
+
     export type RechazoSqlConfirmado = {
       readonly estado: 'rechazo-sql-confirmado';
       readonly transaccion: 'abortada';
       readonly error: unknown;
     };
-    
+
     // El catálogo y el despacho pertenecen al mismo cliente efectivo.
     export interface ConexionReservada extends Pick<ClienteTesting, 'query'> {
       identificar(): Promise<EvidenciaConexion | undefined>;
@@ -1033,12 +1033,12 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       enviar(operacion: OperacionReservada): Promise<void | RechazoSqlConfirmado>;
       devolver(descartar: boolean): Promise<void>;
     }
-    
+
     export interface FuenteConexionReservada {
       readonly via: 'pool-directo' | 'prestamo' | 'directa';
       adquirir(): Promise<ConexionReservada>;
     }
-    
+
     export interface ContextoOperaciones {
       readonly ejecucion: string;
       readonly participante: string;
@@ -1047,7 +1047,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       readonly usuario: string;
       readonly capacidades: readonly PropositoOperacion[];
     }
-    
+
     export interface SesionOperaciones {
       readonly perdida: AbortSignal;
       comprobar(solicitud: {
@@ -1057,12 +1057,12 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       }): Promise<'vigente' | 'no-registrado' | 'denegado'>;
       invalidar(motivo: MotivoPerdida | 'conexion-incompatible'): void;
     }
-    
+
     export interface IdentidadRecurso {
       readonly id: string;
       readonly propietario: string;
     }
-    
+
     export interface LimpiezaReservada {
       readonly esperado: IdentidadRecurso;
       // Un adaptador operativo debe hacer esta lectura por acceso acreditado de la guarda,
@@ -1071,29 +1071,29 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       readonly operacion: OperacionReservada & { readonly proposito: 'limpieza' };
       readonly fuente: FuenteConexionReservada;
     }
-    
+
     type MotivoRetencion = 'escritura-incierta' | 'propiedad-dudosa' | 'limpieza-pendiente' | 'cierre';
     type CausaCaso = 'caso' | 'reserva-perdida' | 'conexion-incompatible' | MotivoRetencion;
     type Causa = { readonly etapa: CausaCaso; readonly error?: unknown };
-    
+
     export interface InformeCasoReservado {
       readonly codigoSalida: 0 | 1;
       // Uso interno. El puerto de diagnóstico solo recibe códigos.
       readonly causas: readonly { readonly etapa: CausaCaso; readonly error?: unknown }[];
     }
-    
+
     export interface PuertosOperaciones {
       readonly sesion: SesionOperaciones;
       retenerBarrera(motivo: MotivoRetencion): void;
       diagnosticar(etapa: CausaCaso): void;
     }
-    
+
     export type ResultadoOperacion =
       | { readonly estado: 'confirmada' }
       | RechazoSqlConfirmado
       | { readonly estado: 'rechazada'; readonly motivo: 'conexion' | 'capacidad' | 'no-registrado' | 'reserva' }
       | { readonly estado: 'incierta' };
-    
+
     export interface GuardaOperacionesReservadas {
       ejecutar(operacion: OperacionReservada, fuente: FuenteConexionReservada): Promise<ResultadoOperacion>;
       terminarCaso(caso: {
@@ -1101,7 +1101,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         readonly limpieza?: LimpiezaReservada;
       }): Promise<InformeCasoReservado>;
     }
-    
+
     function coincideConexion(contexto: ContextoOperaciones, evidencia: EvidenciaConexion | undefined): boolean {
       const { destino, ruta } = contexto;
       return identificadorExplicito(destino.instancia) && identificadorExplicito(destino.base) &&
@@ -1110,7 +1110,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         evidencia?.destino?.instancia === destino.instancia && evidencia.destino.base === destino.base &&
         evidencia.ruta?.host === ruta.host && evidencia.ruta.puerto === ruta.puerto;
     }
-    
+
     function motivoObservable(razon: unknown): MotivoPerdida {
       switch (razon) {
         case 'canal': case 'bloqueo': case 'destino': case 'privilegios': case 'frontera': case 'actividad':
@@ -1119,10 +1119,10 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           return 'actividad';
       }
     }
-    
+
     type ResultadoEnvio = { readonly confirmado: true; readonly rechazo?: RechazoSqlConfirmado } |
       { readonly confirmado: false; readonly error?: unknown };
-    
+
     async function esperarEnvio(
       cliente: ConexionReservada, operacion: OperacionReservada, perdida: AbortSignal,
     ): Promise<ResultadoEnvio> {
@@ -1146,7 +1146,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         if (turno !== undefined) clearImmediate(turno);
       }
     }
-    
+
     export function crearGuardaOperaciones(
       acreditado: ContextoOperaciones,
       puertos: PuertosOperaciones,
@@ -1167,7 +1167,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       let perdidaObservada = false;
       let barreraRetenida = false;
       const pendientesDeReversion = new WeakSet<ConexionReservada>();
-    
+
       function invalidar(motivo: MotivoPerdida | 'conexion-incompatible'): void {
         if (invalidada) return;
         invalidada = true;
@@ -1177,7 +1177,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           fallosReserva.push({ etapa: 'reserva-perdida', error });
         }
       }
-    
+
       function vigente(envioIncierto = false): boolean {
         if (perdida.aborted && !perdidaObservada) {
           perdidaObservada = true;
@@ -1186,7 +1186,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         }
         return !invalidada;
       }
-    
+
       function retener(motivo: MotivoRetencion): void {
         if (barreraRetenida) return;
         try {
@@ -1196,7 +1196,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           fallosCierre.push({ etapa: 'cierre', error });
         }
       }
-    
+
       function diagnosticar(etapa: CausaCaso): void {
         try {
           puertos.diagnosticar(etapa);
@@ -1204,7 +1204,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           // El diagnóstico no altera la decisión ni reemplaza las causas originales.
         }
       }
-    
+
       function conexionIncompatible(error?: unknown): ResultadoOperacion {
         if (!vigente()) {
           if (error !== undefined) fallosReserva.push({ etapa: 'reserva-perdida', error });
@@ -1215,19 +1215,19 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         diagnosticar('conexion-incompatible');
         return { estado: 'rechazada', motivo: 'conexion' };
       }
-    
+
       async function ejecutar(solicitada: OperacionReservada, fuente: FuenteConexionReservada): Promise<ResultadoOperacion> {
         if (!vigente()) return rechazoReserva;
         const operacion = Object.freeze({ ...solicitada, parametros: Object.freeze([...solicitada.parametros]) });
         if (!contexto.capacidades.includes(operacion.proposito)) return { estado: 'rechazada', motivo: 'capacidad' };
-    
+
         let cliente: ConexionReservada;
         try {
           cliente = await fuente.adquirir();
         } catch (error) {
           return conexionIncompatible(error);
         }
-    
+
         let descartar = true;
         const reversion = pendientesDeReversion.has(cliente);
         try {
@@ -1252,7 +1252,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           } catch (error) {
             return conexionIncompatible(error);
           }
-    
+
           if (!vigente()) return rechazoReserva;
           try {
             const autorizacion = await sesion.comprobar({ contexto, cliente, proposito: operacion.proposito });
@@ -1266,7 +1266,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
             invalidar('actividad');
             return rechazoReserva;
           }
-    
+
           const envio = await esperarEnvio(cliente, operacion, perdida);
           if (envio.confirmado && envio.rechazo && !reversion && fuente.via === 'prestamo' &&
               operacion.proposito === 'limpieza' && !perdida.aborted && vigente()) {
@@ -1299,7 +1299,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           }
         }
       }
-    
+
       async function resolverLimpieza(plan: LimpiezaReservada): Promise<void> {
         if (!vigente()) {
           retener('limpieza-pendiente');
@@ -1325,14 +1325,14 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           retener('propiedad-dudosa');
           return;
         }
-    
+
         const resultado = await ejecutar(plan.operacion, plan.fuente);
         if (resultado.estado === 'rechazada') {
           if (resultado.motivo !== 'reserva') fallosEscritura.push({ etapa: 'limpieza-pendiente' });
           retener('limpieza-pendiente');
         }
       }
-    
+
       return {
         ejecutar,
         async terminarCaso({ errorOriginal, limpieza }) {
@@ -1355,31 +1355,31 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     $ Get-Content -Encoding utf8 -LiteralPath AGENTS.md,decisiones.md
         rg --files openspec | rg 'adopcion-reserva-migracion-funcional-tp4|fixtures-usuario-uuid-externo|reserva-exclusiva-testing|base-testing'
     # AGENTS.md
-    
+
     ## Proyecto
     API GraphQL de Cafetería Origen (TP final de Programación IV). Reemplaza la API REST del TP4 y mantiene sus correcciones de seguridad. El front (`public/`) tiene que seguir funcionando igual.
-    
+
     ## Antes de empezar
     - Leer `decisiones.md`. Las decisiones ahí son obligatorias. Si una tarea las contradice, no implementar: avisar y pedir confirmación.
     - El esquema `src/graphql/schema.graphql` es la fuente de verdad. No cambiarlo sin una spec aprobada.
-    
+
     ## Stack
     - Node 22, TypeScript con `"strict": true`.
     - Apollo Server 4 (`@apollo/server`) montado sobre Express con `expressMiddleware`, y `graphql` 16.
     - Zod para validar la entrada dentro de los resolvers de mutación.
     - DataLoader para evitar N+1. Los loaders se crean por request.
     - GraphQL Code Generator: los tipos salen del esquema.
-    
+
     ## Comandos
     - `docker compose exec app npm test`: funcionales. Tienen que quedar en verde.
     - `docker compose exec app npm run test:seguridad`: batería de seguridad.
     - `docker compose exec app npm run check:security`: checklist. Tiene que terminar en ✔.
-    
+
     ## Flujo obligatorio (SDD → TDD)
     1. La especificación está en `openspec/changes/<cambio>/`, con criterios CA-N en formato GIVEN / WHEN / THEN. No implementar sin spec aprobada.
     2. Cada criterio es un test. El nombre del test cita el criterio, por ejemplo `CA-3: rechaza cantidad 0 con BAD_USER_INPUT`.
     3. Commits en este orden: `spec: <funcionalidad>`, `test: <funcionalidad> (rojo)`, `feat: <funcionalidad> (verde)`, y `refactor:` si hace falta.
-    
+
     ## Reglas de código
     - Sin `any`, tampoco en los resolvers.
     - Resolvers delgados: validan, controlan el rol y llaman a `services/`. La lógica de negocio no va en los resolvers.
@@ -1387,18 +1387,18 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     - SQL siempre parametrizado. Nunca concatenar valores del usuario.
     - El control de rol va en cada resolver sensible, no solo en la query raíz ni en el front.
     - Nunca mostrar stack traces ni SQL al cliente.
-    
+
     ## Reglas para el agente
     - Nunca modificar un test para que pase. Si un test está mal, corregir primero la spec, en un commit propio.
     - No agregar dependencias fuera del stack sin preguntar.
     - No escribir contraseñas, claves ni URLs de base de datos en el código. Usar variables de entorno.
     - Correr `npm test` antes de dar una tarea por terminada.
     - Si una tarea toca validación, permisos o errores, indicarlo en el resumen para revisión.
-    
+
     ## Alcance
     - No agregar funcionalidades fuera de la consigna y de `decisiones.md`.
     # Decisiones de diseño: API GraphQL de Cafetería Origen
-    
+
     | # | Tema | Decisión | Motivo |
     |---|---|---|---|
     | 1 | `Producto.stock` | Se quita del esquema y de los inputs. | El TP4 no tiene la columna ni el dato. |
@@ -1457,9 +1457,9 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     | 54 | Contraseñas y edición de usuarios | Rigen para `cambiarMiContrasena` y `actualizarUsuario` y, mientras exista el REST, para `POST /api/admin/cambiar-contrasena` y `PUT /api/admin/usuarios/:id`, porque van en el service. Una contraseña nueva tiene de 8 a 72 bytes en UTF-8, al menos una letra y un dígito, y no puede ser igual al usuario, sin distinguir mayúsculas, ni a la contraseña actual, que se compara con el hash guardado. Si no cumple: `BAD_USER_INPUT` con el mensaje fijo de la dec. 30. Cambiar la propia contraseña cierra todas las sesiones del usuario, incluida la actual: la respuesta llega igual y la siguiente petición ya no tiene sesión. `actualizarUsuario` cierra las sesiones del usuario afectado si cambia `usuario`, `nombre` o la contraseña, y se permite sobre el propio ADMIN con la misma regla. `input` vacío, `usuario` vacío o `null` y `usuario` repetido: `BAD_USER_INPUT`. Un `nombre` vacío o `null` se guarda como `null`. `cambiarMiContrasena` no pide la contraseña actual. | bcrypt usa solo los primeros 72 bytes: contar caracteres dejaría pasar contraseñas que se recortan sin aviso. La sesión guarda una copia del usuario y del nombre, igual que del rol (dec. 44), y una contraseña cambiada tiene que dejar afuera a quien conocía la anterior. Pedir la contraseña actual exige cambiar el esquema y queda pendiente de una spec aprobada. |
     | 55 | Datos de producto | Rigen para `crearProducto` y `actualizarProducto` y, mientras exista el REST, para `POST` y `PUT /api/admin/productos`, porque van en el service. El `nombre` se recorta con los espacios de los extremos antes de validar y se guarda recortado. No puede quedar vacío ni ser igual al de otro producto sin distinguir mayúsculas (`lower(nombre) = lower($1)`, sin contar el propio producto al actualizar). `precioBase` es un entero de 1 a 99.999.999 y `precioPorGramo`, un entero de 0 a 99.999.999. `gramosCafe` es un entero de 0 a 2.147.483.647 o `null`. `variedad` es `Brasil`, `Colombia`, `Etiopía` o `null`. En el REST, `tipo` es `espresso`, `filtrado` o `pasteleria`. Un nombre repetido responde 409 en el REST y `BAD_USER_INPUT` por GraphQL. Cualquier otro rechazo responde 400 en el REST y `BAD_USER_INPUT` por GraphQL. Ningún rechazo cambia datos. La baja sigue siendo lógica (`activo = false`). | Las columnas de precio son `NUMERIC(10, 2)` y `gramos` es `INTEGER`, y el esquema los expone como `Int`. Un decimal, un valor fuera de rango, o un tipo o una variedad desconocidos terminaría en `INTERNAL_SERVER_ERROR`. La pastelería usa `precioPorGramo` 0. Recortar y comparar sin distinguir mayúsculas evita nombres que solo difieren en espacios o mayúsculas. El 409 conserva la respuesta que el REST ya daba para un nombre repetido. |
     | 56 | Base aislada, reset y seed para testing | Se utilizará una base PostgreSQL exclusiva de testing, con un usuario dedicado sin privilegios sobre las bases de desarrollo y producción. Las mutaciones `resetear` y `sembrar` se definirán en una extensión del SDL disponible exclusivamente con `NODE_ENV=test`, sin modificar el esquema de producción. Antes de ejecutar operaciones de escritura de reset o seed se comprobarán explícitamente la configuración y la identidad efectiva de la base y del usuario conectado. El reset limpiará los datos y las sesiones de prueba; el seed cargará datos reproducibles. El entorno de testing no deberá exponerse públicamente. Se mantendrá el aislamiento de Vitest y la compatibilidad con PostgreSQL local y Docker. | La consigna exige reset y seed antes de cada recorrido E2E y que las mutaciones no existan en producción. El aislamiento evita modificar accidentalmente datos reales y permite ejecutar pruebas reproducibles sin depender de la base de desarrollo. |
-    
+
     ## Notas para el README (Lo voy a agregar al readme cuando lo dejemos mas preparado)
-    
+
     - La consigna menciona el stock del panel, pero el TP4 no tiene esa columna. Se decidió no agregarla.
     - `probarConexion` devuelve `ResultadoPing` en lugar de `Boolean!`, para que el panel siga mostrando la salida del comando.
     - El panel de administración conserva sus funciones. Las operaciones que no están en la consigna exigen rol ADMIN.
@@ -1494,10 +1494,10 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     import { validarEntornoTesting } from '../src/testing/arranque';
     import { verificarPrivilegiosTesting } from '../src/testing/aislamiento';
     import type { Rol } from '../src/tipos';
-    
+
     type Identidad = { id: number; username: string };
     type UsuarioExclusivo = Readonly<Identidad & { password: string }>;
-    
+
     async function conConexionVerificada(operacion: (cliente: PoolClient) => Promise<void>) {
       const { host, database, usuario } = validarEntornoTesting(process.env);
       const port = Number(process.env.DB_PORT);
@@ -1507,7 +1507,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           throw new Error('Destino de pruebas no autorizado.');
         }
       }
-    
+
       comprobarDestino(pool.options);
       const cliente = await pool.connect();
       let descartar = true;
@@ -1520,14 +1520,14 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         cliente.release(descartar);
       }
     }
-    
+
     // Los errores de PostgreSQL pueden incluir la fila completa en detail.
     function errorDeFixture(error: unknown, etapa: string): unknown {
       return error instanceof Error && ('code' in error || 'detail' in error)
         ? new Error(`Falló la operación de ${etapa} del usuario de prueba.`)
         : error;
     }
-    
+
     /** El caso debe retirar sus sesiones y demás dependencias antes de devolver el control. */
     export async function conUsuarioExclusivo(
       rol: Rol,
@@ -1535,13 +1535,13 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       opciones?: Readonly<{ uuid: string }>
     ): Promise<void> {
       let username: string;
-    
+
       if (opciones === undefined) {
         username = 'fx_' + randomBytes(14).toString('hex');
       } else {
         const formatoUuid =
           /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-    
+
         if (
           typeof opciones !== 'object' ||
           opciones === null ||
@@ -1552,10 +1552,10 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         ) {
           throw new Error('UUID externo de prueba inválido.');
         }
-    
+
         username = 'fx_' + opciones.uuid;
       }
-    
+
       if (username.length > 39) {
         throw new Error('Longitud de la marca de prueba inválida.');
       }
@@ -1564,11 +1564,11 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       const errores: unknown[] = [];
       let id: number | undefined;
       let altaIntentada = false;
-    
+
       async function crear(cliente: PoolClient) {
         const previa = await cliente.query('SELECT id FROM usuarios WHERE username = $1', [username]);
         if (previa.rows.length) throw new Error('Nombre de prueba ocupado.');
-    
+
         altaIntentada = true;
         const alta = await cliente.query<{ id: number }>(
           `INSERT INTO usuarios (username, password, rol, nombre)
@@ -1580,7 +1580,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         }
         id = alta.rows[0].id;
       }
-    
+
       async function limpiar(cliente: PoolClient) {
         // Si se perdió la respuesta, el hash con sal propia distingue el alta de una
         // inserción concurrente. Nunca se recupera por nombre solamente.
@@ -1604,7 +1604,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           throw new Error('No se confirmó la eliminación del usuario de prueba.');
         }
       }
-    
+
       try {
         try {
           await conConexionVerificada(crear);
@@ -1633,7 +1633,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     import { Pool, type QueryResult, type QueryResultRow } from 'pg';
     import config from './config';
     import { fijarProveedorReservado } from './testing/proveedor-conexiones-reservadas';
-    
+
     export const pool = fijarProveedorReservado() ?? new Pool({
       host: config.db.host,
       port: config.db.port,
@@ -1643,12 +1643,12 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       max: 10,
       idleTimeoutMillis: 30000,
     });
-    
+
     pool.on('error', (err) => {
       if (config.nodeEnv === 'test') console.error('[db] Error en el pool de pruebas.');
       else console.error('[db] error inesperado en el pool:', err.message);
     });
-    
+
     /**
      * Ejecuta una consulta y devuelve el resultado de `pg`.
      * @param text   Consulta SQL (preferiblemente parametrizada: $1, $2, ...)
@@ -1674,9 +1674,9 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     import type { EstadoPrivilegiosTesting } from '../../src/testing/aislamiento';
     import type { ContextoOperaciones } from '../../src/testing/operaciones-reserva';
     import type { ClienteProveedorReservado, InstalacionProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
-    
+
     type Fila = { etiqueta: string; cantidad: number };
-    
+
     const destino = { instancia: 'instancia-simulada', base: 'origen_test' };
     const ruta = { host: '127.0.0.1', puerto: 15432 };
     const usuario = 'origen_test_app';
@@ -1691,7 +1691,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     const consulta = '/* consulta simulada */ WITH fila AS (SELECT $1 AS etiqueta, $2 AS cantidad) SELECT * FROM fila';
     const parametros = [{ etiqueta: 'dato simulado' }, 7];
     const comandoCommit = '/* confirma la transacción simulada */\nCOMMIT';
-    
+
     function resultado(etiqueta: string): QueryResult<Fila> {
       return {
         rows: [{ etiqueta, cantidad: 7 }], rowCount: 1, command: 'SELECT', oid: 0,
@@ -1701,7 +1701,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         ],
       };
     }
-    
+
     async function preparar(opciones: {
       modo?: 'development' | 'test';
       reservado?: boolean;
@@ -1724,20 +1724,20 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       let clienteDeCatalogo: string | undefined;
       let autorizado: string | undefined;
       let perderEnComprobacion = false;
-    
+
       class PoolHabitualSimulado extends EventEmitter {
         constructor(configuracion: PoolConfig) {
           super();
           configuraciones.push(configuracion);
           habitual.push('construir');
         }
-    
+
         async query(sql: string, valores: readonly unknown[] = []) {
           habitual.push('consultar');
           envios.push({ id: 'habitual', sql, parametros: valores });
           return respuestaHabitual;
         }
-    
+
         async connect() {
           habitual.push('prestar');
           return {
@@ -1745,16 +1745,16 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
             release: () => { habitual.push('devolver'); },
           };
         }
-    
+
         async end() { habitual.push('cerrar'); }
       }
-    
+
       vi.doMock('pg', () => ({ Pool: PoolHabitualSimulado, default: { Pool: PoolHabitualSimulado } }));
       vi.doMock('../../src/config', () => ({ default: {
         nodeEnv: modo,
         db: { host: ruta.host, port: ruta.puerto, database: destino.base, user: usuario },
       } }));
-    
+
       const clientes: ClienteProveedorReservado[] = [];
       const proveedor: InstalacionProveedorReservado = {
         contexto: contextoEfectivo,
@@ -1812,7 +1812,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           return cliente;
         },
       };
-    
+
       if (opciones.reservado !== false) {
         const { instalarProveedorReservado } = await import('../../src/testing/proveedor-conexiones-reservadas');
         instalarProveedorReservado(proveedor);
@@ -1823,7 +1823,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         perder: () => perdida.abort('canal'), perderAlAutorizar: () => { perderEnComprobacion = true; },
       };
     }
-    
+
     function comprobarOrden(eventos: readonly string[], pasos: readonly string[]) {
       let posicion = -1;
       for (const paso of pasos) {
@@ -1832,7 +1832,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         posicion = siguiente;
       }
     }
-    
+
     it.each(['development', 'test'] as const)('CA-9: sin proveedor conserva el pool habitual en modo %s', async modo => {
       // Una señal de entorno no convierte la entrada histórica en un recorrido reservado.
       vi.stubEnv('NODE_ENV', modo);
@@ -1848,20 +1848,20 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       })]);
       expect(caso.eventos).toEqual([]);
     });
-    
+
     it('CA-6/CA-9: instalar antes de evaluar db.ts evita construir el pool habitual', async () => {
       const caso = await preparar();
       expect(caso.configuraciones).toEqual([]);
       expect(caso.habitual).toEqual([]);
       expect(caso.envios).toEqual([]);
     });
-    
+
     it.each(['db.query', 'pool.query'] as const)('CA-9: %s devuelve el resultado tipado y conserva los parámetros en el cliente validado', async entrada => {
       const caso = await preparar();
       const obtenido = entrada === 'db.query'
         ? await caso.db.query<Fila>(consulta, parametros)
         : await caso.db.pool.query<Fila>(consulta, parametros);
-    
+
       expectTypeOf(obtenido).toEqualTypeOf<QueryResult<Fila>>();
       expect(obtenido).toBe(caso.respuestaReservada);
       expect(caso.envios).toEqual([{ id: 'cliente-1', sql: consulta, parametros }]);
@@ -1873,7 +1873,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect(caso.liberaciones).toEqual([{ id: 'cliente-1', descartar: false }]);
       expect(caso.habitual).toEqual([]);
     });
-    
+
     it('CA-9: el préstamo conserva un cliente efectivo y revalida BEGIN, la operación y COMMIT', async () => {
       const caso = await preparar();
       const prestado = await caso.db.pool.connect();
@@ -1901,7 +1901,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect(caso.liberaciones).toEqual([{ id: 'cliente-1', descartar: false }]);
       expect(caso.habitual).toEqual([]);
     });
-    
+
     it('CA-10: la invalidación corta las consultas y préstamos nuevos sin volver al pool habitual', async () => {
       const caso = await preparar();
       await caso.db.query(consulta, parametros);
@@ -1913,7 +1913,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect(caso.envios).toEqual([{ id: 'cliente-1', sql: consulta, parametros }]);
       expect(caso.habitual).toEqual([]);
     });
-    
+
     it('CA-10: la pérdida durante la autorización de COMMIT bloquea el envío y descarta el préstamo una sola vez', async () => {
       const caso = await preparar();
       const prestado = await caso.db.pool.connect();
@@ -1931,7 +1931,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect(caso.liberaciones).toEqual([{ id: 'cliente-1', descartar: true }]);
       expect(caso.habitual).toEqual([]);
     });
-    
+
     it('CA-8: descarta un cliente efectivo cuya identidad de sesión no coincide y no usa el pool habitual', async () => {
       const caso = await preparar({ catalogo: { ...catalogo, session_username: 'otro-rol' } });
       await expect(caso.db.query(consulta, parametros)).rejects.toThrow();
@@ -1941,7 +1941,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect(caso.liberaciones).toEqual([{ id: 'cliente-1', descartar: true }]);
       expect(caso.habitual).toEqual([]);
     });
-    
+
     it('CA-3/CA-9: un proveedor reservado sin acreditación rechaza consultas y préstamos pese al entorno test', async () => {
       vi.stubEnv('NODE_ENV', 'test');
       vi.stubEnv('TEST_RESERVA', '1');
@@ -1953,7 +1953,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect(caso.envios).toEqual([]);
       expect(caso.habitual).toEqual([]);
     });
-    
+
     it('CA-9: deniega un propósito sin capacidad aunque el SQL parezca una lectura', async () => {
       const caso = await preparar({ capacidades: ['persistencia'] });
       await expect(caso.db.query('SELECT 1')).rejects.toThrow();
@@ -2505,7 +2505,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       MotivoPerdida, OperacionReservada, PropositoOperacion, PuertosOperaciones, RechazoSqlConfirmado,
     } from './operaciones-reserva';
     import type { EstadoPrivilegiosTesting } from './aislamiento';
-    
+
     // Puerto interno. El cliente efectivo no se entrega al consumidor de db.ts.
     export interface ClienteProveedorReservado {
       identificar(): Promise<EvidenciaConexion | undefined>;
@@ -2515,7 +2515,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       query<Fila extends QueryResultRow>(sql: string, parametros: readonly unknown[]): Promise<QueryResult<Fila>>;
       liberar(descartar: boolean): void;
     }
-    
+
     // Evidencia reservada al adaptador del cliente efectivo. Un error sin ella
     // sigue siendo incierto, aunque incluya un SQLSTATE.
     function rechazoConfirmado(error: unknown): RechazoSqlConfirmado | undefined {
@@ -2527,7 +2527,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         return { estado: 'rechazo-sql-confirmado', transaccion: 'abortada', error };
       }
     }
-    
+
     export interface InstalacionProveedorReservado {
       readonly contexto: ContextoOperaciones;
       readonly puertos: PuertosOperaciones;
@@ -2537,20 +2537,20 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       acreditarParticipante(contexto: ContextoOperaciones): Promise<boolean>;
       adquirir(): Promise<ClienteProveedorReservado>;
     }
-    
+
     let proveedor: Pool | undefined;
     let rutaFijada = false;
-    
+
     export function instalarProveedorReservado(instalacion: InstalacionProveedorReservado): void {
       if (rutaFijada || proveedor) throw new Error('El proveedor de conexiones debe instalarse antes de cargar la base de datos.');
       proveedor = crearPoolReservado(instalacion);
     }
-    
+
     export function fijarProveedorReservado(): Pool | undefined {
       rutaFijada = true;
       return proveedor;
     }
-    
+
     export function crearPoolReservado(instalacion: InstalacionProveedorReservado): Pool {
       const { puertos, proposito } = instalacion;
       const contexto: ContextoOperaciones = Object.freeze({
@@ -2564,13 +2564,13 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       const perdida = AbortSignal.any([sesion.perdida, revocacion.signal]);
       const prestamos = new Set<{ cerrar(): Promise<void> }>();
       let cerrado = false;
-    
+
       function revocar(motivo: MotivoPerdida | 'conexion-incompatible'): void {
         if (revocacion.signal.aborted) return;
         revocacion.abort(motivo);
         sesion.invalidar(motivo);
       }
-    
+
       const guarda = crearGuardaOperaciones(contexto, {
         sesion: {
           perdida,
@@ -2580,11 +2580,11 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         retenerBarrera: motivo => puertos.retenerBarrera(motivo),
         diagnosticar: codigo => puertos.diagnosticar(codigo),
       });
-    
+
       function exigirVigencia(): void {
         if (cerrado || perdida.aborted) throw new Error('La reserva de pruebas ya no está vigente.');
       }
-    
+
       async function acreditar(): Promise<void> {
         exigirVigencia();
         let acreditado: boolean;
@@ -2600,7 +2600,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         exigirVigencia();
         if (!contexto.capacidades.includes(proposito)) throw new Error('La operación no está autorizada en esta reserva.');
       }
-    
+
       async function adquirir(via: FuenteConexionReservada['via']) {
         await acreditar();
         exigirVigencia();
@@ -2611,7 +2611,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           try { revocar('conexion-incompatible'); } catch { /* El proveedor sigue revocado. */ }
           throw new Error('No se pudo adquirir una conexión reservada.');
         }
-    
+
         let envio: ((operacion: OperacionReservada) => Promise<void | RechazoSqlConfirmado>) | undefined;
         let turno = Promise.resolve();
         let activa = false;
@@ -2619,7 +2619,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         let descartarAlCerrar = false;
         let liberada = false;
         let requiereReversion = false;
-    
+
         function liberarUnaVez(descartar: boolean): void {
           if (liberada) return;
           liberada = true;
@@ -2634,7 +2634,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           }
           efectivo.liberar(descartar || descartarAlCerrar || perdida.aborted);
         }
-    
+
         function liberarDesdeFachada(): void {
           try {
             liberarUnaVez(false);
@@ -2644,20 +2644,20 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
             throw new Error('No se pudo devolver la conexión reservada.');
           }
         }
-    
+
         function solicitarLiberacion(error?: boolean | Error): void {
           cierreSolicitado = true;
           descartarAlCerrar ||= !!error;
           if (!activa) liberarDesdeFachada();
         }
-    
+
         const control = {
           async cerrar() {
             solicitarLiberacion(true);
             await turno;
           },
         };
-    
+
         const adaptado: ConexionReservada = {
           identificar: () => efectivo.identificar(),
           query: (sql, parametros) => efectivo.consultarCatalogo(sql, parametros),
@@ -2669,7 +2669,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
             if (descartar || via === 'pool-directo' || cierreSolicitado) liberarUnaVez(descartar);
           },
         };
-    
+
         function query<Fila extends QueryResultRow>(sql: string, parametros: readonly unknown[] = []): Promise<QueryResult<Fila>> {
           if (typeof sql !== 'string' || !Array.isArray(parametros) || arguments.length > 2) {
             return Promise.reject(new Error('La conexión reservada requiere SQL y parámetros mediante promesas.'));
@@ -2717,7 +2717,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           turno = pendiente.then(() => undefined, () => undefined);
           return pendiente;
         }
-    
+
         prestamos.add(control);
         if (cerrado || perdida.aborted) {
           solicitarLiberacion(true);
@@ -2725,7 +2725,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         }
         return Object.freeze({ query, release: solicitarLiberacion });
       }
-    
+
       const fachada = Object.assign(new EventEmitter(), {
         async query<Fila extends QueryResultRow>(sql: string, parametros: readonly unknown[] = []): Promise<QueryResult<Fila>> {
           if (typeof sql !== 'string' || !Array.isArray(parametros) || arguments.length > 2) {
@@ -2744,7 +2744,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           await Promise.all([...prestamos].map(prestamo => prestamo.cerrar()));
         },
       });
-    
+
       // db.ts conserva el tipo histórico de pg. La fachada reservada solo ofrece los
       // métodos anteriores y el emisor local, sin exponer el cliente ni su transporte.
       return fachada as unknown as Pool;
@@ -2757,9 +2757,9 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     import { randomUUID } from 'node:crypto';
     import { afterEach, expect, it, vi } from 'vitest';
     import { conUsuarioExclusivo } from '../usuario-exclusivo';
-    
+
     vi.mock('bcryptjs', () => ({ default: { hash: async () => 'hash-simulado' } }));
-    
+
     type Fila = { id: number; username: string };
     type Consulta = (sql: string, valores?: unknown[]) => Promise<{ rows: Fila[]; rowCount: number }>;
     type Cliente = { query: Consulta; release(): void };
@@ -2773,9 +2773,9 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     vi.mock('../../src/db', () => ({ query: dobles.query, pool: { options: dobles.destino, connect: dobles.connect } }));
     vi.mock('../../src/testing/arranque', () => ({ validarEntornoTesting: dobles.validar }));
     vi.mock('../../src/testing/aislamiento', () => ({ verificarPrivilegiosTesting: dobles.verificar }));
-    
+
     afterEach(() => { vi.unstubAllEnvs(); });
-    
+
     function escenario() {
       vi.stubEnv('DB_PORT', String(dobles.destino.port));
       const filas = new Map<number, Fila>();
@@ -2841,7 +2841,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       dobles.verificar.mockResolvedValue(undefined);
       return { filas, eventos, opciones };
     }
-    
+
     it('CA-71: una colisión no autoriza actualizar ni retirar al usuario previo', async () => {
       const { opciones, filas, eventos } = escenario();
       opciones.colision = true;
@@ -2853,7 +2853,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect(caso).not.toHaveBeenCalled();
       expect(fallo).toBeInstanceOf(Error);
     });
-    
+
     it('CA-71/CA-72: dos casos superpuestos conservan identidades independientes', async () => {
       const { filas } = escenario();
       await conUsuarioExclusivo('barista', async primero => {
@@ -2866,7 +2866,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       });
       expect(filas.size).toBe(0);
     });
-    
+
     it.each(['validar', 'verificar'] as const)('CA-2/CA-4: rechazo de %s antes de escribir', async guarda => {
       const { eventos } = escenario();
       dobles[guarda].mockImplementation(() => { throw new Error('Rechazo'); });
@@ -2879,7 +2879,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         expect((await conexion.value).release).toHaveBeenCalledTimes(1);
       }
     });
-    
+
     it('CA-5: cada escritura usa la conexión validada, con hash e id devuelto al insertar', async () => {
       const { eventos } = escenario();
       await conUsuarioExclusivo('barista', async () => {});
@@ -2904,7 +2904,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect(escrituras[0]).toMatch(/returning\s+id/i);
       expect(escrituras[1]).toMatch(/\bid\s*=\s*\$\d/i);
     });
-    
+
     it('CA-4/CA-5: si se revocan privilegios durante el caso, la limpieza no escribe', async () => {
       const { eventos, filas } = escenario();
       const rechazo = new Error('Privilegios revocados');
@@ -2919,7 +2919,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         expect((await conexion.value).release).toHaveBeenCalledTimes(1);
       }
     });
-    
+
     it('CA-71: la limpieza cubre un alta exclusiva que pierde la respuesta', async () => {
       const { filas, opciones, eventos } = escenario();
       opciones.sinRespuesta = true;
@@ -2930,7 +2930,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect(eventos.indexOf('lectura')).toBeGreaterThanOrEqual(0);
       expect(eventos.indexOf('lectura')).toBeLessThan(eventos.indexOf('alta'));
     });
-    
+
     it('CA-71: sin respuesta y con dos candidatos conserva ambos y reporta la ambigüedad', async () => {
       const { filas, opciones, eventos } = escenario();
       opciones.sinRespuesta = true;
@@ -2947,7 +2947,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         expect(fallo.errors[1]).toBeInstanceOf(Error);
       }
     });
-    
+
     it('CA-71: si el id conserva otro username, falla sin borrar', async () => {
       const { filas, eventos } = escenario();
       const ajena = { id: 1, username: randomUUID() };
@@ -2958,7 +2958,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect([...filas.values()]).toEqual([ajena]);
       expect(fallo).toBeInstanceOf(Error);
     });
-    
+
     it('CA-71: si el nombre pasa a otro id, falla sin borrar', async () => {
       const { filas, eventos } = escenario();
       const fallo = await conUsuarioExclusivo('barista', async ({ id, username }) => {
@@ -2969,7 +2969,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect(filas.has(99)).toBe(true);
       expect(fallo).toBeInstanceOf(Error);
     });
-    
+
     it('CA-72: ante fallo del caso limpia y confirma la ausencia por relectura', async () => {
       const { filas, eventos } = escenario();
       const original = new Error('Fallo del caso');
@@ -2977,14 +2977,14 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect(filas.size).toBe(0);
       expect(eventos.slice(-2)).toEqual(['baja', 'lectura']);
     });
-    
+
     it('CA-72: falla si la baja informa éxito pero queda el usuario', async () => {
       const { opciones } = escenario();
       opciones.residuo = true;
       const fallo = await conUsuarioExclusivo('admin', async () => {}).catch(error => error);
       expect(fallo).toBeInstanceOf(Error);
     });
-    
+
     it('CA-72: conserva el error original junto al de limpieza', async () => {
       const { opciones } = escenario();
       opciones.falloBorrado = true;
@@ -2997,33 +2997,33 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         expect(fallo.errors).toContainEqual(new Error('Fallo de baja'));
       }
     });
-    
+
     import { Buffer } from 'node:buffer';
     import { Socket } from 'node:net';
     import { Pool, Client } from 'pg';
     import { afterEach, beforeEach, expect, it, vi } from 'vitest';
     import { conUsuarioExclusivo } from '../usuario-exclusivo';
-    
+
     type Rol = Parameters<typeof conUsuarioExclusivo>[0];
     type Caso = Parameters<typeof conUsuarioExclusivo>[1];
     type Identidad = Parameters<Caso>[0];
-    
+
     type Fila = {
       id: number;
       username: string;
       hash: string;
     };
-    
+
     type Resultado = {
       rows: Fila[];
       rowCount: number;
     };
-    
+
     type Consulta = (
       sql: string,
       valores?: unknown[]
     ) => Promise<Resultado>;
-    
+
     type Cliente = {
       host: string;
       port: number;
@@ -3032,7 +3032,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       query: ReturnType<typeof vi.fn<Consulta>>;
       release: ReturnType<typeof vi.fn>;
     };
-    
+
     // Permite probar la interfaz aprobada antes de implementarla,
     // sin convertir un fallo de tipado en evidencia RED.
     const ejecutarFixture = conUsuarioExclusivo as (
@@ -3040,7 +3040,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       caso: Caso,
       opciones?: unknown
     ) => Promise<void>;
-    
+
     const dobles = vi.hoisted(() => ({
       destino: {
         host: '127.0.0.1',
@@ -3060,7 +3060,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         throw new Error('Acceso directo a Client bloqueado.');
       }),
     }));
-    
+
     vi.mock('pg', () => ({
       Pool: dobles.Pool,
       Client: dobles.Client,
@@ -3069,57 +3069,57 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         Client: dobles.Client,
       },
     }));
-    
+
     vi.mock('node:crypto', async importOriginal => ({
       ...await importOriginal<typeof import('node:crypto')>(),
       randomBytes: dobles.randomBytes,
     }));
-    
+
     vi.mock('bcryptjs', () => ({
       default: { hash: dobles.hash },
     }));
-    
+
     vi.mock('../../src/db', () => ({
       pool: {
         options: dobles.destino,
         connect: dobles.connect,
       },
     }));
-    
+
     vi.mock('../../src/testing/arranque', () => ({
       validarEntornoTesting: dobles.validar,
     }));
-    
+
     vi.mock('../../src/testing/aislamiento', () => ({
       verificarPrivilegiosTesting: dobles.verificar,
     }));
-    
+
     const uuid = '7f13e1c2-9a44-4b52-8a35-d07f8d5dbe91';
     const usernameEsperado = `fx_${uuid}`;
-    
+
     let red: ReturnType<typeof vi.spyOn>;
     let inconsistencias: string[];
-    
+
     beforeEach(() => {
       vi.clearAllMocks();
       inconsistencias = [];
-    
+
       Object.assign(dobles.destino, {
         host: '127.0.0.1',
         port: 5432,
         database: 'origen_test',
         user: 'origen_test_app',
       });
-    
+
       expect(Pool).toBe(dobles.Pool);
       expect(Client).toBe(dobles.Client);
-    
+
       red = vi.spyOn(Socket.prototype, 'connect')
         .mockImplementation(() => {
           throw new Error('Acceso real de red bloqueado.');
         });
     });
-    
+
     afterEach(() => {
       try {
         expect(inconsistencias).toEqual([]);
@@ -3131,23 +3131,23 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         vi.restoreAllMocks();
       }
     });
-    
+
     function casoVacio() {
       return vi.fn(async (_usuario: Identidad) => {});
     }
-    
+
     function escenario() {
       vi.stubEnv('DB_PORT', '5432');
-    
+
       const filas = new Map<number, Fila>();
       const eventos: string[] = [];
       const clientes: Cliente[] = [];
-    
+
       const altas: unknown[][] = [];
       const propiedades: unknown[][] = [];
       const bajas: unknown[][] = [];
       const relecturas: unknown[][] = [];
-    
+
       const opciones = {
         carrera: false,
         altaSinRespuesta: false,
@@ -3160,36 +3160,36 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         errorBaja: undefined as Error | undefined,
         errorAlta: undefined as Error | undefined,
       };
-    
+
       let siguienteId = 1;
       let siguienteAleatorio = 1;
-    
+
       dobles.randomBytes.mockImplementation(size =>
         Buffer.alloc(size, siguienteAleatorio++)
       );
-    
+
       dobles.hash.mockImplementation(async password =>
         `hash:${password}`
       );
-    
+
       dobles.validar.mockReturnValue({
         host: '127.0.0.1',
         database: 'origen_test',
         usuario: 'origen_test_app',
       });
-    
+
       dobles.verificar.mockResolvedValue(undefined);
-    
+
       const ejecutar: Consulta = async (sql, valores = []) => {
         const sentencia = sql.trim()
           .replace(/\s+/g, ' ')
           .toLowerCase();
-    
+
         const resultado = (rows: Fila[] = []): Resultado => ({
           rows,
           rowCount: rows.length,
         });
-    
+
         if (sentencia ===
             'select id from usuarios where username = $1') {
           eventos.push('lectura-previa');
@@ -3197,25 +3197,25 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
             fila => fila.username === valores[0]
           ));
         }
-    
+
         if (sentencia ===
             'insert into usuarios (username, password, rol, nombre) values ($1, $2, $3, $4) returning id') {
           eventos.push('alta');
           altas.push([...valores]);
-    
+
           const [username, hash] = valores;
-    
+
           if (typeof username !== 'string' ||
               typeof hash !== 'string') {
             inconsistencias.push('Parámetros de alta incompletos.');
             throw new Error('Alta inválida.');
           }
-    
+
           if (opciones.carrera) {
             filas.set(90, { id: 90, username, hash: 'hash-rival' });
             eventos.push('rival-insertado');
           }
-    
+
           if ([...filas.values()].some(
             fila => fila.username === username
           )) {
@@ -3224,12 +3224,12 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
               code: '23505',
             });
           }
-    
+
           if (opciones.errorAlta) throw opciones.errorAlta;
-    
+
           const fila = { id: siguienteId++, username, hash };
           filas.set(fila.id, fila);
-    
+
           if (opciones.altaSinRespuesta) {
             if (opciones.ambiguo) {
               filas.set(99, { ...fila, id: 99 });
@@ -3239,66 +3239,66 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
             }
             throw new Error('Alta sin respuesta.');
           }
-    
+
           return resultado([fila]);
         }
-    
+
         if (sentencia ===
             'select id, username from usuarios where username = $1 and password = $2') {
           eventos.push('lectura-propiedad');
           propiedades.push([...valores]);
-    
+
           const propias = [...filas.values()].filter(
             fila => fila.username === valores[0] &&
                     fila.hash === valores[1]
           );
-    
+
           if (opciones.respuestaContradictoria) {
             return resultado(propias.map(fila => ({
               ...fila,
               username: 'identidad-contradictoria',
             })));
           }
-    
+
           return resultado(propias);
         }
-    
+
         if (sentencia ===
             'delete from usuarios where id = $1 and username = $2 and password = $3') {
           eventos.push('baja');
           bajas.push([...valores]);
-    
+
           if (opciones.errorBaja) throw opciones.errorBaja;
           if (opciones.bajaCero) return resultado();
-    
+
           const propias = [...filas.values()].filter(
             fila => fila.id === valores[0] &&
                     fila.username === valores[1] &&
                     fila.hash === valores[2]
           );
-    
+
           if (!opciones.residuo) {
             propias.forEach(fila => filas.delete(fila.id));
           }
-    
+
           return resultado(propias);
         }
-    
+
         if (sentencia ===
             'select id from usuarios where id = $1 or username = $2') {
           eventos.push('lectura-residuo');
           relecturas.push([...valores]);
-    
+
           return resultado([...filas.values()].filter(
             fila => fila.id === valores[0] ||
                     fila.username === valores[1]
           ));
         }
-    
+
         inconsistencias.push(`SQL no reconocido: ${sentencia}`);
         throw new Error('SQL inesperado.');
       };
-    
+
       dobles.connect.mockImplementation(async () => {
         const cliente: Cliente = {
           ...dobles.destino,
@@ -3308,11 +3308,11 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           query: vi.fn(ejecutar),
           release: vi.fn(),
         };
-    
+
         clientes.push(cliente);
         return cliente;
       });
-    
+
       return {
         filas,
         eventos,
@@ -3324,24 +3324,24 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         relecturas,
       };
     }
-    
+
     it('CA-14: dos fixtures superpuestos mantienen sus identidades', async () => {
       const s = escenario();
       const usuarios: Identidad[] = [];
       let filasSuperpuestas: Fila[] = [];
       let filasTrasSegundo: Fila[] = [];
-    
+
       await conUsuarioExclusivo('barista', async primero => {
         usuarios.push(primero);
-    
+
         await ejecutarFixture('admin', async segundo => {
           usuarios.push(segundo);
           filasSuperpuestas = [...s.filas.values()];
         }, undefined);
-    
+
         filasTrasSegundo = [...s.filas.values()];
       });
-    
+
       expect(usuarios).toHaveLength(2);
       expect(usuarios[0].username).toMatch(/^fx_[a-f0-9]{28}$/);
       expect(usuarios[1].username).toMatch(/^fx_[a-f0-9]{28}$/);
@@ -3351,32 +3351,32 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect(filasTrasSegundo.map(f => f.id)).toEqual([usuarios[0].id]);
       expect(s.filas.size).toBe(0);
     });
-    
+
     it('CA-15: usa el UUID exacto, rol, hash e id', async () => {
       const s = escenario();
       const caso = casoVacio();
-    
+
       await ejecutarFixture('barista', caso, { uuid });
-    
+
       expect(caso).toHaveBeenCalledTimes(1);
       const usuario = caso.mock.calls[0][0];
-    
+
       expect(usuario.username).toBe(usernameEsperado);
       expect(usuario.username).toHaveLength(39);
       expect(usuario.id).toBe(1);
-    
+
       expect(s.altas).toEqual([[
         usernameEsperado,
         `hash:${usuario.password}`,
         'barista',
         'Usuario de prueba',
       ]]);
-    
+
       expect(dobles.hash).toHaveBeenCalledWith(usuario.password, 12);
       expect(usuario.password).not.toBe(uuid);
       expect(s.filas.size).toBe(0);
     });
-    
+
     it.each([
       null,
       {},
@@ -3395,17 +3395,17 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     ])('CA-16: rechaza opciones inválidas (%j)', async opciones => {
       const s = escenario();
       const caso = casoVacio();
-    
+
       const fallo = await ejecutarFixture('barista', caso, opciones)
         .catch(error => error);
-    
+
       expect(dobles.connect).not.toHaveBeenCalled();
       expect(s.eventos).toEqual([]);
       expect(caso).not.toHaveBeenCalled();
       expect(fallo).toBeInstanceOf(Error);
       expect(fallo.message).toMatch(/uuid|opci|marca|válid/i);
     });
-    
+
     it('CA-17: rechaza colisión previa sin modificar la fila', async () => {
       const s = escenario();
       const ajena = {
@@ -3413,35 +3413,35 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         username: usernameEsperado,
         hash: 'hash-rival',
       };
-    
+
       s.filas.set(ajena.id, ajena);
       const caso = casoVacio();
-    
+
       await expect(
         ejecutarFixture('barista', caso, { uuid })
       ).rejects.toThrow();
-    
+
       expect(s.eventos).toEqual(['lectura-previa']);
       expect(caso).not.toHaveBeenCalled();
       expect([...s.filas.values()]).toEqual([ajena]);
     });
-    
+
     it('CA-17: carrera después de lectura previa produce 23505', async () => {
       const s = escenario();
       s.opciones.carrera = true;
       const caso = casoVacio();
-    
+
       await expect(
         ejecutarFixture('barista', caso, { uuid })
       ).rejects.toThrow('Falló la operación de alta');
-    
+
       expect(s.eventos).toEqual([
         'lectura-previa',
         'alta',
         'rival-insertado',
         '23505',
       ]);
-    
+
       expect(caso).not.toHaveBeenCalled();
       expect(s.bajas).toHaveLength(0);
       expect(s.altas).toHaveLength(1);
@@ -3451,16 +3451,16 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         hash: 'hash-rival',
       }]);
     });
-    
+
     it.each(['hash', 'id', 'contradicción'] as const)(
       'CA-18: rechaza propiedad insuficiente (%s)',
       async variante => {
         const s = escenario();
         let conservada: Fila | undefined;
-    
+
         const fallo = await ejecutarFixture('barista', async usuario => {
           const fila = s.filas.get(usuario.id)!;
-    
+
           if (variante === 'hash') {
             conservada = { ...fila, hash: 'hash-ajeno' };
             s.filas.set(fila.id, conservada);
@@ -3473,7 +3473,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
             s.opciones.respuestaContradictoria = true;
           }
         }, { uuid }).catch(error => error);
-    
+
         expect(fallo).toBeInstanceOf(Error);
         expect(fallo.message).toMatch(/propiedad/i);
         expect(s.eventos).toContain('lectura-propiedad');
@@ -3481,25 +3481,25 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         expect([...s.filas.values()]).toEqual([conservada]);
       }
     );
-    
+
     it('CA-19: recupera alta sin respuesta por username y hash propios', async () => {
       const s = escenario();
       s.opciones.altaSinRespuesta = true;
       const caso = casoVacio();
-    
+
       await expect(
         ejecutarFixture('barista', caso, { uuid })
       ).rejects.toThrow('Alta sin respuesta.');
-    
+
       const [nombre, hash] = s.altas[0];
-    
+
       expect(caso).not.toHaveBeenCalled();
       expect(s.propiedades).toEqual([[nombre, hash]]);
       expect(s.bajas).toEqual([[1, nombre, hash]]);
       expect(s.relecturas).toEqual([[1, nombre]]);
       expect(s.filas.size).toBe(0);
     });
-    
+
     it.each(['ambiguo', 'propietarioAusente'] as const)(
       'CA-19: alta incierta sin propiedad acreditada (%s)',
       async variante => {
@@ -3507,14 +3507,14 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         s.opciones.altaSinRespuesta = true;
         s.opciones[variante] = true;
         const caso = casoVacio();
-    
+
         const fallo = await ejecutarFixture('barista', caso, { uuid })
           .catch(error => error);
-    
+
         expect(caso).not.toHaveBeenCalled();
         expect(s.bajas).toHaveLength(0);
         expect(s.filas.size).toBe(variante === 'ambiguo' ? 2 : 1);
-    
+
         expect(fallo).toBeInstanceOf(AggregateError);
         expect((fallo as AggregateError).errors[0].message)
           .toBe('Alta sin respuesta.');
@@ -3522,13 +3522,13 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           .toMatch(/propiedad/i);
       }
     );
-    
+
     it.each(['entorno', 'pool', 'cliente', 'privilegios'] as const)(
       'CA-20: impide escrituras con guarda incompatible (%s)',
       async variante => {
         const s = escenario();
         const caso = casoVacio();
-    
+
         if (variante === 'entorno') {
           dobles.validar.mockImplementation(() => {
             throw new Error('Entorno incompatible.');
@@ -3542,50 +3542,50 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
             new Error('Privilegios incompatibles.')
           );
         }
-    
+
         await expect(
           ejecutarFixture('barista', caso, { uuid })
         ).rejects.toThrow();
-    
+
         expect(s.altas).toHaveLength(0);
         expect(s.bajas).toHaveLength(0);
         expect(caso).not.toHaveBeenCalled();
-    
+
         for (const cliente of s.clientes) {
           expect(cliente.release).toHaveBeenCalledTimes(1);
         }
       }
     );
-    
+
     it('CA-20: valida cada cliente antes de escribir', async () => {
       const s = escenario();
-    
+
       await ejecutarFixture('barista', casoVacio(), { uuid });
-    
+
       expect(s.clientes).toHaveLength(2);
-    
+
       for (const [i, cliente] of s.clientes.entries()) {
         expect(dobles.verificar.mock.calls[i][0]).toBe(cliente);
         expect(dobles.verificar.mock.calls[i].slice(1))
           .toEqual(['origen_test', 'origen_test_app']);
-    
+
         const escritura = cliente.query.mock.calls.findIndex(
           ([sql]) => /^\s*(insert|delete)/i.test(sql)
         );
-    
+
         expect(escritura).toBeGreaterThanOrEqual(0);
         expect(dobles.validar.mock.invocationCallOrder[i])
           .toBeLessThan(dobles.verificar.mock.invocationCallOrder[i]);
         expect(dobles.verificar.mock.invocationCallOrder[i])
           .toBeLessThan(cliente.query.mock.invocationCallOrder[escritura]);
-    
+
         expect(cliente.release).toHaveBeenCalledTimes(1);
       }
     });
-    
+
     it('CA-20: revocación posterior al alta impide la baja', async () => {
       const s = escenario();
-    
+
       await expect(
         ejecutarFixture('barista', async () => {
           dobles.verificar.mockRejectedValue(
@@ -3593,94 +3593,94 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           );
         }, { uuid })
       ).rejects.toThrow('Privilegios revocados.');
-    
+
       expect(s.bajas).toHaveLength(0);
       expect(s.filas.size).toBe(1);
       expect(dobles.verificar).toHaveBeenCalledTimes(2);
-    
+
       for (const cliente of s.clientes) {
         expect(cliente.release).toHaveBeenCalledTimes(1);
       }
     });
-    
+
     it.each([false, true])(
       'CA-21: limpia tras ejecutar el caso (fallo=%s)',
       async fallaCaso => {
         const s = escenario();
         const ajena = { id: 90, username: 'ajeno', hash: 'ajeno' };
         s.filas.set(90, ajena);
-    
+
         const original = new Error('Error original del caso.');
-    
+
         const fallo = await ejecutarFixture('barista', async () => {
           if (fallaCaso) throw original;
         }, { uuid }).catch(error => error);
-    
+
         if (fallaCaso) {
           expect(fallo).toBe(original);
         } else {
           expect(fallo).toBeUndefined();
         }
-    
+
         const [nombre, hash] = s.altas[0];
-    
+
         expect(s.bajas).toEqual([[1, nombre, hash]]);
         expect(s.relecturas).toEqual([[1, nombre]]);
         expect([...s.filas.values()]).toEqual([ajena]);
       }
     );
-    
+
     it.each(['residuo', 'bajaCero'] as const)(
       'CA-21: detecta baja sin confirmación (%s)',
       async variante => {
         const s = escenario();
         s.opciones[variante] = true;
-    
+
         await expect(
           ejecutarFixture('barista', casoVacio(), { uuid })
         ).rejects.toThrow('No se confirmó la eliminación');
-    
+
         expect(s.bajas).toHaveLength(1);
         expect(s.relecturas).toHaveLength(1);
         expect(s.filas.size).toBe(1);
       }
     );
-    
+
     it('CA-22: conserva error ordinario y error de limpieza en orden', async () => {
       const s = escenario();
       const original = new Error('Error original.');
       const limpieza = new Error('Error de limpieza.');
       s.opciones.errorBaja = limpieza;
-    
+
       const fallo = await ejecutarFixture('barista', async () => {
         throw original;
       }, { uuid }).catch(error => error);
-    
+
       expect(fallo).toBeInstanceOf(AggregateError);
       const errores = (fallo as AggregateError).errors;
-    
+
       expect(errores).toHaveLength(2);
       expect(errores[0]).toBe(original);
       expect(errores[1]).toBe(limpieza);
     });
-    
+
     it('CA-22: sanea errores del driver durante alta y limpieza', async () => {
       const s = escenario();
-    
+
       const errorDriver = Object.assign(
         new Error('SQL y datos sensibles sintéticos'),
         { code: 'XX000', detail: 'secreto-sintetico' }
       );
-    
+
       s.opciones.errorAlta = errorDriver;
       const caso = casoVacio();
-    
+
       const fallo = await ejecutarFixture('barista', caso, { uuid })
         .catch(error => error);
-    
+
       expect(fallo).toBeInstanceOf(AggregateError);
       const errores = (fallo as AggregateError).errors;
-    
+
       expect(errores[0].message).toBe(
         'Falló la operación de alta del usuario de prueba.'
       );
@@ -3688,12 +3688,12 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       expect(JSON.stringify(errores)).not.toContain('secreto-sintetico');
       expect(caso).not.toHaveBeenCalled();
     });
-    
+
     it('CA-22: sanea el error del driver durante la baja', async () => {
       const s = escenario();
-    
+
       const original = new Error('Error original del caso.');
-    
+
       s.opciones.errorBaja = Object.assign(
         new Error('Datos sensibles sintéticos'),
         {
@@ -3701,15 +3701,15 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           detail: 'secreto-sintetico',
         }
       );
-    
+
       const fallo = await ejecutarFixture('barista', async () => {
         throw original;
       }, { uuid }).catch(error => error);
-    
+
       expect(fallo).toBeInstanceOf(AggregateError);
-    
+
       const errores = (fallo as AggregateError).errors;
-    
+
       expect(errores).toHaveLength(2);
       expect(errores[0]).toBe(original);
       expect(errores[1].message).toBe(
@@ -3874,214 +3874,214 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     docs/sesiones\ailen-tdd-playwright-e2e-integracion-verde-chat.md:17670:        import { connect, type Socket } from 'node:net';
     docs/sesiones\ailen-tdd-playwright-e2e-integracion-verde-chat.md:18656:    Revisión humana del verde parcial: queda pendiente vincular el controlador al servidor propio previamente verificado y garantizar el cierre efectivo de procesos ante errores antes de liberar el bloqueo de la base. Estas garantías deberán acreditarse durante la integración real. No se consideran completados CA-5, CA-6 ni CA-9.
     ## Context
-    
+
     La especificación migracion-tests-funcionales-tp4 establece siete casos
     complementarios que cubren ocho equivalencias históricas pendientes.
-    
+
     Los PR #195 y #196 integraron la infraestructura de reserva exclusiva
     y la adopción operativa de CA-19 y CA-20 de pedidos.
-    
+
     El piloto de catálogo y el participante de pedidos constituyen
     antecedentes, pero sus selecciones no autorizan esta suite.
-    
+
     La preparación estática de los siete casos se conserva en el commit
     aba2439 de feat/migracion-tests-funcionales-tp4-impl.
-    
+
     ## Goals / Non-Goals
-    
+
     - Acreditar la ejecución efectiva de los siete casos originales.
     - Reutilizar los mecanismos existentes de reserva, operación y cierre.
     - Preservar las aserciones funcionales y las garantías de limpieza.
     - Mantener el aislamiento de Vitest.
     - Evitar nuevas modalidades operativas sin acreditación.
-    
+
     Quedan fuera los cambios productivos, la migración de seguridad,
     Playwright, el retiro de REST y la habilitación de baterías generales.
-    
+
     ## Decisions
-    
+
     ### 1. Selección y acreditación
-    
+
     El participante deberá estar autorizado exclusivamente para CA-1 a CA-7
     de migracion-tests-funcionales-tp4, en NODE_ENV=test.
-    
+
     La acreditación deberá preceder a la carga de la suite, la aplicación,
     la construcción de pools, la preparación y la escucha HTTP.
-    
+
     Se reutilizarán la barrera persistente, el canal activo, el supervisor
     y las capacidades de reserva existentes.
-    
+
     No se aceptarán identificadores copiados, variables de entorno o
     conexiones exitosas como sustitutos de la acreditación efectiva.
-    
+
     ### 2. Preparación del destino
-    
+
     El destino deberá ser privado, descartable y autorizado según
     la decisión 56, base-testing y reserva-exclusiva-testing.
-    
+
     Se verificará el catálogo de referencia de 20 productos activos,
     sus valores esperados y las mesas necesarias.
-    
+
     La preparación podrá incorporar únicamente los datos autorizados
     necesarios en el destino privado, con propiedad comprobable.
-    
+
     No se utilizarán reset, seed, inicializaciones globales, TRUNCATE,
     borrados masivos ni reinicios de secuencias.
-    
+
     No se derivarán las expectativas funcionales de los datos observados
     ni se alterarán registros incompatibles para obtener un resultado verde.
-    
+
     Se distinguirá el estado anterior a la preparación del estado de
     referencia utilizado durante cada caso.
-    
+
     ### 3. Usuarios exclusivos y sesiones
-    
+
     Se preservarán las garantías de tests/usuario-exclusivo.ts:
     identidad aleatoria, propiedad por ID, nombre y hash, entorno autorizado,
     destino efectivo, privilegios y comprobación de residuos.
-    
+
     La incompatibilidad de la fachada reservada deberá resolverse mediante
     un adaptador o contrato revisado, sin fabricar metadatos ni eliminar
     comprobaciones del cliente efectivo.
-    
+
     Cada caso utilizará usuarios y agentes independientes.
-    
+
     Las sesiones propias deberán identificarse y retirarse antes de la
     baja del usuario, incluso ante errores del caso o pérdida de la
     respuesta del login.
-    
+
     La propiedad no se inferirá únicamente de una cookie recibida.
-    
+
     Si no puede determinarse el resultado de una escritura o la propiedad
     de una sesión, se conservará la barrera y se informará la incertidumbre.
-    
+
     ### 4. Transporte HTTP
-    
+
     El participante utilizará un servidor propio con escucha privada,
     dentro del recorrido acreditado.
-    
+
     Los casos realizarán peticiones POST /graphql con JSON real,
     variables tipadas y cookies propias.
-    
+
     Se preservarán csrfPrevention y los contratos vigentes de sesión.
-    
+
     No se utilizarán endpoints REST para preparar o ejecutar los siete casos.
-    
+
     Las conexiones de la aplicación deberán permanecer sujetas al
     proveedor reservado y a las capacidades de petición correspondientes.
-    
+
     ### 5. Propiedad y limpieza de pedidos
-    
+
     Se reutilizarán las garantías de limpieza individual integradas
     mediante el PR #196, sin trasladar su autorización específica.
-    
+
     Antes de cada creación se conservará una instantánea lógica de las
     filas afectadas.
-    
+
     El ID devuelto deberá registrarse antes de las restantes aserciones
     y acreditarse como perteneciente a la petición del caso.
-    
+
     La limpieza utilizará SQL parametrizado y el mismo cliente acreditado
     durante la comprobación, el borrado individual y la verificación
     transaccional.
-    
+
     Se retirarán únicamente los ítems y la cabecera propios.
-    
+
     Se comprobará la preservación de los registros anteriores, incluso
     ante coincidencias de cliente o mesa y fallos de aserción.
-    
+
     CA-7 comprobará también la recuperación exacta de los valores
     iniciales de facturación después de retirar el pedido propio.
-    
+
     Ante ID ausente, propiedad dudosa o escritura incierta, no se
     realizarán borrados por cliente, mesa, prefijo ni marca.
-    
+
     Se conservarán conjuntamente los errores del caso y de limpieza.
-    
+
     ### 6. Integración al runner
-    
+
     Se propone conservar la selección funcional explícita y la
     compatibilidad de la selección global de Node, sin incorporar
     los siete casos a Vitest ni a la batería de seguridad.
-    
+
     La selección concreta, el modo efectivo y el mecanismo de delegación
     deberán acordarse expresamente antes de modificar los runners.
-    
+
     No se incorporará el archivo al patrón tests/*.test.ts mientras
     no exista una entrada compatible y segura.
-    
+
     No se cambiará process.env desde los casos ni se habilitarán
     modalidades heredadas sin acreditación.
-    
+
     Cada selección autorizada deberá ejecutar exactamente una vez
     cada CA previsto, sin omisiones ni resultados exitosos ficticios.
-    
+
     La aprobación de esta adopción no autoriza por sí sola las
     baterías generales ni otras suites.
-    
+
     ### 7. Regresiones aisladas y evidencia
-    
+
     Las regresiones deberán ejercitar los mecanismos reales de
     acreditación con puertos simulados, sin aplicación, red,
     PostgreSQL ni Docker reales.
-    
+
     Se comprobarán rechazos previos a efectos, selección incorrecta,
     pérdida de garantías, propiedad, limpieza y cierre.
-    
+
     No se admitirán dobles que confirmen siempre la acreditación.
-    
+
     Se conservarán las regresiones existentes de reserva exclusiva
     y de limpieza de pedidos.
-    
+
     Los cambios nuevos de infraestructura seguirán RED y GREEN auténticos.
-    
+
     Los casos funcionales sobre comportamiento existente conservarán
     el primer resultado auténtico según el acuerdo previo del equipo.
     No se fabricarán fallos funcionales.
-    
+
     ### 8. Validación operativa
-    
+
     La ejecución real requiere integración revisada, perfil autorizado,
     custodia vigente, destino privado y selección exacta.
-    
+
     Se acreditarán preparación, petición, persistencia, limpieza
     y cierre de todos los recursos.
-    
+
     Se registrarán revisión, selección, entorno saneado, resultados
     individuales, código de salida y evidencia de cierre.
-    
+
     El supervisor solo liberará la reserva tras confirmación positiva
     de cierre y ausencia de incertidumbre pendiente.
-    
+
     Las reservas retenidas seguirán el procedimiento existente
     de recuperación supervisada.
-    
+
     ## Risks / Trade-offs
-    
+
     - Ampliación accidental de autorizaciones de otros consumidores.
     - Incompatibilidad entre fixtures y conexiones reservadas.
     - Pérdida de sesiones propias ante respuestas HTTP incompletas.
     - Preparación que altere datos anteriores o expectativas literales.
     - Descubrimiento automático antes de acreditar la suite.
     - Confusión entre verificación aislada y ejecución real.
-    
+
     Ante contradicciones o falta de garantías se mantendrá el bloqueo
     y se elevará la decisión correspondiente al equipo.
     ## Why
-    
+
     La migración funcional del TP4 requiere siete casos complementarios GraphQL.
     La infraestructura de reserva exclusiva integrada mediante los PR #195 y
     #196 acredita consumidores específicos, pero no habilita automáticamente
     esta nueva selección.
-    
+
     La preparación de los casos identificó además una incompatibilidad entre
     la fachada de conexiones reservadas y las comprobaciones de destino
     exigidas por el auxiliar de usuarios exclusivos.
-    
+
     Es necesario acreditar la integración operativa antes de ejecutar los casos.
-    
+
     ## What Changes
-    
+
     - Incorporar una selección reservada específica para CA-1 a CA-7 de
       migracion-tests-funcionales-tp4.
     - Reutilizar el supervisor, las guardas y los transportes reservados.
@@ -4092,52 +4092,52 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     - Verificar la adopción mediante regresiones aisladas y una ejecución
       operativa posteriormente autorizada.
     - Acordar la integración al runner sin habilitar selecciones incompatibles.
-    
+
     ## Impact
-    
+
     - Capacidad afectada: migracion-tests-funcionales-tp4.
     - Infraestructura relacionada: reserva-exclusiva-testing, base-testing,
       testing-infrastructure y adopcion-reserva-limpieza-pedidos.
     - Código afectado: participante reservado, adaptadores de testing,
       auxiliares pertinentes y suite funcional complementaria.
-    
+
     No se modifica la API, el SDL, los resolvers ni el comportamiento productivo.
     No se retiran pruebas REST ni se modifica la cobertura de seguridad.
     No se autoriza reset, seed, restauración destructiva ni ejecución general.
-    
+
     La incorporación a runners existentes y cualquier modificación de
     contratos compartidos requieren revisión y acuerdo explícitos.
     ## 1. Revisión y aprobación
-    
+
     - [ ] 1.1 Revisar y aprobar proposal, design, spec y tasks antes de implementar la adopción.
     - [ ] 1.2 Acordar la interfaz de usuarios exclusivos, sesiones y conexiones reservadas.
     - [ ] 1.3 Acordar la selección Node, delegación, modo efectivo y compatibilidad con el runner global.
     - [ ] 1.4 Coordinar con C los contratos de sesión, CSRF, hooks y ventanas exclusivas.
     - [ ] 1.5 Integrar la especificación aprobada en dev.
-    
+
     ## 2. Acreditación y preparación
-    
+
     - [ ] 2.1 Registrar RED auténtico de las nuevas regresiones de acreditación y selección.
     - [ ] 2.2 Implementar el participante reservado y las guardas previas a efectos (CA-AM-1).
     - [ ] 2.3 Verificar mediante RED y GREEN la preparación acreditada del catálogo y mesas (CA-AM-2).
-    
+
     ## 3. Usuarios, sesiones y HTTP
-    
+
     - [ ] 3.1 Registrar RED de las incompatibilidades de usuarios exclusivos y sesiones.
     - [ ] 3.2 Implementar la adaptación revisada sin debilitar las guardas (CA-AM-3).
     - [ ] 3.3 Acreditar propiedad y retirada de sesiones incluso ante fallos (CA-AM-4).
     - [ ] 3.4 Integrar el servidor privado y transporte GraphQL reservado (CA-AM-5).
     - [ ] 3.5 Verificar las regresiones aisladas correspondientes.
-    
+
     ## 4. Pedidos y limpieza
-    
+
     - [ ] 4.1 Reutilizar los mecanismos existentes de propiedad y limpieza transaccional (CA-AM-6).
     - [ ] 4.2 Verificar mediante RED y GREEN los caminos nuevos de fallo e incertidumbre (CA-AM-7).
     - [ ] 4.3 Conectar los siete casos preparados sin modificar sus aserciones funcionales.
     - [ ] 4.4 Verificar las regresiones aisladas y la preservación de las anteriores (CA-AM-8).
-    
+
     ## 5. Integración y validación
-    
+
     - [ ] 5.1 Revisar la implementación y comprobar typecheck y diff.
     - [ ] 5.2 Integrar la selección y delegación previamente aprobadas (CA-AM-9).
     - [ ] 5.3 Acreditar el perfil operativo, custodia, destino privado y selección exacta.
@@ -4145,74 +4145,74 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     - [ ] 5.5 Verificar limpieza, restauración lógica y cierre supervisado (CA-AM-10).
     - [ ] 5.6 Documentar evidencias, limitaciones y resultados en USO-DE-IA.md y documentación pertinente.
     - [ ] 5.7 Completar la revisión e integración del cambio.
-    
+
     No marcar tareas sin evidencia correspondiente.
     No fabricar RED ni inferir resultados reales de verificaciones aisladas.
     Las baterías generales y el cierre de la migración funcional original
     permanecen sujetos a sus propias condiciones de autorización.
     ## ADDED Requirements
-    
+
     ### Requirement: Adopción reservada de la migración funcional
-    
+
     La ejecución de CA-1 a CA-7 SHALL utilizar la infraestructura de
     reserva exclusiva mediante una selección acreditada, un participante
     autorizado y capacidades vigentes para cada propósito.
-    
+
     #### Scenario: CA-AM-1 Selección y acreditación previa
-    
+
     - **GIVEN** una ejecución sin reserva vigente, con selección incorrecta o modo incompatible
     - **WHEN** se intenta iniciar la suite funcional
     - **THEN** se rechaza con salida de error antes de cargar la suite o aplicación, construir pools, preparar datos o iniciar el listener
     - **AND** no se amplían autorizaciones de otros consumidores
-    
+
     #### Scenario: CA-AM-2 Preparación acreditada
-    
+
     - **GIVEN** un destino privado admitido y capacidades autorizadas de preparación
     - **WHEN** se establece el catálogo y las mesas de referencia
     - **THEN** se comprueban los datos requeridos y la propiedad de los recursos incorporados
     - **AND** se preservan los registros anteriores
     - **AND** no se ejecutan reset, seed ni operaciones destructivas globales
     - **AND** las incompatibilidades impiden continuar
-    
+
     ### Requirement: Usuarios, sesiones y peticiones reservadas
-    
+
     La adopción SHALL preservar las garantías de usuarios exclusivos
     y utilizar conexiones y peticiones HTTP acreditadas durante
     todo el recorrido.
-    
+
     #### Scenario: CA-AM-3 Usuarios exclusivos
-    
+
     - **GIVEN** un caso que requiere un usuario exclusivo
     - **WHEN** se realiza su alta, utilización y baja
     - **THEN** se comprueban entorno, destino, identidad y privilegios del cliente efectivo
     - **AND** se conserva la propiedad por ID, nombre y hash
     - **AND** se verifica la ausencia de residuos propios sin alterar usuarios anteriores
     - **AND** no se fabrican metadatos ni se debilitan guardas
-    
+
     #### Scenario: CA-AM-4 Sesiones propias
-    
+
     - **GIVEN** un usuario exclusivo y agentes independientes
     - **WHEN** se realiza login, logout o finaliza el caso con error
     - **THEN** se identifican y retiran únicamente las sesiones propias antes de eliminar el usuario
     - **AND** se contempla la pérdida de la respuesta del login
     - **AND** ante propiedad o resultado incierto se mantiene la reserva sin borrar a ciegas
-    
+
     #### Scenario: CA-AM-5 Peticiones GraphQL reales
-    
+
     - **GIVEN** un participante acreditado y un servidor HTTP privado
     - **WHEN** se ejecutan los siete casos funcionales
     - **THEN** las operaciones utilizan POST /graphql con JSON, variables tipadas y cookies propias
     - **AND** se preservan los controles de sesión y csrfPrevention
     - **AND** las conexiones de aplicación utilizan capacidades reservadas
     - **AND** no se utiliza REST para preparar o ejecutar los casos
-    
+
     ### Requirement: Propiedad y restauración lógica
-    
+
     La adopción SHALL acreditar los pedidos propios y preservar
     los registros anteriores mediante limpieza individual transaccional.
-    
+
     #### Scenario: CA-AM-6 Limpieza de pedidos acreditados
-    
+
     - **GIVEN** una instantánea lógica previa y un pedido creado por el caso
     - **WHEN** se recibe su ID y posteriormente finaliza el caso
     - **THEN** se acredita el ID antes de las restantes aserciones
@@ -4220,41 +4220,41 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     - **AND** se conserva el mismo cliente acreditado durante la limpieza transaccional
     - **AND** se verifica la igualdad del estado lógico afectado con el previo
     - **AND** CA-7 verifica la recuperación exacta de facturación y cantidad de pedidos
-    
+
     #### Scenario: CA-AM-7 Fallo o pérdida de garantías
-    
+
     - **GIVEN** un fallo del caso, pérdida de acreditación, ID ausente o resultado de escritura incierto
     - **WHEN** se intenta finalizar el recorrido
     - **THEN** se bloquean las operaciones que carecen de garantías
     - **AND** no se seleccionan recursos para borrar por cliente, mesa, prefijo o marca
     - **AND** se conservan los errores originales y de limpieza
     - **AND** ante incertidumbre se mantiene la barrera persistente
-    
+
     ### Requirement: Verificación e integración controladas
-    
+
     La adopción SHALL verificarse mediante regresiones aisladas,
     selecciones aprobadas y evidencia operativa diferenciada.
-    
+
     #### Scenario: CA-AM-8 Regresiones aisladas
-    
+
     - **GIVEN** Vitest con sus guardas y puertos simulados
     - **WHEN** se verifican acreditación, preparación, sesiones, propiedad, pérdida y cierre
     - **THEN** se ejercitan los mecanismos reales de control
     - **AND** no se accede a PostgreSQL, Docker, red ni aplicación real
     - **AND** se preservan las regresiones existentes
     - **AND** no se debilitan las aserciones funcionales
-    
+
     #### Scenario: CA-AM-9 Integración al runner
-    
+
     - **GIVEN** una selección y delegación expresamente aprobadas
     - **WHEN** se incorpora la suite al runner correspondiente
     - **THEN** cada CA autorizado se ejecuta exactamente una vez
     - **AND** se conserva el modo efectivo requerido antes de importar la suite
     - **AND** Vitest no descubre la suite operativa
     - **AND** no se habilitan modalidades incompatibles ni se alteran selecciones ajenas sin aprobación
-    
+
     #### Scenario: CA-AM-10 Validación y cierre
-    
+
     - **GIVEN** una implementación revisada, un perfil autorizado y custodia vigente
     - **WHEN** se ejecutan los siete casos y finaliza el participante
     - **THEN** se registra el resultado auténtico de cada CA
@@ -4273,7 +4273,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     Falta un argumento en la lista de par�metros.
         + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
         + FullyQualifiedErrorId : MissingArgument
-    
+
     ✗ (1) • 154ms
 
 ## Activity
@@ -4409,7 +4409,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     tests/vitest\reserva-supervisor-piloto-docker.vitest.test.ts:357:it('CA-5: bloqueo ocupado impide acreditar o importar la suite y conserva la marca', async () => {
     tests/vitest\fixtures\pedidos-runner.ts:28:Socket.prototype.connect = () => { throw new Error('La regresión de Node no permite conectarse.'); };
     import path from 'path';
-    
+
     /**
      * Configuración de la aplicación.
      *
@@ -4426,7 +4426,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
     export default {
       port: Number(process.env.PORT || 3000),
       nodeEnv: process.env.NODE_ENV || 'development',
-    
+
       db: {
         host: process.env.DB_HOST || 'db',
         port: Number(process.env.DB_PORT || 5432),
@@ -4437,33 +4437,33 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         user: process.env.DB_USER,
         password: process.env.DB_PASSWORD,
       },
-    
+
       // FALLA: secreto fijo y predecible, escrito en el código.
       // Se necesita para firmar el token anti-CSRF (corrección del CSRF).
       sessionSecret: process.env.SESSION_SECRET,
-    
+
       // FALLA: credenciales por defecto que nunca se cambian.
-    
+
       uploadsDir: process.env.UPLOADS_DIR || path.join(__dirname, '..', 'uploads'),
     };
     import { verificarPrivilegiosTesting, formatoToken, type ClienteTesting } from './aislamiento';
-    
+
     export interface EntornoTesting {
       readonly [nombre: string]: string | undefined;
     }
-    
+
     export interface DependenciasArranqueTesting {
       adquirirCliente(): Promise<ClienteTesting>;
       inicializarBase?(): Promise<void>;
       escribir?(): Promise<void>;
       escuchar(token: string, host: string, claves: ClavesSeed): void | Promise<void>;
     }
-    
+
     export interface ClavesSeed {
       readonly cliente: string;
       readonly barista: string;
     }
-    
+
     export function validarEntornoTesting(entorno: EntornoTesting) {
       const { NODE_ENV, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, SESSION_SECRET,
         TEST_RESET_TOKEN, TEST_CLIENT_PASSWORD, TEST_BARISTA_PASSWORD } = entorno;
@@ -4482,7 +4482,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         claves: { cliente: TEST_CLIENT_PASSWORD, barista: TEST_BARISTA_PASSWORD },
       };
     }
-    
+
     export async function arrancarServidorTesting(
       entorno: EntornoTesting,
       dependencias: DependenciasArranqueTesting
@@ -4611,33 +4611,33 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         Get-Content -Encoding utf8 tests/vitest/usuario-exclusivo-uuid-externo.vitest.test.ts | Select-Object -Skip 96 -First 40
         Get-Content -Encoding utf8 src/testing/aislamiento.ts | Select-Object -First 70
         node --version
-    
+
     const uuid = '7f13e1c2-9a44-4b52-8a35-d07f8d5dbe91';
     const usernameEsperado = `fx_${uuid}`;
-    
+
     let red: ReturnType<typeof vi.spyOn>;
     let inconsistencias: string[];
-    
+
     beforeEach(() => {
       vi.clearAllMocks();
       inconsistencias = [];
-    
+
       Object.assign(dobles.destino, {
         host: '127.0.0.1',
         port: 5432,
         database: 'origen_test',
         user: 'origen_test_app',
       });
-    
+
       expect(Pool).toBe(dobles.Pool);
       expect(Client).toBe(dobles.Client);
-    
+
       red = vi.spyOn(Socket.prototype, 'connect')
         .mockImplementation(() => {
           throw new Error('Acceso real de red bloqueado.');
         });
     });
-    
+
     afterEach(() => {
       try {
         expect(inconsistencias).toEqual([]);
@@ -4649,11 +4649,11 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         vi.restoreAllMocks();
       }
     });
-    
+
     function casoVacio() {
     import { timingSafeEqual } from 'node:crypto';
     import { GraphQLError } from 'graphql';
-    
+
     export interface EstadoPrivilegiosTesting {
       readonly database: string | null;
       readonly username: string | null;
@@ -4666,14 +4666,14 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       readonly heredaPrivilegiosIncompatibles: boolean;
       readonly grantsFueraDeTesting: boolean;
     }
-    
+
     export interface ClienteTesting {
       query(sql: string, values?: readonly unknown[]): Promise<{
         readonly rows: readonly EstadoPrivilegiosTesting[];
       }>;
       release(descartar?: boolean): void;
     }
-    
+
     export interface DependenciasOperacionTesting {
       readonly token: string | undefined;
       readonly tokenEsperado: string;
@@ -4682,15 +4682,15 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
       adquirirCliente(): Promise<ClienteTesting>;
       escribir(cliente: ClienteTesting): Promise<void>;
     }
-    
+
     export const formatoToken = /^[a-fA-F0-9]{64}$/;
-    
+
     export function denegarTesting(): never {
       throw new GraphQLError('No tenés permisos para esta operación.', {
         extensions: { code: 'FORBIDDEN' },
       });
     }
-    
+
     export async function ejecutarOperacionTesting(
       dependencias: DependenciasOperacionTesting
     ): Promise<void> {
@@ -4699,7 +4699,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
           !timingSafeEqual(Buffer.from(token), Buffer.from(tokenEsperado))) {
         denegarTesting();
       }
-    
+
       const cliente = await dependencias.adquirirCliente();
       let descartar = true;
       try {
@@ -4718,7 +4718,7 @@ Voy a usar las habilidades `openspec` y `openspec-apply-change` para revisar el 
         cliente.release(descartar);
       }
     }
-    
+
     const tablas = ['pedido_items', 'pedidos', 'comentarios', 'productos', 'usuarios'];
     const secuencias = tablas.map(tabla => tabla + '_id_seq');
     v22.23.3
@@ -4773,7 +4773,7 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
     import {
       crearPoolReservado, instalarProveedorReservado, type InstalacionProveedorReservado,
     } from '../src/testing/proveedor-conexiones-reservadas';
-    
+
     type Adopcion = {
       verificar(): Promise<void>;
       preparacion?: ReturnType<typeof crearPoolReservado>;
@@ -4781,18 +4781,18 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
       limpieza: ReturnType<typeof crearPoolReservado>;
       retener(motivo: 'escritura-incierta' | 'propiedad-dudosa'): void;
     };
-    
+
     let actual: Adopcion | undefined;
-    
+
     export function seleccionReservadaPedidos(): boolean {
       return actual !== undefined;
     }
-    
+
     export function obtenerReservaPedidos(): Adopcion {
       if (!actual) throw new Error('No se pudo acreditar la exclusividad de pedidos.');
       return actual;
     }
-    
+
     export async function arrancarPedidosReservados(
       entrada: EntradaParticipante,
       canal: CanalParticipante,
@@ -4873,7 +4873,7 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
     import { basename } from 'node:path';
     import { expect, it, vi } from 'vitest';
     import configuracionVitest from '../../vitest.config';
-    
+
     it('CA-14: Vitest instala la guarda de PostgreSQL antes del setup de estado', () => {
       const test = configuracionVitest.test;
       const archivos = [test?.setupFiles ?? []].flat().map(archivo => basename(archivo));
@@ -4883,52 +4883,52 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
       expect(guarda).toBeGreaterThanOrEqual(0);
       expect(restauracion).toBeGreaterThan(guarda);
     });
-    
+
     it('CA-14: la guarda de Vitest no debe exponer el constructor directo de pg.Client', async () => {
       const protegido = await import('pg');
       const original = await vi.importActual<typeof import('pg')>('pg');
-    
+
       // La comparación detecta la fuga sin construir ni consultar por el cliente original.
       expect(protegido.Pool, 'Pool debe seguir protegido por el setup').not.toBe(original.Pool);
       expect(protegido.Client, 'Client quedó accesible por fuera de la guarda de Pool').not.toBe(original.Client);
     });
     import net from 'node:net';
     import { expect, it, vi } from 'vitest';
-    
+
     type Pg = typeof import('pg');
     type ModuloPg = Pg & { readonly default?: Pg };
     type ConstructorPg = 'Client' | 'Pool';
     type Exportacion = 'nombrada' | 'por defecto';
-    
+
     const bloqueo = /PostgreSQL están deshabilitadas/;
-    
+
     async function crearProtegido(tipo: ConstructorPg, exportacion: Exportacion) {
       const pg: ModuloPg = await import('pg');
       const original = await vi.importActual<ModuloPg>('pg');
       const Constructor = exportacion === 'nombrada' ? pg[tipo] : pg.default?.[tipo];
       if (!Constructor) throw new Error(`Falta la exportación ${exportacion} de ${tipo}`);
-    
+
       // Si la guarda deja de sustituir el constructor, falla antes de instanciarlo.
       expect(Constructor).not.toBe(original[tipo]);
       expect(Constructor).not.toBe(original.default?.[tipo]);
       expect(original[tipo].prototype.isPrototypeOf(Constructor.prototype)).toBe(false);
       return new Constructor();
     }
-    
+
     const variantes = [
       ['Client', 'nombrada'], ['Client', 'por defecto'], ['Pool', 'nombrada'], ['Pool', 'por defecto'],
     ] as const;
-    
+
     it.each(variantes)('CA-14: pg.%s en la exportación %s bloquea accesos y cierra de forma inocua', async (tipo, exportacion) => {
       const transporte = vi.spyOn(net.Socket.prototype, 'connect').mockImplementation(() => {
         throw new Error('La guarda intentó usar un transporte real');
       });
       const protegido = await crearProtegido(tipo, exportacion);
-    
+
       await expect(protegido.connect()).rejects.toThrow(bloqueo);
       await expect(protegido.query('SELECT $1', ['dato simulado'])).rejects.toThrow(bloqueo);
       await expect(protegido.query({ text: 'SELECT 1' })).rejects.toThrow(bloqueo);
-    
+
       const conexion = vi.fn();
       expect(protegido.connect(conexion)).toBeUndefined();
       const error = expect.objectContaining({ message: expect.stringMatching(bloqueo) });
@@ -4939,28 +4939,28 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
       } else {
         expect(conexion).toHaveBeenCalledExactlyOnceWith(error);
       }
-    
+
       const consulta = vi.fn();
       expect(protegido.query('SELECT $1', ['dato simulado'], consulta)).toBeUndefined();
       expect(consulta).toHaveBeenCalledExactlyOnceWith(error, undefined);
-    
+
       const flujo = { submit: vi.fn(), callback: vi.fn() };
       expect(() => protegido.query(flujo)).toThrow(bloqueo);
       expect(flujo.submit).not.toHaveBeenCalled();
       expect(flujo.callback).not.toHaveBeenCalled();
-    
+
       const cierre = vi.fn();
       expect(protegido.end(cierre)).toBeUndefined();
       expect(cierre).toHaveBeenCalledExactlyOnceWith();
       await expect(protegido.end()).resolves.toBeUndefined();
       expect(transporte).not.toHaveBeenCalled();
     });
-    
+
     it('CA-14: Client comunica el rechazo al callback incluido en la configuración de consulta', async () => {
       const cliente = await crearProtegido('Client', 'nombrada');
       const callback = vi.fn();
       const consulta = { text: 'SELECT 1', callback };
-    
+
       expect(cliente.query(consulta)).toBeUndefined();
       expect(callback).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ message: expect.stringMatching(bloqueo) }), undefined,
@@ -4988,7 +4988,7 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
     import type { EstadoPrivilegiosTesting } from '../../src/testing/aislamiento';
     import type { ConexionReservada, ContextoOperaciones, PropositoOperacion } from '../../src/testing/operaciones-reserva';
     import type { ClienteProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
-    
+
     const uuid = '7f13e1c2-9a44-4b52-8a35-d07f8d5dbe91';
     const username = `fx_${uuid}`;
     const destino = { instancia: 'instancia-simulada', base: 'origen_test' };
@@ -4999,9 +4999,9 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
       createdb: false, createrole: false, replication: false, bypassrls: false,
       heredaPrivilegiosIncompatibles: false, grantsFueraDeTesting: false,
     };
-    
+
     let bloquearRed: ReturnType<typeof vi.spyOn>;
-    
+
     beforeEach(() => {
       vi.resetModules();
       for (const nombre of Object.keys(process.env)) {
@@ -5019,7 +5019,7 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
         throw new Error('Acceso real de red bloqueado.');
       });
     });
-    
+
     afterEach(() => {
       try {
         expect(bloquearRed).not.toHaveBeenCalled();
@@ -5027,10 +5027,10 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
         vi.unstubAllEnvs();
       }
     });
-    
+
     type Fila = { id: number; username: string; password: string; rol: string };
     type Envio = { cliente: number; proposito?: PropositoOperacion; sql: string; parametros: readonly unknown[] };
-    
+
     async function preparar(opciones: {
       otraAcreditacion?: boolean;
       otroDestino?: boolean;
@@ -5058,7 +5058,7 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
       const liberaciones: number[] = [];
       let clienteDeCatalogo: number | undefined;
       let serial = 0;
-    
+
       const { instalarProveedorReservado } = await import('../../src/testing/proveedor-conexiones-reservadas');
       instalarProveedorReservado({
         contexto, proposito: 'peticion', acreditarParticipante,
@@ -5094,7 +5094,7 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
               autorizaciones.delete(cliente);
               envios.push({ cliente, proposito, sql, parametros });
               if (perdida.signal.aborted || proposito === undefined) throw new Error('Envío sin autorización del cliente efectivo.');
-    
+
               const comando = sql.split(' ', 1)[0];
               let rows: Fila[];
               if (comando === 'insert' && sql.startsWith('insert into usuarios ')) {
@@ -5128,7 +5128,7 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
           };
         },
       });
-    
+
       const { conUsuarioExclusivo } = await import('../usuario-exclusivo');
       return {
         conUsuarioExclusivo, filas, anterior, envios, identificar, acreditarParticipante, retenerBarrera, liberaciones,
@@ -5136,7 +5136,7 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
         perder: () => perdida.abort('canal'),
       };
     }
-    
+
     it('CA-AM-3: conserva UUID, propiedad y residuos usando preparación y limpieza acreditadas', async () => {
       const reserva = await preparar();
       const caso = vi.fn(async (identidad: { id: number; username: string; password: string }) => {
@@ -5145,9 +5145,9 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
         expect(efectiva).toMatchObject({ id: identidad.id, username, rol: 'barista' });
         expect(await bcrypt.compare(identidad.password, efectiva?.password ?? '')).toBe(true);
       });
-    
+
       await reserva.conUsuarioExclusivo('barista', caso, { uuid });
-    
+
       expect(caso).toHaveBeenCalledTimes(1);
       const [alta, baja] = reserva.escrituras();
       expect(reserva.escrituras()).toHaveLength(2);
@@ -5162,7 +5162,7 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
         expect(reserva.liberaciones.filter(liberado => liberado === cliente)).toHaveLength(1);
       }
     });
-    
+
     it.each([
       ['acreditación ajena', { otraAcreditacion: true }],
       ['destino efectivo incompatible', { otroDestino: true }],
@@ -5172,7 +5172,7 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
       const reserva = await preparar(opciones);
       const caso = vi.fn(async () => {});
       const fallo: unknown = await reserva.conUsuarioExclusivo('barista', caso, { uuid }).catch(error => error);
-    
+
       expect(caso).not.toHaveBeenCalled();
       expect(reserva.escrituras()).toEqual([]);
       expect([...reserva.filas.values()]).toEqual([reserva.anterior]);
@@ -5181,38 +5181,38 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
       else expect(fallo).toHaveProperty('message', expect.stringMatching(/capacidad|autorizaci[oó]n|autorizad[ao]/i));
       expect(fallo).toBeInstanceOf(Error);
     });
-    
+
     it('CA-AM-3: perder la reserva después del alta impide la baja y retiene la barrera', async () => {
       const reserva = await preparar();
       const caso = vi.fn(async () => { reserva.perder(); });
-    
+
       await expect(reserva.conUsuarioExclusivo('barista', caso, { uuid })).rejects.toThrow();
-    
+
       expect(caso).toHaveBeenCalledTimes(1);
       expect(reserva.escrituras().map(({ proposito }) => proposito)).toEqual(['preparacion']);
       expect(reserva.filas.get(7)).toMatchObject({ id: 7, username });
       expect(reserva.retenerBarrera).toHaveBeenCalledWith('limpieza-pendiente');
     });
-    
+
     it('CA-AM-3: un hash distinto conserva la fila y retiene la barrera sin enviar la baja', async () => {
       const reserva = await preparar();
       const ajena: Fila = { id: 7, username, password: 'hash-ajeno', rol: 'barista' };
       const caso = vi.fn(async () => { reserva.filas.set(ajena.id, ajena); });
-    
+
       await expect(reserva.conUsuarioExclusivo('barista', caso, { uuid })).rejects.toThrow();
-    
+
       expect(caso).toHaveBeenCalledTimes(1);
       expect(reserva.escrituras().map(({ proposito }) => proposito)).toEqual(['preparacion']);
       expect([...reserva.filas.values()]).toEqual([reserva.anterior, ajena]);
       expect(reserva.retenerBarrera).toHaveBeenCalledWith('propiedad-dudosa');
     });
-    
+
     it('CA-AM-3: un alta enviada sin respuesta retiene la barrera sin recuperar por el camino histórico', async () => {
       const reserva = await preparar({ errorAlta: new Error('Se perdió la respuesta del alta.') });
       const caso = vi.fn(async () => {});
-    
+
       await expect(reserva.conUsuarioExclusivo('barista', caso, { uuid })).rejects.toThrow();
-    
+
       expect(caso).not.toHaveBeenCalled();
       const [alta] = reserva.escrituras();
       expect(reserva.escrituras()).toHaveLength(1);
@@ -5221,15 +5221,15 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
       expect(reserva.filas.get(7)).toMatchObject({ id: 7, username });
       expect(reserva.retenerBarrera).toHaveBeenCalledWith('escritura-incierta');
     });
-    
+
     it('CA-AM-3: conserva el error del caso y el de una baja incierta', async () => {
       const errorCaso = new Error('Falló el caso simulado.');
       const errorBaja = new Error('Se perdió la respuesta de la baja.');
       const reserva = await preparar({ errorBaja });
-    
+
       const fallo: unknown = await reserva.conUsuarioExclusivo('barista', async () => { throw errorCaso; }, { uuid })
         .catch(error => error);
-    
+
       expect(fallo).toBeInstanceOf(AggregateError);
       if (fallo instanceof AggregateError) {
         expect(fallo.errors).toHaveLength(2);
@@ -5252,7 +5252,7 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
     $ Get-Content -Encoding utf8 package.json | Select-String -Pattern 'vitest|typecheck'
         rg -n 'execArgv|server: \{' node_modules/vitest/dist/chunks/cli-api.De07GUeT.js | Select-Object -Last 24
         rg -n '^(import|vi\.doMock|vi\.mock)|child_process|listen\(|fetch\(' tests/vitest/usuario-exclusivo*.ts tests/vitest/reserva-proveedor-db.vitest.test.ts tests/vitest/reserva-operaciones.vitest.test.ts tests/vitest/reserva-guardas.vitest.test.ts tests/vitest/reserva-pg-guard.vitest.test.ts
-    
+
             "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.vitest.json",
                         "test:vitest":  "vitest run",
                                 "vitest":  "5.0.5"
@@ -5273,8 +5273,8 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
     tests/vitest/reserva-operaciones.vitest.test.ts:4:import type {
     tests/vitest/reserva-pg-guard.vitest.test.ts:1:import net from 'node:net';
     tests/vitest/reserva-pg-guard.vitest.test.ts:2:import { expect, it, vi } from 'vitest';
-    
-    
+
+
     ✗ (1) • 281ms
 
 ## Activity
@@ -5304,16 +5304,16 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
         "scripts/vitest-state-setup.ts"
       ]
     }
-    
+
       "version": "5.0.5",
-    
-    
+
+
     ✓ • 299ms
 
 ## Activity
 
     $ @'
-        
+
         for (const key of Object.keys(process.env)) {
           if (/^(DB_|PG|TEST_|SESSION_|VITE_|VITEST_|NODE_OPTIONS$)/i.test(key)) delete process.env[key];
         }
@@ -5325,21 +5325,21 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
         await startVitest('test', process.argv.slice(2), {
           run: true, watch: false, pool: 'threads', maxWorkers: 1, execArgv: ['--import=' + preload],
         }, { envFile: false, server: { ws: false, hmr: false } });
-        
+
         '@ | node --input-type=module - tests/vitest/usuario-exclusivo.vitest.test.ts tests/vitest/usuario-exclusivo-uuid-externo.vitest.test.ts tests/vitest/reserva-proveedor-db.vitest.test.ts tests/vitest/reserva-operaciones.vitest.test.ts tests/vitest/reserva-guardas.vitest.test.ts tests/vitest/reserva-pg-guard.vitest.test.ts
         exit $LASTEXITCODE
-    
+
      RUN  v5.0.5 D:/Programas/Programas/Programacion VI/trabajo-practico-4
-    
-    
+
+
      Test Files  6 passed (6)
           Tests  99 passed (99)
        Start at  01:45:48
        Duration  3.55s (tests 61%, import 21%, transform 12%, setup 4%, worker 2%)
-    
+
         Isolate  6 workers spawned · ~168ms startup each (spawn + environment, per file)
                  at least ~838ms faster with isolate: false — reuses workers across files instead of one per file
-    
+
     ✓ • 4.39s
 
 ## Activity
@@ -5351,7 +5351,7 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
 ## Activity
 
     $ @'
-        
+
         for (const key of Object.keys(process.env)) {
           if (/^(DB_|PG|TEST_|SESSION_|VITE_|VITEST_|NODE_OPTIONS$)/i.test(key)) delete process.env[key];
         }
@@ -5363,12 +5363,12 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
         await startVitest('test', process.argv.slice(2), {
           run: true, watch: false, pool: 'threads', maxWorkers: 1, execArgv: ['--import=' + preload],
         }, { envFile: false, server: { ws: false, hmr: false } });
-        
+
         '@ | node --input-type=module - tests/vitest/usuario-exclusivo-reserva.vitest.test.ts
         exit $LASTEXITCODE
-    
+
      RUN  v5.0.5 D:/Programas/Programas/Programacion VI/trabajo-practico-4
-    
+
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts (9 tests | 9 failed) 2473ms
        × CA-AM-3: conserva UUID, propiedad y residuos usando preparación y limpieza acreditadas 516ms
        × CA-AM-3: rechaza antes de escribir con acreditación ajena 245ms
@@ -5379,9 +5379,9 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
        × CA-AM-3: un hash distinto conserva la fila y retiene la barrera sin enviar la baja 242ms
        × CA-AM-3: un alta enviada sin respuesta retiene la barrera sin recuperar por el camino histórico 250ms
        × CA-AM-3: conserva el error del caso y el de una baja incierta 243ms
-    
+
     ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: conserva UUID, propiedad y residuos usando preparación y limpieza acreditadas
     TypeError: Cannot read properties of undefined (reading 'host')
      ❯ comprobarDestino tests/usuario-exclusivo.ts:16:17
@@ -5394,9 +5394,9 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
      ❯ conConexionVerificada tests/usuario-exclusivo.ts:22:3
      ❯ Object.conUsuarioExclusivo tests/usuario-exclusivo.ts:121:13
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:168:3
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza antes de escribir con acreditación ajena
     AssertionError: expected "vi.fn()" to be called at least once
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:198:77
@@ -5406,9 +5406,9 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
            |                                                                             ^
         199|   else if ('otroDestino' in opciones) expect(reserva.identificar).toHa…
         200|   else expect(fallo).toHaveProperty('message', expect.stringMatching(/…
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza antes de escribir con destino efectivo incompatible
     AssertionError: expected "vi.fn()" to be called at least once
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:199:67
@@ -5418,9 +5418,9 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
            |                                                                   ^
         200|   else expect(fallo).toHaveProperty('message', expect.stringMatching(/…
         201|   expect(fallo).toBeInstanceOf(Error);
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza antes de escribir con sin capacidad de preparación
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza antes de escribir con sin capacidad de limpieza
     AssertionError: expected TypeError: Cannot read properties of unde… to have property "message" with value StringMatching /capacidad|autorizaci[oó]n|autorizad[ao]/i
@@ -5431,9 +5431,9 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
            |                      ^
         201|   expect(fallo).toBeInstanceOf(Error);
         202| });
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: perder la reserva después del alta impide la baja y retiene la barrera
     AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:210:16
@@ -5443,9 +5443,9 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
            |                ^
         211|   expect(reserva.escrituras().map(({ proposito }) => proposito)).toEqu…
         212|   expect(reserva.filas.get(7)).toMatchObject({ id: 7, username });
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: un hash distinto conserva la fila y retiene la barrera sin enviar la baja
     AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:223:16
@@ -5455,18 +5455,18 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
            |                ^
         224|   expect(reserva.escrituras().map(({ proposito }) => proposito)).toEqu…
         225|   expect([...reserva.filas.values()]).toEqual([reserva.anterior, ajena…
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: un alta enviada sin respuesta retiene la barrera sin recuperar por el camino histórico
     AssertionError: expected [] to have a length of 1 but got +0
-    
+
     - Expected
     + Received
-    
+
     - 1
     + 0
-    
+
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:237:32
         235|   expect(caso).not.toHaveBeenCalled();
         236|   const [alta] = reserva.escrituras();
@@ -5474,9 +5474,9 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
            |                                ^
         238|   expect(alta.proposito).toBe('preparacion');
         239|   expect(reserva.envios.at(-1)).toBe(alta);
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: conserva el error del caso y el de una baja incierta
     AssertionError: expected TypeError: Cannot read properties of unde… to be an instance of AggregateError
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:252:17
@@ -5486,15 +5486,15 @@ La fachada reservada solo expone consultas y préstamos. El auxiliar intenta lee
            |                 ^
         253|   if (fallo instanceof AggregateError) {
         254|     expect(fallo.errors).toHaveLength(2);
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
-    
-    
+
+
      Test Files  1 failed (1)
           Tests  9 failed (9)
        Start at  01:46:00
        Duration  2.86s (tests 92%, import 3%, transform 3%, setup 1%)
-    
+
     ✗ (1) • 3.71s
 
 ## Activity
@@ -5565,7 +5565,7 @@ Las 99 regresiones históricas focalizadas pasaron. Las nueve nuevas llegaron a 
 ## Activity
 
     $ @'
-        
+
         for (const key of Object.keys(process.env)) {
           if (/^(DB_|PG|TEST_|SESSION_|VITE_|VITEST_|NODE_OPTIONS$)/i.test(key)) delete process.env[key];
         }
@@ -5577,12 +5577,12 @@ Las 99 regresiones históricas focalizadas pasaron. Las nueve nuevas llegaron a 
         await startVitest('test', process.argv.slice(2), {
           run: true, watch: false, pool: 'threads', maxWorkers: 1, execArgv: ['--import=' + preload],
         }, { envFile: false, server: { ws: false, hmr: false } });
-        
+
         '@ | node --input-type=module - tests/vitest/usuario-exclusivo-reserva.vitest.test.ts
         exit $LASTEXITCODE
-    
+
      RUN  v5.0.5 D:/Programas/Programas/Programacion VI/trabajo-practico-4
-    
+
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts (9 tests | 9 failed) 2950ms
        × CA-AM-3: conserva UUID, propiedad y residuos usando preparación y limpieza acreditadas 533ms
        × CA-AM-3: rechaza antes de escribir con acreditación ajena 293ms
@@ -5593,9 +5593,9 @@ Las 99 regresiones históricas focalizadas pasaron. Las nueve nuevas llegaron a 
        × CA-AM-3: un hash distinto conserva la fila y retiene la barrera sin enviar la baja 359ms
        × CA-AM-3: un alta enviada sin respuesta retiene la barrera sin recuperar por el camino histórico 289ms
        × CA-AM-3: conserva el error del caso y el de una baja incierta 284ms
-    
+
     ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: conserva UUID, propiedad y residuos usando preparación y limpieza acreditadas
     TypeError: Cannot read properties of undefined (reading 'host')
      ❯ comprobarDestino tests/usuario-exclusivo.ts:16:17
@@ -5608,9 +5608,9 @@ Las 99 regresiones históricas focalizadas pasaron. Las nueve nuevas llegaron a 
      ❯ conConexionVerificada tests/usuario-exclusivo.ts:22:3
      ❯ Object.conUsuarioExclusivo tests/usuario-exclusivo.ts:121:13
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:168:3
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza antes de escribir con acreditación ajena
     AssertionError: expected "vi.fn()" to be called at least once
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:208:77
@@ -5620,9 +5620,9 @@ Las 99 regresiones históricas focalizadas pasaron. Las nueve nuevas llegaron a 
            |                                                                             ^
         209|   else if ('otroDestino' in opciones) expect(reserva.identificar).toHa…
         210|   else expect(fallo).toHaveProperty('message', expect.stringMatching(/…
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza antes de escribir con destino efectivo incompatible
     AssertionError: expected "vi.fn()" to be called at least once
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:209:67
@@ -5632,9 +5632,9 @@ Las 99 regresiones históricas focalizadas pasaron. Las nueve nuevas llegaron a 
            |                                                                   ^
         210|   else expect(fallo).toHaveProperty('message', expect.stringMatching(/…
         211|   expect(fallo).toBeInstanceOf(Error);
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza antes de escribir sin capacidad de preparación
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza antes de escribir sin capacidad de limpieza
     AssertionError: expected TypeError: Cannot read properties of unde… to have property "message" with value StringMatching /capacidad|autorizaci[oó]n|autorizad[ao]/i
@@ -5645,9 +5645,9 @@ Las 99 regresiones históricas focalizadas pasaron. Las nueve nuevas llegaron a 
            |                      ^
         211|   expect(fallo).toBeInstanceOf(Error);
         212| });
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: perder la reserva después del alta impide la baja y retiene la barrera
     AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:220:16
@@ -5657,9 +5657,9 @@ Las 99 regresiones históricas focalizadas pasaron. Las nueve nuevas llegaron a 
            |                ^
         221|   expect(reserva.escrituras().map(({ proposito }) => proposito)).toEqu…
         222|   expect(reserva.filas.get(7)).toMatchObject({ id: 7, username });
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: un hash distinto conserva la fila y retiene la barrera sin enviar la baja
     AssertionError: expected "vi.fn()" to be called 1 times, but got 0 times
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:233:16
@@ -5669,18 +5669,18 @@ Las 99 regresiones históricas focalizadas pasaron. Las nueve nuevas llegaron a 
            |                ^
         234|   expect(reserva.escrituras().map(({ proposito }) => proposito)).toEqu…
         235|   expect([...reserva.filas.values()]).toEqual([reserva.anterior, ajena…
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: un alta enviada sin respuesta retiene la barrera sin recuperar por el camino histórico
     AssertionError: expected [] to have a length of 1 but got +0
-    
+
     - Expected
     + Received
-    
+
     - 1
     + 0
-    
+
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:247:32
         245|   expect(caso).not.toHaveBeenCalled();
         246|   const [alta] = reserva.escrituras();
@@ -5688,9 +5688,9 @@ Las 99 regresiones históricas focalizadas pasaron. Las nueve nuevas llegaron a 
            |                                ^
         248|   expect(alta.proposito).toBe('preparacion');
         249|   expect(reserva.envios.at(-1)).toBe(alta);
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/9]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: conserva el error del caso y el de una baja incierta
     AssertionError: expected TypeError: Cannot read properties of unde… to be an instance of AggregateError
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:262:17
@@ -5700,15 +5700,15 @@ Las 99 regresiones históricas focalizadas pasaron. Las nueve nuevas llegaron a 
            |                 ^
         263|   if (fallo instanceof AggregateError) {
         264|     expect(fallo.errors).toHaveLength(2);
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/9]⎯
-    
-    
+
+
      Test Files  1 failed (1)
           Tests  9 failed (9)
        Start at  01:46:40
        Duration  3.34s (tests 94%, transform 4%, import 1%, setup 1%)
-    
+
     ✗ (1) • 4.28s
 
 ## Activity
@@ -5889,10 +5889,10 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
     import { validarEntornoTesting } from '../src/testing/arranque';
     import { verificarPrivilegiosTesting } from '../src/testing/aislamiento';
     import type { Rol } from '../src/tipos';
-    
+
     type Identidad = { id: number; username: string };
     type UsuarioExclusivo = Readonly<Identidad & { password: string }>;
-    
+
     async function conConexionVerificada(operacion: (cliente: PoolClient) => Promise<void>) {
       const { host, database, usuario } = validarEntornoTesting(process.env);
       const port = Number(process.env.DB_PORT);
@@ -5902,7 +5902,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           throw new Error('Destino de pruebas no autorizado.');
         }
       }
-    
+
       comprobarDestino(pool.options);
       const cliente = await pool.connect();
       let descartar = true;
@@ -5915,14 +5915,14 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         cliente.release(descartar);
       }
     }
-    
+
     // Los errores de PostgreSQL pueden incluir la fila completa en detail.
     function errorDeFixture(error: unknown, etapa: string): unknown {
       return error instanceof Error && ('code' in error || 'detail' in error)
         ? new Error(`Falló la operación de ${etapa} del usuario de prueba.`)
         : error;
     }
-    
+
     /** El caso debe retirar sus sesiones y demás dependencias antes de devolver el control. */
     export async function conUsuarioExclusivo(
       rol: Rol,
@@ -5930,13 +5930,13 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       opciones?: Readonly<{ uuid: string }>
     ): Promise<void> {
       let username: string;
-    
+
       if (opciones === undefined) {
         username = 'fx_' + randomBytes(14).toString('hex');
       } else {
         const formatoUuid =
           /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-    
+
         if (
           typeof opciones !== 'object' ||
           opciones === null ||
@@ -5947,10 +5947,10 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         ) {
           throw new Error('UUID externo de prueba inválido.');
         }
-    
+
         username = 'fx_' + opciones.uuid;
       }
-    
+
       if (username.length > 39) {
         throw new Error('Longitud de la marca de prueba inválida.');
       }
@@ -5959,11 +5959,11 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       const errores: unknown[] = [];
       let id: number | undefined;
       let altaIntentada = false;
-    
+
       async function crear(cliente: PoolClient) {
         const previa = await cliente.query('SELECT id FROM usuarios WHERE username = $1', [username]);
         if (previa.rows.length) throw new Error('Nombre de prueba ocupado.');
-    
+
         altaIntentada = true;
         const alta = await cliente.query<{ id: number }>(
           `INSERT INTO usuarios (username, password, rol, nombre)
@@ -5975,7 +5975,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         }
         id = alta.rows[0].id;
       }
-    
+
       async function limpiar(cliente: PoolClient) {
         // Si se perdió la respuesta, el hash con sal propia distingue el alta de una
         // inserción concurrente. Nunca se recupera por nombre solamente.
@@ -5999,7 +5999,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           throw new Error('No se confirmó la eliminación del usuario de prueba.');
         }
       }
-    
+
       try {
         try {
           await conConexionVerificada(crear);
@@ -6033,7 +6033,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       MotivoPerdida, OperacionReservada, PropositoOperacion, PuertosOperaciones, RechazoSqlConfirmado,
     } from './operaciones-reserva';
     import type { EstadoPrivilegiosTesting } from './aislamiento';
-    
+
     // Puerto interno. El cliente efectivo no se entrega al consumidor de db.ts.
     export interface ClienteProveedorReservado {
       identificar(): Promise<EvidenciaConexion | undefined>;
@@ -6043,7 +6043,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       query<Fila extends QueryResultRow>(sql: string, parametros: readonly unknown[]): Promise<QueryResult<Fila>>;
       liberar(descartar: boolean): void;
     }
-    
+
     // Evidencia reservada al adaptador del cliente efectivo. Un error sin ella
     // sigue siendo incierto, aunque incluya un SQLSTATE.
     function rechazoConfirmado(error: unknown): RechazoSqlConfirmado | undefined {
@@ -6055,7 +6055,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         return { estado: 'rechazo-sql-confirmado', transaccion: 'abortada', error };
       }
     }
-    
+
     export interface InstalacionProveedorReservado {
       readonly contexto: ContextoOperaciones;
       readonly puertos: PuertosOperaciones;
@@ -6065,20 +6065,20 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       acreditarParticipante(contexto: ContextoOperaciones): Promise<boolean>;
       adquirir(): Promise<ClienteProveedorReservado>;
     }
-    
+
     let proveedor: Pool | undefined;
     let rutaFijada = false;
-    
+
     export function instalarProveedorReservado(instalacion: InstalacionProveedorReservado): void {
       if (rutaFijada || proveedor) throw new Error('El proveedor de conexiones debe instalarse antes de cargar la base de datos.');
       proveedor = crearPoolReservado(instalacion);
     }
-    
+
     export function fijarProveedorReservado(): Pool | undefined {
       rutaFijada = true;
       return proveedor;
     }
-    
+
     export function crearPoolReservado(instalacion: InstalacionProveedorReservado): Pool {
       const { puertos, proposito } = instalacion;
       const contexto: ContextoOperaciones = Object.freeze({
@@ -6092,13 +6092,13 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       const perdida = AbortSignal.any([sesion.perdida, revocacion.signal]);
       const prestamos = new Set<{ cerrar(): Promise<void> }>();
       let cerrado = false;
-    
+
       function revocar(motivo: MotivoPerdida | 'conexion-incompatible'): void {
         if (revocacion.signal.aborted) return;
         revocacion.abort(motivo);
         sesion.invalidar(motivo);
       }
-    
+
       const guarda = crearGuardaOperaciones(contexto, {
         sesion: {
           perdida,
@@ -6108,11 +6108,11 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         retenerBarrera: motivo => puertos.retenerBarrera(motivo),
         diagnosticar: codigo => puertos.diagnosticar(codigo),
       });
-    
+
       function exigirVigencia(): void {
         if (cerrado || perdida.aborted) throw new Error('La reserva de pruebas ya no está vigente.');
       }
-    
+
       async function acreditar(): Promise<void> {
         exigirVigencia();
         let acreditado: boolean;
@@ -6128,7 +6128,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         exigirVigencia();
         if (!contexto.capacidades.includes(proposito)) throw new Error('La operación no está autorizada en esta reserva.');
       }
-    
+
       async function adquirir(via: FuenteConexionReservada['via']) {
         await acreditar();
         exigirVigencia();
@@ -6139,7 +6139,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           try { revocar('conexion-incompatible'); } catch { /* El proveedor sigue revocado. */ }
           throw new Error('No se pudo adquirir una conexión reservada.');
         }
-    
+
         let envio: ((operacion: OperacionReservada) => Promise<void | RechazoSqlConfirmado>) | undefined;
         let turno = Promise.resolve();
         let activa = false;
@@ -6147,7 +6147,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         let descartarAlCerrar = false;
         let liberada = false;
         let requiereReversion = false;
-    
+
         function liberarUnaVez(descartar: boolean): void {
           if (liberada) return;
           liberada = true;
@@ -6162,7 +6162,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           }
           efectivo.liberar(descartar || descartarAlCerrar || perdida.aborted);
         }
-    
+
         function liberarDesdeFachada(): void {
           try {
             liberarUnaVez(false);
@@ -6172,20 +6172,20 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
             throw new Error('No se pudo devolver la conexión reservada.');
           }
         }
-    
+
         function solicitarLiberacion(error?: boolean | Error): void {
           cierreSolicitado = true;
           descartarAlCerrar ||= !!error;
           if (!activa) liberarDesdeFachada();
         }
-    
+
         const control = {
           async cerrar() {
             solicitarLiberacion(true);
             await turno;
           },
         };
-    
+
         const adaptado: ConexionReservada = {
           identificar: () => efectivo.identificar(),
           query: (sql, parametros) => efectivo.consultarCatalogo(sql, parametros),
@@ -6197,7 +6197,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
             if (descartar || via === 'pool-directo' || cierreSolicitado) liberarUnaVez(descartar);
           },
         };
-    
+
         function query<Fila extends QueryResultRow>(sql: string, parametros: readonly unknown[] = []): Promise<QueryResult<Fila>> {
           if (typeof sql !== 'string' || !Array.isArray(parametros) || arguments.length > 2) {
             return Promise.reject(new Error('La conexión reservada requiere SQL y parámetros mediante promesas.'));
@@ -6245,7 +6245,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           turno = pendiente.then(() => undefined, () => undefined);
           return pendiente;
         }
-    
+
         prestamos.add(control);
         if (cerrado || perdida.aborted) {
           solicitarLiberacion(true);
@@ -6253,7 +6253,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         }
         return Object.freeze({ query, release: solicitarLiberacion });
       }
-    
+
       const fachada = Object.assign(new EventEmitter(), {
         async query<Fila extends QueryResultRow>(sql: string, parametros: readonly unknown[] = []): Promise<QueryResult<Fila>> {
           if (typeof sql !== 'string' || !Array.isArray(parametros) || arguments.length > 2) {
@@ -6272,7 +6272,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           await Promise.all([...prestamos].map(prestamo => prestamo.cerrar()));
         },
       });
-    
+
       // db.ts conserva el tipo histórico de pg. La fachada reservada solo ofrece los
       // métodos anteriores y el emisor local, sin exponer el cliente ni su transporte.
       return fachada as unknown as Pool;
@@ -6334,31 +6334,31 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
     60:| 56 | Base aislada, reset y seed para testing | Se utilizará una base PostgreSQL exclusiva de testing, con un usuario dedicado sin privilegios sobre las bases de desarrollo y producción. Las mutaciones `resetear` y `sembrar` se definirán en una extensión del SDL disponible exclusivamente con `NODE_ENV=test`, sin modificar el esquema de producción. Antes de ejecutar operaciones de escritura de reset o seed se comprobarán explícitamente la configuración y la identidad efectiva de la base y del usuario conectado. El reset limpiará los datos y las sesiones de prueba; el seed cargará datos reproducibles. El entorno de testing no deberá exponerse públicamente. Se mantendrá el aislamiento de Vitest y la compatibilidad con PostgreSQL local y Docker. | La consigna exige reset y seed antes de cada recorrido E2E y que las mutaciones no existan en producción. El aislamiento evita modificar accidentalmente datos reales y permite ejecutar pruebas reproducibles sin depender de la base de desarrollo. |
     62:## Notas para el README (Lo voy a agregar al readme cuando lo dejemos mas preparado)
     # AGENTS.md
-    
+
     ## Proyecto
     API GraphQL de Cafetería Origen (TP final de Programación IV). Reemplaza la API REST del TP4 y mantiene sus correcciones de seguridad. El front (`public/`) tiene que seguir funcionando igual.
-    
+
     ## Antes de empezar
     - Leer `decisiones.md`. Las decisiones ahí son obligatorias. Si una tarea las contradice, no implementar: avisar y pedir confirmación.
     - El esquema `src/graphql/schema.graphql` es la fuente de verdad. No cambiarlo sin una spec aprobada.
-    
+
     ## Stack
     - Node 22, TypeScript con `"strict": true`.
     - Apollo Server 4 (`@apollo/server`) montado sobre Express con `expressMiddleware`, y `graphql` 16.
     - Zod para validar la entrada dentro de los resolvers de mutación.
     - DataLoader para evitar N+1. Los loaders se crean por request.
     - GraphQL Code Generator: los tipos salen del esquema.
-    
+
     ## Comandos
     - `docker compose exec app npm test`: funcionales. Tienen que quedar en verde.
     - `docker compose exec app npm run test:seguridad`: batería de seguridad.
     - `docker compose exec app npm run check:security`: checklist. Tiene que terminar en ✔.
-    
+
     ## Flujo obligatorio (SDD → TDD)
     1. La especificación está en `openspec/changes/<cambio>/`, con criterios CA-N en formato GIVEN / WHEN / THEN. No implementar sin spec aprobada.
     2. Cada criterio es un test. El nombre del test cita el criterio, por ejemplo `CA-3: rechaza cantidad 0 con BAD_USER_INPUT`.
     3. Commits en este orden: `spec: <funcionalidad>`, `test: <funcionalidad> (rojo)`, `feat: <funcionalidad> (verde)`, y `refactor:` si hace falta.
-    
+
     ## Reglas de código
     - Sin `any`, tampoco en los resolvers.
     - Resolvers delgados: validan, controlan el rol y llaman a `services/`. La lógica de negocio no va en los resolvers.
@@ -6366,14 +6366,14 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
     - SQL siempre parametrizado. Nunca concatenar valores del usuario.
     - El control de rol va en cada resolver sensible, no solo en la query raíz ni en el front.
     - Nunca mostrar stack traces ni SQL al cliente.
-    
+
     ## Reglas para el agente
     - Nunca modificar un test para que pase. Si un test está mal, corregir primero la spec, en un commit propio.
     - No agregar dependencias fuera del stack sin preguntar.
     - No escribir contraseñas, claves ni URLs de base de datos en el código. Usar variables de entorno.
     - Correr `npm test` antes de dar una tarea por terminada.
     - Si una tarea toca validación, permisos o errores, indicarlo en el resumen para revisión.
-    
+
     ## Alcance
     - No agregar funcionalidades fuera de la consigna y de `decisiones.md`.
     ✓ • 331ms
@@ -6386,12 +6386,12 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         openspec.cmd status --change adopcion-reserva-migracion-funcional-tp4 --json | ConvertFrom-Json | Select-Object changeName,schemaName,isPlanningComplete
         openspec.cmd instructions apply --change adopcion-reserva-migracion-funcional-tp4 --json | ConvertFrom-Json | Select-Object changeName,state,progress,instruction,lifecycle,operationGuidance
         exit $LASTEXITCODE
-    
+
     path                                                      source
     ----                                                      ------
     D:\Programas\Programas\Programacion VI\trabajo-practico-4 nearest
-    
-    
+
+
     ✓ • 1.83s
 
 ## Reasoning
@@ -6406,28 +6406,28 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
     import { verificarPrivilegiosTesting, type ClienteTesting } from './aislamiento';
     import type { DestinoCanonico, RutaTesting } from './reserva-exclusiva';
     import { identificadorExplicito } from './reserva-exclusiva';
-    
+
     export type PropositoOperacion = 'preparacion' | 'peticion' | 'persistencia' | 'limpieza' | 'commit' | 'reset' | 'seed';
     export type MotivoPerdida = 'canal' | 'bloqueo' | 'destino' | 'privilegios' | 'frontera' | 'actividad';
-    
+
     export interface OperacionReservada {
       readonly proposito: PropositoOperacion;
       readonly sql: string;
       readonly parametros: readonly unknown[];
       readonly tokenReset?: string;
     }
-    
+
     export interface EvidenciaConexion {
       readonly destino: DestinoCanonico;
       readonly ruta: RutaTesting;
     }
-    
+
     export type RechazoSqlConfirmado = {
       readonly estado: 'rechazo-sql-confirmado';
       readonly transaccion: 'abortada';
       readonly error: unknown;
     };
-    
+
     // El catálogo y el despacho pertenecen al mismo cliente efectivo.
     export interface ConexionReservada extends Pick<ClienteTesting, 'query'> {
       identificar(): Promise<EvidenciaConexion | undefined>;
@@ -6435,12 +6435,12 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       enviar(operacion: OperacionReservada): Promise<void | RechazoSqlConfirmado>;
       devolver(descartar: boolean): Promise<void>;
     }
-    
+
     export interface FuenteConexionReservada {
       readonly via: 'pool-directo' | 'prestamo' | 'directa';
       adquirir(): Promise<ConexionReservada>;
     }
-    
+
     export interface ContextoOperaciones {
       readonly ejecucion: string;
       readonly participante: string;
@@ -6449,7 +6449,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       readonly usuario: string;
       readonly capacidades: readonly PropositoOperacion[];
     }
-    
+
     export interface SesionOperaciones {
       readonly perdida: AbortSignal;
       comprobar(solicitud: {
@@ -6459,12 +6459,12 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       }): Promise<'vigente' | 'no-registrado' | 'denegado'>;
       invalidar(motivo: MotivoPerdida | 'conexion-incompatible'): void;
     }
-    
+
     export interface IdentidadRecurso {
       readonly id: string;
       readonly propietario: string;
     }
-    
+
     export interface LimpiezaReservada {
       readonly esperado: IdentidadRecurso;
       // Un adaptador operativo debe hacer esta lectura por acceso acreditado de la guarda,
@@ -6473,29 +6473,29 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       readonly operacion: OperacionReservada & { readonly proposito: 'limpieza' };
       readonly fuente: FuenteConexionReservada;
     }
-    
+
     type MotivoRetencion = 'escritura-incierta' | 'propiedad-dudosa' | 'limpieza-pendiente' | 'cierre';
     type CausaCaso = 'caso' | 'reserva-perdida' | 'conexion-incompatible' | MotivoRetencion;
     type Causa = { readonly etapa: CausaCaso; readonly error?: unknown };
-    
+
     export interface InformeCasoReservado {
       readonly codigoSalida: 0 | 1;
       // Uso interno. El puerto de diagnóstico solo recibe códigos.
       readonly causas: readonly { readonly etapa: CausaCaso; readonly error?: unknown }[];
     }
-    
+
     export interface PuertosOperaciones {
       readonly sesion: SesionOperaciones;
       retenerBarrera(motivo: MotivoRetencion): void;
       diagnosticar(etapa: CausaCaso): void;
     }
-    
+
     export type ResultadoOperacion =
       | { readonly estado: 'confirmada' }
       | RechazoSqlConfirmado
       | { readonly estado: 'rechazada'; readonly motivo: 'conexion' | 'capacidad' | 'no-registrado' | 'reserva' }
       | { readonly estado: 'incierta' };
-    
+
     export interface GuardaOperacionesReservadas {
       ejecutar(operacion: OperacionReservada, fuente: FuenteConexionReservada): Promise<ResultadoOperacion>;
       terminarCaso(caso: {
@@ -6503,7 +6503,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         readonly limpieza?: LimpiezaReservada;
       }): Promise<InformeCasoReservado>;
     }
-    
+
     function coincideConexion(contexto: ContextoOperaciones, evidencia: EvidenciaConexion | undefined): boolean {
       const { destino, ruta } = contexto;
       return identificadorExplicito(destino.instancia) && identificadorExplicito(destino.base) &&
@@ -6512,7 +6512,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         evidencia?.destino?.instancia === destino.instancia && evidencia.destino.base === destino.base &&
         evidencia.ruta?.host === ruta.host && evidencia.ruta.puerto === ruta.puerto;
     }
-    
+
     function motivoObservable(razon: unknown): MotivoPerdida {
       switch (razon) {
         case 'canal': case 'bloqueo': case 'destino': case 'privilegios': case 'frontera': case 'actividad':
@@ -6521,10 +6521,10 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           return 'actividad';
       }
     }
-    
+
     type ResultadoEnvio = { readonly confirmado: true; readonly rechazo?: RechazoSqlConfirmado } |
       { readonly confirmado: false; readonly error?: unknown };
-    
+
     async function esperarEnvio(
       cliente: ConexionReservada, operacion: OperacionReservada, perdida: AbortSignal,
     ): Promise<ResultadoEnvio> {
@@ -6548,7 +6548,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         if (turno !== undefined) clearImmediate(turno);
       }
     }
-    
+
     export function crearGuardaOperaciones(
       acreditado: ContextoOperaciones,
       puertos: PuertosOperaciones,
@@ -6569,7 +6569,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       let perdidaObservada = false;
       let barreraRetenida = false;
       const pendientesDeReversion = new WeakSet<ConexionReservada>();
-    
+
       function invalidar(motivo: MotivoPerdida | 'conexion-incompatible'): void {
         if (invalidada) return;
         invalidada = true;
@@ -6579,7 +6579,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           fallosReserva.push({ etapa: 'reserva-perdida', error });
         }
       }
-    
+
       function vigente(envioIncierto = false): boolean {
         if (perdida.aborted && !perdidaObservada) {
           perdidaObservada = true;
@@ -6588,7 +6588,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         }
         return !invalidada;
       }
-    
+
       function retener(motivo: MotivoRetencion): void {
         if (barreraRetenida) return;
         try {
@@ -6598,7 +6598,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           fallosCierre.push({ etapa: 'cierre', error });
         }
       }
-    
+
       function diagnosticar(etapa: CausaCaso): void {
         try {
           puertos.diagnosticar(etapa);
@@ -6606,7 +6606,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           // El diagnóstico no altera la decisión ni reemplaza las causas originales.
         }
       }
-    
+
       function conexionIncompatible(error?: unknown): ResultadoOperacion {
         if (!vigente()) {
           if (error !== undefined) fallosReserva.push({ etapa: 'reserva-perdida', error });
@@ -6617,19 +6617,19 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         diagnosticar('conexion-incompatible');
         return { estado: 'rechazada', motivo: 'conexion' };
       }
-    
+
       async function ejecutar(solicitada: OperacionReservada, fuente: FuenteConexionReservada): Promise<ResultadoOperacion> {
         if (!vigente()) return rechazoReserva;
         const operacion = Object.freeze({ ...solicitada, parametros: Object.freeze([...solicitada.parametros]) });
         if (!contexto.capacidades.includes(operacion.proposito)) return { estado: 'rechazada', motivo: 'capacidad' };
-    
+
         let cliente: ConexionReservada;
         try {
           cliente = await fuente.adquirir();
         } catch (error) {
           return conexionIncompatible(error);
         }
-    
+
         let descartar = true;
         const reversion = pendientesDeReversion.has(cliente);
         try {
@@ -6654,7 +6654,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           } catch (error) {
             return conexionIncompatible(error);
           }
-    
+
           if (!vigente()) return rechazoReserva;
           try {
             const autorizacion = await sesion.comprobar({ contexto, cliente, proposito: operacion.proposito });
@@ -6668,7 +6668,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
             invalidar('actividad');
             return rechazoReserva;
           }
-    
+
           const envio = await esperarEnvio(cliente, operacion, perdida);
           if (envio.confirmado && envio.rechazo && !reversion && fuente.via === 'prestamo' &&
               operacion.proposito === 'limpieza' && !perdida.aborted && vigente()) {
@@ -6701,7 +6701,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           }
         }
       }
-    
+
       async function resolverLimpieza(plan: LimpiezaReservada): Promise<void> {
         if (!vigente()) {
           retener('limpieza-pendiente');
@@ -6727,14 +6727,14 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           retener('propiedad-dudosa');
           return;
         }
-    
+
         const resultado = await ejecutar(plan.operacion, plan.fuente);
         if (resultado.estado === 'rechazada') {
           if (resultado.motivo !== 'reserva') fallosEscritura.push({ etapa: 'limpieza-pendiente' });
           retener('limpieza-pendiente');
         }
       }
-    
+
       return {
         ejecutar,
         async terminarCaso({ errorOriginal, limpieza }) {
@@ -6816,137 +6816,137 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         Get-Content -Encoding utf8 openspec/changes/reserva-exclusiva-testing/specs/reserva-exclusiva-testing/spec.md | Select-Object -Skip 57 -First 34
         rg -n 'crearPoolReservado|fijarProveedorReservado|instalarProveedorReservado' src scripts tests -g '*.ts'
     ### Requirement: Usuarios, sesiones y peticiones reservadas
-    
+
     La adopción SHALL preservar las garantías de usuarios exclusivos
     y utilizar conexiones y peticiones HTTP acreditadas durante
     todo el recorrido.
-    
+
     #### Scenario: CA-AM-3 Usuarios exclusivos
-    
+
     - **GIVEN** un caso que requiere un usuario exclusivo
     - **WHEN** se realiza su alta, utilización y baja
     - **THEN** se comprueban entorno, destino, identidad y privilegios del cliente efectivo
     - **AND** se conserva la propiedad por ID, nombre y hash
     - **AND** se verifica la ausencia de residuos propios sin alterar usuarios anteriores
     - **AND** no se fabrican metadatos ni se debilitan guardas
-    
+
     #### Scenario: CA-AM-4 Sesiones propias
-    
+
     - **GIVEN** un usuario exclusivo y agentes independientes
     - **WHEN** se realiza login, logout o finaliza el caso con error
     - **THEN** se identifican y retiran únicamente las sesiones propias antes de eliminar el usuario
     - **AND** se contempla la pérdida de la respuesta del login
     ## ADDED Requirements
-    
+
     ### Requirement: Identidad opcional en la fixture exclusiva de usuario
-    
+
     `conUsuarioExclusivo` SHALL admitir `conUsuarioExclusivo(rol, caso, { uuid })` y distinguir ausencia de opciones de opciones inválidas. MUST validar la marca y la longitud del username antes de adquirir una conexión. El callback conserva el contrato `{ id, username, password }`.
-    
+
     #### Scenario: CA-14 Llamada sin UUID retrocompatible
-    
+
     - **GIVEN** la llamada de dos argumentos o el tercer argumento `undefined`
     - **WHEN** el auxiliar crea dos fixtures superpuestas con generación aleatoria controlada
     - **THEN** usa usernames distintos de 31 caracteres, con `fx_` y 28 dígitos hexadecimales en minúsculas
     - **AND** cada callback recibe la identidad y la contraseña de su propia invocación y cada cierre retira únicamente su fila.
-    
+
     #### Scenario: CA-15 UUID externo válido y username exacto
-    
+
     - **GIVEN** un objeto con un UUID v4 de 36 caracteres ASCII en minúsculas, bloques `8-4-4-4-12`, versión `4` y variante `8`, `9`, `a` o `b`
     - **WHEN** el auxiliar recibe `{ uuid }`
     - **THEN** usa como parámetro y devuelve al callback el username exacto `fx_` seguido del UUID completo, de 39 caracteres
     - **AND** crea el usuario con el rol solicitado, genera su contraseña independientemente de la marca, guarda el hash bcrypt y entrega el id retornado por el alta.
-    
+
     #### Scenario: CA-16 Entrada inválida o longitud incompatible
-    
+
     - **GIVEN** opciones presentes sin UUID válido, incluido objeto vacío, valor nulo, no cadena, longitud incorrecta, espacios, mayúsculas, llaves, formato compacto, versión o variante incorrecta
     - **WHEN** se invoca el auxiliar con cada entrada
     - **THEN** falla con un error local de validación, en castellano, antes de adquirir un cliente, consultar, escribir o invocar el callback
     - **AND** el error no refleja la entrada y el auxiliar no cambia la marca ni elige otro nombre.
-    
+
     ### Requirement: Colisión y propiedad del usuario de prueba
-    
+
     El auxiliar SHALL comprobar la ausencia del username exacto antes de insertar y MUST tratar como fallo una colisión confirmada por la restricción única durante el alta. La limpieza MUST acreditar propiedad por coincidencia única de username y hash propios y cotejar cualquier id devuelto por el alta. La baja MUST usar id, username y hash parametrizados.
-    
+
     #### Scenario: CA-17 Colisión en la lectura previa o durante el alta
-    
+
     - **GIVEN** por separado una fila preexistente con el username derivado del UUID y una fila rival que ocupa ese username entre la lectura previa y el `INSERT`, con rechazo de unicidad `23505`
     - **WHEN** se intenta crear el fixture con el mismo UUID
     - **THEN** el primer recorrido no intenta el alta y el segundo informa el rechazo del alta
     - **AND** ninguno modifica ni elimina la fila ajena, invoca el callback, reintenta el alta con otro nombre ni inicia una baja de recuperación.
-    
+
     #### Scenario: CA-18 UUID conocido con propiedad insuficiente
-    
+
     - **GIVEN** una limpieza con un candidato que coincide solo por username, con hash distinto, con id distinto del retornado o con identificación contradictoria
     - **WHEN** el auxiliar comprueba la propiedad del supuesto usuario
     - **THEN** no despacha un `DELETE`, mantiene las filas observadas e informa la falta de confirmación de propiedad.
-    
+
     #### Scenario: CA-19 Recuperación de alta sin respuesta
-    
+
     - **GIVEN** un `INSERT` intentado que pierde la respuesta sin confirmar una colisión
     - **WHEN** el auxiliar busca el usuario con el username y el hash de esa invocación
     - **THEN** si hay una coincidencia inequívoca con id válido, limpia por id, username y hash y confirma ausencia por id y username
     - **AND** si no hay coincidencia acreditada o hay múltiples candidatos, conserva las filas e informa que no pudo limpiar con certeza
     - **AND** en ambos caminos conserva el error del alta, con su saneamiento habitual cuando proviene del driver, y no invoca el callback.
-    
+
     ### Requirement: Verificación de conexiones y cierre del fixture
-    
+
     El auxiliar SHALL verificar entorno y destino del pool y de cada conexión antes de escribir y MUST verificar identidad y privilegios efectivos en cada cliente que ejecuta el alta o la baja. MUST liberar los clientes adquiridos y comprobar el efecto de la limpieza, preservando los fallos del caso y de cada etapa.
-    
+
     #### Scenario: CA-20 Guardas antes del alta y de la baja
-    
+
     - **GIVEN** un UUID válido y un entorno o destino incompatible, identidad o permisos incompatibles, o una revocación ocurrida después del alta
     - **WHEN** se intenta la operación afectada
     - **THEN** esa operación no escribe y se reporta el fallo; en particular la limpieza revalida el destino y los privilegios antes de borrar
     - **AND** se libera cada cliente adquirido, incluso si falla la guarda.
-    
+
     #### Scenario: CA-21 Limpieza verificada tras éxito o fallo del callback
-    
+
     - **GIVEN** una alta confirmada con UUID externo, con otras filas preexistentes y con el callback ya concluido con éxito o con un error ordinario
     - **WHEN** el auxiliar elimina el usuario cuya propiedad está confirmada
     - **THEN** exige una única fila afectada y comprueba que ya no exista por id ni por username, preservando las filas ajenas
     - **AND** comunica un fallo de limpieza si la baja no afecta exactamente una fila o si la relectura encuentra un residuo
     - **AND** si solo falló el callback, propaga ese mismo error después de limpiar.
-    
+
     #### Scenario: CA-22 Conservación y saneamiento de errores del recorrido y el cierre
-    
+
     - **GIVEN** un fallo previo del alta o del callback y otro fallo de recuperación, baja o verificación de residuos
     - **WHEN** el auxiliar termina el cierre
     - **THEN** el `AggregateError` conserva primero el fallo inicial y luego el de limpieza, sin perder la identidad del error ordinario del callback
     - **AND** los errores de PostgreSQL se informan por etapa sin revelar contraseña, hash, detalles de filas ni SQL.
     ### Requirement: Control de conexiones y operaciones durante el recorrido
-    
+
     La infraestructura SHALL comprobar la reserva en cada operación de una conexión potencialmente escritora. MUST verificar destino, identidad efectiva y de sesión y privilegios de `base-testing` en el mismo cliente que escribe, incluso tras un préstamo o reconexión. La preparación, las peticiones, la verificación de persistencia y la limpieza propia MUST permanecer dentro del recorrido acreditado.
-    
+
     #### Scenario: CA-8 Destino, identidad o privilegios incompatibles
-    
+
     - **GIVEN** un proceso admitido y una conexión candidata que tiene endpoint, base, usuario efectivo, usuario de sesión o privilegios incompatibles, o que no puede acreditar alguno
     - **WHEN** la aplicación, un fixture o la preparación intenta operar con ese cliente
     - **THEN** la guarda rechaza y cierra o descarta la conexión afectada sin despachar SQL de negocio en ella, conserva el diagnóstico y revoca la admisión afectada.
-    
+
     #### Scenario: CA-9 Continuidad y capacidades del recorrido
-    
+
     - **GIVEN** un runner activo con app o servidor propio y participantes, pools y clientes explícitamente admitidos
     - **WHEN** se preparan datos autorizados, se hacen peticiones, se verifica persistencia y se limpia con los clientes prestados o nuevos
     - **THEN** se observa la autorización vigente en cada camino de acceso y la verificación del cliente real antes de habilitar su tramo escritor
     - **AND** solicitar reset o seed desde una selección de limpieza individual o usar un cliente no registrado se rechaza antes de la operación, incluso con un token de reset válido.
-    
+
     #### Scenario: CA-10 Pérdida observable antes de una escritura o limpieza
-    
+
     - **GIVEN** una reserva activa y una señal de pérdida del canal, bloqueo, destino, privilegios o frontera operativa, o evidencia de actividad inesperada que el adaptador no puede acreditar
     - **WHEN** llega esa señal antes de despachar una nueva operación o un `COMMIT`
     - **THEN** la infraestructura invalida las acreditaciones afectadas y bloquea ese despacho y las limpiezas que necesiten la reserva, incluidas las originadas por una petición o un hook de cierre
     - **AND** permite notificar, contener y cerrar los recursos propios, registra el riesgo y preserva cualquier error anterior.
-    
+
     #### Scenario: CA-11 Propiedad dudosa, fallo previo y resultado de escritura incierto
-    
+
     - **GIVEN** un error del caso y un recurso cuya propiedad no está acreditada, o una escritura ya enviada cuyo resultado no se pudo conocer tras perder garantías
     - **WHEN** el recorrido intenta resolver la limpieza y termina
     - **THEN** conserva el recurso dudoso y evita reintentar a ciegas, informa residuos o incertidumbre junto al error original, con salida de error
     - **AND** si el estado del destino requiere recuperación, conserva la barrera persistente aunque PostgreSQL ya no mantenga el bloqueo de sesión
     - **AND** los diagnósticos de ejecución omiten secretos, SQL, trazas y datos de filas.
-    
+
     ### Requirement: Cierre acreditado y liberación segura
-    
+
     src\testing\proveedor-conexiones-reservadas.ts:45:export function instalarProveedorReservado(instalacion: InstalacionProveedorReservado): void {
     src\testing\proveedor-conexiones-reservadas.ts:47:  proveedor = crearPoolReservado(instalacion);
     src\testing\proveedor-conexiones-reservadas.ts:50:export function fijarProveedorReservado(): Pool | undefined {
@@ -7005,9 +7005,9 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
     import type { EstadoPrivilegiosTesting } from '../../src/testing/aislamiento';
     import type { PoolClient, QueryResultRow } from 'pg';
     import type { RechazoSqlConfirmado } from '../../src/testing/operaciones-reserva';
-    
+
     const esperaProtocoloMs = 5000;
-    
+
     export async function consultarPostgresReservado<Fila extends QueryResultRow>(
       cliente: PoolClient, sql: string, parametros: readonly unknown[], perdida: AbortSignal,
     ) {
@@ -7025,7 +7025,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         resolverEstado(false);
       };
       let reloj: ReturnType<typeof setTimeout> | undefined;
-    
+
       // pg rechaza la promesa al procesar ErrorResponse. ReadyForQuery puede
       // llegar después y es el que acredita el estado de esta misma conexión.
       conexion.once('errorMessage', registrarRechazo);
@@ -7055,7 +7055,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         perdida.removeEventListener('abort', interrumpir);
       }
     }
-    
+
     // Se ejecuta dentro del participante, con inventario y canal proporcionados por
     // el supervisor. La única fachada que ve db.ts es la del proveedor reservado.
     export async function conTransportePostgresReservado(
@@ -7155,11 +7155,11 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
     import { acreditarParticipante, type SolicitudParticipante } from '../../scripts/testing/bootstrap-reserva';
     import type { EstadoPrivilegiosTesting } from '../../src/testing/aislamiento';
     import { crearPoolReservado, type ClienteProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
-    
+
     type EvidenciaTransporte =
       | { estado: 'rechazo-sql-confirmado'; transaccion: 'abortada' }
       | { estado: 'envio-incierto' };
-    
+
     async function ejecutar(evidencia: EvidenciaTransporte, perder = false, fallaReversion = false) {
       const desconexion = new AbortController();
       const canal = { etiqueta: 'ipc-pedidos', desconexion: desconexion.signal };
@@ -7187,7 +7187,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       let adquisiciones = 0;
       let registrado = false;
       let bloqueoVigente = true;
-    
+
       const pool = crearPoolReservado({
         proposito: 'limpieza',
         contexto: { ejecucion: solicitud.ejecucion, participante: '42', destino, ruta,
@@ -7245,17 +7245,17 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       }
       return { envios, autorizaciones, retenciones, descartes, errores, errorDelete, errorRollback, adquisiciones };
     }
-    
+
     const confirmado = { estado: 'rechazo-sql-confirmado', transaccion: 'abortada' } as const;
     const incierto = { estado: 'envio-incierto' } as const;
     const sqlInicial = ['BEGIN', 'DELETE FROM pedidos WHERE id = $1'];
-    
+
     import { EventEmitter } from 'node:events';
     import { afterEach, expect, it, vi } from 'vitest';
     import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
     import type { InstalacionProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
     import type { EntradaParticipante } from '../../scripts/testing/bootstrap-reserva';
-    
+
     const inventario = {
       destino: { instancia: 'instancia-piloto', base: 'origen_test' },
       ruta: { host: 'db-test', puerto: 5432 }, direccionPostgres: '172.28.0.2',
@@ -7265,7 +7265,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       miembros: ['postgres-uno', 'control-uno'], observadores: [],
     } satisfies InventarioDocker;
     const borrar = 'DELETE FROM pedidos WHERE id = $1';
-    
+
     afterEach(() => {
       vi.doUnmock('pg');
       vi.doUnmock('../../scripts/testing/bootstrap-reserva');
@@ -7273,7 +7273,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       vi.unstubAllEnvs();
       vi.resetModules();
     });
-    
+
     it.each([
       { estado: 'E', respuestaServidor: true, revierte: true },
       { estado: 'I', respuestaServidor: true, revierte: false },
@@ -7373,7 +7373,7 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
     tests/vitest/correccion-limpieza-pedidos-test.vitest.test.ts:556:    ['adopcion', '../adopcion-reserva-pedidos.ts', ['../scripts/testing/bootstrap-reserva', '../src/testing/proveedor-conexiones-reservadas']],
     tests/vitest/fixtures/pedidos-runner.ts:158:    sustituir('../../../src/testing/proveedor-conexiones-reservadas', {
           !ruta || !process.env.DB_PASSWORD) throw fallo();
-    
+
       const pendientes = new Map<number, (valido: boolean) => void>();
       let id = 0;
       process.on('message', (mensaje: unknown) => {
@@ -7425,42 +7425,42 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
         expect(s.filas.size).toBe(1);
       }
     );
-    
+
     it('CA-22: conserva error ordinario y error de limpieza en orden', async () => {
       const s = escenario();
       const original = new Error('Error original.');
       const limpieza = new Error('Error de limpieza.');
       s.opciones.errorBaja = limpieza;
-    
+
       const fallo = await ejecutarFixture('barista', async () => {
         throw original;
       }, { uuid }).catch(error => error);
-    
+
       expect(fallo).toBeInstanceOf(AggregateError);
       const errores = (fallo as AggregateError).errors;
-    
+
       expect(errores).toHaveLength(2);
       expect(errores[0]).toBe(original);
       expect(errores[1]).toBe(limpieza);
     });
-    
+
     it('CA-22: sanea errores del driver durante alta y limpieza', async () => {
       const s = escenario();
-    
+
       const errorDriver = Object.assign(
         new Error('SQL y datos sensibles sintéticos'),
         { code: 'XX000', detail: 'secreto-sintetico' }
       );
-    
+
       s.opciones.errorAlta = errorDriver;
       const caso = casoVacio();
-    
+
       const fallo = await ejecutarFixture('barista', caso, { uuid })
         .catch(error => error);
-    
+
       expect(fallo).toBeInstanceOf(AggregateError);
       const errores = (fallo as AggregateError).errors;
-    
+
       expect(errores[0].message).toBe(
         'Falló la operación de alta del usuario de prueba.'
       );
@@ -7468,12 +7468,12 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
       expect(JSON.stringify(errores)).not.toContain('secreto-sintetico');
       expect(caso).not.toHaveBeenCalled();
     });
-    
+
     it('CA-22: sanea el error del driver durante la baja', async () => {
       const s = escenario();
-    
+
       const original = new Error('Error original del caso.');
-    
+
       s.opciones.errorBaja = Object.assign(
         new Error('Datos sensibles sintéticos'),
         {
@@ -7481,15 +7481,15 @@ Voy a verificar el commit RED y usar las habilidades `openspec` y `openspec-appl
           detail: 'secreto-sintetico',
         }
       );
-    
+
       const fallo = await ejecutarFixture('barista', async () => {
         throw original;
       }, { uuid }).catch(error => error);
-    
+
       expect(fallo).toBeInstanceOf(AggregateError);
-    
+
       const errores = (fallo as AggregateError).errors;
-    
+
       expect(errores).toHaveLength(2);
       expect(errores[0]).toBe(original);
       expect(errores[1].message).toBe(
@@ -7519,7 +7519,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     file changes: Completed · 1 changes
     Update { move_path: None }: D:\Programas\Programas\Programacion VI\trabajo-practico-4\src\testing\proveedor-conexiones-reservadas.ts
     @@ -41,3 +41,20 @@
-     
+
     -let proveedor: Pool | undefined;
     +type PropositoFixtureUsuario = 'preparacion' | 'limpieza';
     +type DestinoFixtureUsuario = { host: string; port: number; database: string; usuario: string };
@@ -7566,9 +7566,9 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     @@ -67,2 +94,3 @@
        let cerrado = false;
     +  let barreraRetenida = false;
-     
+
     @@ -74,2 +102,7 @@
-     
+
     +  function retenerBarrera(motivo: MotivoRetencion): void {
     +    puertos.retenerBarrera(motivo);
     +    barreraRetenida = true;
@@ -7581,7 +7581,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     +    retenerBarrera,
          diagnosticar: codigo => puertos.diagnosticar(codigo),
     @@ -88,3 +121,3 @@
-     
+
     -  async function acreditar(): Promise<void> {
     +  async function acreditar(...propositos: PropositoOperacion[]): Promise<void> {
          exigirVigencia();
@@ -7592,7 +7592,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     +      throw new Error('La operación no está autorizada en esta reserva.');
     +    }
        }
-     
+
     -  async function adquirir(via: FuenteConexionReservada['via']) {
     -    await acreditar();
     +  async function adquirir(via: FuenteConexionReservada['via'], propositoFixture?: PropositoFixtureUsuario) {
@@ -7624,7 +7624,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     +          const estado = await guarda.ejecutar({ proposito: finalidad, sql, parametros: valores }, {
                  via,
     @@ -229,2 +266,25 @@
-     
+
     +  async function consultaDirecta<Fila extends QueryResultRow>(
     +    sql: string, parametros: readonly unknown[], propositoFixture?: PropositoFixtureUsuario,
     +  ): Promise<QueryResult<Fila>> {
@@ -7698,7 +7698,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     +    const entorno = validarEntornoTesting(process.env);
     +    await reserva.conConexion(finalidad, { ...entorno, port: Number(process.env.DB_PORT) }, operar);
     +  }
-     
+
     -  async function crear(cliente: PoolClient) {
     +  function retener(motivo: 'escritura-incierta' | typeof motivoLimpieza) {
     +    try {
@@ -7717,7 +7717,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     +      altaSinIdentidad = true;
            throw new Error('Alta sin identificador inequívoco.');
     @@ -94,5 +116,4 @@
-     
+
     -  async function limpiar(cliente: PoolClient) {
     -    // Si se perdió la respuesta, el hash con sal propia distingue el alta de una
     -    // inserción concurrente. Nunca se recupera por nombre solamente.
@@ -7805,7 +7805,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
 ## Activity
 
     $ @'
-        
+
         for (const key of Object.keys(process.env)) {
           if (/^(DB_|PG|TEST_|SESSION_|VITE_|VITEST_|NODE_OPTIONS$)/i.test(key)) delete process.env[key];
         }
@@ -7817,21 +7817,21 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
         await startVitest('test', process.argv.slice(2), {
           run: true, watch: false, pool: 'threads', maxWorkers: 1, execArgv: ['--import=' + preload],
         }, { envFile: false, server: { ws: false, hmr: false } });
-        
+
         '@ | node --input-type=module - tests/vitest/usuario-exclusivo-reserva.vitest.test.ts tests/vitest/usuario-exclusivo.vitest.test.ts tests/vitest/usuario-exclusivo-uuid-externo.vitest.test.ts tests/vitest/reserva-proveedor-db.vitest.test.ts tests/vitest/reserva-operaciones.vitest.test.ts tests/vitest/reserva-guardas.vitest.test.ts tests/vitest/reserva-pg-guard.vitest.test.ts tests/vitest/adopcion-reserva-reversion-pedidos.vitest.test.ts tests/vitest/reserva-transporte-postgres.vitest.test.ts
         exit $LASTEXITCODE
-    
+
      RUN  v5.0.5 D:/Programas/Programas/Programacion VI/trabajo-practico-4
-    
-    
+
+
      Test Files  9 passed (9)
           Tests  116 passed (116)
        Start at  01:53:00
        Duration  7.28s (tests 74%, import 17%, setup 4%, transform 2%, worker 2%)
-    
+
         Isolate  9 workers spawned · ~203ms startup each (spawn + environment, per file)
                  at least ~1.62s faster with isolate: false — reuses workers across files instead of one per file
-    
+
     ✓ • 8.69s
 
 ## Activity
@@ -7863,7 +7863,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     @@ -39,20 +39,47 @@ export interface InstalacionProveedorReservado {
        adquirir(): Promise<ClienteProveedorReservado>;
      }
-    
+
     -let proveedor: Pool | undefined;
     +type PropositoFixtureUsuario = 'preparacion' | 'limpieza';
     +type DestinoFixtureUsuario = { host: string; port: number; database: string; usuario: string };
@@ -7884,13 +7884,13 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     +
     +let proveedor: { pool: Pool; fixtureUsuario: AccesoFixtureUsuario } | undefined;
      let rutaFijada = false;
-    
+
      export function instalarProveedorReservado(instalacion: InstalacionProveedorReservado): void {
        if (rutaFijada || proveedor) throw new Error('El proveedor de conexiones debe instalarse antes de cargar la base de datos.');
     -  proveedor = crearPoolReservado(instalacion);
     +  proveedor = construirProveedorReservado(instalacion);
      }
-    
+
      export function fijarProveedorReservado(): Pool | undefined {
        rutaFijada = true;
     -  return proveedor;
@@ -7902,7 +7902,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     +  if (!rutaFijada || pool !== proveedor.pool) throw new Error('El pool no corresponde a la reserva de pruebas fijada.');
     +  return proveedor.fixtureUsuario;
      }
-    
+
      export function crearPoolReservado(instalacion: InstalacionProveedorReservado): Pool {
     +  return construirProveedorReservado(instalacion).pool;
     +}
@@ -7916,13 +7916,13 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
        const prestamos = new Set<{ cerrar(): Promise<void> }>();
        let cerrado = false;
     +  let barreraRetenida = false;
-    
+
        function revocar(motivo: MotivoPerdida | 'conexion-incompatible'): void {
          if (revocacion.signal.aborted) return;
     @@ -72,13 +100,18 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado):
          sesion.invalidar(motivo);
        }
-    
+
     +  function retenerBarrera(motivo: MotivoRetencion): void {
     +    puertos.retenerBarrera(motivo);
     +    barreraRetenida = true;
@@ -7938,11 +7938,11 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     +    retenerBarrera,
          diagnosticar: codigo => puertos.diagnosticar(codigo),
        });
-    
+
     @@ -86,7 +119,7 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado):
          if (cerrado || perdida.aborted) throw new Error('La reserva de pruebas ya no está vigente.');
        }
-    
+
     -  async function acreditar(): Promise<void> {
     +  async function acreditar(...propositos: PropositoOperacion[]): Promise<void> {
          exigirVigencia();
@@ -7957,7 +7957,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     +      throw new Error('La operación no está autorizada en esta reserva.');
     +    }
        }
-    
+
     -  async function adquirir(via: FuenteConexionReservada['via']) {
     -    await acreditar();
     +  async function adquirir(via: FuenteConexionReservada['via'], propositoFixture?: PropositoFixtureUsuario) {
@@ -8013,7 +8013,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     @@ -227,14 +264,35 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado):
          return Object.freeze({ query, release: solicitarLiberacion });
        }
-    
+
     +  async function consultaDirecta<Fila extends QueryResultRow>(
     +    sql: string, parametros: readonly unknown[], propositoFixture?: PropositoFixtureUsuario,
     +  ): Promise<QueryResult<Fila>> {
@@ -8050,7 +8050,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
          async connect() {
            if (arguments.length !== 0) throw new Error('La conexión reservada requiere préstamos mediante promesas.');
     @@ -248,5 +306,5 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado):
-    
+
        // db.ts conserva el tipo histórico de pg. La fachada reservada solo ofrece los
        // métodos anteriores y el emisor local, sin exponer el cliente ni su transporte.
     -  return fachada as unknown as Pool;
@@ -8066,11 +8066,11 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
      import { verificarPrivilegiosTesting } from '../src/testing/aislamiento';
     +import { obtenerAccesoFixtureUsuario, type ConexionFixtureUsuario } from '../src/testing/proveedor-conexiones-reservadas';
      import type { Rol } from '../src/tipos';
-    
+
      type Identidad = { id: number; username: string };
     @@ -33,8 +34,9 @@ async function conConexionVerificada(operacion: (cliente: PoolClient) => Promise
      }
-    
+
      // Los errores de PostgreSQL pueden incluir la fila completa en detail.
     -function errorDeFixture(error: unknown, etapa: string): unknown {
     -  return error instanceof Error && ('code' in error || 'detail' in error)
@@ -8090,7 +8090,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
        let altaIntentada = false;
     +  let altaSinIdentidad = false;
     +  let motivoLimpieza: 'limpieza-pendiente' | 'propiedad-dudosa' = 'limpieza-pendiente';
-    
+
     -  async function crear(cliente: PoolClient) {
     +  async function ejecutarFase(
     +    finalidad: 'preparacion' | 'limpieza', operar: (cliente: ConexionFixtureUsuario) => Promise<void>,
@@ -8111,7 +8111,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
     +  async function crear(cliente: ConexionFixtureUsuario) {
          const previa = await cliente.query('SELECT id FROM usuarios WHERE username = $1', [username]);
          if (previa.rows.length) throw new Error('Nombre de prueba ocupado.');
-    
+
     @@ -86,22 +107,23 @@ export async function conUsuarioExclusivo(
             VALUES ($1, $2, $3, $4) RETURNING id`,
            [username, hash, rol, 'Usuario de prueba']
@@ -8123,7 +8123,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
          }
          id = alta.rows[0].id;
        }
-    
+
     -  async function limpiar(cliente: PoolClient) {
     -    // Si se perdió la respuesta, el hash con sal propia distingue el alta de una
     -    // inserción concurrente. Nunca se recupera por nombre solamente.
@@ -8142,7 +8142,7 @@ Verifiqué que `9c313a4` contiene el RED revisado. El acceso de la fixture queda
          }
          const baja = await cliente.query(
     @@ -118,23 +140,25 @@ export async function conUsuarioExclusivo(
-    
+
        try {
          try {
     -      await conConexionVerificada(crear);
@@ -8628,7 +8628,7 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
     openspec/changes/adopcion-reserva-migracion-funcional-tp4\specs\migracion-tests-funcionales-tp4\spec.md:31:#### Scenario: CA-AM-3 Usuarios exclusivos
     import { defineConfig } from 'vitest/config';
     import { resolve } from 'node:path';
-    
+
     export default defineConfig({
       test: {
         include: ['tests/vitest/**/*.vitest.test.{ts,js}'],
@@ -8657,7 +8657,7 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
     import type { EstadoPrivilegiosTesting } from '../../src/testing/aislamiento';
     import type { ConexionReservada, ContextoOperaciones, PropositoOperacion } from '../../src/testing/operaciones-reserva';
     import type { ClienteProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
-    
+
     const uuid = '7f13e1c2-9a44-4b52-8a35-d07f8d5dbe91';
     const username = `fx_${uuid}`;
     const destino = { instancia: 'instancia-simulada', base: 'origen_test' };
@@ -8668,9 +8668,9 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
       createdb: false, createrole: false, replication: false, bypassrls: false,
       heredaPrivilegiosIncompatibles: false, grantsFueraDeTesting: false,
     };
-    
+
     let bloquearRed: ReturnType<typeof vi.spyOn>;
-    
+
     beforeEach(() => {
       vi.resetModules();
       for (const nombre of Object.keys(process.env)) {
@@ -8688,7 +8688,7 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
         throw new Error('Acceso real de red bloqueado.');
       });
     });
-    
+
     afterEach(() => {
       try {
         expect(bloquearRed).not.toHaveBeenCalled();
@@ -8696,10 +8696,10 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
         vi.unstubAllEnvs();
       }
     });
-    
+
     type Fila = { id: number; username: string; password: string; rol: string };
     type Envio = { cliente: number; proposito?: PropositoOperacion; sql: string; parametros: readonly unknown[] };
-    
+
     async function preparar(opciones: {
       otraAcreditacion?: boolean;
       otroDestino?: boolean;
@@ -8727,7 +8727,7 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
       const liberaciones: number[] = [];
       let clienteDeCatalogo: number | undefined;
       let serial = 0;
-    
+
       const { instalarProveedorReservado } = await import('../../src/testing/proveedor-conexiones-reservadas');
       instalarProveedorReservado({
         contexto, proposito: 'peticion', acreditarParticipante,
@@ -8763,7 +8763,7 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
               autorizaciones.delete(cliente);
               envios.push({ cliente, proposito, sql, parametros });
               if (perdida.signal.aborted || proposito === undefined) throw new Error('Envío sin autorización del cliente efectivo.');
-    
+
               const comando = sql.split(' ', 1)[0];
               let rows: Fila[];
               if (comando === 'insert' && sql.startsWith('insert into usuarios ')) {
@@ -8797,7 +8797,7 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
           };
         },
       });
-    
+
       const { conUsuarioExclusivo } = await import('../usuario-exclusivo');
       return {
         conUsuarioExclusivo, filas, anterior, envios, identificar, acreditarParticipante, retenerBarrera, liberaciones,
@@ -8805,7 +8805,7 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
         perder: () => perdida.abort('canal'),
       };
     }
-    
+
     it('CA-AM-3: conserva UUID, propiedad y residuos usando preparación y limpieza acreditadas', async () => {
       const reserva = await preparar();
       const caso = vi.fn(async (identidad: { id: number; username: string; password: string }) => {
@@ -8814,9 +8814,9 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
         expect(efectiva).toMatchObject({ id: identidad.id, username, rol: 'barista' });
         expect(await bcrypt.compare(identidad.password, efectiva?.password ?? '')).toBe(true);
       });
-    
+
       await reserva.conUsuarioExclusivo('barista', caso, { uuid });
-    
+
       expect(caso).toHaveBeenCalledTimes(1);
       const [alta, baja] = reserva.escrituras();
       expect(reserva.escrituras()).toHaveLength(2);
@@ -8841,7 +8841,7 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
         expect(reserva.liberaciones.filter(liberado => liberado === cliente)).toHaveLength(1);
       }
     });
-    
+
     it.each([
       ['con acreditación ajena', { otraAcreditacion: true }],
       ['con destino efectivo incompatible', { otroDestino: true }],
@@ -8851,7 +8851,7 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
       const reserva = await preparar(opciones);
       const caso = vi.fn(async () => {});
       const fallo: unknown = await reserva.conUsuarioExclusivo('barista', caso, { uuid }).catch(error => error);
-    
+
       expect(caso).not.toHaveBeenCalled();
       expect(reserva.escrituras()).toEqual([]);
       expect([...reserva.filas.values()]).toEqual([reserva.anterior]);
@@ -8860,38 +8860,38 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
       else expect(fallo).toHaveProperty('message', expect.stringMatching(/capacidad|autorizaci[oó]n|autorizad[ao]/i));
       expect(fallo).toBeInstanceOf(Error);
     });
-    
+
     it('CA-AM-3: perder la reserva después del alta impide la baja y retiene la barrera', async () => {
       const reserva = await preparar();
       const caso = vi.fn(async () => { reserva.perder(); });
-    
+
       await expect(reserva.conUsuarioExclusivo('barista', caso, { uuid })).rejects.toThrow();
-    
+
       expect(caso).toHaveBeenCalledTimes(1);
       expect(reserva.escrituras().map(({ proposito }) => proposito)).toEqual(['preparacion']);
       expect(reserva.filas.get(7)).toMatchObject({ id: 7, username });
       expect(reserva.retenerBarrera).toHaveBeenCalledWith('limpieza-pendiente');
     });
-    
+
     it('CA-AM-3: un hash distinto conserva la fila y retiene la barrera sin enviar la baja', async () => {
       const reserva = await preparar();
       const ajena: Fila = { id: 7, username, password: 'hash-ajeno', rol: 'barista' };
       const caso = vi.fn(async () => { reserva.filas.set(ajena.id, ajena); });
-    
+
       await expect(reserva.conUsuarioExclusivo('barista', caso, { uuid })).rejects.toThrow();
-    
+
       expect(caso).toHaveBeenCalledTimes(1);
       expect(reserva.escrituras().map(({ proposito }) => proposito)).toEqual(['preparacion']);
       expect([...reserva.filas.values()]).toEqual([reserva.anterior, ajena]);
       expect(reserva.retenerBarrera).toHaveBeenCalledWith('propiedad-dudosa');
     });
-    
+
     it('CA-AM-3: un alta enviada sin respuesta retiene la barrera sin recuperar por el camino histórico', async () => {
       const reserva = await preparar({ errorAlta: new Error('Se perdió la respuesta del alta.') });
       const caso = vi.fn(async () => {});
-    
+
       await expect(reserva.conUsuarioExclusivo('barista', caso, { uuid })).rejects.toThrow();
-    
+
       expect(caso).not.toHaveBeenCalled();
       const [alta] = reserva.escrituras();
       expect(reserva.escrituras()).toHaveLength(1);
@@ -8900,15 +8900,15 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
       expect(reserva.filas.get(7)).toMatchObject({ id: 7, username });
       expect(reserva.retenerBarrera).toHaveBeenCalledWith('escritura-incierta');
     });
-    
+
     it('CA-AM-3: conserva el error del caso y el de una baja incierta', async () => {
       const errorCaso = new Error('Falló el caso simulado.');
       const errorBaja = new Error('Se perdió la respuesta de la baja.');
       const reserva = await preparar({ errorBaja });
-    
+
       const fallo: unknown = await reserva.conUsuarioExclusivo('barista', async () => { throw errorCaso; }, { uuid })
         .catch(error => error);
-    
+
       expect(fallo).toBeInstanceOf(AggregateError);
       if (fallo instanceof AggregateError) {
         expect(fallo.errors).toHaveLength(2);
@@ -8935,7 +8935,7 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
      import type { ConexionReservada, ContextoOperaciones, PropositoOperacion } from '../../src/testing/operaciones-reserva';
     -import type { ClienteProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
     +import type { ClienteProveedorReservado, ConexionFixtureUsuario } from '../../src/testing/proveedor-conexiones-reservadas';
-     
+
     @@ -153,3 +153,5 @@
          conUsuarioExclusivo, filas, anterior, envios, identificar, acreditarParticipante, retenerBarrera, liberaciones,
     +    adquisiciones: () => serial,
@@ -8943,7 +8943,7 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
     +    perdida: perdida.signal,
          perder: () => perdida.abort('canal'),
     @@ -158,2 +160,38 @@
-     
+
     +it.each([
     +  ['normal', undefined],
     +  ['por error', new Error('Falló el callback de la fase simulada.')],
@@ -8999,7 +8999,7 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
 ## Activity
 
     $ @'
-        
+
         for (const key of Object.keys(process.env)) {
           if (/^(DB_|PG|TEST_|SESSION_|VITE_|VITEST_|NODE_OPTIONS$)/i.test(key)) delete process.env[key];
         }
@@ -9011,24 +9011,24 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
         await startVitest('test', process.argv.slice(2), {
           run: true, watch: false, testNamePattern: 'CA-AM-3: rechaza el acceso a la fase después de la salida', pool: 'threads', maxWorkers: 1, execArgv: ['--import=' + preload],
         }, { envFile: false, server: { ws: false, hmr: false } });
-        
+
         '@ | node --input-type=module - tests/vitest/usuario-exclusivo-reserva.vitest.test.ts
         exit $LASTEXITCODE
-    
+
      RUN  v5.0.5 D:/Programas/Programas/Programacion VI/trabajo-practico-4
-    
-    
+
+
      Test Files  1 skipped (1)
           Tests  11 skipped (11)
        Start at  01:57:19
        Duration  337ms (transform 45%, setup 35%, import 16%, worker 4%)
-    
+
     ✓ • 1.00s
 
 ## Activity
 
     $ @'
-        
+
         for (const key of Object.keys(process.env)) {
           if (/^(DB_|PG|TEST_|SESSION_|VITE_|VITEST_|NODE_OPTIONS$)/i.test(key)) delete process.env[key];
         }
@@ -9040,25 +9040,25 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
         await startVitest('test', process.argv.slice(2), {
           run: true, watch: false, testNamePattern: 'CA-AM-3: rechaza el acceso a la fase', pool: 'threads', maxWorkers: 1, execArgv: ['--import=' + preload],
         }, { envFile: false, server: { ws: false, hmr: false } });
-        
+
         '@ | node --input-type=module - tests/vitest/usuario-exclusivo-reserva.vitest.test.ts
         exit $LASTEXITCODE
-    
+
      RUN  v5.0.5 D:/Programas/Programas/Programacion VI/trabajo-practico-4
-    
+
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts (11 tests | 2 failed | 9 skipped) 222ms
        × CA-AM-3: rechaza el acceso a la fase después de la salida normal 216ms
        × CA-AM-3: rechaza el acceso a la fase después de la salida por error 5ms
-    
+
     ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza el acceso a la fase después de la salida normal
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza el acceso a la fase después de la salida por error
     AssertionError: La consulta fuera de fase debe rechazarse: expected 'fulfilled' to be 'rejected' // Object.is equality
-    
+
     Expected: "rejected"
     Received: "fulfilled"
-    
+
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:192:82
         190|   const [reutilizacion] = await Promise.allSettled([conservado.query(s…
         191|
@@ -9066,19 +9066,19 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
            |                                                                                  ^
         193|   expect.soft(reserva.adquisiciones(), 'Adquisiciones después de la fa…
         194|   expect(reserva.envios, 'Despachos después de la fase').toHaveLength(…
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza el acceso a la fase después de la salida normal
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza el acceso a la fase después de la salida por error
     AssertionError: Adquisiciones después de la fase: expected 2 to be 1 // Object.is equality
-    
+
     - Expected
     + Received
-    
+
     - 1
     + 2
-    
+
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:193:76
         191|
         192|   expect.soft(reutilizacion.status, 'La consulta fuera de fase debe re…
@@ -9086,19 +9086,19 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
            |                                                                            ^
         194|   expect(reserva.envios, 'Despachos después de la fase').toHaveLength(…
         195| });
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
-    
+
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza el acceso a la fase después de la salida normal
      FAIL  tests/vitest/usuario-exclusivo-reserva.vitest.test.ts > CA-AM-3: rechaza el acceso a la fase después de la salida por error
     AssertionError: Despachos después de la fase: expected [ { cliente: 1, …(3) }, …(1) ] to have a length of 1 but got 2
-    
+
     - Expected
     + Received
-    
+
     - 1
     + 2
-    
+
      ❯ tests/vitest/usuario-exclusivo-reserva.vitest.test.ts:194:58
         192|   expect.soft(reutilizacion.status, 'La consulta fuera de fase debe re…
         193|   expect.soft(reserva.adquisiciones(), 'Adquisiciones después de la fa…
@@ -9106,15 +9106,15 @@ Voy a agregar los dos casos al archivo de regresiones de usuarios reservados, re
            |                                                          ^
         195| });
         196|
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
-    
-    
+
+
      Test Files  1 failed (1)
           Tests  2 failed | 9 skipped (11)
        Start at  01:57:31
        Duration  500ms (tests 79%, setup 7%, import 6%, transform 5%, worker 3%)
-    
+
     ✗ (1) • 1.09s
 
 ## Assistant
@@ -9196,31 +9196,31 @@ Voy a verificar los dos commits y aplicar el cierre del acceso por fase. Primero
         rg -n '\| 56 |CA-AM-3' decisiones.md openspec/changes/adopcion-reserva-migracion-funcional-tp4 -g '*.md'
         rg -n -C 7 'const fixtureUsuario|async conConsultas|rechaza el acceso a la fase|function exigirVigencia' src/testing/proveedor-conexiones-reservadas.ts tests/vitest/usuario-exclusivo-reserva.vitest.test.ts
     # AGENTS.md
-    
+
     ## Proyecto
     API GraphQL de Cafetería Origen (TP final de Programación IV). Reemplaza la API REST del TP4 y mantiene sus correcciones de seguridad. El front (`public/`) tiene que seguir funcionando igual.
-    
+
     ## Antes de empezar
     - Leer `decisiones.md`. Las decisiones ahí son obligatorias. Si una tarea las contradice, no implementar: avisar y pedir confirmación.
     - El esquema `src/graphql/schema.graphql` es la fuente de verdad. No cambiarlo sin una spec aprobada.
-    
+
     ## Stack
     - Node 22, TypeScript con `"strict": true`.
     - Apollo Server 4 (`@apollo/server`) montado sobre Express con `expressMiddleware`, y `graphql` 16.
     - Zod para validar la entrada dentro de los resolvers de mutación.
     - DataLoader para evitar N+1. Los loaders se crean por request.
     - GraphQL Code Generator: los tipos salen del esquema.
-    
+
     ## Comandos
     - `docker compose exec app npm test`: funcionales. Tienen que quedar en verde.
     - `docker compose exec app npm run test:seguridad`: batería de seguridad.
     - `docker compose exec app npm run check:security`: checklist. Tiene que terminar en ✔.
-    
+
     ## Flujo obligatorio (SDD → TDD)
     1. La especificación está en `openspec/changes/<cambio>/`, con criterios CA-N en formato GIVEN / WHEN / THEN. No implementar sin spec aprobada.
     2. Cada criterio es un test. El nombre del test cita el criterio, por ejemplo `CA-3: rechaza cantidad 0 con BAD_USER_INPUT`.
     3. Commits en este orden: `spec: <funcionalidad>`, `test: <funcionalidad> (rojo)`, `feat: <funcionalidad> (verde)`, y `refactor:` si hace falta.
-    
+
     ## Reglas de código
     - Sin `any`, tampoco en los resolvers.
     - Resolvers delgados: validan, controlan el rol y llaman a `services/`. La lógica de negocio no va en los resolvers.
@@ -9320,10 +9320,10 @@ Voy a verificar los dos commits y aplicar el cierre del acceso por fase. Primero
     8fc8e61857a5759a5e26a84cc8251131251cda9c feat: adaptar usuarios exclusivos al proveedor reservado (verde)
     9c313a40b7f54c36b373a412ec537da1c71d1d64 test: compatibilidad reservada de usuarios exclusivos (rojo)
     f189e68 test: impedir reutilizacion de consultas fuera de fase (rojo)
-    
+
     tests/vitest/usuario-exclusivo-reserva.vitest.test.ts
     8fc8e61 feat: adaptar usuarios exclusivos al proveedor reservado (verde)
-    
+
     src/testing/proveedor-conexiones-reservadas.ts
     tests/usuario-exclusivo.ts
     ✓ • 205ms
@@ -9351,7 +9351,7 @@ Voy a verificar los dos commits y aplicar el cierre del acceso por fase. Primero
 ## Activity
 
     $ @'
-        
+
         for (const key of Object.keys(process.env)) {
           if (/^(DB_|PG|TEST_|SESSION_|VITE_|VITEST_|NODE_OPTIONS$)/i.test(key)) delete process.env[key];
         }
@@ -9363,18 +9363,18 @@ Voy a verificar los dos commits y aplicar el cierre del acceso por fase. Primero
         await startVitest('test', process.argv.slice(2), {
           run: true, watch: false, testNamePattern: 'CA-AM-3: rechaza el acceso a la fase', pool: 'threads', maxWorkers: 1, execArgv: ['--import=' + preload],
         }, { envFile: false, server: { ws: false, hmr: false } });
-        
+
         '@ | node --input-type=module - tests/vitest/usuario-exclusivo-reserva.vitest.test.ts
         exit $LASTEXITCODE
-    
+
      RUN  v5.0.5 D:/Programas/Programas/Programacion VI/trabajo-practico-4
-    
-    
+
+
      Test Files  1 passed (1)
           Tests  2 passed | 9 skipped (11)
        Start at  01:59:32
        Duration  494ms (tests 83%, setup 6%, import 5%, transform 4%, worker 2%)
-    
+
     ✓ • 1.13s
 
 ## Activity
@@ -9417,7 +9417,7 @@ Voy a verificar los dos commits y aplicar el cierre del acceso por fase. Primero
 ## Activity
 
     $ @'
-        
+
         for (const key of Object.keys(process.env)) {
           if (/^(DB_|PG|TEST_|SESSION_|VITE_|VITEST_|NODE_OPTIONS$)/i.test(key)) delete process.env[key];
         }
@@ -9429,21 +9429,21 @@ Voy a verificar los dos commits y aplicar el cierre del acceso por fase. Primero
         await startVitest('test', process.argv.slice(2), {
           run: true, watch: false, pool: 'threads', maxWorkers: 1, execArgv: ['--import=' + preload],
         }, { envFile: false, server: { ws: false, hmr: false } });
-        
+
         '@ | node --input-type=module - tests/vitest/usuario-exclusivo-reserva.vitest.test.ts tests/vitest/usuario-exclusivo.vitest.test.ts tests/vitest/usuario-exclusivo-uuid-externo.vitest.test.ts tests/vitest/reserva-proveedor-db.vitest.test.ts tests/vitest/reserva-operaciones.vitest.test.ts tests/vitest/reserva-guardas.vitest.test.ts tests/vitest/reserva-pg-guard.vitest.test.ts tests/vitest/adopcion-reserva-reversion-pedidos.vitest.test.ts tests/vitest/reserva-transporte-postgres.vitest.test.ts
         exit $LASTEXITCODE
-    
+
      RUN  v5.0.5 D:/Programas/Programas/Programacion VI/trabajo-practico-4
-    
-    
+
+
      Test Files  9 passed (9)
           Tests  118 passed (118)
        Start at  01:59:44
        Duration  6.37s (tests 79%, import 15%, setup 4%, worker 2%, transform 1%)
-    
+
         Isolate  9 workers spawned · ~175ms startup each (spawn + environment, per file)
                  at least ~1.40s faster with isolate: false — reuses workers across files instead of one per file
-    
+
     ✓ • 7.20s
 
 ## Activity
