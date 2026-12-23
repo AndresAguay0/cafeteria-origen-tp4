@@ -40,6 +40,7 @@ export type ObservarResultadosSeguridad = (
 
 export interface HttpCasoSeguridad {
   readonly almacenSesiones: ReadonlyMap<string, Sesion>;
+  vincularVigencia?(vigencia: AbortSignal): void;
   cerrarAdmision(): void;
   // El transporte devuelve «incierto» cuando pierde la posibilidad de observar el fin del trabajo del servidor.
   confirmarFinSolicitudes(): Promise<ConfirmacionCierre>;

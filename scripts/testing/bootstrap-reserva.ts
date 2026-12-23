@@ -229,8 +229,10 @@ interface AcreditacionArranqueSeguridad {
   readonly evidencia: EvidenciaGrafoSeguridad;
   readonly vigencia: AbortSignal;
   readonly solicitarEscucha?: CanalParticipante['solicitarEscuchaPrivada'];
+  readonly acreditarRecursos?: PuertosAdmisionSeguridad['acreditarRecursos'];
   readonly escucharPrivado?: PuertosAdmisionSeguridad['escucharPrivado'];
   readonly abrirCasoHttp?: PuertosAdmisionSeguridad['abrirCasoHttp'];
+  readonly confirmarFinCasos?: PuertosAdmisionSeguridad['confirmarFinCasos'];
 }
 
 type AcreditacionArranque =
@@ -254,8 +256,10 @@ async function acreditarArranque(
   const inventario = admisionSeguridad && Object.freeze(admisionSeguridad.inventario.map(caso => Object.freeze({ ...caso })));
   const modulos = admisionSeguridad && Object.freeze([...admisionSeguridad.modulosAutorizados]);
   const acreditarGrafo = admisionSeguridad?.acreditarGrafo?.bind(admisionSeguridad);
+  const acreditarRecursos = admisionSeguridad?.acreditarRecursos?.bind(admisionSeguridad);
   const escucharPrivado = admisionSeguridad?.escucharPrivado?.bind(admisionSeguridad);
   const abrirCasoHttp = admisionSeguridad?.abrirCasoHttp?.bind(admisionSeguridad);
+  const confirmarFinCasos = admisionSeguridad?.confirmarFinCasos?.bind(admisionSeguridad);
   const solicitarEscucha = canal.solicitarEscuchaPrivada?.bind(canal);
   const respuesta = await esperarAcreditacion(canal, desconexion, participante);
   if (desconexion.aborted || respuesta?.aceptada !== true ||
@@ -275,9 +279,12 @@ async function acreditarArranque(
   const observadosEnGrafo = copiarInventarioAutorizado(seleccion, declarado.inventario);
   if (!autorizados || !observadosEnGrafo || !mismoInventarioSeguridad(autorizados, observadosEnGrafo) || desconexion.aborted) return;
 
-  return { tipo: 'seguridad', vigencia: desconexion, solicitarEscucha, escucharPrivado, abrirCasoHttp, evidencia: Object.freeze({
-    alcance: Object.freeze({ participante, inventario: autorizados }), modulos, actividadNoReservada: Object.freeze([]),
-  }) };
+  return {
+    tipo: 'seguridad', vigencia: desconexion, solicitarEscucha, acreditarRecursos, escucharPrivado, abrirCasoHttp, confirmarFinCasos,
+    evidencia: Object.freeze({
+      alcance: Object.freeze({ participante, inventario: autorizados }), modulos, actividadNoReservada: Object.freeze([]),
+    }),
+  };
 }
 
 // Acredita únicamente el grafo. El permiso de escucha y la ejecución pertenecen a etapas posteriores.
@@ -300,12 +307,13 @@ interface AdmisionSeguridadAcreditada {
 }
 
 function continuarAdmisionSeguridad(
-  { evidencia, vigencia, solicitarEscucha, escucharPrivado }: AcreditacionArranqueSeguridad,
+  { evidencia, vigencia, solicitarEscucha, acreditarRecursos, escucharPrivado }: AcreditacionArranqueSeguridad,
   efectos: Pick<EfectosBootstrap, 'instalarGuarda'>,
 ): AdmisionSeguridadAcreditada {
   const { alcance } = evidencia;
   const { participante, inventario } = alcance;
   const instalarGuarda = efectos.instalarGuarda.bind(efectos);
+  const requiereRecursos = inventario.some(caso => caso.capacidad === 'imagenes-ruta' || caso.capacidad === 'administracion');
   let iniciada = false;
 
   return Object.freeze({
@@ -316,6 +324,10 @@ function continuarAdmisionSeguridad(
       try {
         await instalarGuarda(participante);
         if (vigencia.aborted || !solicitarEscucha) return false;
+
+        if (acreditarRecursos) {
+          if (await acreditarRecursos(alcance, vigencia) !== 'confirmado' || vigencia.aborted) return false;
+        } else if (requiereRecursos) return false;
 
         const permiso = await solicitarEscucha(alcance, vigencia);
         if (vigencia.aborted || permiso?.autorizada !== true) return false;
@@ -372,7 +384,12 @@ export async function arrancarParticipante(
       const salida = await admision.observarResultados(async ({ participante }) =>
         (await conCicloHttpSeguridad(arranque.abrirCasoHttp, arranque.vigencia, () =>
           efectos.cargarSuite(participante.seleccion))) ?? undefined);
-      return arranque.vigencia.aborted ? { codigoSalida: 1 } : salida;
+      if (salida.codigoSalida !== 0 || arranque.vigencia.aborted) return { codigoSalida: 1 };
+      if (arranque.acreditarRecursos || arranque.confirmarFinCasos) {
+        const fin = await arranque.confirmarFinCasos?.(arranque.evidencia.alcance, arranque.vigencia);
+        if (fin !== 'confirmado' || arranque.vigencia.aborted) return { codigoSalida: 1 };
+      }
+      return salida;
     }
     const { participante, vigencia } = arranque;
     await efectos.instalarGuarda(participante);

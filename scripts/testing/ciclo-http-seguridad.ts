@@ -75,6 +75,7 @@ export async function conCicloHttpSeguridad<T>(
       if (!puerto || puertosAsignados.has(puerto)) throw rechazo;
       puertosAsignados.add(puerto);
       if (puerto.almacenSesiones !== sesiones) throw rechazo;
+      puerto.vincularVigencia?.(perdidaCaso);
       const cerrarPuerto = puerto.cerrarAdmision.bind(puerto);
       const confirmarSolicitudes = puerto.confirmarFinSolicitudes.bind(puerto);
       const confirmarTrabajo = puerto.confirmarFinTrabajoAsociado.bind(puerto);
