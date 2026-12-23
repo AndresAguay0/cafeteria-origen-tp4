@@ -10,7 +10,7 @@
 - Un `after` del `describe` borra esos pedidos con una consulta parametrizada (`DELETE FROM pedidos WHERE id = ANY($1::int[])`). Los ítems se borran por `ON DELETE CASCADE`.
 - La limpieza va al final de la suite y no después de cada test, porque `GET /api/pedidos lista los pedidos de todas las mesas` depende de los pedidos que crean los tests anteriores.
 - En los tests existentes solo se agregan el registro de ids y el `after`. No cambia ninguna aserción ni ningún dato enviado.
-- Los criterios de aceptación son CA-1 a CA-3 en `specs/limpieza-pedidos-test/spec.md`.
+- CA-1 a CA-3 conservan las comprobaciones de limpieza y propiedad. CA-11 exige la cobertura conjunta del recorrido histórico y el reservado.
 
 Fuera de alcance:
 - Borrar los pedidos de prueba que ya se acumularon en la base. Para eso están `docker compose down -v` o el reset de `base-testing` (dec. 56).
@@ -29,6 +29,6 @@ Ninguna.
 ## Impact
 
 - Tests existentes: `tests/pedidos.test.ts` y `tests/reportes.test.ts`. Solo se agregan el registro de ids y el `after` (ver `design.md`, punto 1).
-- Test nuevo: `tests/limpieza-pedidos-test.test.ts`, en `test:node`. Corre cada suite en un proceso aparte y compara las filas de antes y de después.
+- Test nuevo: `tests/limpieza-pedidos-test.test.ts`, en `test:node`. Delega los cinco casos históricos de pedidos y la suite completa de reportes a procesos hijos para comparar las filas de antes y de después. La batería ejecuta CA-19 y CA-20 y sus subcasos mediante la reserva exclusiva, con sus propias comprobaciones de restitución.
 - Referencia de suites: el test nuevo se agrega a `tests/vitest/fixtures/approved-node-selections.json` en el mismo PR. `functional` pasa de 14 a 15 y `root` de 30 a 31; `security` no cambia.
 - No toca validación, permisos ni errores de la API.

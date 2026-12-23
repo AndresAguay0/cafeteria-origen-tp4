@@ -80,6 +80,10 @@ Mecánica:
 - CA-3 inserta los dos pedidos previos y sus ítems con SQL parametrizado, ejecuta las dos suites y verifica que esos pedidos y sus ítems sigan iguales. En un `t.after` los borra por id.
 - `prepararBase()` se llama en un `before`, igual que en las demás suites.
 
+Con la integración de la reserva exclusiva, los hijos de CA-1 y CA-3 deben usar la selección histórica aprobada y ejecutar los cinco casos de `Pedidos`. CA-2 y el hijo de reportes de CA-3 conservan la suite completa de reportes. Se mantienen las comparaciones de filas e IDs, la comprobación del resultado TAP y el borrado por ID de los pedidos previos creados por CA-3.
+
+La batería ejecuta CA-19 y CA-20, incluidos los subcasos sin mesa y sin cliente, mediante el participante acreditado antes de delegar el recorrido histórico. Cada caso conserva sus comprobaciones de restitución del estado anterior. La cobertura de ambos recorridos es obligatoria. Una omisión o un fallo de admisión o cierre impide informar éxito. Las selecciones reservadas solo se ejecutan mediante la reserva exclusiva.
+
 Al correr dentro de `test:node`, con `--test-concurrency=1`, ningún otro archivo escribe pedidos mientras tanto. Si alguien usa la app sobre la misma base durante la corrida, CA-1 y CA-2 pueden fallar por un pedido ajeno. Se acepta ese riesgo.
 
 ### 6. Rojo esperado
@@ -89,6 +93,6 @@ Al correr dentro de `test:node`, con `--test-concurrency=1`, ningún otro archiv
 
 ## Risks / Trade-offs
 
-- [El test corre suites completas en procesos hijos] → Suma unos segundos a `npm test`. Se acepta.
+- [El test ejecuta los cinco casos históricos de pedidos y la suite de reportes en procesos hijos] → Suma unos segundos a `npm test`. Se acepta.
 - [La regla del punto 2 no tiene test automático] → Revisión manual del diff; lo cubre el comportamiento de `after` de `node:test`.
 - [Los pedidos ya acumulados no se limpian] → Fuera de alcance; `docker compose down -v` o el reset de `base-testing`.
