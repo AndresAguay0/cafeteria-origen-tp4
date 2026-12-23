@@ -293,3 +293,15 @@ no forman parte de esta acreditación.
 
 Queda pendiente confirmar con C la recepción
 y compatibilidad de las interfaces entregadas.
+
+### Validaciones locales de integración — 23/12/2026
+
+- Entorno: Windows, Node 22 y PostgreSQL 16 privado de testing.
+- Revisión c17237c: Vitest, 2005/2005 pruebas aprobadas.
+- Node Test Runner: 301 pruebas aprobadas y 3 fallidas.
+- CA-22 de administración: incompatibilidad del comando ping con Windows.
+- CA-1 y CA-3 de limpieza de pedidos: corrección integrada mediante PR #224, con 108 regresiones aisladas aprobadas y validación operativa pendiente.
+- Revisión d7148c6: Playwright, ambos recorridos existentes aprobados, salida 0 y sin marca de bloqueo pendiente.
+- Revisión d7148c6: checklist de seguridad, 37/37 controles críticos aprobados, 3 recomendaciones pendientes y salida 0.
+
+La acreditación de npm test completo sin Docker en un entorno compatible y las baterías integrales en Docker permanecen pendientes.
