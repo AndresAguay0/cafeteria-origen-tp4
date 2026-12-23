@@ -54,7 +54,7 @@ El [cierre de cola-barra](../archive/2026-12-20-cola-barra/tasks.md) registrado 
 - **6.2** — `78b3ae6` → `0638610` y `ff40226` → `baff7ab`. Rechazos, incertidumbre hasta la reaparición del pedido, pausa por tasa y recuperación manual sin repetir la mutación.
 - **7.2** — `ff40226` → `baff7ab`. Se descartan resultados obsoletos, se retira la vista privada y el coordinador inicia la lectura vigente al liberarse el transporte.
 
-Quedan abiertas las pruebas de 3.1 (51 pedidos, alias ausentes y duplicados), 4.1 (9.999 ms y actualización a los 8 s), 5.1 (destino manipulado y teclado), 6.1 (confirmaciones parciales, ID o estado incorrectos) y 7.1 (ausencia de persistencia). Los casos versionados no acreditan todos esos escenarios.
+Las regresiones posteriores cubren los casos de listas, tiempos, destino manipulado, confirmaciones y almacenamiento pendientes en el corte histórico. Ver [balance del 23/12](../../../docs/cierre-frontend-integrante-d.md#balance-del-23122026) para los límites de 3.1 a 7.1 y la validación pendiente.
 
 ## 8. Integración
 
