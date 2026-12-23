@@ -7,8 +7,8 @@
 
 ## 2. TDD aislado de admisión y selección
 
-- [ ] 2.1 Escribir los tests CA-15 a CA-18 y las comprobaciones CA-25 sobre la entrada, el bootstrap y el despacho con puertos simulados. Incluir precargas, selección parcial, roles omitidos o duplicados, CA homónimos, hooks raíz, pérdida entre pasos y autorizaciones cruzadas. Registrar en RED el incumplimiento contractual de cada mecanismo nuevo, con traza de efectos y causa verificable.
-- [ ] 2.2 Implementar el contrato explícito de selección y su acreditación en la entrada, el supervisor, el canal y el bootstrap existentes. Verificar GREEN aislado de CA-15 a CA-18 y CA-25 con registro selectivo simulado, y constatar que las autorizaciones previas conservan su alcance. Documentar la forma de identificar bloque, criterios, roles y capacidades sin anticipar los títulos de Node de C.
+- [x] 2.1 Escribir los tests CA-15 a CA-18 y las comprobaciones CA-25 sobre la entrada, el bootstrap y el despacho con puertos simulados. Incluir precargas, selección parcial, roles omitidos o duplicados, CA homónimos, hooks raíz, pérdida entre pasos y autorizaciones cruzadas. Registrar en RED el incumplimiento contractual de cada mecanismo nuevo, con traza de efectos y causa verificable.
+- [x] 2.2 Implementar el contrato explícito de selección y su acreditación en la entrada, el supervisor, el canal y el bootstrap existentes. Verificar GREEN aislado de CA-15 a CA-18 y CA-25 con registro selectivo simulado, y constatar que las autorizaciones previas conservan su alcance. Documentar la forma de identificar bloque, criterios, roles y capacidades sin anticipar los títulos de Node de C.
 
 ## 3. TDD aislado de peticiones, fixtures y cierre
 

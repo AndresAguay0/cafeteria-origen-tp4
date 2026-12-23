@@ -1093,6 +1093,26 @@ Sesión exportada: [ailen-tdd-usuarios-exclusivos-reservados.md](docs/sesiones/a
 
 ---
 
+### 2026-12-23 · Integrante E (Ailén Villalba) · TDD de admisión reservada de seguridad
+
+**Herramienta utilizada** — Codex CLI, razonamiento Medium, sesión `ailen-tdd-admision-reserva-seguridad`, con revisión humana de los cambios, resultados y límites contractuales entre cada ciclo RED/GREEN.
+
+**Problema detectado** — La infraestructura reservada existente no garantizaba la acreditación específica de las selecciones de seguridad, la inmutabilidad de sus asignaciones, la correspondencia entre el grafo autorizado y el inventario de casos, ni la autorización independiente de escucha privada y la validación individual de resultados. Una acreditación exclusivamente booleana podía permitir avanzar sin evidencia estructurada suficiente.
+
+**Propuesta del agente** — Extender los mecanismos existentes de entrada, supervisor, canal y bootstrap mediante selecciones calificadas, evidencia estructurada del grafo, inventarios lógicos acreditados, autorización específica de escucha y comprobación individual de resultados. Separar los mecanismos mediante puertos simulados para obtener evidencia RED auténtica sin habilitar el despacho operativo.
+
+**Intervención humana** — Se revisaron los diffs y resultados de cada ciclo antes de autorizar sus commits. Se exigió corregir la inmutabilidad de las configuraciones, conservar las aserciones anteriores, eliminar la vía exclusivamente booleana, separar los fallos de acreditación de los correspondientes a escucha y resultados, y evitar que la observación aislada se utilizara como acreditación operativa. Se autorizó la adaptación mínima de fixtures simulados y sus trazas, sin debilitar las garantías originales. Se coordinó con el integrante C el inventario lógico de falla 30, las capacidades independientes de CSRF TP4, cookies CA-1 a CA-3 y la responsabilidad de C sobre la preparación y limpieza de productos propios para CA-70 y CA-72.
+
+**Decisión adoptada** — Reutilizar la infraestructura reservada existente, mantener cerrado el despacho operativo de seguridad y exigir el orden de acreditación IPC, acreditación estructurada del grafo, instalación de guarda, autorización específica, escucha privada, carga y validación de resultados. Comprobar cantidad, unicidad, identidad completa y estado aprobado de cada resultado. Conservar la vigencia de la reserva durante todas las etapas y congelar las estructuras acreditadas. No anticipar los títulos físicos de Node ni modificar los consumidores de C.
+
+**Resultado verificado** — Se registraron ciclos RED/GREEN independientes de admisión inicial, inmutabilidad, acreditación estructurada, rechazo de la vía booleana, escucha privada y resultados individuales. El RED definitivo registró 2 fallos contractuales y 26 aprobaciones. El GREEN definitivo obtuvo 26/26 pruebas de acreditación, 82/82 pruebas de inventario, escucha y resultados, y 18/18 regresiones directas, con 58 casos fuera del filtro de regresiones. Ambos proyectos TypeScript y git diff --check finalizaron correctamente. Se conservaron las aserciones RED y los centinelas registraron cero efectos externos.
+
+**Limitaciones** — La evidencia corresponde exclusivamente al contrato lógico y a puertos simulados. No se ejecutaron Docker, PostgreSQL real, aplicación real ni baterías generales. La observación independiente valida resultados aislados y no acredita una ejecución operativa. La protección contra concurrencia se aplica a una misma continuación; la exclusividad entre participantes depende del supervisor. Permanecen pendientes el drenaje HTTP, la vinculación del ciclo de vida de recursos, la retención y cierre supervisados, los inventarios físicos definitivos de C y la acreditación operativa conforme a CA-26.
+
+**Evidencia** — Especificación `adopcion-reserva-seguridad`, aprobada e integrada mediante PR #203. Commits `c34cc41`, `8c58da8`, `831f76c`, `61ba215`, `5e73b3d`, `b4fcf85`, `f07d4eb`, `d662406` y `41ffd01`. [Sesión completa de Codex](docs/sesiones/ailen-tdd-admision-reserva-seguridad.md).
+
+---
+
 ## 2026-12-23 · Integrante A (Alesio Fabián Cragno) · Verificación operativa de catálogo de variedades
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec para preparar la prueba, ejecutar las verificaciones aisladas y registrar la evidencia. El integrante A realizó manualmente la revalidación operativa en Docker Desktop sobre Ubuntu WSL 2.
