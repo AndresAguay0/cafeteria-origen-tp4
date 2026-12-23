@@ -3,7 +3,7 @@ import tls from 'node:tls';
 import dgram from 'node:dgram';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  acreditarParticipante, arrancarParticipante,
+  acreditarGrafoParticipante, acreditarParticipante, arrancarParticipante,
   type CanalParticipante, type EfectosBootstrap, type SeleccionCalificada, type SolicitudParticipante,
 } from '../../scripts/testing/bootstrap-reserva';
 import type {
@@ -78,10 +78,13 @@ const inventarioFalla30: readonly CasoSeguridad[] = [
     ];
   }),
 ];
-const inventarioTp4 = [{ ...criterio(tp4, 'sesion', 'CA-71'), tipo: 'caso' }] as const;
+// Ejemplos lógicos para los puertos simulados, sin registrar títulos ni jerarquías físicas de Node.
+const inventarioTp4 = ['CA-66', 'CA-67', 'CA-69', 'CA-70', 'CA-71']
+  .map(ca => ({ ...criterio(tp4, 'sesion', ca), tipo: 'caso' as const }));
 const inventarioCookies = [
   { ...criterio(cookies, 'sesion-cookies', 'CA-1'), tipo: 'caso' },
   { ...criterio(cookies, 'sesion-cookies', 'CA-2'), tipo: 'caso' },
+  { ...criterio(cookies, 'sesion-cookies', 'CA-3'), tipo: 'caso' },
 ] as const;
 const entorno = { NODE_ENV: 'test', DB_NAME: 'base-simulada' };
 const rechazo = { codigoSalida: 1 } as const;
@@ -128,8 +131,10 @@ function escenario(seleccion: SeleccionCalificada, inventario: readonly CasoSegu
       return resultados;
     }),
   } satisfies EfectosBootstrap;
-  const arrancar = (puertos: EfectosBootstrap = efectos) => arrancarParticipante({ solicitud: participante, entorno }, puertos);
-  return { alcance, evidencia, resultados, control, traza, efectos, arrancar };
+  const entrada = { solicitud: participante, entorno };
+  const arrancar = (puertos: EfectosBootstrap = efectos) => arrancarParticipante(entrada, puertos);
+  const acreditarGrafo = () => acreditarGrafoParticipante(entrada, efectos);
+  return { alcance, evidencia, resultados, control, traza, efectos, arrancar, acreditarGrafo };
 }
 
 const recorridos = [
@@ -137,6 +142,71 @@ const recorridos = [
   { ca: 'CA-18', seleccion: tp4, inventario: inventarioTp4 },
   { ca: 'CA-18', seleccion: cookies, inventario: inventarioCookies },
 ];
+
+it.each(recorridos)('$ca/CA-15/CA-25: acredita por separado el grafo de $seleccion.archivo antes de los efectos', async ({ seleccion, inventario }) => {
+  const f = escenario(seleccion, inventario);
+  const acreditada = await f.acreditarGrafo();
+
+  expect(acreditada).toEqual(f.evidencia);
+  expect(f.efectos.admisionSeguridad.acreditarGrafo).toHaveBeenCalledExactlyOnceWith(f.alcance, f.control.signal);
+  expect(f.traza).toEqual(['acreditación IPC', 'solicitar evidencia del grafo']);
+  expect(f.efectos.canal.solicitarEscuchaPrivada).not.toHaveBeenCalled();
+  expect(f.efectos.instalarGuarda).not.toHaveBeenCalled();
+  expect(f.efectos.cargarSuite).not.toHaveBeenCalled();
+});
+
+it.each([
+  { capacidad: 'crear-pedido', criterios: ['CA-72'] },
+  { capacidad: 'imagenes-ruta', criterios: ['CA-73', 'CA-74'] },
+  { capacidad: 'administracion', criterios: ['CA-75', 'CA-76'] },
+])('CA-18/CA-25: $capacidad se acredita sin seleccionar las otras capacidades de TP4', async ({ capacidad, criterios }) => {
+  const seleccion = { ...tp4, capacidades: [capacidad] };
+  const f = escenario(seleccion, criterios.map(ca => ({ ...criterio(seleccion, capacidad, ca), tipo: 'caso' })));
+  expect(await f.acreditarGrafo()).toEqual(f.evidencia);
+  expect(f.efectos.cargarSuite).not.toHaveBeenCalled();
+});
+
+it.each([
+  { motivo: 'CA-68 en el grafo persistente', seleccion: tp4,
+    inventario: [...inventarioTp4, { ...criterio(tp4, 'sesion', 'CA-68'), tipo: 'caso' as const }] },
+  { motivo: 'cookies sin CA-3', seleccion: cookies, inventario: inventarioCookies.slice(0, 2) },
+  { motivo: 'cookie histórica', seleccion: cookies,
+    inventario: [...inventarioCookies, { ...criterio(cookies, 'sesion-cookies', 'CA-4'), tipo: 'caso' as const }] },
+  { motivo: 'CA-72 sin seleccionar su capacidad', seleccion: tp4,
+    inventario: [...inventarioTp4, { ...criterio(tp4, 'crear-pedido', 'CA-72'), tipo: 'caso' as const }] },
+])('CA-18/CA-25: rechaza $motivo aunque el registro y la evidencia coincidan', async ({ seleccion, inventario }) => {
+  const f = escenario(seleccion, inventario);
+  expect(await f.acreditarGrafo()).toBeUndefined();
+  expect(f.efectos.admisionSeguridad.acreditarGrafo).toHaveBeenCalledExactlyOnceWith(f.alcance, f.control.signal);
+  expect(f.efectos.cargarSuite).not.toHaveBeenCalled();
+});
+
+it('CA-16/CA-25: congela el registro antes de esperar IPC y acredita una copia independiente de la evidencia', async () => {
+  const inventario = inventarioTp4.map(caso => ({ ...caso }));
+  const f = escenario(tp4, inventario);
+  const modulos = f.efectos.admisionSeguridad.modulosAutorizados;
+  const evidencia = structuredClone(f.evidencia);
+  const estadoOriginal = structuredClone(evidencia);
+  const solicitar = f.efectos.canal.solicitar;
+  vi.spyOn(f.efectos.canal, 'solicitar').mockImplementationOnce(async presentada => {
+    await Promise.resolve();
+    inventario.pop();
+    modulos.push('modulo-ajeno');
+    return solicitar(presentada);
+  });
+  f.efectos.admisionSeguridad.acreditarGrafo.mockResolvedValueOnce(evidencia);
+
+  const acreditada = await f.acreditarGrafo();
+  expect(acreditada).toEqual(estadoOriginal);
+  if (!acreditada) throw new Error('Falta evidencia acreditada');
+  for (const estructura of [acreditada, acreditada.alcance, acreditada.alcance.participante,
+    acreditada.alcance.inventario, ...acreditada.alcance.inventario, acreditada.modulos, acreditada.actividadNoReservada]) {
+    expect(Object.isFrozen(estructura)).toBe(true);
+  }
+  Reflect.set(evidencia.modulos, 0, 'otro-modulo');
+  Reflect.set(evidencia.alcance.inventario[0], 'bloque', 'bloque-ajeno');
+  expect(acreditada).toEqual(estadoOriginal);
+});
 
 it.each(recorridos)('$ca/CA-15/CA-25: admite el grafo acreditado de $seleccion.archivo y entrega sus resultados', async ({ seleccion, inventario }) => {
   const f = escenario(seleccion, inventario);
@@ -171,6 +241,7 @@ it.each(inventariosIncorrectos)('CA-17/CA-25: una selección de falla 30 con $mo
   expect(await f.arrancar()).toEqual(rechazo);
   expect(f.efectos.admisionSeguridad.acreditarGrafo).toHaveBeenCalledExactlyOnceWith(f.alcance, f.control.signal);
   expect(f.efectos.cargarSuite).not.toHaveBeenCalled();
+  expect(await f.acreditarGrafo()).toBeUndefined();
 });
 
 const actividadExcluida = ['hook-historico', 'preparacion-global', 'limpieza-global', 'solo-dobles'] as const;
@@ -178,19 +249,29 @@ it.each(recorridos.slice(1).flatMap(recorrido => actividadExcluida.map(actividad
   'CA-18/CA-25: $seleccion.archivo queda sin carga si el grafo contiene $actividad', async ({ seleccion, inventario, actividad }) => {
     const f = escenario(seleccion, inventario);
     const grafo = f.efectos.admisionSeguridad.acreditarGrafo;
-    grafo.mockResolvedValueOnce({ ...f.evidencia, actividadNoReservada: [actividad] });
+    grafo.mockResolvedValue({ ...f.evidencia, actividadNoReservada: [actividad] });
 
     expect(await f.arrancar()).toEqual(rechazo);
     expect(grafo).toHaveBeenCalledExactlyOnceWith(f.alcance, f.control.signal);
     expect(f.efectos.cargarSuite).not.toHaveBeenCalled();
+    expect(await f.acreditarGrafo()).toBeUndefined();
   },
 );
 
 const discrepancias: [string, (f: ReturnType<typeof escenario>) => EvidenciaGrafoSeguridad][] = [
   ['otra ejecución', f => ({ ...f.evidencia, alcance: { ...f.alcance, participante: { ...f.alcance.participante, ejecucion: 'ajena' } } })],
   ['otro PID e inicio', f => ({ ...f.evidencia, alcance: { ...f.alcance, participante: { ...f.alcance.participante, proceso: { pid: 102, inicio: '124' } } } })],
+  ['otro destino', f => ({ ...f.evidencia, alcance: { ...f.alcance, participante: { ...f.alcance.participante, destino: { instancia: 'ajena', base: 'otra-base' } } } })],
+  ['otro modo', f => {
+    const participante = { ...f.alcance.participante };
+    Reflect.set(participante, 'modo', 'development');
+    return { ...f.evidencia, alcance: { ...f.alcance, participante } };
+  }],
+  ['otras capacidades del participante', f => ({ ...f.evidencia, alcance: { ...f.alcance, participante: { ...f.alcance.participante, capacidades: ['leer'] } } })],
   ['otro inventario', f => ({ ...f.evidencia, alcance: { ...f.alcance, inventario: [] } })],
   ['módulo ajeno al grafo', f => ({ ...f.evidencia, modulos: [...f.evidencia.modulos, 'modulo-ajeno'] })],
+  ['módulo omitido', f => ({ ...f.evidencia, modulos: [] })],
+  ['módulo duplicado', f => ({ ...f.evidencia, modulos: [...f.evidencia.modulos, ...f.evidencia.modulos] })],
   ['la autorización completa de cookies', () => escenario(cookies, inventarioCookies).evidencia],
 ];
 const cambiosCalificados: readonly [string, Partial<SeleccionCalificada>][] = [
@@ -206,18 +287,20 @@ for (const [motivo, cambio] of cambiosCalificados) {
 
 it.each(discrepancias)('CA-16/CA-18/CA-25: la evidencia con %s queda sin carga', async (_, evidencia) => {
   const f = escenario(tp4, inventarioTp4);
-  f.efectos.admisionSeguridad.acreditarGrafo.mockResolvedValueOnce(evidencia(f));
+  f.efectos.admisionSeguridad.acreditarGrafo.mockResolvedValue(evidencia(f));
   expect(await f.arrancar()).toEqual(rechazo);
   expect(f.efectos.admisionSeguridad.acreditarGrafo).toHaveBeenCalledExactlyOnceWith(f.alcance, f.control.signal);
   expect(f.efectos.cargarSuite).not.toHaveBeenCalled();
+  expect(await f.acreditarGrafo()).toBeUndefined();
 });
 
 it('CA-18/CA-25: la admisión estructurada sin evidencia no usa como sustituto la acreditación booleana', async () => {
   const f = escenario(cookies, inventarioCookies);
   const acreditarCarga = vi.fn(async () => true);
-  expect(await f.arrancar({ ...f.efectos, acreditarCarga, admisionSeguridad: {
+  const puertosAnteriores = { ...f.efectos, acreditarCarga, admisionSeguridad: {
     ...f.efectos.admisionSeguridad, acreditarGrafo: undefined,
-  } })).toEqual(rechazo);
+  } };
+  expect(await f.arrancar(puertosAnteriores)).toEqual(rechazo);
   expect(acreditarCarga).not.toHaveBeenCalled();
   expect(f.efectos.cargarSuite).not.toHaveBeenCalled();
 });
@@ -226,14 +309,28 @@ it('CA-16/CA-18/CA-25: una selección calificada con solo acreditación booleana
   const f = escenario(cookies, inventarioCookies);
   const { admisionSeguridad: _, ...sinEvidencia } = f.efectos;
   const acreditarCarga = vi.fn(async () => true);
+  const puertosAnteriores = { ...sinEvidencia, acreditarCarga };
 
-  const salida = await f.arrancar({ ...sinEvidencia, acreditarCarga });
+  const salida = await f.arrancar(puertosAnteriores);
 
   expect({
     salida,
     guardas: f.efectos.instalarGuarda.mock.calls.length,
     cargas: f.efectos.cargarSuite.mock.calls.length,
   }, f.traza.join(' → ')).toEqual({ salida: rechazo, guardas: 0, cargas: 0 });
+});
+
+it('CA-15/CA-25: la etapa previa no entrega evidencia válida si la prueba gráfica llega después de la desconexión', async () => {
+  const f = escenario(cookies, inventarioCookies);
+  const grafo = f.efectos.admisionSeguridad.acreditarGrafo;
+  grafo.mockImplementationOnce(async () => {
+    await Promise.resolve();
+    f.control.abort();
+    return f.evidencia;
+  });
+
+  expect(await f.acreditarGrafo()).toBeUndefined();
+  expect(grafo).toHaveBeenCalledExactlyOnceWith(f.alcance, f.control.signal);
 });
 
 it('CA-16/CA-18/CA-25: la evidencia recibida tras perder la vigencia queda sin carga', async () => {
@@ -251,8 +348,7 @@ it('CA-16/CA-18/CA-25: la evidencia recibida tras perder la vigencia queda sin c
   expect(f.efectos.cargarSuite).not.toHaveBeenCalled();
 });
 
-// Estos caminos requieren que la evidencia positiva atraviese la comprobación previa del grafo.
-describe.skip('Admisión posterior a la comprobación del grafo', () => {
+describe('Admisión posterior a la comprobación del grafo', () => {
   const resultadosIncorrectos: readonly [string, (resultados: readonly ResultadoCasoSeguridad[]) => readonly ResultadoCasoSeguridad[]][] = [
     ['omitido', resultados => resultados.slice(1)],
     ['duplicado', resultados => [...resultados, resultados[0]]],

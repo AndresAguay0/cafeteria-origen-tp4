@@ -1,8 +1,12 @@
 import type { DestinoCanonico } from '../../src/testing/reserva-exclusiva';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
 import { posix } from 'node:path';
+import {
+  contratoCubreSeleccion, copiarInventarioAutorizado, esArchivoSeguridad, mismoInventarioSeguridad,
+} from './admision-seguridad';
 import type {
-  AcreditacionEscuchaSeguridad, AlcanceSeguridad, PuertosAdmisionSeguridad, ResultadoCasoSeguridad,
+  AcreditacionEscuchaSeguridad, AlcanceSeguridad, EvidenciaGrafoSeguridad, PuertosAdmisionSeguridad,
+  ResultadoCasoSeguridad,
 } from './admision-seguridad';
 
 export type EntornoExplicito = Readonly<Record<string, string | undefined>>;
@@ -72,8 +76,6 @@ export interface EntradaParticipante {
 export interface EfectosBootstrap {
   readonly canal?: CanalParticipante;
   readonly admisionSeguridad?: PuertosAdmisionSeguridad;
-  // Comprueba el registro autorizado de la asignación sin evaluar el grafo de la suite.
-  acreditarCarga?(participante: SolicitudParticipante, vigencia: AbortSignal): Promise<boolean>;
   instalarGuarda(participante: SolicitudParticipante): Promise<void>;
   cargarSuite(seleccion: readonly string[]): Promise<void | readonly ResultadoCasoSeguridad[]>;
 }
@@ -108,13 +110,6 @@ export type SalidaBootstrap =
 
 const configuracionDeCarga = /^(?:NODE_OPTIONS|NODE_PATH|DOTENV_.*|TSX_TSCONFIG_PATH)$/i;
 const configuracionDeDestino = /^(?:NODE_ENV|DB_.*|PG.*|DATABASE_URL)$/i;
-const contratosSeguridad = new Map<string, { cambio: string; capacidades: readonly string[] }>([
-  ['tests/seguridad-graphql.test.ts', { cambio: 'verificacion-autorizacion-campos', capacidades: ['autorizacion'] }],
-  ['tests/seguridad.test.ts', {
-    cambio: 'adaptacion-tests-tp4-csrf-graphql', capacidades: ['sesion', 'crear-pedido', 'imagenes-ruta', 'administracion'],
-  }],
-  ['tests/seguridad-sesion-cookies.test.ts', { cambio: 'adaptacion-tests-tp4-csrf-graphql', capacidades: ['sesion-cookies'] }],
-]);
 
 function listaExplicita(valores: readonly string[]): boolean {
   return Array.isArray(valores) && new Set(valores).size === valores.length &&
@@ -127,14 +122,12 @@ function mismaSeleccion(esperada: readonly string[], recibida: readonly string[]
 
 function seleccionCalificadaValida(archivos: readonly string[], seleccion?: SeleccionCalificada): boolean {
   const requiereAcreditacion = archivos.some(archivo =>
-    contratosSeguridad.has(posix.normalize(archivo.replaceAll('\\', '/')).toLowerCase()));
+    esArchivoSeguridad(posix.normalize(archivo.replaceAll('\\', '/')).toLowerCase()));
   if (seleccion === undefined) return !requiereAcreditacion;
   if (!seleccion || archivos.length !== 1 || archivos[0] !== seleccion.archivo) return false;
-  const contrato = contratosSeguridad.get(seleccion.archivo);
-  return !!contrato && seleccion.cambio === contrato.cambio &&
-    identificadorExplicito(seleccion.bloque) && identificadorExplicito(seleccion.revision) &&
+  return identificadorExplicito(seleccion.bloque) && identificadorExplicito(seleccion.revision) &&
     identificadorExplicito(seleccion.perfil) && listaExplicita(seleccion.capacidades) &&
-    seleccion.capacidades.length > 0 && seleccion.capacidades.every(capacidad => contrato.capacidades.includes(capacidad));
+    seleccion.capacidades.length > 0 && contratoCubreSeleccion(seleccion);
 }
 
 function mismaSeleccionCalificada(esperada?: SeleccionCalificada, recibida?: SeleccionCalificada): boolean {
@@ -230,43 +223,77 @@ async function esperarAcreditacion(
   }
 }
 
+type AcreditacionArranque =
+  | { readonly tipo: 'piloto'; readonly participante: SolicitudParticipante; readonly vigencia: AbortSignal }
+  | { readonly tipo: 'seguridad'; readonly evidencia: EvidenciaGrafoSeguridad; readonly vigencia: AbortSignal };
+
+async function acreditarArranque(
+  entrada: EntradaParticipante,
+  { canal, admisionSeguridad }: Pick<EfectosBootstrap, 'canal' | 'admisionSeguridad'>,
+): Promise<AcreditacionArranque | undefined> {
+  const { entorno, solicitud } = entrada;
+  if (!canal) return;
+  const { desconexion } = canal;
+  if (desconexion.aborted || entorno.NODE_ENV !== 'test' ||
+      !participanteValido(solicitud) || entorno.DB_NAME !== solicitud.destino.base ||
+      Object.keys(entorno).some(clave => configuracionDeCarga.test(clave))) return;
+
+  const participante = copiarParticipante(solicitud);
+  const seleccion = participante.seleccionCalificada;
+  if (admisionSeguridad && (!Array.isArray(admisionSeguridad.inventario) || !Array.isArray(admisionSeguridad.modulosAutorizados))) return;
+  const inventario = admisionSeguridad && Object.freeze(admisionSeguridad.inventario.map(caso => Object.freeze({ ...caso })));
+  const modulos = admisionSeguridad && Object.freeze([...admisionSeguridad.modulosAutorizados]);
+  const acreditarGrafo = admisionSeguridad?.acreditarGrafo?.bind(admisionSeguridad);
+  const respuesta = await esperarAcreditacion(canal, desconexion, participante);
+  if (desconexion.aborted || respuesta?.aceptada !== true ||
+      !coincideParticipante(participante, respuesta.participante)) return;
+
+  if (!seleccion) return admisionSeguridad ? undefined : { tipo: 'piloto', participante, vigencia: desconexion };
+  if (!inventario || !modulos || !listaExplicita(modulos) || modulos.length === 0) return;
+  const alcance = Object.freeze({ participante, inventario });
+  const evidencia = await acreditarGrafo?.(alcance, desconexion);
+  const declarado = evidencia?.alcance;
+  if (desconexion.aborted || !evidencia || !declarado || !coincideParticipante(participante, declarado.participante) ||
+      !Array.isArray(evidencia.actividadNoReservada) || evidencia.actividadNoReservada.length !== 0) return;
+
+  const observados = evidencia.modulos;
+  if (!listaExplicita(observados) || observados.length !== modulos.length || modulos.some(modulo => !observados.includes(modulo))) return;
+  const autorizados = copiarInventarioAutorizado(seleccion, inventario);
+  const observadosEnGrafo = copiarInventarioAutorizado(seleccion, declarado.inventario);
+  if (!autorizados || !observadosEnGrafo || !mismoInventarioSeguridad(autorizados, observadosEnGrafo) || desconexion.aborted) return;
+
+  return { tipo: 'seguridad', vigencia: desconexion, evidencia: Object.freeze({
+    alcance: Object.freeze({ participante, inventario: autorizados }), modulos, actividadNoReservada: Object.freeze([]),
+  }) };
+}
+
+// Acredita únicamente el grafo. El permiso de escucha y la ejecución pertenecen a etapas posteriores.
+export async function acreditarGrafoParticipante(
+  entrada: EntradaParticipante,
+  efectos: Pick<EfectosBootstrap, 'canal' | 'admisionSeguridad'>,
+): Promise<EvidenciaGrafoSeguridad | undefined> {
+  try {
+    const arranque = await acreditarArranque(entrada, efectos);
+    return arranque?.tipo === 'seguridad' && !arranque.vigencia.aborted ? arranque.evidencia : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function arrancarParticipante(
   entrada: EntradaParticipante,
   efectos: EfectosBootstrap,
 ): Promise<SalidaBootstrap> {
   try {
-    const { canal } = efectos;
-    const { entorno, solicitud } = entrada;
-    if (!canal) return { codigoSalida: 1 };
-    const { desconexion } = canal;
-    if (desconexion.aborted || entorno.NODE_ENV !== 'test' ||
-        !participanteValido(solicitud) || entorno.DB_NAME !== solicitud.destino.base ||
-        Object.keys(entorno).some(clave => configuracionDeCarga.test(clave))) {
-      return { codigoSalida: 1 };
-    }
-
-    const esperado = copiarParticipante(solicitud);
-    const respuesta = await esperarAcreditacion(canal, desconexion, esperado);
-    if (desconexion.aborted || respuesta?.aceptada !== true ||
-        !coincideParticipante(esperado, respuesta.participante)) return { codigoSalida: 1 };
-
-    const admision = efectos.admisionSeguridad;
-    if (admision) {
-      if (esperado.seleccionCalificada) {
-        await admision.acreditarGrafo?.({ participante: esperado, inventario: admision.inventario }, desconexion);
-      }
-      // Sin comprobación del grafo y del inventario, este recorrido queda cerrado antes de la carga.
-      return { codigoSalida: 1 };
-    }
-
-    if (esperado.seleccionCalificada &&
-        (await efectos.acreditarCarga?.(esperado, desconexion) !== true || desconexion.aborted)) return { codigoSalida: 1 };
-
-    await efectos.instalarGuarda(esperado);
+    const arranque = await acreditarArranque(entrada, efectos);
+    // Seguridad queda cerrada hasta disponer del permiso de escucha y la observación de resultados.
+    if (arranque?.tipo !== 'piloto' || arranque.vigencia.aborted) return { codigoSalida: 1 };
+    const { participante, vigencia } = arranque;
+    await efectos.instalarGuarda(participante);
     // La guarda también puede ceder el control mientras se instala.
-    if (desconexion.aborted) return { codigoSalida: 1 };
-    await efectos.cargarSuite(esperado.seleccion);
-    return { codigoSalida: desconexion.aborted ? 1 : 0 };
+    if (vigencia.aborted) return { codigoSalida: 1 };
+    await efectos.cargarSuite(participante.seleccion);
+    return { codigoSalida: vigencia.aborted ? 1 : 0 };
   } catch {
     return { codigoSalida: 1 };
   }

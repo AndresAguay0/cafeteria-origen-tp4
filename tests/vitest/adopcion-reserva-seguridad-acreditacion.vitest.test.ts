@@ -94,10 +94,10 @@ const inventariosSimulados = new Map<string, readonly CasoSeguridad[]>([
     }),
   ]],
   [csrfTp4.archivo, [
-    { ...identidadCriterio(csrfTp4, 'sesion', 'CA-71'), tipo: 'caso' },
+    ...['CA-66', 'CA-67', 'CA-70', 'CA-71'].map(ca => ({ ...identidadCriterio(csrfTp4, 'sesion', ca), tipo: 'caso' as const })),
     { ...identidadCriterio(csrfTp4, 'crear-pedido', 'CA-72'), tipo: 'caso' },
   ]],
-  [cookies.archivo, ['CA-1', 'CA-2'].map(ca => ({ ...identidadCriterio(cookies, 'sesion-cookies', ca), tipo: 'caso' as const }))],
+  [cookies.archivo, ['CA-1', 'CA-2', 'CA-3'].map(ca => ({ ...identidadCriterio(cookies, 'sesion-cookies', ca), tipo: 'caso' as const }))],
 ]);
 
 function solicitudPara(calificada: SeleccionCalificada): SolicitudParticipante {
@@ -135,6 +135,7 @@ function puertosPara(asignada: SolicitudParticipante) {
   const alcance = { participante: asignada, inventario };
   const modulos = ['entrada-simulada'];
   const evidencia: EvidenciaGrafoSeguridad = { alcance, modulos, actividadNoReservada: [] };
+  const resultados = inventario.map(caso => ({ caso, resultado: 'aprobado' as const }));
   const acreditarGrafo = vi.fn<NonNullable<PuertosAdmisionSeguridad['acreditarGrafo']>>(async () => {
     traza.push('acreditar carga');
     return evidencia;
@@ -145,15 +146,19 @@ function puertosPara(asignada: SolicitudParticipante) {
       solicitar: vi.fn(async (presentada: SolicitudParticipante) => acreditarParticipante({
         marcaPropia: true, bloqueoVigente: true, asignado: { ...asignada, canal: identidadCanal },
       }, identidadCanal, presentada, registro)),
+      solicitarEscuchaPrivada: vi.fn(async () => ({ autorizada: true as const, alcance })),
     },
     admisionSeguridad: {
       inventario, modulosAutorizados: modulos, acreditarGrafo,
       escucharPrivado: vi.fn(async () => { traza.push('escucha simulada'); }),
     },
     instalarGuarda: vi.fn<EfectosBootstrap['instalarGuarda']>(async () => { traza.push('instalar guarda'); }),
-    cargarSuite: vi.fn<EfectosBootstrap['cargarSuite']>(async () => { traza.push('solicitar carga'); }),
+    cargarSuite: vi.fn<EfectosBootstrap['cargarSuite']>(async () => {
+      traza.push('solicitar carga');
+      return resultados;
+    }),
   } satisfies EfectosBootstrap;
-  return { alcance, control, efectos, evidencia, registro, traza };
+  return { alcance, control, efectos, evidencia, registro, resultados, traza };
 }
 
 function diferida<T>() {
@@ -164,7 +169,7 @@ function diferida<T>() {
 
 it.each(recorridos)('$criterio/CA-25: admite por su propia acreditación la selección de $calificada.archivo', async ({ calificada }) => {
   const asignada = solicitudPara(calificada);
-  const { alcance, control, efectos, registro, traza } = puertosPara(asignada);
+  const { alcance, control, efectos, registro, resultados, traza } = puertosPara(asignada);
 
   const salida = await ejecutarEntrada(entradaPara(calificada), politicaPara(calificada), lanzamiento =>
     arrancarParticipante({
@@ -175,7 +180,7 @@ it.each(recorridos)('$criterio/CA-25: admite por su propia acreditación la sele
 
   expect(registro.registrar).toHaveBeenCalledExactlyOnceWith(asignada);
   expect(efectos.admisionSeguridad.acreditarGrafo).toHaveBeenCalledExactlyOnceWith(alcance, control.signal);
-  expect(salida, traza.join(' → ')).toEqual({ codigoSalida: 0 });
+  expect(salida, traza.join(' → ')).toEqual({ codigoSalida: 0, resultados });
   expect(traza).toEqual(['acreditación IPC', 'acreditar carga', 'instalar guarda', 'solicitar carga']);
   expect(efectos.instalarGuarda).toHaveBeenCalledExactlyOnceWith(asignada);
   expect(efectos.cargarSuite).toHaveBeenCalledExactlyOnceWith([calificada.archivo]);
@@ -278,7 +283,7 @@ it('CA-16/CA-25: el verificador de carga recibe la asignación congelada pese a 
   const mutable = structuredClone(csrfTp4);
   const solicitud = solicitudPara(mutable);
   const asignada = structuredClone(solicitud);
-  const { alcance, control, efectos, traza } = puertosPara(asignada);
+  const { alcance, control, efectos, resultados, traza } = puertosPara(asignada);
   const acreditar = efectos.canal.solicitar.getMockImplementation();
   if (!acreditar) throw new Error('Falta el puerto IPC simulado');
   efectos.canal.solicitar.mockImplementationOnce(async presentada => {
@@ -297,7 +302,7 @@ it('CA-16/CA-25: el verificador de carga recibe la asignación congelada pese a 
   expect(Object.isFrozen(entregada.seleccion)).toBe(true);
   expect(Object.isFrozen(entregada.seleccionCalificada)).toBe(true);
   expect(Object.isFrozen(entregada.seleccionCalificada?.capacidades)).toBe(true);
-  expect(salida, traza.join(' → ')).toEqual({ codigoSalida: 0 });
+  expect(salida, traza.join(' → ')).toEqual({ codigoSalida: 0, resultados });
   expect(traza).toEqual(['acreditación IPC', 'acreditar carga', 'instalar guarda', 'solicitar carga']);
 });
 
