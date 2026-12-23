@@ -5,6 +5,7 @@ import {
 
 type Adopcion = {
   verificar(): Promise<void>;
+  preparacion?: ReturnType<typeof crearPoolReservado>;
   persistencia: ReturnType<typeof crearPoolReservado>;
   limpieza: ReturnType<typeof crearPoolReservado>;
   retener(motivo: 'escritura-incierta' | 'propiedad-dudosa'): void;
@@ -29,13 +30,18 @@ export async function arrancarPedidosReservados(
 ) {
   const esperado = entrada.solicitud;
   const { contexto, puertos } = instalacion;
+  const [lectura, preparacion, escucha] = esperado.capacidades;
+  const operativo = esperado.capacidades.length === 3 && lectura === 'leer' &&
+    preparacion === 'preparar' && escucha === 'escuchar';
+  const propositos = ['peticion', 'persistencia', 'limpieza'] as const;
   if (actual || esperado.seleccion.length !== 1 || esperado.seleccion[0] !== 'tests/pedidos.test.ts' ||
-      esperado.capacidades.length !== 1 || esperado.capacidades[0] !== 'leer' ||
+      (!operativo && (esperado.capacidades.length !== 1 || lectura !== 'leer')) ||
       contexto.ejecucion !== esperado.ejecucion || contexto.participante !== String(esperado.proceso.pid) ||
       contexto.destino.instancia !== esperado.destino.instancia || contexto.destino.base !== esperado.destino.base ||
       contexto.destino.base !== 'origen_test' || contexto.usuario !== 'origen_test_app' ||
-      contexto.capacidades.length !== 3 ||
-      !(['peticion', 'persistencia', 'limpieza'] as const).every(p => contexto.capacidades.includes(p))) {
+      contexto.capacidades.length !== (operativo ? 4 : 3) ||
+      (operativo && !contexto.capacidades.includes('preparacion')) ||
+      !propositos.every(p => contexto.capacidades.includes(p))) {
     return { codigoSalida: 1 } as const;
   }
   const perdida = AbortSignal.any([canal.desconexion, puertos.sesion.perdida]);
@@ -65,6 +71,7 @@ export async function arrancarPedidosReservados(
       instalarProveedorReservado({ ...base, proposito: 'peticion' });
       instalado.recorrido = actual = {
         verificar,
+        preparacion: operativo ? crearPoolReservado({ ...base, proposito: 'preparacion' }) : undefined,
         persistencia: crearPoolReservado({ ...base, proposito: 'persistencia' }),
         limpieza: crearPoolReservado({ ...base, proposito: 'limpieza' }),
         retener: motivo => puertos.retenerBarrera(motivo),
@@ -79,8 +86,8 @@ export async function arrancarPedidosReservados(
   const recorrido = instalado.recorrido;
   if (recorrido) {
     actual = undefined;
-    for (const pool of [recorrido.persistencia, recorrido.limpieza]) {
-      try { await pool.end(); }
+    for (const pool of [recorrido.preparacion, recorrido.persistencia, recorrido.limpieza]) {
+      try { await pool?.end(); }
       catch (error) {
         errores.push(error);
         try { recorrido.retener('escritura-incierta'); }

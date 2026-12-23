@@ -7,7 +7,9 @@ import { setTimeout as esperar } from 'node:timers/promises';
 import { stop as detenerEsbuild } from 'esbuild';
 import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
 import { acreditarParticipante, type IdentidadProceso, type SolicitudParticipante } from './bootstrap-reserva';
-import { seleccionPilotoDocker } from './supervisor-piloto-docker';
+import {
+  capacidadesSeleccionPiloto, coincideSeleccionPiloto, seleccionPedidosDocker, seleccionPilotoDocker,
+} from './supervisor-piloto-docker';
 import { conectarSesionControl, type SesionControlVerificable } from './sesion-control';
 import { abrirSondaPostgresPreflight, crearPuertosPgSondaPreflight } from './sonda-postgres-preflight';
 import { crearPuertosPostgresSesionControl } from './transporte-postgres-sesion-control';
@@ -96,14 +98,18 @@ async function ejecutarHijoPiloto() {
       enviar({ id: correlacion, proposito });
     });
   }
-  const { ejecutarParticipanteCatalogoPostgres } = await import('./caso-piloto-catalogo');
-  await ejecutarParticipanteCatalogoPostgres({ solicitud, entorno: process.env }, {
+  const entrada = { solicitud, entorno: process.env };
+  const canal = {
     desconexion: perdido.signal,
     async solicitar() {
-      return await autorizar('acreditar') ? { aceptada: true, participante: solicitud } : { aceptada: false };
+      return await autorizar('acreditar') ? { aceptada: true as const, participante: solicitud } : { aceptada: false as const };
     },
-  }, inventario, process.env.DB_PASSWORD, {
-    contexto: { ejecucion: solicitud.ejecucion, participante: String(process.pid), destino: solicitud.destino, ruta, usuario: 'origen_test_app' },
+  };
+  const instalacion: Parameters<typeof import('./caso-piloto-catalogo').ejecutarParticipanteCatalogoPostgres>[4] = {
+    contexto: {
+      ejecucion: solicitud.ejecucion, participante: String(process.pid),
+      destino: solicitud.destino, ruta, usuario: 'origen_test_app',
+    },
     acreditarParticipante: () => autorizar('vigencia'),
     puertos: {
       sesion: {
@@ -114,7 +120,15 @@ async function ejecutarHijoPiloto() {
       retenerBarrera: () => perdido.abort(),
       diagnosticar() { /* El resultado fallido se devuelve sin SQL, filas ni secretos. */ },
     },
-  });
+  };
+  if (coincideSeleccionPiloto(seleccionPedidosDocker, solicitud.seleccion, solicitud.capacidades)) {
+    const { ejecutarParticipantePedidosPostgres } = await import('./participante-pedidos');
+    await ejecutarParticipantePedidosPostgres(entrada, canal, inventario, process.env.DB_PASSWORD, instalacion,
+      () => autorizar('escuchar'));
+  } else if (coincideSeleccionPiloto(seleccionPilotoDocker, solicitud.seleccion, solicitud.capacidades)) {
+    const { ejecutarParticipanteCatalogoPostgres } = await import('./caso-piloto-catalogo');
+    await ejecutarParticipanteCatalogoPostgres(entrada, canal, inventario, process.env.DB_PASSWORD, instalacion);
+  } else throw fallo();
   if (perdido.signal.aborted) throw fallo();
 }
 
@@ -197,11 +211,10 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
             !objeto(mensaje.plan.destino) || typeof mensaje.plan.ejecucion !== 'string' ||
             mensaje.plan.ejecucion !== inventarioAcreditado.proyecto || mensaje.plan.modo !== 'test' ||
             mensaje.plan.destino.instancia !== inventarioAcreditado.destino.instancia ||
-            mensaje.plan.destino.base !== inventarioAcreditado.destino.base ||
-            !Array.isArray(mensaje.plan.seleccion) || mensaje.plan.seleccion.length !== 1 ||
-            mensaje.plan.seleccion[0] !== seleccionPilotoDocker.archivo ||
-            !Array.isArray(mensaje.plan.capacidades) || mensaje.plan.capacidades.length !== 1 ||
-            mensaje.plan.capacidades[0] !== 'leer') throw fallo();
+            mensaje.plan.destino.base !== inventarioAcreditado.destino.base) throw fallo();
+        const pedidos = coincideSeleccionPiloto(seleccionPedidosDocker, mensaje.plan.seleccion, mensaje.plan.capacidades);
+        if (!pedidos && !coincideSeleccionPiloto(seleccionPilotoDocker, mensaje.plan.seleccion, mensaje.plan.capacidades)) throw fallo();
+        const seleccion = pedidos ? seleccionPedidosDocker : seleccionPilotoDocker;
         await sesion.verificarBloqueo();
         const control = sesion;
         const proceso = fork(__filename, ['--participante'], {
@@ -230,7 +243,7 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
         const identidad = await identidadLinux(proceso.pid);
         const solicitud: SolicitudParticipante = {
           ejecucion: mensaje.plan.ejecucion, destino: inventarioAcreditado.destino, modo: 'test',
-          proceso: identidad, seleccion: [seleccionPilotoDocker.archivo], capacidades: ['leer'],
+          proceso: identidad, seleccion: [seleccion.archivo], capacidades: capacidadesSeleccionPiloto(seleccion),
         };
         solicitudHijo = solicitud;
         const canal = { etiqueta: String(proceso.pid), desconexion: desconexion.signal };
@@ -254,7 +267,8 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
                     registrar() { registrado = true; },
                   }).aceptada;
                 } else {
-                  autorizado = registrado && (proposito === 'vigencia' || propositos.includes(proposito));
+                  autorizado = registrado && (proposito === 'vigencia' || propositos.includes(proposito) ||
+                    (pedidos && proposito === 'escuchar'));
                 }
               }
             }

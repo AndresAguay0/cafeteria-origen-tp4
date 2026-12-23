@@ -200,3 +200,20 @@ genera sus propias credenciales y selecciona únicamente
 «CA-1: devuelve variedades distintas con descripción». Si el cierre queda
 incierto, el registro y el proyecto quedan disponibles para la recuperación
 autorizada.
+
+### Piloto reservado de pedidos en Ubuntu WSL 2
+
+Usá el mismo registro privado del piloto y una constancia de custodia específica
+para CA-19 y CA-20. La constancia conserva los campos y permisos anteriores,
+incluye la referencia a la aprobación de A y C y lleva `"seleccion": "CA-19,CA-20"`.
+
+```bash
+node --import tsx scripts/testing/entrada-piloto-docker.ts "$HOME/.config/origen/piloto-autoridad-pedidos.json" "$HOME/.local/state/origen/piloto-reservas" --pedidos-ca19-ca20
+```
+
+El participante inserta el Muffin de chocolate activo mediante la conexión de
+preparación reservada y retira esa fila por ID y atributos al finalizar. Los
+helpers REST usan listeners efímeros en `127.0.0.1` dentro del contenedor privado.
+La confirmación de cierre cubre listeners, pools, procesos y backends de
+PostgreSQL. Ante incertidumbre, se aplica el procedimiento de recuperación del
+piloto. La validación operativa de pedidos sigue pendiente.
