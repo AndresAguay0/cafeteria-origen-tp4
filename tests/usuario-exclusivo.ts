@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { PoolClient, PoolConfig } from 'pg';
 import { pool } from '../src/db';
+import { sesiones } from '../src/middleware/sesion';
 import { validarEntornoTesting } from '../src/testing/arranque';
 import { verificarPrivilegiosTesting } from '../src/testing/aislamiento';
 import { obtenerAccesoFixtureUsuario, type ConexionFixtureUsuario } from '../src/testing/proveedor-conexiones-reservadas';
@@ -41,7 +42,7 @@ function errorDeFixture(error: unknown, etapa: string, reservado: boolean): unkn
     : error;
 }
 
-/** El caso debe retirar sus sesiones y demás dependencias antes de devolver el control. */
+/** El caso retira sus dependencias antes de devolver el control. Con reserva, la fixture retira las sesiones propias. */
 export async function conUsuarioExclusivo(
   rol: Rol,
   caso: (usuario: UsuarioExclusivo) => Promise<void>,
@@ -114,6 +115,31 @@ export async function conUsuarioExclusivo(
     id = alta.rows[0].id;
   }
 
+  function retirarSesionesPropias(propia: Identidad) {
+    const propias: string[] = [];
+    // Revisar el almacén completo antes de tocar una sesión.
+    for (const [sid, { usuario }] of sesiones) {
+      const coincideId = usuario.id === propia.id;
+      const coincideUsername = usuario.username === propia.username;
+      if (coincideId !== coincideUsername) {
+        motivoLimpieza = 'propiedad-dudosa';
+        throw new Error('No se pudo confirmar la propiedad de una sesión del usuario de prueba.');
+      }
+      if (coincideId && coincideUsername) propias.push(sid);
+    }
+
+    for (const sid of propias) {
+      if (!sesiones.delete(sid)) {
+        throw new Error('No se confirmó la retirada de una sesión del usuario de prueba.');
+      }
+    }
+    for (const { usuario } of sesiones.values()) {
+      if (usuario.id === propia.id || usuario.username === propia.username) {
+        throw new Error('Quedaron sesiones del usuario de prueba después de la limpieza.');
+      }
+    }
+  }
+
   async function limpiar(cliente: ConexionFixtureUsuario) {
     // En la recuperación histórica el hash con sal propia distingue el alta de una inserción concurrente.
     const { rows } = await cliente.query<Identidad>(
@@ -126,6 +152,7 @@ export async function conUsuarioExclusivo(
       motivoLimpieza = 'propiedad-dudosa';
       throw new Error('No se pudo confirmar la propiedad del usuario de prueba.');
     }
+    if (reserva) retirarSesionesPropias(propia);
     const baja = await cliente.query(
       'DELETE FROM usuarios WHERE id = $1 AND username = $2 AND password = $3',
       [propia.id, username, hash]
