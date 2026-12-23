@@ -6,9 +6,9 @@ La batería de seguridad no verifica por HTTP toda la matriz de roles de `Pedido
 
 ## What Changes
 
-- Agregar seis escenarios de regresión por HTTP con la aplicación real y datos aislados.
+- Agregar diez escenarios efectivos de regresión por HTTP con la aplicación real y recursos propios bajo la reserva exclusiva compartida. Los seis criterios conservan su alcance y CA-26 y CA-29 se verifican por separado para cada rol autorizado.
 - Comprobar ocultamiento silencioso, errores públicos con datos parciales y acceso individual de cada rol autorizado.
-- Solicitar aprobación grupal para registrar un verde inicial si se confirma el comportamiento vigente.
+- Presentar la adecuación operativa a revisión grupal antes de implementar. Conservar la excepción metodológica ya aprobada y aplicarla si la primera ejecución autorizada confirma un verde inicial.
 
 ## Capabilities
 
@@ -22,4 +22,4 @@ Ninguna.
 
 ## Impact
 
-La implementación futura se limita a `tests/seguridad-graphql.test.ts`, ya incluido en `test:seguridad`. Requiere PostgreSQL local de pruebas. Se mantienen producción, SDL, dependencias, scripts, Docker y front sin cambios. El historial y las consultas pendientes del integrante A quedan fuera del alcance.
+C adapta los casos, hooks, agentes HTTP y recursos propios de la selección de `tests/seguridad-graphql.test.ts`. E integra el inventario efectivo, los runners y la acreditación con la infraestructura compartida. La validación persistente requiere una selección integrada y autorizada en un perfil existente y acreditado de la decisión 56, con destino privado, custodia vigente y ventana coordinada. La acreditación del recorrido de E cubre sus interfaces dentro de ese recorrido. Producción, SDL, dependencias, Docker, front y las consultas e historial a cargo de A quedan fuera del alcance de la adaptación de C.
