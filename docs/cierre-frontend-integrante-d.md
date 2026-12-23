@@ -169,6 +169,8 @@ La [sección de Valentina en USO-DE-IA](../USO-DE-IA.md#integrante-d--valentina-
 
 **Sesiones por recuperar.** Ya se dispone de los tres resúmenes de preparación enlazados arriba; siguen faltando las conversaciones originales completas correspondientes. Tampoco se localizaron exportaciones independientes de la implementación del cliente y las imágenes, sesión, catálogo, carrito y pedidos, los ciclos iniciales del panel ni la integración final de reseñas. También faltan los originales de la reproducción de CA-18 y de los trabajos [#183](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/183) y [#184](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/184). El resumen del [#182](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/182) y los mensajes de los commits permiten seguir las decisiones sin reconstruir diálogos.
 
+La [sesión abreviada de Codex sobre cobertura y cierre del frontend](sesiones/2026-12-23-codex-cobertura-y-cierre-frontend-d-abreviada.md) documenta las intervenciones del 22 y 23 de diciembre.
+
 ## Validación aislada del 23/12/2026
 
 Valentina Vitale informó los resultados de la revisión `814fe8a` con el árbol de trabajo limpio. La ejecución se realizó en Windows, con el repositorio dentro de OneDrive y Node v24.16.0. El proyecto exige Node 22.
