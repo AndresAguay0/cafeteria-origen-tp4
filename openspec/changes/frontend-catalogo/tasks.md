@@ -6,7 +6,8 @@ Si un test está mal, corregir primero la especificación en un commit propio. N
 
 ## 1. Preparación
 
-- [ ] 1.1 Confirmar la aprobación del PR de `spec: frontend-catalogo` antes de implementar y verificar con E que Vitest descubre las pruebas del DOM sin Docker. Registrar la línea de base de `npm test` y de los tres comandos Docker de `AGENTS.md`.
+- [x] 1.1 Confirmar la aprobación del PR de `spec: frontend-catalogo` antes de implementar y verificar con E que Vitest descubre las pruebas del DOM sin Docker. Registrar la línea de base de `npm test` y de los tres comandos Docker de `AGENTS.md`.
+  - Revisión documental del 22/12/2026: Cierre documental de preparación. La aprobación de la spec figura en el PR #31 (`7643441`), ancestro del RED `e7db055`. E confirma descubrimiento DOM sin Docker. Se registran como líneas de base compartidas la ejecución local original de infra-testing y los tres comandos Docker históricos de carrito/pedidos, detallados en el informe de cierre. Son etapas diferentes; no son ejecuciones nuevas del catálogo ni acreditan sus recorridos integrales. Confirmación de Ailén Villalba (E) a las 01:28; ampliación a las 03:44, comunicadas por Valentina en esta revisión. Es una confirmación posterior a los ciclos RED, no una coordinación previa. Véanse las fuentes y los límites en [Preparación y coordinación](../../../docs/cierre-frontend-integrante-d.md#preparación-y-coordinación).
 
 ## 2. Consulta y filtros
 
