@@ -41,3 +41,51 @@ inventarios efectivos que entregue C.
 - No modificar las aserciones funcionales, las suites de C,
   las pruebas de frontend ni los recorridos Playwright.
 - No habilitar ejecuciones reales hasta acreditar sus precondiciones.
+
+### Custodia y acreditación del perfil local
+
+Ailén, integrante E y responsable de infraestructura de testing, asume la
+custodia de una instancia PostgreSQL privada y exclusiva en su propia
+computadora. Le corresponde custodiar las credenciales de escritura y el
+registro persistente del destino, emitir la constancia operativa y autorizar
+la recuperación de una marca retenida. Esta autorización de custodia se
+documenta para revisión mediante PR. La acreditación de una instancia
+concreta sigue pendiente.
+
+Antes de conectar, el adaptador local debe contrastar una constancia vigente
+de Ailén con la evidencia del host. La constancia identifica el servicio, la
+instancia canónica y la base `origen_test`, el listener `127.0.0.1` con puerto
+explícito, el ámbito supervisado y la política de acceso de escritura. La
+evidencia debe confirmar que el servicio observado corresponde a esa instancia
+y escucha solo en loopback, que el aprovisionamiento dejó preparado el
+esquema de `base-testing` y que el acceso sigue restringido a los participantes
+admitidos. La instancia es exclusiva de testing, sin bases de negocio ni
+escritores ajenos durante la reserva. La constancia carece de credenciales y
+el adaptador rechaza evidencia ausente, vencida o contradictoria antes de
+conectar o cargar la suite. Una vez admitido el perfil, las guardas existentes
+comprueban el destino efectivo, la identidad y los privilegios de
+`origen_test_app` en cada conexión que opera. Ante pérdida observable de las
+garantías, se revoca la acreditación y se bloquean las operaciones afectadas.
+
+El ámbito supervisado abarca CA-19 y CA-20 de pedidos en `NODE_ENV=test`,
+desde la admisión hasta el cierre confirmado. Incluye la sesión de control,
+el participante acreditado, sus descendientes, listeners, pools, clientes y
+backends registrados, así como las operaciones de preparación, petición,
+persistencia y limpieza. Las delegaciones históricas conservan sus casos y
+modos fuera de ese recorrido, sin escribir en el destino mientras esté
+reservado.
+
+El recorrido reutiliza el registro persistente por instancia y base, bajo
+custodia de Ailén y compartido entre invocaciones al mismo destino, el
+bloqueo de sesión y el supervisor de cierre. El supervisor bloquea trabajo
+nuevo, confirma el drenaje de los recursos y la ausencia de actividad con
+visibilidad completa, libera el bloqueo, confirma el cierre de la sesión de
+control y retira atómicamente la revisión propia de la marca.
+
+Ante un cierre o una escritura inciertos, se conserva la marca y se bloquean
+nuevas admisiones. La recuperación usa el supervisor existente y requiere
+una orden autorizada por Ailén para la marca y revisión exactas, junto con
+evidencia de cierre de recursos y sesión, resolución de residuos y ausencia
+de actividad con visibilidad completa, o descarte confirmado del destino.
+El supervisor retira la marca solo tras verificar la autorización y la
+evidencia correspondientes.
