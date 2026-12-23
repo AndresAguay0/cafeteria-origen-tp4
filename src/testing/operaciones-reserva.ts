@@ -92,7 +92,7 @@ export type ResultadoOperacion =
   | { readonly estado: 'incierta' };
 
 export interface GuardaOperacionesReservadas {
-  ejecutar(operacion: OperacionReservada, fuente: FuenteConexionReservada): Promise<ResultadoOperacion>;
+  ejecutar(operacion: OperacionReservada, fuente: FuenteConexionReservada, ambito?: AbortSignal): Promise<ResultadoOperacion>;
   terminarCaso(caso: {
     readonly errorOriginal?: unknown;
     readonly limpieza?: LimpiezaReservada;
@@ -213,8 +213,11 @@ export function crearGuardaOperaciones(
     return { estado: 'rechazada', motivo: 'conexion' };
   }
 
-  async function ejecutar(solicitada: OperacionReservada, fuente: FuenteConexionReservada): Promise<ResultadoOperacion> {
-    if (!vigente()) return rechazoReserva;
+  async function ejecutar(
+    solicitada: OperacionReservada, fuente: FuenteConexionReservada, ambito?: AbortSignal,
+  ): Promise<ResultadoOperacion> {
+    const vigenteOperacion = () => vigente() && !ambito?.aborted;
+    if (!vigenteOperacion()) return rechazoReserva;
     const operacion = Object.freeze({ ...solicitada, parametros: Object.freeze([...solicitada.parametros]) });
     if (!contexto.capacidades.includes(operacion.proposito)) return { estado: 'rechazada', motivo: 'capacidad' };
 
@@ -222,7 +225,7 @@ export function crearGuardaOperaciones(
     try {
       cliente = await fuente.adquirir();
     } catch (error) {
-      return conexionIncompatible(error);
+      return ambito?.aborted ? rechazoReserva : conexionIncompatible(error);
     }
 
     let descartar = true;
@@ -233,13 +236,13 @@ export function crearGuardaOperaciones(
         descartar = false;
         return { estado: 'rechazada', motivo: 'capacidad' };
       }
-      if (!vigente()) return rechazoReserva;
+      if (!vigenteOperacion()) return rechazoReserva;
       try {
         // En una transacción abortada el catálogo no admite consultas. La
         // excepción se limita a revertir el mismo cliente ya verificado.
         if (!reversion) {
           const evidencia = await cliente.identificar();
-          if (!vigente()) return rechazoReserva;
+          if (!vigenteOperacion()) return rechazoReserva;
           if (!coincideConexion(contexto, evidencia)) return conexionIncompatible();
           await verificarPrivilegiosTesting({
             query: (sql, parametros) => cliente.query(sql, parametros),
@@ -247,31 +250,33 @@ export function crearGuardaOperaciones(
           }, contexto.destino.base, contexto.usuario);
         }
       } catch (error) {
-        return conexionIncompatible(error);
+        return ambito?.aborted ? rechazoReserva : conexionIncompatible(error);
       }
 
-      if (!vigente()) return rechazoReserva;
+      if (!vigenteOperacion()) return rechazoReserva;
       try {
         const autorizacion = await sesion.comprobar({ contexto, cliente, proposito: operacion.proposito });
-        if (!vigente()) return rechazoReserva;
+        if (!vigenteOperacion()) return rechazoReserva;
         if (autorizacion === 'no-registrado') return { estado: 'rechazada', motivo: 'no-registrado' };
         if (autorizacion === 'denegado') return { estado: 'rechazada', motivo: 'capacidad' };
         if (autorizacion !== 'vigente') throw new Error('Resultado de autorización indeterminado.');
       } catch (error) {
+        if (ambito?.aborted) return rechazoReserva;
         vigente();
         fallosReserva.push({ etapa: 'reserva-perdida', error });
         invalidar('actividad');
         return rechazoReserva;
       }
 
-      const envio = await esperarEnvio(cliente, operacion, perdida);
+      const perdidaEnvio = ambito ? AbortSignal.any([perdida, ambito]) : perdida;
+      const envio = await esperarEnvio(cliente, operacion, perdidaEnvio);
       if (envio.confirmado && envio.rechazo && !reversion && fuente.via === 'prestamo' &&
-          operacion.proposito === 'limpieza' && !perdida.aborted && vigente()) {
+          operacion.proposito === 'limpieza' && vigenteOperacion()) {
         pendientesDeReversion.add(cliente);
         descartar = false;
         return envio.rechazo;
       }
-      if (!envio.confirmado || envio.rechazo || (reversion && perdida.aborted)) {
+      if (!envio.confirmado || envio.rechazo || (reversion && perdidaEnvio.aborted)) {
         const causa = envio.confirmado ? envio.rechazo?.error : envio.error;
         fallosEscritura.push({ etapa: 'escritura-incierta', error: causa });
         vigente(true);
@@ -280,7 +285,7 @@ export function crearGuardaOperaciones(
         return { estado: 'incierta' };
       }
       if (reversion) pendientesDeReversion.delete(cliente);
-      descartar = !vigente();
+      descartar = !vigenteOperacion();
       return { estado: 'confirmada' };
     } finally {
       if (reversion && descartar) {

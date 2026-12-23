@@ -1,15 +1,23 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { vigenciaHttpReservada } from '../../src/testing/vigencia-http-reservada';
 import type { Sesion } from '../../src/tipos';
 import type { HttpCasoSeguridad, PuertosAdmisionSeguridad } from './admision-seguridad';
 
 interface VinculoHttpCaso {
+  ejecutar(caso: () => Promise<void>): Promise<void>;
   comprobarVigencia(): void;
   drenar(limpiarDependencias: boolean): Promise<void>;
+  registrarFallo(): void;
   terminar(): void;
 }
 
+interface ReservaCaso {
+  readonly perdida?: AbortSignal;
+  alRevocar(): void;
+}
+
 type VincularCaso = (
-  username: string, sesiones: ReadonlyMap<string, Sesion>, tieneProveedorReservado: boolean,
+  username: string, sesiones: ReadonlyMap<string, Sesion>, reserva?: ReservaCaso,
 ) => VinculoHttpCaso;
 
 const vincularCasoActivo = new AsyncLocalStorage<VincularCaso>();
@@ -17,9 +25,9 @@ const vincularCasoActivo = new AsyncLocalStorage<VincularCaso>();
 const puertosAsignados = new WeakSet<HttpCasoSeguridad>();
 
 export function vincularHttpCasoSeguridad(
-  username: string, sesiones: ReadonlyMap<string, Sesion>, tieneProveedorReservado: boolean,
+  username: string, sesiones: ReadonlyMap<string, Sesion>, reserva?: ReservaCaso,
 ): VinculoHttpCaso | undefined {
-  return vincularCasoActivo.getStore()?.(username, sesiones, tieneProveedorReservado);
+  return vincularCasoActivo.getStore()?.(username, sesiones, reserva);
 }
 
 async function confirmarDrenaje(
@@ -54,45 +62,74 @@ export async function conCicloHttpSeguridad<T>(
   const casosActivos = new Set<string>();
   let fallo = false;
 
-  const vincular: VincularCaso = (username, sesiones, tieneProveedorReservado) => {
+  const vincular: VincularCaso = (username, sesiones, reserva) => {
     const rechazo = new Error('No se acreditó el puerto HTTP y su almacén de sesiones para el caso reservado.');
     try {
       vigencia.throwIfAborted();
-      if (!tieneProveedorReservado || casosActivos.has(username)) throw rechazo;
+      if (fallo || !reserva || casosActivos.has(username)) throw rechazo;
+      const finCaso = new AbortController();
+      const ambitoActual = vigenciaHttpReservada.getStore() ?? vigencia;
+      const perdidaCaso = AbortSignal.any([ambitoActual, finCaso.signal, ...(reserva.perdida ? [reserva.perdida] : [])]);
+      perdidaCaso.throwIfAborted();
       const puerto = abrirCasoHttp?.(username);
       if (!puerto || puertosAsignados.has(puerto)) throw rechazo;
       puertosAsignados.add(puerto);
       if (puerto.almacenSesiones !== sesiones) throw rechazo;
-      const cerrarAdmision = puerto.cerrarAdmision.bind(puerto);
+      const cerrarPuerto = puerto.cerrarAdmision.bind(puerto);
       const confirmarSolicitudes = puerto.confirmarFinSolicitudes.bind(puerto);
       const confirmarTrabajo = puerto.confirmarFinTrabajoAsociado.bind(puerto);
       const limpiar = puerto.limpiarDependencias.bind(puerto);
-      vigencia.throwIfAborted();
+      let cierreIntentado = false;
+      let errorCierre: Error | undefined;
+      const cerrarAdmision = () => {
+        if (cierreIntentado) return;
+        cierreIntentado = true;
+        try {
+          cerrarPuerto();
+        } catch (causa) {
+          errorCierre = new Error('Falló el cierre de admisión HTTP del caso.', { cause: causa });
+        }
+      };
+      const alRevocar = () => vigenciaHttpReservada.run(perdidaCaso, () => {
+        fallo = true;
+        cerrarAdmision();
+        reserva.alRevocar();
+      });
+      if (perdidaCaso.aborted) {
+        alRevocar();
+        throw rechazo;
+      }
+      perdidaCaso.addEventListener('abort', alRevocar, { once: true });
       casosActivos.add(username);
 
       return {
+        ejecutar(caso) { return vigenciaHttpReservada.run(perdidaCaso, caso); },
         comprobarVigencia() {
-          if (vigencia.aborted) throw rechazo;
+          if (perdidaCaso.aborted) throw rechazo;
         },
         async drenar(limpiarDependencias) {
-          try {
-            await cerrarAdmision();
-            await confirmarDrenaje(vigencia, confirmarSolicitudes, confirmarTrabajo);
-          } catch {
+          cerrarAdmision();
+          if (errorCierre) {
             fallo = true;
-            throw new Error('No se pudo confirmar el drenaje HTTP del caso.');
+            throw errorCierre;
+          }
+          try {
+            await confirmarDrenaje(perdidaCaso, confirmarSolicitudes, confirmarTrabajo);
+          } catch (causa) {
+            fallo = true;
+            throw new Error('No se pudo confirmar el drenaje HTTP del caso.', { cause: causa });
           }
           if (!limpiarDependencias) return;
-          try {
-            vigencia.throwIfAborted();
-            await limpiar();
-            vigencia.throwIfAborted();
-          } catch {
-            fallo = true;
-            throw new Error('Falló la limpieza de dependencias del caso HTTP.');
-          }
+          perdidaCaso.throwIfAborted();
+          await limpiar();
+          perdidaCaso.throwIfAborted();
         },
-        terminar() { casosActivos.delete(username); },
+        registrarFallo() { fallo = true; },
+        terminar() {
+          perdidaCaso.removeEventListener('abort', alRevocar);
+          finCaso.abort();
+          casosActivos.delete(username);
+        },
       };
     } catch {
       fallo = true;
@@ -101,7 +138,7 @@ export async function conCicloHttpSeguridad<T>(
   };
 
   try {
-    const resultado = await vincularCasoActivo.run(vincular, cargarSuite);
+    const resultado = await vigenciaHttpReservada.run(vigencia, () => vincularCasoActivo.run(vincular, cargarSuite));
     if (fallo || casosActivos.size || vigencia.aborted) throw new Error('El ciclo HTTP reservado no quedó acreditado.');
     return resultado;
   } finally {

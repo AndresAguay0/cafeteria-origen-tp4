@@ -6,6 +6,7 @@ import type {
   MotivoPerdida, OperacionReservada, PropositoOperacion, PuertosOperaciones, RechazoSqlConfirmado,
 } from './operaciones-reserva';
 import type { EstadoPrivilegiosTesting } from './aislamiento';
+import { vigenciaHttpReservada } from './vigencia-http-reservada';
 
 // Puerto interno. El cliente efectivo no se entrega al consumidor de db.ts.
 export interface ClienteProveedorReservado {
@@ -48,6 +49,7 @@ export interface ConexionFixtureUsuario {
 }
 
 interface AccesoFixtureUsuario {
+  readonly perdida?: AbortSignal;
   conConsultas(
     proposito: PropositoFixtureUsuario,
     entorno: DestinoFixtureUsuario,
@@ -115,23 +117,24 @@ function construirProveedorReservado(instalacion: InstalacionProveedorReservado)
     diagnosticar: codigo => puertos.diagnosticar(codigo),
   });
 
-  function exigirVigencia(): void {
-    if (cerrado || perdida.aborted) throw new Error('La reserva de pruebas ya no está vigente.');
+  function exigirVigencia(ambito = vigenciaHttpReservada.getStore()): void {
+    if (cerrado || perdida.aborted || ambito?.aborted) throw new Error('La reserva de pruebas ya no está vigente.');
   }
 
-  async function acreditar(...propositos: PropositoOperacion[]): Promise<void> {
-    exigirVigencia();
+  async function acreditar(ambito: AbortSignal | undefined, ...propositos: PropositoOperacion[]): Promise<void> {
+    exigirVigencia(ambito);
     let acreditado: boolean;
     try {
       acreditado = await instalacion.acreditarParticipante(contexto);
     } catch {
       acreditado = false;
     }
+    if (ambito?.aborted) exigirVigencia(ambito);
     if (acreditado !== true) {
       try { revocar('canal'); } catch { /* La revocación local ya está registrada. */ }
       throw new Error('No se pudo acreditar el participante de pruebas.');
     }
-    exigirVigencia();
+    exigirVigencia(ambito);
     if (propositos.some(operacion => !contexto.capacidades.includes(operacion))) {
       throw new Error('La operación no está autorizada en esta reserva.');
     }
@@ -139,12 +142,14 @@ function construirProveedorReservado(instalacion: InstalacionProveedorReservado)
 
   async function adquirir(via: FuenteConexionReservada['via'], propositoFixture?: PropositoFixtureUsuario) {
     const finalidad = propositoFixture ?? proposito;
-    await acreditar(finalidad);
-    exigirVigencia();
+    const ambitoPrestamo = vigenciaHttpReservada.getStore();
+    await acreditar(ambitoPrestamo, finalidad);
+    exigirVigencia(ambitoPrestamo);
     let efectivo: ClienteProveedorReservado;
     try {
       efectivo = await instalacion.adquirir();
     } catch {
+      if (ambitoPrestamo?.aborted) exigirVigencia(ambitoPrestamo);
       try { revocar('conexion-incompatible'); } catch { /* El proveedor sigue revocado. */ }
       throw new Error('No se pudo adquirir una conexión reservada.');
     }
@@ -213,13 +218,17 @@ function construirProveedorReservado(instalacion: InstalacionProveedorReservado)
         return Promise.reject(new Error('La conexión reservada requiere SQL y parámetros mediante promesas.'));
       }
       const valores = [...parametros];
+      const ambitoActual = vigenciaHttpReservada.getStore();
+      const ambito = ambitoPrestamo && ambitoActual && ambitoPrestamo !== ambitoActual
+        ? AbortSignal.any([ambitoPrestamo, ambitoActual])
+        : ambitoPrestamo ?? ambitoActual;
       // No se entrelaza el catálogo de una consulta con el envío de otra del mismo préstamo.
       const pendiente = turno.then(async () => {
         if (liberada || cierreSolicitado) throw new Error('La conexión reservada ya fue devuelta.');
         activa = true;
         try {
-          if (via !== 'pool-directo') await acreditar(finalidad);
-          exigirVigencia();
+          if (via !== 'pool-directo') await acreditar(ambito, finalidad);
+          exigirVigencia(ambito);
           let resultado: QueryResult<Fila> | undefined;
           let causa: unknown;
           envio = async operacion => {
@@ -234,7 +243,7 @@ function construirProveedorReservado(instalacion: InstalacionProveedorReservado)
           const estado = await guarda.ejecutar({ proposito: finalidad, sql, parametros: valores }, {
             via,
             async adquirir() { return adaptado; },
-          });
+          }, ambito);
           if (estado.estado === 'rechazo-sql-confirmado') {
             requiereReversion = true;
             throw estado.error;
@@ -242,12 +251,13 @@ function construirProveedorReservado(instalacion: InstalacionProveedorReservado)
           if (estado.estado === 'incierta') throw new Error('No se pudo confirmar el resultado de la operación reservada.', { cause: causa });
           if (estado.estado !== 'confirmada' || resultado === undefined) throw new Error('La operación reservada fue rechazada.');
           requiereReversion = false;
+          if (ambito?.aborted) exigirVigencia(ambito);
           return resultado;
         } finally {
           envio = undefined;
           activa = false;
-          if (!liberada && (via === 'pool-directo' || cierreSolicitado || perdida.aborted)) {
-            descartarAlCerrar ||= perdida.aborted;
+          if (!liberada && (via === 'pool-directo' || cierreSolicitado || perdida.aborted || ambito?.aborted)) {
+            descartarAlCerrar ||= perdida.aborted || ambito?.aborted === true;
             liberarDesdeFachada();
           }
         }
@@ -257,9 +267,9 @@ function construirProveedorReservado(instalacion: InstalacionProveedorReservado)
     }
 
     prestamos.add(control);
-    if (cerrado || perdida.aborted) {
+    if (cerrado || perdida.aborted || ambitoPrestamo?.aborted) {
       solicitarLiberacion(true);
-      exigirVigencia();
+      exigirVigencia(ambitoPrestamo);
     }
     return Object.freeze({ query, release: solicitarLiberacion });
   }
@@ -273,8 +283,11 @@ function construirProveedorReservado(instalacion: InstalacionProveedorReservado)
   }
 
   const fixtureUsuario: AccesoFixtureUsuario = {
+    perdida,
     async conConsultas(finalidad, entorno, operar) {
-      await acreditar('preparacion', 'limpieza');
+      const ambito = vigenciaHttpReservada.getStore();
+      await acreditar(ambito, 'preparacion', 'limpieza');
+      exigirVigencia(ambito);
       if (entorno.host !== contexto.ruta.host || entorno.port !== contexto.ruta.puerto ||
           entorno.database !== contexto.destino.base || entorno.usuario !== contexto.usuario) {
         throw new Error('Destino de pruebas no autorizado.');
@@ -290,7 +303,7 @@ function construirProveedorReservado(instalacion: InstalacionProveedorReservado)
       } finally {
         faseActiva = false;
       }
-      exigirVigencia();
+      exigirVigencia(ambito);
     },
     retener(motivo) {
       if (!barreraRetenida) retenerBarrera(motivo);

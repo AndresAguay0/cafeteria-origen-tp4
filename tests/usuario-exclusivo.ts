@@ -37,10 +37,15 @@ async function conConexionVerificada(operacion: (cliente: PoolClient) => Promise
 
 // Los errores de PostgreSQL pueden incluir la fila completa en detail.
 function errorDeFixture(error: unknown, etapa: string, reservado: boolean): unknown {
-  const esErrorDelDriver = (causa: unknown) => causa instanceof Error && ('code' in causa || 'detail' in causa);
-  return esErrorDelDriver(error) || (reservado && error instanceof Error && esErrorDelDriver(error.cause))
-    ? new Error(`Falló la operación de ${etapa} del usuario de prueba.`)
-    : error;
+  const revisadas = new Set<Error>();
+  let causa = error;
+  while (causa instanceof Error && !revisadas.has(causa)) {
+    if ('code' in causa || 'detail' in causa) return new Error(`Falló la operación de ${etapa} del usuario de prueba.`);
+    if (!reservado) break;
+    revisadas.add(causa);
+    causa = causa.cause;
+  }
+  return error;
 }
 
 /** En seguridad reservada el puerto drena HTTP y retira las dependencias antes de la baja de la fixture. */
@@ -77,13 +82,20 @@ export async function conUsuarioExclusivo(
   const password = randomBytes(24).toString('base64url');
   const hash = await bcrypt.hash(password, 12);
   const reserva = obtenerAccesoFixtureUsuario(pool);
-  const cicloHttp = vincularHttpCasoSeguridad(username, sesiones, reserva !== undefined);
   const errores: unknown[] = [];
+  const erroresRetencion: Error[] = [];
   let id: number | undefined;
   let altaIntentada = false;
   let altaSinIdentidad = false;
   let casoIniciado = false;
+  let retencionSolicitada = false;
   let motivoLimpieza: 'limpieza-pendiente' | 'propiedad-dudosa' = 'limpieza-pendiente';
+  const cicloHttp = vincularHttpCasoSeguridad(username, sesiones, reserva && {
+    perdida: reserva.perdida,
+    alRevocar() {
+      if (id !== undefined) retener(motivoLimpieza);
+    },
+  });
 
   async function ejecutarFase(
     finalidad: 'preparacion' | 'limpieza', operar: (cliente: ConexionFixtureUsuario) => Promise<void>,
@@ -94,10 +106,13 @@ export async function conUsuarioExclusivo(
   }
 
   function retener(motivo: 'escritura-incierta' | typeof motivoLimpieza) {
+    if (!reserva || retencionSolicitada) return;
+    retencionSolicitada = true;
     try {
-      reserva?.retener(motivo);
+      reserva.retener(motivo);
     } catch {
-      errores.push(new Error('No se pudo confirmar la retención de la reserva de pruebas.'));
+      retencionSolicitada = false;
+      erroresRetencion.push(new Error('No se pudo confirmar la retención de la reserva de pruebas.'));
     }
   }
 
@@ -150,6 +165,7 @@ export async function conUsuarioExclusivo(
       [username, hash]
     );
     const propia = rows[0];
+    cicloHttp?.comprobarVigencia();
     if (rows.length !== 1 || !propia || !Number.isSafeInteger(propia.id) ||
         propia.username !== username || (id !== undefined && propia.id !== id)) {
       motivoLimpieza = 'propiedad-dudosa';
@@ -168,40 +184,47 @@ export async function conUsuarioExclusivo(
     }
   }
 
-  try {
+  async function ejecutarCaso() {
     try {
-      await ejecutarFase('preparacion', crear);
-    } catch (error) {
-      // Una violación de unicidad confirma que el INSERT no creó una fila.
-      if (!reserva && error instanceof Error && 'code' in error && error.code === '23505') {
-        altaIntentada = false;
+      try {
+        await ejecutarFase('preparacion', crear);
+      } catch (error) {
+        cicloHttp?.registrarFallo();
+        // Una violación de unicidad confirma que el INSERT no creó una fila.
+        if (!reserva && error instanceof Error && 'code' in error && error.code === '23505') {
+          altaIntentada = false;
+        }
+        errores.push(errorDeFixture(error, 'alta', reserva !== undefined));
+        if (altaSinIdentidad) retener('escritura-incierta');
       }
-      errores.push(errorDeFixture(error, 'alta', reserva !== undefined));
-      if (altaSinIdentidad) retener('escritura-incierta');
-    }
-    if (id !== undefined && !errores.length) {
-      cicloHttp?.comprobarVigencia();
-      casoIniciado = true;
-      await caso({ id, username, password });
-    }
-  } catch (error) {
-    errores.push(error);
-  } finally {
-    try {
-      if (cicloHttp) {
-        await cicloHttp.drenar(casoIniciado);
-        cicloHttp.comprobarVigencia();
-      }
-      if (reserva ? id !== undefined : altaIntentada) {
-        await ejecutarFase('limpieza', limpiar);
+      if (id !== undefined && !errores.length) {
+        cicloHttp?.comprobarVigencia();
+        casoIniciado = true;
+        await caso({ id, username, password });
       }
     } catch (error) {
-      errores.push(errorDeFixture(error, 'limpieza', reserva !== undefined));
-      retener(motivoLimpieza);
+      errores.push(error);
     } finally {
-      cicloHttp?.terminar();
+      try {
+        if (cicloHttp) {
+          await cicloHttp.drenar(casoIniciado);
+          cicloHttp.comprobarVigencia();
+        }
+        if (reserva ? id !== undefined : altaIntentada) {
+          await ejecutarFase('limpieza', limpiar);
+        }
+      } catch (error) {
+        cicloHttp?.registrarFallo();
+        errores.push(errorDeFixture(error, 'limpieza', reserva !== undefined));
+        retener(motivoLimpieza);
+      } finally {
+        cicloHttp?.terminar();
+      }
     }
+    errores.push(...erroresRetencion);
+    if (errores.length === 1) throw errores[0];
+    if (errores.length) throw new AggregateError(errores, 'Fallaron el caso y su limpieza.');
   }
-  if (errores.length === 1) throw errores[0];
-  if (errores.length) throw new AggregateError(errores, 'Fallaron el caso y su limpieza.');
+
+  return cicloHttp ? cicloHttp.ejecutar(ejecutarCaso) : ejecutarCaso();
 }
