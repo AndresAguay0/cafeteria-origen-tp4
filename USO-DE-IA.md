@@ -889,6 +889,66 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 
 **Evidencia** — Commit RED `da48820` · Commit GREEN `624ad21` · [Sesión de Codex](docs/sesiones/ailen-tdd-perfil-docker-pedidos.md) · [Documentación del perfil y comando autorizado](docs/base-testing.md).
 
+---
+
+### 2026-12-22 · Integrante E (Ailén Villalba) · Corrección TDD del bloqueo durante el cierre del participante reservado de pedidos
+
+**Herramienta utilizada** — OpenAI Codex con razonamiento Medium y ChatGPT para la revisión de evidencias y coordinación de la recuperación.
+
+**Problema detectado** — El primer piloto real de CA-19 y CA-20 no confirmó la finalización del participante y dejó bloqueado el proceso del host. La reserva persistente se conservó ante la incertidumbre.
+
+**Propuesta del agente** — Separar la observación de la salida del participante del cierre de sus canales, acotar la espera de drenaje y liberar los recursos locales del transporte ante pérdida de comunicación.
+
+**Intervención humana** — La integrante E inspeccionó los procesos y recursos Docker, verificó el aislamiento del proyecto privado, realizó su descarte autorizado y recuperó la marca mediante el supervisor. Autorizó los commits RED y GREEN por separado.
+
+**Decisión adoptada** — Mantener la barrera persistente ante cualquier cierre incierto, sin declarar éxito por una salida parcial ni eliminar recursos ajenos.
+
+**Resultado verificado** — Dos regresiones reproducidas en RED y 66 pruebas pertinentes aprobadas en GREEN. También se aprobaron typecheck y git diff --check. El siguiente piloto real consiguió finalizar el controlador y el proceso del host sin intervención forzada, aunque todavía no confirmó la finalización del participante.
+
+**Limitaciones** — La corrección resolvió el bloqueo observado en el host, pero no la causa completa del bloqueo del participante. Se conservó la marca y se realizó una nueva recuperación supervisada.
+
+**Evidencia** — Commit RED `59da0ef` · Commit GREEN `3767912` · [Sesión de Codex](docs/sesiones/ailen-tdd-cierre-participante-pedidos.md).
+
+---
+
+### 2026-12-22 · Integrante E (Ailén Villalba) · Corrección TDD de la finalización del participante reservado de pedidos
+
+**Herramienta utilizada** — OpenAI Codex con razonamiento Medium y ChatGPT para la revisión del alcance y del diff.
+
+**Problema detectado** — Los casos originales y los hooks de limpieza finalizaban, pero node:test esperaba beforeExit para cerrar su stream. El canal IPC referenciado impedía alcanzar ese evento.
+
+**Propuesta del agente** — Mantener operativo el IPC sin retener el event loop durante la espera del stream y exigir una confirmación explícita de finalización del trabajo, independiente de la salida natural del proceso.
+
+**Intervención humana** — La integrante E autorizó la reproducción aislada del defecto, revisó los commits RED y GREEN, verificó el diff de implementación y exportó la sesión.
+
+**Decisión adoptada** — Aplicar una corrección focalizada en el participante y controlador de pedidos, sin modificar la aplicación, los auxiliares compartidos, las aserciones originales ni las selecciones generales del runner.
+
+**Resultado verificado** — Tres regresiones fallaron en RED sobre 3767912. En GREEN se aprobaron 77 regresiones pertinentes con Node 22, npm run typecheck y git diff --check. Se conservaron los setupFiles de Vitest y se utilizó envFile: false.
+
+**Limitaciones** — Las pruebas de esta etapa fueron aisladas. La acreditación operativa se realizó posteriormente mediante el piloto autorizado en WSL 2.
+
+**Evidencia** — Commit RED `d053e18` · Commit GREEN `05eb5e6` · [Sesión de Codex](docs/sesiones/ailen-tdd-finalizacion-real-pedidos.md) · [Participante](scripts/testing/participante-pedidos.ts) · [Controlador](scripts/testing/control-piloto-docker.ts).
+
+---
+
+### 2026-12-22 · Integrante E (Ailén Villalba) · Validación operativa exitosa de CA-19 y CA-20 bajo reserva exclusiva
+
+**Herramienta utilizada** — ChatGPT para la revisión de evidencias y asistencia operativa. Docker Desktop, Ubuntu WSL 2 y Node 22 para la ejecución real.
+
+**Problema detectado** — Era necesario acreditar que las correcciones aisladas permitían completar el recorrido real de pedidos, incluyendo la limpieza individual y el cierre supervisado.
+
+**Propuesta del agente** — Ejecutar exclusivamente el perfil privado y descartable autorizado por A y C, verificar la identidad del daemon, la custodia, el registro persistente y la conservación de los recursos ajenos.
+
+**Intervención humana** — La integrante E sincronizó el commit 05eb5e6, verificó las condiciones previas, ejecutó el piloto autorizado y comprobó el estado posterior de contenedores, redes, volúmenes y registro persistente.
+
+**Decisión adoptada** — Considerar acreditado únicamente el recorrido autorizado de CA-19 y CA-20, sin extender la autorización a otros consumidores ni levantar el bloqueo general de PostgreSQL.
+
+**Resultado verificado** — El piloto informó "CA-19 y CA-20 de pedidos" y finalizó con código de salida 0. Los recursos privados fueron eliminados, el registro persistente quedó vacío y se conservaron los seis contenedores ajenos, sus redes y volúmenes. La comprobación final del 2026-12-23 a las 02:15:40 UTC confirmó el commit 05eb5e6b8d6e6f33dfbb3ca31e08dabbc05ce910, el repositorio limpio y la identidad del daemon autorizado.
+
+**Limitaciones** — No se ejecutaron reset ni seed. Esta evidencia no acredita la falla 30, otros consumidores, las suites generales ni el perfil local. La integración mediante PR revisado y las verificaciones generales autorizadas permanecen pendientes.
+
+**Evidencia** — Commit `05eb5e6` · [Entrada operativa](scripts/testing/entrada-piloto-docker.ts) · [Documentación del perfil](docs/base-testing.md).
+
 ## 2026-12-21 · Integrante A (Alesio Fabián Cragno) · Implementación parcial SDD/TDD de catálogo de variedades
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
