@@ -243,6 +243,69 @@ La confirmación de cierre cubre listeners, pools, procesos y backends de Postgr
 
 Esta acreditación corresponde exclusivamente a la selección autorizada de CA-19 y CA-20. No habilita automáticamente otros consumidores, la falla 30 ni las ejecuciones generales contra PostgreSQL.
 
+### Validación funcional completa en Docker (CA-5 de integracion-runners-reserva)
+
+Antes de ejecutar los tres tramos, acordá con D la aceptación del resultado
+conjunto y acreditá por separado los dos destinos Docker. Usá un checkout
+limpio de la misma revisión para el piloto, la imagen de `app-test` y Vitest.
+Registrá el SHA, el daemon y contexto autorizados, las referencias a las
+autorizaciones, el proyecto, el volumen y la identidad de la imagen.
+
+1. Ejecutá el [piloto reservado de pedidos](#piloto-reservado-de-pedidos-en-ubuntu-wsl-2)
+   con su constancia vigente, el registro privado del host y
+   `--pedidos-ca19-ca20`. El participante exige CA-19 y CA-20, con los
+   subcasos sin mesa y sin cliente. Continuá tras la salida 0 y el cierre
+   supervisado, incluido el descarte confirmado del proyecto del piloto.
+   Ante retención, conservá el registro y aplicá la recuperación autorizada
+   del piloto.
+
+2. Para el histórico, usá un proyecto y un volumen de testing propios y
+   distintos de los del piloto y de desarrollo. En WSL, asigná a
+   `proyecto` el nombre de ese proyecto acreditado y cargá las variables
+   de Compose mediante el canal autorizado. Verificá acceso restringido,
+   ausencia de escritores ajenos, esquema preparado y ausencia de
+   puertos publicados. Mantené `app-test` persistente detenido. Prepará
+   únicamente la base y construí la imagen de la revisión acordada.
+
+   ```bash
+   docker compose -p "$proyecto" -f docker-compose.test.yml stop app-test
+   docker compose -p "$proyecto" -f docker-compose.test.yml up -d --wait db-test
+   docker compose -p "$proyecto" -f docker-compose.test.yml build app-test
+   imagen=$(docker image inspect --format '{{.Id}}' "${proyecto}-app-test")
+   ```
+
+   Contrastá la red y el volumen efectivos con la acreditación. En un
+   único contenedor efímero, el control de solo lectura verifica la
+   identidad y los privilegios de `origen_test` y `origen_test_app` antes
+   de iniciar Node.
+
+   ```bash
+   docker compose -p "$proyecto" -f docker-compose.test.yml run --rm --no-deps \
+     -e NODE_ENV=test -e TEST_BASE_TESTING_RESET_SEED=0 app-test \
+     sh -ec 'npm run test:db && npm run test:node:docker'
+   ```
+
+   El complemento se ejecuta en serie, excluye el grupo `Pedidos reservados`
+   y exige los cinco casos históricos de pedidos. La regresión de limpieza
+   conserva sus procesos hijos. Registrá la salida y confirmá que el
+   contenedor efímero se retiró. Cerrá el proyecto propio con
+   `docker compose -p "$proyecto" -f docker-compose.test.yml down`, que
+   conserva el volumen.
+
+3. Ejecutá la selección habitual de Vitest una vez sobre el ID de imagen
+   registrado. El contenedor carece de red, montajes y credenciales de
+   PostgreSQL o Docker. La imagen incluye los archivos versionados que
+   las pruebas leen y conserva las guardas de Vitest.
+
+   ```bash
+   docker run --rm --network none --no-healthcheck -e NODE_ENV=test "$imagen" npm run test:vitest
+   ```
+
+Registrá los casos, los códigos de salida y el cierre de los tres tramos.
+Una selección incompleta o duplicada, un fallo o un cierre incierto impide
+acreditar el resultado conjunto. La acreditación operativa de CA-5 está
+pendiente.
+
 ### Validación operativa del recorrido de seguridad de E
 Fecha: 23/12/2026.
 Revisión integrada: 0077dad81e13bef8a4164d5a994c8f6ebafc673e (PR #209).

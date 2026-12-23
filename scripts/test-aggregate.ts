@@ -1,64 +1,5 @@
-import { readFileSync } from 'node:fs';
-
-function seleccionFuncionalCompleta(): string[] | undefined {
-  try {
-    const paquete = JSON.parse(
-      readFileSync('package.json', 'utf8'),
-    ) as { scripts?: Record<string, unknown> };
-
-    const inventario: unknown = JSON.parse(
-      readFileSync(
-        'scripts/testing/inventario-funcional-aprobado.json',
-        'utf8',
-      ),
-    );
-
-    if (
-      !Array.isArray(inventario) ||
-      inventario.length === 0 ||
-      !inventario.every(
-        (archivo: unknown) => typeof archivo === 'string',
-      )
-    ) {
-      return undefined;
-    }
-
-    const comando = paquete.scripts?.['test:node'];
-
-    if (typeof comando !== 'string') return undefined;
-
-    const prefijo = [
-      'node',
-      '--import',
-      'tsx',
-      '--test',
-      '--test-concurrency=1',
-    ];
-
-    const tokens = comando.trim().split(/\s+/);
-
-    if (!prefijo.every(
-      (valor, indice) => tokens[indice] === valor,
-    )) {
-      return undefined;
-    }
-
-    const seleccion = tokens.slice(prefijo.length);
-    const aprobados = new Set<string>(inventario);
-
-    return (
-      aprobados.size === inventario.length &&
-      seleccion.length === aprobados.size &&
-      new Set(seleccion).size === seleccion.length &&
-      seleccion.every(archivo => aprobados.has(archivo)) &&
-      aprobados.has('tests/pedidos.test.ts')
-    ) ? seleccion : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 import { spawn } from 'node:child_process';
+import { argumentosHistoricos, seleccionFuncionalCompleta } from './testing/seleccion-funcional';
 
 interface ChildResult {
   success: boolean;
@@ -83,6 +24,10 @@ function environmentWithoutDatabase(environment: NodeJS.ProcessEnv): NodeJS.Proc
 
 async function main(): Promise<void> {
   const nodeScript = process.argv[2];
+  if (nodeScript === 'test:node:docker') {
+    process.exitCode = (await ejecutarHistoricoDocker(process.env)).success ? 0 : 1;
+    return;
+  }
   if (nodeScript !== 'test:funcional-local' && nodeScript !== 'test:node' && nodeScript !== 'test:node:todo') {
     console.error('Uso: npm test o npm run test:todo.');
     process.exitCode = 1;
@@ -107,6 +52,24 @@ async function main(): Promise<void> {
   ]);
 
   process.exitCode = results.every((result) => result.success) ? 0 : 1;
+}
+
+async function ejecutarHistoricoDocker(entorno: NodeJS.ProcessEnv): Promise<ChildResult> {
+  const archivos = seleccionFuncionalCompleta();
+  if (!archivos || process.argv.length !== 3 || entorno.DB_HOST !== 'db-test' || entorno.DB_PORT !== '5432' ||
+      entorno.ORIGEN_RESERVA_LOCAL || entorno.NODE_TEST_CONTEXT || entorno.NODE_OPTIONS) {
+    console.error('El complemento histórico requiere la selección aprobada y el entorno exclusivo de app-test.');
+    return { success: false };
+  }
+  try {
+    const { validarEntornoTesting } = await import('../src/testing/arranque');
+    validarEntornoTesting(entorno);
+  } catch {
+    console.error('El entorno de testing del complemento histórico no es válido.');
+    return { success: false };
+  }
+  return lanzar(argumentosHistoricos(archivos, ['--test-reporter=./scripts/testing/reporte-historico-docker.ts']),
+    'Node histórico Docker', entorno);
 }
 
 async function ejecutarNode(npmCli: string, script: string, entorno: NodeJS.ProcessEnv): Promise<ChildResult> {

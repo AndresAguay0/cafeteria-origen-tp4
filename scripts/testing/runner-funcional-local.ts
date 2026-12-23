@@ -9,6 +9,7 @@ import { crearSupervisorCierre, type IdentidadBackend, type MarcaPersistente, ty
 import { abrirCustodiaLocal, objeto } from './custodia-postgres-local';
 import { crearRegistroPersistente } from './registro-persistente';
 import { ejecutarConReserva, type PuertosReserva, type SolicitudReserva } from './reserva-exclusiva';
+import { argumentosHistoricos } from './seleccion-funcional';
 import { conectarSesionControl, type SesionControlVerificable } from './sesion-control';
 import { capacidadesSeleccionPiloto, seleccionPedidosDocker } from './supervisor-piloto-docker';
 import { crearPuertosPostgresControlLocal } from './transporte-postgres-sesion-control';
@@ -91,8 +92,7 @@ export async function ejecutarBateriaFuncionalLocal(
     }
   }
   if (!liberada) return false;
-  return puertos.historico(['--import', 'tsx', '--test', '--test-concurrency=1',
-    '--test-skip-pattern=^Pedidos reservados$', ...archivos]);
+  return puertos.historico(argumentosHistoricos(archivos));
 }
 
 async function iniciarPedidos(
