@@ -869,6 +869,26 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 
 **Evidencia** — Commit RED `37e450c` · Commit GREEN `a0a733a` · [Sesión de Codex](docs/sesiones/ailen-tdd-adopcion-reserva-pedidos-operativa.md) · [Transporte PostgreSQL reservado](scripts/testing/transporte-postgres-reservado.ts) · [Participante reservado de pedidos](scripts/testing/participante-pedidos.ts).
 
+---
+
+### 2026-12-22 · Integrante E (Ailén Villalba) · Conexión operativa del perfil reservado de pedidos
+
+**Herramienta utilizada** — OpenAI Codex con razonamiento Medium y ChatGPT para la delimitación del alcance y revisión de resultados.
+
+**Problema detectado** — El participante reservado de CA-19 y CA-20 estaba implementado, pero el perfil operativo Docker únicamente admitía el piloto de catálogo.
+
+**Propuesta del agente** — Reutilizar el supervisor, controlador y transporte existentes, incorporar una selección explícita de pedidos, preparar exclusivamente el producto requerido y acreditar el aislamiento y cierre del listener HTTP de Supertest.
+
+**Intervención humana** — Los integrantes A y C autorizaron expresamente la validación de CA-19 y CA-20 mediante Docker Desktop con WSL 2, bajo reserva exclusiva, aislamiento y cierre supervisado. La integrante E delimitó el alcance y autorizó los commits RED y GREEN por separado.
+
+**Decisión adoptada** — Conservar el recorrido de catálogo, exigir una constancia específica para pedidos, preparar únicamente el Muffin de chocolate requerido y restringir Supertest a puertos efímeros de 127.0.0.1 dentro del contenedor. Mantener la barrera ante pérdida de acreditación, sin reset, seed ni modificaciones a los auxiliares compartidos.
+
+**Resultado verificado** — RED con dos fallos reproducidos. GREEN con 142 regresiones aisladas aprobadas, typecheck y git diff --check. Node 22 ejecutó la selección original de CA-19 y CA-20 con E/S simulada, omitiendo los cinco casos históricos y sus hooks y preservando las filas ajenas simuladas.
+
+**Limitaciones** — No se ejecutaron Docker ni PostgreSQL real durante esta implementación. Permanece pendiente acreditar la custodia efectiva, la ejecución REST real, la limpieza individual y el cierre supervisado de listeners, pools, procesos y conexiones PostgreSQL en WSL 2.
+
+**Evidencia** — Commit RED `da48820` · Commit GREEN `624ad21` · [Sesión de Codex](docs/sesiones/ailen-tdd-perfil-docker-pedidos.md) · [Documentación del perfil y comando autorizado](docs/base-testing.md).
+
 ## 2026-12-21 · Integrante A (Alesio Fabián Cragno) · Implementación parcial SDD/TDD de catálogo de variedades
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
