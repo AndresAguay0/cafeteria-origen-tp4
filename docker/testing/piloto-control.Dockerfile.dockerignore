@@ -91,3 +91,9 @@
 !tests/adopcion-reserva-pedidos.ts
 !tests/helpers.ts
 !tests/pedidos.test.ts
+!scripts/testing/admision-seguridad.ts
+!scripts/testing/ciclo-http-seguridad.ts
+!scripts/testing/recorrido-seguridad-e.ts
+!scripts/testing/transporte-http-seguridad.ts
+!src/testing/vigencia-http-reservada.ts
+!tests/usuario-exclusivo.ts
