@@ -1,6 +1,7 @@
 import type { DestinoCanonico } from '../../src/testing/reserva-exclusiva';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
 import { posix } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { conCicloHttpSeguridad } from './ciclo-http-seguridad';
 import {
   contratoCubreSeleccion, copiarInventarioAutorizado, copiarResultadosAprobados, esArchivoSeguridad, mismoInventarioSeguridad,
@@ -121,14 +122,26 @@ function mismaSeleccion(esperada: readonly string[], recibida: readonly string[]
   return esperada.length === recibida.length && esperada.every((ruta, indice) => ruta === recibida[indice]);
 }
 
-function seleccionCalificadaValida(archivos: readonly string[], seleccion?: SeleccionCalificada): boolean {
-  const requiereAcreditacion = archivos.some(archivo =>
-    esArchivoSeguridad(posix.normalize(archivo.replaceAll('\\', '/')).toLowerCase()));
-  if (seleccion === undefined) return !requiereAcreditacion;
-  if (!seleccion || archivos.length !== 1 || archivos[0] !== seleccion.archivo) return false;
-  return identificadorExplicito(seleccion.bloque) && identificadorExplicito(seleccion.revision) &&
+function formaSeleccionCalificada(archivos: readonly string[], seleccion: SeleccionCalificada): boolean {
+  return archivos.length === 1 && archivos[0] === seleccion.archivo &&
+    identificadorExplicito(seleccion.cambio) && identificadorExplicito(seleccion.bloque) && identificadorExplicito(seleccion.revision) &&
     identificadorExplicito(seleccion.perfil) && listaExplicita(seleccion.capacidades) &&
-    seleccion.capacidades.length > 0 && contratoCubreSeleccion(seleccion);
+    seleccion.capacidades.length > 0;
+}
+
+function seleccionCalificadaValida(archivos: readonly string[], seleccion?: SeleccionCalificada): boolean {
+  if (seleccion === undefined) return !archivos.some(archivo =>
+    esArchivoSeguridad(posix.normalize(archivo.replaceAll('\\', '/')).toLowerCase()));
+  return !!seleccion && formaSeleccionCalificada(archivos, seleccion) && contratoCubreSeleccion(seleccion);
+}
+
+// El plan aprobado proviene de la autoridad local del canal, fuera de los mensajes IPC.
+export function coincidePlanSeguridadAutorizado(
+  aprobado: Omit<SolicitudParticipante, 'proceso'> | undefined, recibido: unknown, revision?: unknown,
+): boolean {
+  const seleccion = aprobado?.seleccionCalificada;
+  return !!aprobado && !!seleccion && (revision === undefined || revision === seleccion.revision) &&
+    formaSeleccionCalificada(aprobado.seleccion, seleccion) && isDeepStrictEqual(aprobado, recibido);
 }
 
 function mismaSeleccionCalificada(esperada?: SeleccionCalificada, recibida?: SeleccionCalificada): boolean {
@@ -143,19 +156,24 @@ function copiarSeleccionCalificada(seleccion: SeleccionCalificada): SeleccionCal
   return Object.freeze({ cambio, capacidades: Object.freeze([...capacidades]), archivo, bloque, revision, perfil });
 }
 
-function participanteValido(participante: SolicitudParticipante): boolean {
+function participanteValido(
+  participante: SolicitudParticipante, planSeguridadAutorizado?: Omit<SolicitudParticipante, 'proceso'>,
+): boolean {
   return participante?.modo === 'test' && identificadorExplicito(participante.ejecucion) &&
     identificadorExplicito(participante.destino?.instancia) && identificadorExplicito(participante.destino.base) &&
     Number.isSafeInteger(participante.proceso?.pid) && participante.proceso.pid > 0 &&
     identificadorExplicito(participante.proceso.inicio) && listaExplicita(participante.seleccion) &&
-    participante.seleccion.length > 0 && seleccionCalificadaValida(participante.seleccion, participante.seleccionCalificada) &&
-    listaExplicita(participante.capacidades) &&
+    participante.seleccion.length > 0 && listaExplicita(participante.capacidades) &&
     participante.capacidades.length > 0 && participante.capacidades.every(capacidad =>
-      capacidad === 'leer' || capacidad === 'preparar' || capacidad === 'escuchar');
+      capacidad === 'leer' || capacidad === 'preparar' || capacidad === 'escuchar') &&
+    (seleccionCalificadaValida(participante.seleccion, participante.seleccionCalificada) ||
+      (!!planSeguridadAutorizado && coincidePlanSeguridadAutorizado(planSeguridadAutorizado, copiarPlanParticipante(participante))));
 }
 
-export function coincideParticipante(esperado: SolicitudParticipante, recibido: SolicitudParticipante): boolean {
-  return participanteValido(recibido) && esperado.ejecucion === recibido.ejecucion &&
+export function coincideParticipante(
+  esperado: SolicitudParticipante, recibido: SolicitudParticipante, planSeguridadAutorizado?: Omit<SolicitudParticipante, 'proceso'>,
+): boolean {
+  return participanteValido(recibido, planSeguridadAutorizado) && esperado.ejecucion === recibido.ejecucion &&
     esperado.modo === recibido.modo && esperado.destino.instancia === recibido.destino.instancia &&
     esperado.destino.base === recibido.destino.base && esperado.proceso.pid === recibido.proceso.pid &&
     esperado.proceso.inicio === recibido.proceso.inicio && mismaSeleccion(esperado.seleccion, recibido.seleccion) &&
@@ -186,12 +204,14 @@ export function acreditarParticipante(
   canalObservado: IdentidadCanal,
   solicitud: SolicitudParticipante,
   registro: RegistroParticipantes,
+  planSeguridadAutorizado?: Omit<SolicitudParticipante, 'proceso'>,
 ): Acreditacion {
   try {
     const { asignado } = reserva;
     if (reserva.marcaPropia !== true || reserva.bloqueoVigente !== true ||
         !canalObservado || canalObservado !== asignado.canal || canalObservado.desconexion?.aborted ||
-        !participanteValido(asignado) || !coincideParticipante(asignado, solicitud)) {
+        !participanteValido(asignado, planSeguridadAutorizado) ||
+        !coincideParticipante(asignado, solicitud, planSeguridadAutorizado)) {
       return { aceptada: false };
     }
     const participante = copiarParticipante(solicitud);

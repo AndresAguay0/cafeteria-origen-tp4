@@ -6,9 +6,12 @@ import { lookup } from 'node:dns/promises';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { stop as detenerEsbuild } from 'esbuild';
 import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
-import { acreditarParticipante, type IdentidadProceso, type SolicitudParticipante } from './bootstrap-reserva';
+import {
+  acreditarParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type IdentidadProceso, type SolicitudParticipante,
+} from './bootstrap-reserva';
 import {
   capacidadesSeleccionPiloto, coincideSeleccionPiloto, seleccionPedidosDocker, seleccionPilotoDocker,
+  type SolicitudPilotoDocker,
 } from './supervisor-piloto-docker';
 import { conectarSesionControl, type SesionControlVerificable } from './sesion-control';
 import { abrirSondaPostgresPreflight, crearPuertosPgSondaPreflight } from './sonda-postgres-preflight';
@@ -136,12 +139,16 @@ async function ejecutarHijoPiloto() {
 
 // La entrada procede del proceso del host unido a stdin mediante Docker. El
 // servicio no escucha en la red y no acepta comandos SQL ni credenciales por RPC.
-export async function servirControlPiloto(entrada: Readable, salida: Writable, entorno: NodeJS.ProcessEnv): Promise<void> {
+export async function servirControlPiloto(
+  entrada: Readable, salida: Writable, entorno: NodeJS.ProcessEnv,
+  planSeguridadAutorizado?: SolicitudPilotoDocker['solicitud'],
+): Promise<void> {
   const passwordExplicita = entorno.DB_PASSWORD;
   if (entorno.NODE_ENV !== 'test' || entorno.DB_USER !== 'origen_test_app' ||
     entorno.DB_NAME !== 'origen_test' || entorno.DB_PORT !== '5432' || entorno.DB_HOST !== 'db-test' ||
     !passwordExplicita || passwordExplicita.trim() !== passwordExplicita) throw fallo();
   const password: string = passwordExplicita;
+  const planSeguridad = planSeguridadAutorizado && copiarPlanParticipante(planSeguridadAutorizado);
 
   let sesion: SesionControlVerificable | undefined;
   let sondeado: string | undefined;
@@ -155,6 +162,7 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
   let ejecutando = false;
   let trabajoBloqueado = false;
   let trabajoCompletado = false;
+  let requiereFinExplicito = false;
   let drenajeConfirmado = false;
   let catalogoVacio = false;
   async function atender(mensaje: Record<string, unknown>): Promise<object> {
@@ -217,7 +225,10 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
             mensaje.plan.destino.base !== inventarioAcreditado.destino.base) throw fallo();
         const { seleccion: archivos, capacidades, seleccionCalificada } = mensaje.plan;
         const pedidos = coincideSeleccionPiloto(seleccionPedidosDocker, archivos, capacidades, seleccionCalificada);
-        if (!pedidos && !coincideSeleccionPiloto(seleccionPilotoDocker, archivos, capacidades, seleccionCalificada)) throw fallo();
+        const seguridad = planSeguridad && coincidePlanSeguridadAutorizado(planSeguridad, mensaje.plan, mensaje.marca.revision)
+          ? planSeguridad : undefined;
+        if (!seguridad && !pedidos && !coincideSeleccionPiloto(seleccionPilotoDocker, archivos, capacidades, seleccionCalificada)) throw fallo();
+        requiereFinExplicito = pedidos || seguridad !== undefined;
         const seleccion = pedidos ? seleccionPedidosDocker : seleccionPilotoDocker;
         await sesion.verificarBloqueo();
         const control = sesion;
@@ -236,7 +247,7 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
           const registrarFin = (codigo: number | null, senal: NodeJS.Signals | null) => {
             if (finHijo) return;
             finHijo = {
-              exitoso: ejecutando && !trabajoBloqueado && (!pedidos || trabajoCompletado) &&
+              exitoso: ejecutando && !trabajoBloqueado && (!requiereFinExplicito || trabajoCompletado) &&
                 codigo === 0 && senal === null,
             };
             resolve(finHijo);
@@ -263,7 +274,7 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
         }, { once: true });
         if (!proceso.pid || !proceso.connected) throw fallo();
         const identidad = await identidadLinux(proceso.pid);
-        const solicitud: SolicitudParticipante = {
+        const solicitud: SolicitudParticipante = seguridad ? { ...seguridad, proceso: identidad } : {
           ejecucion: mensaje.plan.ejecucion, destino: inventarioAcreditado.destino, modo: 'test',
           proceso: identidad, seleccion: [seleccion.archivo], capacidades: capacidadesSeleccionPiloto(seleccion),
         };
@@ -280,19 +291,22 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
             if (!trabajoBloqueado && !trabajoCompletado && ejecutando && proceso.connected) {
               const actual = await identidadLinux(identidad.pid);
               await control.verificarBloqueo();
-              if (actual.inicio === identidad.inicio && !trabajoBloqueado && !control.perdida.aborted) {
+              if (actual.inicio === identidad.inicio && proceso.connected && !trabajoBloqueado && !control.perdida.aborted) {
                 if (proposito === 'acreditar' && !registrado) {
                   autorizado = acreditarParticipante({
                     marcaPropia: true, bloqueoVigente: true, asignado: { ...solicitud, canal },
                   }, canal, solicitud, {
                     estado: () => 'activo',
                     registrar() { registrado = true; },
-                  }).aceptada;
+                  }, seguridad).aceptada;
                 } else if (proposito === 'completado') {
-                  autorizado = trabajoCompletado = pedidos && registrado;
+                  autorizado = trabajoCompletado = requiereFinExplicito && registrado;
                 } else {
-                  autorizado = registrado && (proposito === 'vigencia' || propositos.includes(proposito) ||
-                    (pedidos && proposito === 'escuchar'));
+                  autorizado = registrado && (proposito === 'vigencia' || (seguridad
+                    ? (proposito === 'escuchar' || proposito === 'peticion') && seguridad.capacidades.includes('escuchar') ||
+                      proposito === 'persistencia' && seguridad.capacidades.includes('leer') ||
+                      (proposito === 'preparacion' || proposito === 'limpieza') && seguridad.capacidades.includes('preparar')
+                    : propositos.includes(proposito) || (pedidos && proposito === 'escuchar')));
                 }
               }
             }
@@ -317,7 +331,7 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
         return { iniciado: true };
       case 'estado':
         return {
-          ...(solicitudHijo?.seleccion[0] === seleccionPedidosDocker.archivo && { completado: trabajoCompletado }),
+          ...(requiereFinExplicito && { completado: trabajoCompletado }),
           terminado: !!finHijo, exitoso: !trabajoBloqueado && finHijo?.exitoso === true,
         };
       case 'drenar': {

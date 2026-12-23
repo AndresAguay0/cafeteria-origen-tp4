@@ -1,3 +1,5 @@
+import type { IncomingMessage, RequestListener, Server, ServerResponse } from 'node:http';
+import type supertest from 'supertest';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
 import { vigenciaHttpReservada } from '../../src/testing/vigencia-http-reservada';
 import type { Sesion } from '../../src/tipos';
@@ -23,6 +25,79 @@ export interface PuertosTransporteHttpSeguridad<Peticion, Cliente> {
 export interface CasoTransporteHttp<Cliente> extends HttpCasoSeguridad {
   readonly cliente: Cliente;
   cerrarListener(): Promise<ConfirmacionCierre>;
+}
+
+export interface PuertosSupertestSeguridad {
+  readonly almacenSesiones: ReadonlyMap<string, Sesion>;
+  crearServidor(atender: RequestListener): Server;
+  crearAgente(destino: Server | string): ReturnType<typeof supertest.agent>;
+  atender(req: IncomingMessage, res: ServerResponse, registrarTrabajo: (trabajo: Promise<unknown>) => void): Promise<void>;
+}
+
+export async function abrirCasoSupertestSeguridad(
+  identidad: IdentidadCasoHttp,
+  vigencia: AbortSignal,
+  puertos: PuertosSupertestSeguridad,
+  limpiarDependencias: () => Promise<void>,
+): Promise<CasoTransporteHttp<ReturnType<typeof supertest.agent>> | undefined> {
+  const perdidaListener = new AbortController();
+  return abrirCasoTransporteHttpSeguridad<{ req: IncomingMessage; res: ServerResponse }, ReturnType<typeof supertest.agent>>(
+    identidad, AbortSignal.any([vigencia, perdidaListener.signal]), {
+      almacenSesiones: puertos.almacenSesiones,
+      crearCliente: origen => puertos.crearAgente(origen.href),
+      atender: ({ req, res }, registrarTrabajo) => puertos.atender(req, res, registrarTrabajo),
+      async escuchar({ host, puerto }, atender) {
+        const servidor = puertos.crearServidor((req, res) => {
+          void atender({ req, res }).catch(() => { res.destroy(); });
+        });
+        const perderListener = () => perdidaListener.abort();
+        servidor.on('error', perderListener);
+
+        function cerrar(): Promise<ConfirmacionCierre> {
+          return new Promise(resolve => {
+            servidor.close(error => {
+              if (!error) servidor.removeListener('error', perderListener);
+              resolve(error ? 'incierto' : 'confirmado');
+            });
+          });
+        }
+
+        try {
+          await new Promise<void>((resolve, reject) => {
+            function terminar(error?: Error) {
+              servidor.removeListener('listening', escuchando);
+              servidor.removeListener('error', terminar);
+              servidor.removeListener('close', cierreTemprano);
+              if (error) reject(error);
+              else resolve();
+            }
+            const escuchando = () => terminar();
+            const cierreTemprano = () => terminar(new Error('El listener HTTP se cerró durante la apertura.'));
+            servidor.once('listening', escuchando);
+            servidor.once('error', terminar);
+            servidor.once('close', cierreTemprano);
+            try { servidor.listen(puerto, host); }
+            catch { cierreTemprano(); }
+          });
+          const direccion = servidor.address();
+          if (!direccion || typeof direccion === 'string' || direccion.address !== host || direccion.port <= 0) {
+            throw new Error('El listener HTTP no confirmó su dirección privada.');
+          }
+          return { origen: new URL(`http://${host}:${direccion.port}`), cerrar };
+        } catch (original) {
+          try {
+            if (servidor.listening && await cerrar() !== 'confirmado') {
+              throw new Error('No se confirmó el cierre del listener HTTP.');
+            }
+          } catch (errorCierre) {
+            throw new AggregateError([original, errorCierre], 'Fallaron la apertura del listener y su cierre.');
+          }
+          servidor.removeListener('error', perderListener);
+          throw original;
+        }
+      },
+    }, limpiarDependencias,
+  );
 }
 
 export async function abrirCasoTransporteHttpSeguridad<Peticion, Cliente>(

@@ -13,7 +13,7 @@ import { crearProyectoComposePiloto, crearTransporteComandosDocker, formatoEndpo
 import { escribirPiloto, mensajesPiloto, objeto } from './control-piloto-docker';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { SesionControlVerificable } from './sesion-control';
-import { coincideParticipante, copiarPlanParticipante, type IdentidadProceso } from './bootstrap-reserva';
+import { coincideParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type IdentidadProceso } from './bootstrap-reserva';
 import type { MarcaPersistente } from './cierre-reserva';
 import { setTimeout as esperar } from 'node:timers/promises';
 import {
@@ -32,7 +32,8 @@ export async function conectarCanalControlPiloto(proceso: Pick<ChildProcessWitho
   once(evento: 'close', listener: (codigo: number | null, senal: NodeJS.Signals | null) => void): void;
   unref?(): void;
 }, confirmarCierre?: () => Promise<boolean>, comprobarAutoridad?: () => Promise<void>,
-comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
+comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>,
+planSeguridadAutorizado?: SolicitudPilotoDocker['solicitud']): Promise<
   ControlPiloto & { cerrarCanal(): Promise<void>; resolverDbTest(): Promise<readonly string[]> }
 > {
   const perder = new AbortController();
@@ -43,7 +44,8 @@ comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
   let cierre: Promise<void> | undefined;
   let responder: ((valor: unknown) => void) | undefined;
   let participante: IdentidadProceso | undefined;
-  let marcaPedidos: MarcaPersistente | undefined;
+  let marcaConCustodia: MarcaPersistente | undefined;
+  const planSeguridad = planSeguridadAutorizado && copiarPlanParticipante(planSeguridadAutorizado);
   const terminado = new Promise<boolean>(resolver => {
     proceso.once('error', () => { perder.abort(); resolver(false); });
     proceso.once('close', (codigo, senal) => {
@@ -69,7 +71,7 @@ comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
       if (tipo !== 'cerrar' && tipo !== 'salir') {
         try {
           await comprobarAutoridad?.();
-          if (marcaPedidos && await comprobarMarca?.(marcaPedidos) !== true) throw fallo();
+          if (marcaConCustodia && await comprobarMarca?.(marcaConCustodia) !== true) throw fallo();
         } catch { perder.abort(); proceso.stdin.destroy(); throw fallo(); }
       }
       if (tipo === 'salir') finalizando = true;
@@ -143,14 +145,17 @@ comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
     async participante({ solicitud, sesion, marca }) {
       const { seleccion, capacidades, seleccionCalificada } = solicitud;
       const pedidos = coincideSeleccionPiloto(seleccionPedidosDocker, seleccion, capacidades, seleccionCalificada);
-      if (!pedidos && !coincideSeleccionPiloto(seleccionPilotoDocker, seleccion, capacidades, seleccionCalificada)) throw fallo();
+      const seguridad = coincidePlanSeguridadAutorizado(planSeguridad, solicitud, marca.revision);
+      if (!seguridad && !pedidos && !coincideSeleccionPiloto(seleccionPilotoDocker, seleccion, capacidades, seleccionCalificada)) throw fallo();
       const plan = copiarPlanParticipante(solicitud);
+      if (seguridad && (marca.ejecucion !== plan.ejecucion || marca.destino.instancia !== plan.destino.instancia ||
+          marca.destino.base !== plan.destino.base)) throw fallo();
       if (comprobarMarca && !await comprobarMarca(marca)) throw fallo();
-      if (pedidos) {
+      if (pedidos || seguridad) {
         if (!comprobarMarca || !comprobarAutoridad) throw fallo();
-        marcaPedidos = marca;
+        marcaConCustodia = Object.freeze({ ...marca, destino: Object.freeze({ ...marca.destino }) });
       }
-      const respuesta = await pedir('lanzar', { plan, marca });
+      const respuesta = await pedir('lanzar', { plan, marca: marcaConCustodia ?? marca });
       const identidad = respuesta.proceso;
       if (!objeto(identidad) || typeof identidad.pid !== 'number' || !Number.isSafeInteger(identidad.pid) ||
           identidad.pid <= 0 || typeof identidad.inicio !== 'string' || !/^\d+$/.test(identidad.inicio)) throw fallo();
@@ -165,7 +170,9 @@ comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
           canal: {
             desconexion: vigencia,
             async solicitar(presentada) {
-              if (vigencia.aborted || !coincideParticipante(asignada, presentada)) return { aceptada: false };
+              if (vigencia.aborted || !coincideParticipante(asignada, presentada, seguridad ? planSeguridad : undefined)) {
+                return { aceptada: false };
+              }
               await sesion.verificarBloqueo();
               return vigencia.aborted ? { aceptada: false } : { aceptada: true, participante: asignada };
             },
@@ -178,8 +185,9 @@ comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
             while (!plazo.aborted) {
               const estado = await pedir('estado');
               if (estado.terminado === true) {
-                if (estado.exitoso === true) return;
-                throw new Error(marcaPedidos
+                if (estado.exitoso === true && (!seguridad || estado.completado === true)) return;
+                if (seguridad) throw new Error('No se confirmó la finalización del participante reservado de seguridad.');
+                throw new Error(pedidos
                   ? 'Falló la selección CA-19 y CA-20 en el participante.'
                   : 'Falló el caso CA-1 de catálogo en el participante.');
               }
@@ -192,6 +200,10 @@ comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
     },
     recorrido({ marca, solicitud }) {
       if (!participante || participante.pid !== solicitud.proceso.pid || participante.inicio !== solicitud.proceso.inicio) throw fallo();
+      if (solicitud.seleccionCalificada &&
+          (!marcaConCustodia || marcaConCustodia.ejecucion !== marca.ejecucion ||
+            marcaConCustodia.destino.instancia !== marca.destino.instancia || marcaConCustodia.destino.base !== marca.destino.base ||
+            !coincidePlanSeguridadAutorizado(planSeguridad, copiarPlanParticipante(solicitud), marca.revision))) throw fallo();
       return { marca, hijo: participante, descendientes: [], backends: [] };
     },
     drenaje({ solicitud, sesion }) {
