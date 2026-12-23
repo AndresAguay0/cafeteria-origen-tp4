@@ -22,8 +22,8 @@
 
 ## 5. Acreditación operativa de infraestructura
 
-- [ ] 5.1 Conforme a CA-26, acordar el recorrido controlado de E, su selección exacta y la ventana específica de ejecución. Registrar revisión integrada, perfil existente, destino privado, esquema disponible, decisión 56, custodia y capacidades autorizadas para ese recorrido.
-- [ ] 5.2 Acreditar las interfaces de E con ese recorrido antes de que C avance con implementación dependiente. Verificar continuidad de reserva, destino, proveedor y almacén de sesiones, transporte, drenaje, limpieza y cierre positivo del supervisor. Registrar la evidencia operativa de E por separado de las pruebas aisladas y de la validación posterior de C. Documentar cualquier retención.
+- [x] 5.1 Conforme a CA-26, acordar el recorrido controlado de E, su selección exacta y la ventana específica de ejecución. Registrar revisión integrada, perfil existente, destino privado, esquema disponible, decisión 56, custodia y capacidades autorizadas para ese recorrido.
+- [x] 5.2 Acreditar las interfaces de E con ese recorrido antes de que C avance con implementación dependiente. Verificar continuidad de reserva, destino, proveedor y almacén de sesiones, transporte, drenaje, limpieza y cierre positivo del supervisor. Registrar la evidencia operativa de E por separado de las pruebas aisladas y de la validación posterior de C. Documentar cualquier retención.
 
 ## 6. Entrega de interfaces a C y validación por selección
 

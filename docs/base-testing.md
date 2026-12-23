@@ -215,3 +215,54 @@ El participante inserta el Muffin de chocolate activo mediante la conexión de p
 La confirmación de cierre cubre listeners, pools, procesos y backends de PostgreSQL. Ante incertidumbre, se aplica el procedimiento de recuperación del piloto. La validación operativa de CA-19 y CA-20 se completó exitosamente el 2026-12-22 en Docker Desktop con Ubuntu WSL 2, sobre el commit `05eb5e6`. El piloto finalizó con código de salida 0, eliminó sus recursos privados y dejó vacío el registro persistente, conservando los contenedores, redes y volúmenes ajenos.
 
 Esta acreditación corresponde exclusivamente a la selección autorizada de CA-19 y CA-20. No habilita automáticamente otros consumidores, la falla 30 ni las ejecuciones generales contra PostgreSQL.
+
+### Validación operativa del recorrido de seguridad de E
+Fecha: 23/12/2026.
+Revisión integrada: 0077dad81e13bef8a4164d5a994c8f6ebafc673e (PR #209).
+Perfil: Docker, ejecutado desde WSL2.
+Destino: PostgreSQL privado y exclusivo del piloto.
+Autorización: custodia exclusiva y ventana autorizada por el equipo.
+Selección: scripts/testing/recorrido-seguridad-e.ts.
+Bloque: recorrido-seguridad-e.
+Capacidad: sesion-cookies.
+Criterio: CA-24 del recorrido operativo de E.
+
+Resultados:
+
+Admisión: confirmada.
+Bootstrap: código de salida 0.
+CA-24: aprobado.
+Cierre del supervisor: liberada.
+Código de salida del lanzador: 0.
+
+Incidencias resueltas:
+
+PR #208: corrección del contexto de construcción Docker.
+PR #209: corrección de la URL entregada a Supertest.
+Recuperación autorizada del piloto anterior, con
+descarte del destino privado y retiro de la marca
+mediante el supervisor existente.
+
+La evidencia corresponde exclusivamente al recorrido
+operativo de E. No acredita la ejecución de las suites
+de seguridad correspondientes al integrante C.
+
+### Integración y entrega de interfaces de seguridad
+La infraestructura compartida de E fue revisada,
+aprobada e integrada mediante el PR #204, con
+evidencia TDD RED/GREEN y regresiones aisladas.
+
+Las correcciones operativas posteriores fueron
+integradas mediante los PR #208 y #209.
+
+El 23/12/2026 se comunicó a C la disponibilidad
+de las interfaces compartidas y el resultado
+exitoso de la validación operativa de E.
+
+La activación de los consumidores de C queda
+sujeta a sus selecciones y precondiciones
+específicas. Su implementación y validación
+no forman parte de esta acreditación.
+
+Queda pendiente confirmar con C la recepción
+y compatibilidad de las interfaces entregadas.
