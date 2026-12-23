@@ -159,6 +159,26 @@ Esta revisión es exclusivamente documental: no ejecutó pruebas, no usó Docker
 
 El [registro del 21/12](sesiones/2026-12-21-integracion-frontend-admin-abreviada.md) acredita el entorno aislado de integración mediante proyectos de prueba separados y secretos independientes según la decisión 56. En el segundo proyecto, `npm test` aprobó 308/308 casos Node y 1039/1039 Vitest. Son resultados históricos. E aclaró que la cobertura aislada no sustituye la integración real por roles de **11.1**, que sigue abierta.
 
+### Acuerdo de Andy sobre frontend-admin 1.1
+
+El 23/12/2026 a las 13:59 (hora argentina), [Andrés Aguayo (Andy, B) confirmó expresamente los contratos en el PR #38](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/38#issuecomment-8001238055).
+
+| Criterio | Contrato confirmado |
+|---|---|
+| CA-31 | La cuenta propia no amplía los permisos del usuario. |
+| CA-32 | La contraseña nueva se envía sin recortar y sin incluir el ID. |
+| CA-33 | La clave es efímera. No se guarda ni se reenvía. |
+| CA-34 | La moderación por ID se realiza exclusivamente desde el panel. |
+| CA-35 | Solo se confirma la eliminación cuando la operación devuelve `true`. |
+
+**[Frontend-admin 1.1](../openspec/changes/frontend-admin/tasks.md#1-preparación) sigue abierta.** Alesio aprobó la especificación general del PR #38 el 14/12/2026. El acuerdo de Andy queda acreditado desde el 23/12 y carece de efecto retroactivo. No hay evidencia de aprobación específica de cuenta y moderación antes de los RED del 21/12, `6dddcb1` (CA-31 a CA-33) y `fa4ed5c` (CA-34 y CA-35). También queda por acreditar la revisión de C sobre costo y profundidad de consultas agrupadas, restricciones de archivos y seguridad de mensajes.
+
+### Acuerdo grupal de cierre
+
+Según lo comunicado por Valentina, el equipo acordó mantener los dos recorridos Playwright exigidos por la consigna con API real, ejecutar reset y seed antes de cada prueba y exigir que `npm run test:e2e` termine en verde. Las verificaciones manuales complementan esos recorridos. Se evita ampliar Playwright sin necesidad. Este acuerdo fija las condiciones de cierre y no acredita una nueva ejecución.
+
+El equipo documentará los requisitos históricos que sigan sin acreditación. La eliminación definitiva de REST queda a cargo del último integrante que cierre su parte.
+
 ## Intervención humana y uso de IA
 
 La [sección de Valentina en USO-DE-IA](../USO-DE-IA.md#integrante-d--valentina-vitale) detalla las solicitudes, las propuestas y las correcciones. Valentina revisó la separación entre transporte y estado visual, pidió aclaraciones por PR y conservó las regresiones durante las integraciones. En el panel, Codex corrigió una inversión de mensajes al resolver el conflicto de CA-26 y el ciclo `ee7f3b3` → `57fd4e9` corrigió el orden de argumentos al comunicar errores de moderación. En [#184](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/184) Valentina pidió revisar los fallos de las propias pruebas antes de atribuirlos a producción.
@@ -185,6 +205,18 @@ Valentina Vitale informó los resultados de la revisión `814fe8a` con el árbol
 | `reserva-pedidos-node` | 1 | No se recibió evidencia dentro del plazo. |
 
 La causa de los seis fallos queda sin determinar. Windows, la ubicación en OneDrive y la versión de Node son posibles factores ambientales. Esta ejecución aislada no acredita `npm test` integral.
+
+## Evidencia posterior de infraestructura y reseñas
+
+**Vitest y control de tipos.** El [PR #213](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/213) informa **1994/1994 pruebas y 110/110 archivos aprobados**, salida 0 y typecheck satisfactorio. Ailén comunicó que ejecutó Vitest sin Docker. Quedan sin acreditar el hash exacto, la versión de Node y la fecha efectiva de esa ejecución. El PR reúne tres cambios de infraestructura.
+
+- `e474bc2` restableció la compatibilidad del agregador con Node nativo.
+- `6ac0f80` adaptó los dobles aislados de limpieza de pedidos a las dependencias del bootstrap.
+- `5369242` agregó la comprobación del rechazo del participante ante una escritura incierta. Es la cabecera del PR y por sí sola no identifica la revisión ejecutada.
+
+**Recorrido operativo de E.** El [PR #210](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/210) integró mediante `367f2f3` el [registro de validación de `45bbe51`](https://github.com/AndresAguay0/cafeteria-origen-tp4/blob/45bbe51/docs/base-testing.md#validación-operativa-del-recorrido-de-seguridad-de-e). El 23/12/2026 E validó `0077dad81e13bef8a4164d5a994c8f6ebafc673e` con Docker desde WSL2 y PostgreSQL privado y exclusivo. CA-24 aprobó, el supervisor liberó la reserva y el lanzador terminó con salida 0. La acreditación se limita al recorrido de E. Las baterías de C y el `npm test` integral requieren evidencia propia.
+
+**Reseñas CA-20.** El [PR #207](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/207), integrado en `cbe10f0`, incorporó la prueba `a3ada587` que comprueba que el cierre confirmado elimina el aviso de incertidumbre y que la misma cuenta no lo recupera al volver. La validación focalizada de reseñas aprobó **104/104**. El commit de la prueba no es ancestro de `5369242`. Sin identificar la revisión ejecutada por Ailén, queda sin acreditar su inclusión en las 1994 pruebas.
 
 ## Pendientes y conclusión
 

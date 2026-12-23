@@ -525,6 +525,14 @@ Valentina aportó los [resultados de la revisión `814fe8a`](docs/cierre-fronten
 
 La [conversación abreviada con Codex](docs/sesiones/2026-12-23-codex-cobertura-y-cierre-frontend-d-abreviada.md) reúne las solicitudes, decisiones y resultados del 22 y 23 de diciembre.
 
+### 23/12/2026 · CA-20 de reseñas y evidencia de Ailén
+
+Valentina pidió a Codex agregar una única prueba para comprobar que el aviso de incertidumbre desaparece tras el cierre confirmado y no vuelve al ingresar con la misma cuenta. La prueba pasó en su primera ejecución efectiva y la suite focalizada de reseñas aprobó 104/104. El [PR #207](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/207) integró `a3ada587` en `cbe10f0`.
+
+Después, Valentina pidió contrastar los resultados de Ailén con Git y los PR integrados. Codex [documentó por separado las tres validaciones](docs/cierre-frontend-integrante-d.md#evidencia-posterior-de-infraestructura-y-reseñas) sin repetir pruebas ni cerrar tareas. El [PR #213](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/213) reúne `e474bc2`, `6ac0f80` y `5369242` e informa 1994/1994 pruebas Vitest, 110/110 archivos, salida 0 y typecheck satisfactorio. Ailén informó que la corrida fue sin Docker. Faltan el hash ejecutado, la versión de Node y la fecha efectiva. Quedan sin acreditar tanto la ejecución sobre `5369242` como la inclusión de CA-20 en ese resultado.
+
+El [PR #210](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/210) documentó en `45bbe51` e integró en `367f2f3` la acreditación exclusiva del recorrido de E. El 23/12/2026 se validó `0077dad81e13bef8a4164d5a994c8f6ebafc673e` con Docker desde WSL2 y PostgreSQL privado. CA-24 aprobó, el cierre fue correcto y el supervisor liberó la reserva.
+
 ---
 
 ## Integrante E — Ailén Villalba
