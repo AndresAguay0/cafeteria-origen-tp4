@@ -12,6 +12,34 @@ export const seleccionPilotoDocker = Object.freeze({
   caso: 'CA-1: devuelve variedades distintas con descripción',
 } as const);
 
+export const opcionPedidosDocker = '--pedidos-ca19-ca20';
+export const seleccionPedidosDocker = Object.freeze({
+  archivo: 'tests/pedidos.test.ts',
+  caso: 'CA-19 y CA-20 de pedidos',
+} as const);
+type SeleccionPiloto = typeof seleccionPilotoDocker | typeof seleccionPedidosDocker;
+const capacidadesCatalogo = Object.freeze(['leer'] as const);
+const capacidadesPedidos = Object.freeze(['leer', 'preparar', 'escuchar'] as const);
+
+export function resolverSeleccionPiloto(opcion?: string): SeleccionPiloto {
+  if (opcion === undefined) return seleccionPilotoDocker;
+  if (opcion === opcionPedidosDocker) return seleccionPedidosDocker;
+  throw new Error('La selección del piloto no está autorizada.');
+}
+
+export function capacidadesSeleccionPiloto(seleccion: SeleccionPiloto) {
+  return seleccion === seleccionPedidosDocker ? capacidadesPedidos : capacidadesCatalogo;
+}
+
+export function coincideSeleccionPiloto(
+  seleccion: SeleccionPiloto, archivos: unknown, capacidades: unknown,
+): boolean {
+  const esperadas = capacidadesSeleccionPiloto(seleccion);
+  return Array.isArray(archivos) && archivos.length === 1 && archivos[0] === seleccion.archivo &&
+    Array.isArray(capacidades) && capacidades.length === esperadas.length &&
+    esperadas.every((capacidad, indice) => capacidades[indice] === capacidad);
+}
+
 export interface EvidenciaPreflightDocker {
   readonly proyecto: string;
   readonly identidades: {
@@ -88,15 +116,16 @@ export interface ResultadoPilotoDocker {
 export async function ejecutarPilotoDocker(
   solicitud: SolicitudPilotoDocker,
   puertos: PuertosSupervisorPilotoDocker,
+  opcion?: string,
 ): Promise<ResultadoPilotoDocker> {
   const { ejecucion, perfil, ruta, plazoCierreMs, solicitud: plan } = solicitud;
-  const rutaSuite = seleccionPilotoDocker.archivo;
+  const seleccionAprobada = resolverSeleccionPiloto(opcion);
+  const rutaSuite = seleccionAprobada.archivo;
   if (!identificadorExplicito(ejecucion) || !entradaCoincide(perfil, ruta) ||
     plan.ejecucion !== ejecucion || plan.modo !== 'test' || 'proceso' in plan ||
     plan.destino.instancia !== perfil.destino.instancia ||
     plan.destino.base !== perfil.destino.base ||
-    plan.seleccion.length !== 1 || plan.seleccion[0] !== rutaSuite ||
-    plan.capacidades.length !== 1 || plan.capacidades[0] !== 'leer') {
+    !coincideSeleccionPiloto(seleccionAprobada, plan.seleccion, plan.capacidades)) {
     return { admitida: false, etapa: 'perfil' };
   }
 

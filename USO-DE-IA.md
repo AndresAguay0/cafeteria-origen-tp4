@@ -1,4 +1,4 @@
-]633;E;{   git show origin/dev:USO-DE-IA.md | sed -n '1,792p'\x3b   git show HEAD:USO-DE-IA.md | sed -n '722,801p'\x3b   git show origin/dev:USO-DE-IA.md | sed -n '793,$p'\x3b } > USO-DE-IA.md;6a70004d-abd4-4940-9ad7-2a626ac36031]633;C# Uso de IA — Bitácora del equipo
+]633;E;{   git show origin/feat/reserva-exclusiva-testing-impl:USO-DE-IA.md | sed -n '1,872p'\x3b   git show HEAD:USO-DE-IA.md | sed -n '852,951p'\x3b   git show origin/feat/reserva-exclusiva-testing-impl:USO-DE-IA.md | sed -n '873,$p'\x3b } > USO-DE-IA.md;6a70004d-abd4-4940-9ad7-2a626ac36031]633;C]633;E;{   git show origin/dev:USO-DE-IA.md | sed -n '1,792p'\x3b   git show HEAD:USO-DE-IA.md | sed -n '722,801p'\x3b   git show origin/dev:USO-DE-IA.md | sed -n '793,$p'\x3b } > USO-DE-IA.md;6a70004d-abd4-4940-9ad7-2a626ac36031]633;C# Uso de IA — Bitácora del equipo
 
 ## Integrante A — Alesio Fabián Cragno
 
@@ -869,6 +869,106 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 **Limitaciones** — La validación operativa corresponde exclusivamente al caso piloto CA-1. No implica la habilitación automática de las suites generales contra PostgreSQL ni acredita todavía la adopción efectiva de la reserva exclusiva por los casos CA-19 y CA-20 de pedidos. No se ejecutaron reset ni seed.
 
 **Evidencia** — Commit RED `afe63b6` · Commit GREEN `543eabc` · Documentación de la corrección `3d73a5a` · [Control del piloto](scripts/testing/control-piloto-docker.ts) · [Supervisor de cierre](scripts/testing/cierre-reserva.ts) · [Entrada operativa del piloto](scripts/testing/entrada-piloto-docker.ts) · [Caso de integración de catálogo](tests/integration/catalogo-variedades.integration.test.ts).
+
+---
+
+### 2026-12-22 · Integrante E (Ailén Villalba) · Implementación TDD de la adopción de reserva exclusiva para pedidos
+
+**Herramienta utilizada** — OpenAI Codex con razonamiento Medium y ChatGPT para la delimitación del alcance y revisión de los resultados.
+
+**Problema detectado** — La limpieza individual de CA-19 y CA-20 contaba con validaciones aisladas, pero todavía requería conectar el transporte PostgreSQL efectivo y garantizar la selección exclusiva de los casos, evitando la ejecución de los hooks históricos.
+
+**Propuesta del agente** — Acreditar el rechazo SQL mediante ErrorResponse y ReadyForQuery con estado E de la misma conexión, conectar el participante reservado de pedidos y excluir el grupo histórico durante la selección autorizada.
+
+**Intervención humana** — La integrante E delimitó la implementación según las especificaciones aprobadas, autorizó los commits RED y GREEN por separado, revisó los archivos modificados y exportó la sesión de Codex.
+
+**Decisión adoptada** — Mantener la incertidumbre cuando no exista evidencia suficiente del rechazo SQL, preservar las garantías de reserva exclusiva y ejecutar únicamente CA-19 y CA-20 mediante el participante reservado. No modificar la aplicación, el esquema GraphQL, los auxiliares compartidos ni las selecciones generales del runner.
+
+**Resultado verificado** — El commit RED registró dos fallos esperados y dos escenarios inicialmente verdes. En GREEN se aprobaron 139 pruebas aisladas, npm run typecheck y git diff --check.
+
+**Limitaciones** — La validación se realizó exclusivamente mediante dobles aislados. El participante de pedidos todavía no está registrado en un perfil operativo autorizado. Permanece pendiente acreditar la ejecución real y el drenaje de sus recursos. No se ejecutaron PostgreSQL, Docker, reset ni seed durante esta implementación.
+
+**Evidencia** — Commit RED `37e450c` · Commit GREEN `a0a733a` · [Sesión de Codex](docs/sesiones/ailen-tdd-adopcion-reserva-pedidos-operativa.md) · [Transporte PostgreSQL reservado](scripts/testing/transporte-postgres-reservado.ts) · [Participante reservado de pedidos](scripts/testing/participante-pedidos.ts).
+
+---
+
+### 2026-12-22 · Integrante E (Ailén Villalba) · Conexión operativa del perfil reservado de pedidos
+
+**Herramienta utilizada** — OpenAI Codex con razonamiento Medium y ChatGPT para la delimitación del alcance y revisión de resultados.
+
+**Problema detectado** — El participante reservado de CA-19 y CA-20 estaba implementado, pero el perfil operativo Docker únicamente admitía el piloto de catálogo.
+
+**Propuesta del agente** — Reutilizar el supervisor, controlador y transporte existentes, incorporar una selección explícita de pedidos, preparar exclusivamente el producto requerido y acreditar el aislamiento y cierre del listener HTTP de Supertest.
+
+**Intervención humana** — Los integrantes A y C autorizaron expresamente la validación de CA-19 y CA-20 mediante Docker Desktop con WSL 2, bajo reserva exclusiva, aislamiento y cierre supervisado. La integrante E delimitó el alcance y autorizó los commits RED y GREEN por separado.
+
+**Decisión adoptada** — Conservar el recorrido de catálogo, exigir una constancia específica para pedidos, preparar únicamente el Muffin de chocolate requerido y restringir Supertest a puertos efímeros de 127.0.0.1 dentro del contenedor. Mantener la barrera ante pérdida de acreditación, sin reset, seed ni modificaciones a los auxiliares compartidos.
+
+**Resultado verificado** — RED con dos fallos reproducidos. GREEN con 142 regresiones aisladas aprobadas, typecheck y git diff --check. Node 22 ejecutó la selección original de CA-19 y CA-20 con E/S simulada, omitiendo los cinco casos históricos y sus hooks y preservando las filas ajenas simuladas.
+
+**Limitaciones** — No se ejecutaron Docker ni PostgreSQL real durante esta implementación. Permanece pendiente acreditar la custodia efectiva, la ejecución REST real, la limpieza individual y el cierre supervisado de listeners, pools, procesos y conexiones PostgreSQL en WSL 2.
+
+**Evidencia** — Commit RED `da48820` · Commit GREEN `624ad21` · [Sesión de Codex](docs/sesiones/ailen-tdd-perfil-docker-pedidos.md) · [Documentación del perfil y comando autorizado](docs/base-testing.md).
+
+---
+
+### 2026-12-22 · Integrante E (Ailén Villalba) · Corrección TDD del bloqueo durante el cierre del participante reservado de pedidos
+
+**Herramienta utilizada** — OpenAI Codex con razonamiento Medium y ChatGPT para la revisión de evidencias y coordinación de la recuperación.
+
+**Problema detectado** — El primer piloto real de CA-19 y CA-20 no confirmó la finalización del participante y dejó bloqueado el proceso del host. La reserva persistente se conservó ante la incertidumbre.
+
+**Propuesta del agente** — Separar la observación de la salida del participante del cierre de sus canales, acotar la espera de drenaje y liberar los recursos locales del transporte ante pérdida de comunicación.
+
+**Intervención humana** — La integrante E inspeccionó los procesos y recursos Docker, verificó el aislamiento del proyecto privado, realizó su descarte autorizado y recuperó la marca mediante el supervisor. Autorizó los commits RED y GREEN por separado.
+
+**Decisión adoptada** — Mantener la barrera persistente ante cualquier cierre incierto, sin declarar éxito por una salida parcial ni eliminar recursos ajenos.
+
+**Resultado verificado** — Dos regresiones reproducidas en RED y 66 pruebas pertinentes aprobadas en GREEN. También se aprobaron typecheck y git diff --check. El siguiente piloto real consiguió finalizar el controlador y el proceso del host sin intervención forzada, aunque todavía no confirmó la finalización del participante.
+
+**Limitaciones** — La corrección resolvió el bloqueo observado en el host, pero no la causa completa del bloqueo del participante. Se conservó la marca y se realizó una nueva recuperación supervisada.
+
+**Evidencia** — Commit RED `59da0ef` · Commit GREEN `3767912` · [Sesión de Codex](docs/sesiones/ailen-tdd-cierre-participante-pedidos.md).
+
+---
+
+### 2026-12-22 · Integrante E (Ailén Villalba) · Corrección TDD de la finalización del participante reservado de pedidos
+
+**Herramienta utilizada** — OpenAI Codex con razonamiento Medium y ChatGPT para la revisión del alcance y del diff.
+
+**Problema detectado** — Los casos originales y los hooks de limpieza finalizaban, pero node:test esperaba beforeExit para cerrar su stream. El canal IPC referenciado impedía alcanzar ese evento.
+
+**Propuesta del agente** — Mantener operativo el IPC sin retener el event loop durante la espera del stream y exigir una confirmación explícita de finalización del trabajo, independiente de la salida natural del proceso.
+
+**Intervención humana** — La integrante E autorizó la reproducción aislada del defecto, revisó los commits RED y GREEN, verificó el diff de implementación y exportó la sesión.
+
+**Decisión adoptada** — Aplicar una corrección focalizada en el participante y controlador de pedidos, sin modificar la aplicación, los auxiliares compartidos, las aserciones originales ni las selecciones generales del runner.
+
+**Resultado verificado** — Tres regresiones fallaron en RED sobre 3767912. En GREEN se aprobaron 77 regresiones pertinentes con Node 22, npm run typecheck y git diff --check. Se conservaron los setupFiles de Vitest y se utilizó envFile: false.
+
+**Limitaciones** — Las pruebas de esta etapa fueron aisladas. La acreditación operativa se realizó posteriormente mediante el piloto autorizado en WSL 2.
+
+**Evidencia** — Commit RED `d053e18` · Commit GREEN `05eb5e6` · [Sesión de Codex](docs/sesiones/ailen-tdd-finalizacion-real-pedidos.md) · [Participante](scripts/testing/participante-pedidos.ts) · [Controlador](scripts/testing/control-piloto-docker.ts).
+
+---
+
+### 2026-12-22 · Integrante E (Ailén Villalba) · Validación operativa exitosa de CA-19 y CA-20 bajo reserva exclusiva
+
+**Herramienta utilizada** — ChatGPT para la revisión de evidencias y asistencia operativa. Docker Desktop, Ubuntu WSL 2 y Node 22 para la ejecución real.
+
+**Problema detectado** — Era necesario acreditar que las correcciones aisladas permitían completar el recorrido real de pedidos, incluyendo la limpieza individual y el cierre supervisado.
+
+**Propuesta del agente** — Ejecutar exclusivamente el perfil privado y descartable autorizado por A y C, verificar la identidad del daemon, la custodia, el registro persistente y la conservación de los recursos ajenos.
+
+**Intervención humana** — La integrante E sincronizó el commit 05eb5e6, verificó las condiciones previas, ejecutó el piloto autorizado y comprobó el estado posterior de contenedores, redes, volúmenes y registro persistente.
+
+**Decisión adoptada** — Considerar acreditado únicamente el recorrido autorizado de CA-19 y CA-20, sin extender la autorización a otros consumidores ni levantar el bloqueo general de PostgreSQL.
+
+**Resultado verificado** — El piloto informó "CA-19 y CA-20 de pedidos" y finalizó con código de salida 0. Los recursos privados fueron eliminados, el registro persistente quedó vacío y se conservaron los seis contenedores ajenos, sus redes y volúmenes. La comprobación final del 2026-12-23 a las 02:15:40 UTC confirmó el commit 05eb5e6b8d6e6f33dfbb3ca31e08dabbc05ce910, el repositorio limpio y la identidad del daemon autorizado.
+
+**Limitaciones** — No se ejecutaron reset ni seed. Esta evidencia no acredita la falla 30, otros consumidores, las suites generales ni el perfil local. La integración mediante PR revisado y las verificaciones generales autorizadas permanecen pendientes.
+
+**Evidencia** — Commit `05eb5e6` · [Entrada operativa](scripts/testing/entrada-piloto-docker.ts) · [Documentación del perfil](docs/base-testing.md).
 
 ## 2026-12-21 · Integrante A (Alesio Fabián Cragno) · Implementación parcial SDD/TDD de catálogo de variedades
 

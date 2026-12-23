@@ -10,6 +10,7 @@
 !scripts/testing/custodia-registro-piloto.ts
 !scripts/testing/inspeccion-docker-host.ts
 !scripts/testing/inventario-docker.ts
+!scripts/testing/participante-pedidos.ts
 !scripts/testing/preflight-piloto-docker.ts
 !scripts/testing/registro-persistente.ts
 !scripts/testing/reserva-exclusiva.ts
@@ -18,6 +19,7 @@
 !scripts/testing/supervisor-piloto-docker.ts
 !scripts/testing/transporte-comandos-docker.ts
 !scripts/testing/transporte-postgres-sesion-control.ts
+!scripts/testing/transporte-postgres-reservado.ts
 !src/app.ts
 !src/catalogo.ts
 !src/config.ts
@@ -86,3 +88,6 @@
 !src/testing/servidor.ts
 !src/tipos.ts
 !tests/integration/catalogo-variedades.integration.test.ts
+!tests/adopcion-reserva-pedidos.ts
+!tests/helpers.ts
+!tests/pedidos.test.ts

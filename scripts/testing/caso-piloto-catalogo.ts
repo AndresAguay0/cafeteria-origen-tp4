@@ -1,13 +1,12 @@
 import type { Pool, QueryResult, QueryResultRow } from 'pg';
-import { isIP } from 'node:net';
 import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
 import type { EntradaParticipante, EfectosBootstrap } from './bootstrap-reserva';
 import { arrancarParticipante } from './bootstrap-reserva';
 import {
   crearPoolReservado, instalarProveedorReservado, type InstalacionProveedorReservado,
 } from '../../src/testing/proveedor-conexiones-reservadas';
-import type { EstadoPrivilegiosTesting } from '../../src/testing/aislamiento';
 import { seleccionPilotoDocker } from './supervisor-piloto-docker';
+import { conTransportePostgresReservado } from './transporte-postgres-reservado';
 
 const { archivo, caso: nombreCaso } = seleccionPilotoDocker;
 const insertar = `INSERT INTO public.productos (nombre, tipo, variedad, activo, precio_base)
@@ -148,8 +147,7 @@ export async function ejecutarParticipanteCatalogo(
   }
 }
 
-// Se ejecuta dentro del participante, con inventario y canal proporcionados por
-// el supervisor. La única fachada que ve db.ts es la del proveedor reservado.
+// El transporte conserva la acreditación y el drenaje del cliente efectivo.
 export async function ejecutarParticipanteCatalogoPostgres(
   entrada: EntradaParticipante,
   canal: NonNullable<EfectosBootstrap['canal']>,
@@ -157,54 +155,7 @@ export async function ejecutarParticipanteCatalogoPostgres(
   password: string,
   instalacion: Omit<Parameters<typeof ejecutarParticipanteCatalogo>[2], 'adquirir'>,
 ): Promise<void> {
-  const { contexto, puertos } = instalacion;
-  const direccion = inventario.direccionPostgres;
-  if (process.env.NODE_ENV !== 'test' || typeof direccion !== 'string' || !isIP(direccion) ||
-    !password || password.trim() !== password || contexto.usuario !== 'origen_test_app' ||
-    contexto.destino.base !== 'origen_test' || contexto.destino.base !== inventario.destino?.base ||
-    contexto.destino.instancia !== inventario.destino.instancia || contexto.ruta.host !== inventario.ruta?.host ||
-    contexto.ruta.puerto !== 5432 || inventario.ruta.puerto !== contexto.ruta.puerto ||
-    inventario.accesoRestringidoVigente !== true || inventario.postgresPublicado !== false ||
-    inventario.compartidoConDesarrollo !== false || inventario.esquemaPreparado !== true) {
-    throw new Error('El destino PostgreSQL del participante no está acreditado.');
-  }
-  const { Pool: PoolPg } = await import('pg');
-  const transporte = new PoolPg({
-    host: direccion, port: 5432, database: contexto.destino.base, user: contexto.usuario,
-    password, ssl: false, max: 2, connectionTimeoutMillis: 5000, query_timeout: 5000,
-  });
-  transporte.on('error', () => puertos.sesion.invalidar('actividad'));
-  const errores: unknown[] = [];
-  try {
-    await ejecutarParticipanteCatalogo(entrada, canal, {
-      ...instalacion,
-      async adquirir() {
-        const cliente = await transporte.connect();
-        return {
-          async identificar() {
-            const resultado = await cliente.query<{ ip: string; puerto: number; base: string }>(
-              'SELECT host(inet_server_addr()) AS ip, inet_server_port() AS puerto, current_database() AS base',
-            );
-            const fila = resultado.rows[0];
-            if (resultado.rows.length !== 1 || !fila || fila.ip !== direccion ||
-              fila.puerto !== contexto.ruta.puerto || fila.base !== contexto.destino.base) return undefined;
-            return { destino: contexto.destino, ruta: contexto.ruta };
-          },
-          consultarCatalogo(sql, parametros) {
-            return cliente.query<EstadoPrivilegiosTesting>(sql, parametros ? [...parametros] : undefined);
-          },
-          query<Fila extends QueryResultRow>(sql: string, parametros: readonly unknown[]) {
-            return cliente.query<Fila>(sql, [...parametros]);
-          },
-          liberar(descartar) { cliente.release(descartar); },
-        };
-      },
-    });
-  } catch (error: unknown) { errores.push(error); }
-  try { await transporte.end(); } catch (error: unknown) {
-    errores.push(error);
-    try { puertos.retenerBarrera('cierre'); } catch (retencion: unknown) { errores.push(retencion); }
-  }
-  if (errores.length === 1) throw errores[0];
-  if (errores.length > 1) throw new AggregateError(errores, 'Fallaron CA-1 y el drenaje de PostgreSQL.');
+  await conTransportePostgresReservado(inventario, password, {
+    ...instalacion, contexto: { ...instalacion.contexto, capacidades },
+  }, acreditada => ejecutarParticipanteCatalogo(entrada, canal, acreditada));
 }

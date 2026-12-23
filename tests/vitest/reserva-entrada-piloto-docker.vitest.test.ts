@@ -128,3 +128,31 @@ it('CA-11/CA-13: conserva el proyecto si el supervisor no confirma la liberació
   await expect(ejecutarEntradaPilotoDocker(rutas, c)).resolves.toEqual(resultado);
   expect(c.descartarPropio).not.toHaveBeenCalled();
 });
+
+it('CA-19/CA-20: admite exclusivamente el recorrido de pedidos solicitado', async () => {
+  const c = preparar();
+  const crear = c.conectarProyecto.getMockImplementation()!;
+  c.conectarProyecto.mockImplementation(async (...argumentos) => {
+    const proyecto = await crear(...argumentos);
+    return {
+      ...proyecto,
+      solicitud: {
+        ...proyecto.solicitud,
+        solicitud: { ...proyecto.solicitud.solicitud, seleccion: ['tests/pedidos.test.ts'], capacidades: ['leer', 'preparar', 'escuchar'] },
+      },
+    };
+  });
+  dobles.supervisor.mockResolvedValueOnce({ admitida: true, bootstrap: { codigoSalida: 0 }, cierre: { estado: 'liberada' } });
+  await expect(Reflect.apply(ejecutarEntradaPilotoDocker, undefined, [rutas, c, '--pedidos-ca19-ca20']))
+    .resolves.toMatchObject({ admitida: true });
+  expect(c.conectarProyecto.mock.calls[0][2].archivo).toBe('tests/pedidos.test.ts');
+  expect(c.descartarPropio).toHaveBeenCalledOnce();
+});
+
+it('CA-AD-1: rechaza una selección combinada antes de crear el proyecto', async () => {
+  const c = preparar();
+  dobles.supervisor.mockResolvedValueOnce({ admitida: false });
+  await expect(Reflect.apply(ejecutarEntradaPilotoDocker, undefined, [rutas, c, '--pedidos-ca19-ca20,CA-1']))
+    .rejects.toThrow(/selección/i);
+  expect(dobles.crearProyecto).not.toHaveBeenCalled();
+});
