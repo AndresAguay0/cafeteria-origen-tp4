@@ -5,7 +5,7 @@ import {
   contratoCubreSeleccion, copiarInventarioAutorizado, esArchivoSeguridad, mismoInventarioSeguridad,
 } from './admision-seguridad';
 import type {
-  AcreditacionEscuchaSeguridad, AlcanceSeguridad, EvidenciaGrafoSeguridad, PuertosAdmisionSeguridad,
+  AcreditacionEscuchaSeguridad, AlcanceSeguridad, EvidenciaGrafoSeguridad, ObservarResultadosSeguridad, PuertosAdmisionSeguridad,
   ResultadoCasoSeguridad,
 } from './admision-seguridad';
 
@@ -275,6 +275,54 @@ export async function acreditarGrafoParticipante(
   try {
     const arranque = await acreditarArranque(entrada, efectos);
     return arranque?.tipo === 'seguridad' && !arranque.vigencia.aborted ? arranque.evidencia : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+interface AdmisionSeguridadAcreditada {
+  readonly evidencia: EvidenciaGrafoSeguridad;
+  habilitarEscuchaPrivada(): Promise<boolean>;
+  observarResultados(observar: ObservarResultadosSeguridad): Promise<SalidaBootstrap>;
+}
+
+// Continuación ligada al mismo canal que acreditó el grafo, sin despachar la suite.
+export async function prepararAdmisionSeguridad(
+  entrada: EntradaParticipante,
+  efectos: Pick<EfectosBootstrap, 'canal' | 'admisionSeguridad' | 'instalarGuarda'>,
+): Promise<AdmisionSeguridadAcreditada | undefined> {
+  try {
+    const { canal, admisionSeguridad } = efectos;
+    const instalarGuarda = efectos.instalarGuarda.bind(efectos);
+    const solicitarEscucha = canal?.solicitarEscuchaPrivada?.bind(canal);
+    const arranque = await acreditarArranque(entrada, { canal, admisionSeguridad });
+    if (arranque?.tipo !== 'seguridad' || arranque.vigencia.aborted) return;
+    const { evidencia, vigencia } = arranque;
+    const { alcance } = evidencia;
+
+    return Object.freeze({
+      evidencia,
+      async habilitarEscuchaPrivada() {
+        if (vigencia.aborted) return false;
+        try {
+          await instalarGuarda(alcance.participante);
+          if (!vigencia.aborted) await solicitarEscucha?.(alcance, vigencia);
+        } catch {
+          return false;
+        }
+        // Una respuesta del canal aún requiere validación y no habilita el puerto de escucha.
+        return false;
+      },
+      async observarResultados(observar: ObservarResultadosSeguridad): Promise<SalidaBootstrap> {
+        try {
+          if (!vigencia.aborted) await observar(alcance, vigencia);
+        } catch {
+          return { codigoSalida: 1 };
+        }
+        // Las observaciones no producen éxito hasta comprobarlas contra el inventario.
+        return { codigoSalida: 1 };
+      },
+    });
   } catch {
     return undefined;
   }

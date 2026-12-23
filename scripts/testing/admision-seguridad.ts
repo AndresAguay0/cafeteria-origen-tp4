@@ -32,6 +32,10 @@ export interface ResultadoCasoSeguridad {
   readonly resultado: 'aprobado' | 'fallido' | 'skip' | 'todo';
 }
 
+export type ObservarResultadosSeguridad = (
+  alcance: AlcanceSeguridad, vigencia: AbortSignal,
+) => Promise<readonly ResultadoCasoSeguridad[] | undefined>;
+
 export interface PuertosAdmisionSeguridad {
   readonly inventario: readonly CasoSeguridad[];
   readonly modulosAutorizados: readonly string[];

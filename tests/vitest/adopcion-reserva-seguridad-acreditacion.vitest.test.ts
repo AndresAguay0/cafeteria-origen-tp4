@@ -146,7 +146,10 @@ function puertosPara(asignada: SolicitudParticipante) {
       solicitar: vi.fn(async (presentada: SolicitudParticipante) => acreditarParticipante({
         marcaPropia: true, bloqueoVigente: true, asignado: { ...asignada, canal: identidadCanal },
       }, identidadCanal, presentada, registro)),
-      solicitarEscuchaPrivada: vi.fn(async () => ({ autorizada: true as const, alcance })),
+      solicitarEscuchaPrivada: vi.fn(async () => {
+        traza.push('autorizar escucha');
+        return { autorizada: true as const, alcance };
+      }),
     },
     admisionSeguridad: {
       inventario, modulosAutorizados: modulos, acreditarGrafo,
@@ -181,7 +184,9 @@ it.each(recorridos)('$criterio/CA-25: admite por su propia acreditación la sele
   expect(registro.registrar).toHaveBeenCalledExactlyOnceWith(asignada);
   expect(efectos.admisionSeguridad.acreditarGrafo).toHaveBeenCalledExactlyOnceWith(alcance, control.signal);
   expect(salida, traza.join(' → ')).toEqual({ codigoSalida: 0, resultados });
-  expect(traza).toEqual(['acreditación IPC', 'acreditar carga', 'instalar guarda', 'solicitar carga']);
+  expect(traza).toEqual([
+    'acreditación IPC', 'acreditar carga', 'instalar guarda', 'autorizar escucha', 'escucha simulada', 'solicitar carga',
+  ]);
   expect(efectos.instalarGuarda).toHaveBeenCalledExactlyOnceWith(asignada);
   expect(efectos.cargarSuite).toHaveBeenCalledExactlyOnceWith([calificada.archivo]);
 });
@@ -303,7 +308,9 @@ it('CA-16/CA-25: el verificador de carga recibe la asignación congelada pese a 
   expect(Object.isFrozen(entregada.seleccionCalificada)).toBe(true);
   expect(Object.isFrozen(entregada.seleccionCalificada?.capacidades)).toBe(true);
   expect(salida, traza.join(' → ')).toEqual({ codigoSalida: 0, resultados });
-  expect(traza).toEqual(['acreditación IPC', 'acreditar carga', 'instalar guarda', 'solicitar carga']);
+  expect(traza).toEqual([
+    'acreditación IPC', 'acreditar carga', 'instalar guarda', 'autorizar escucha', 'escucha simulada', 'solicitar carga',
+  ]);
 });
 
 const cambiosAlLanzar: readonly (readonly [string, (lanzamiento: Lanzamiento) => boolean])[] = [
