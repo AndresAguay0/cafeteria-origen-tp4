@@ -993,3 +993,23 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 **Sesión de Codex** — [Implementación parcial SDD/TDD de catálogo de variedades](docs/sesiones/2026-12-21-implementacion-sdd-tdd-catalogo-variedades-abreviada.md).
 
 El original completo se conserva localmente fuera del repositorio.
+
+## 2026-12-23 · Integrante A (Alesio Fabián Cragno) · Verificación operativa de catálogo de variedades
+
+**Herramienta utilizada** — OpenAI Codex con OpenSpec para preparar la prueba, ejecutar las verificaciones aisladas y registrar la evidencia. El integrante A realizó manualmente la revalidación operativa en Docker Desktop sobre Ubuntu WSL 2.
+
+**Solicitud y diagnóstico** — Preparar CA-1 como piloto de reserva exclusiva. La prueba inserta los cuatro productos del escenario con parámetros, acredita su propiedad mediante los IDs y nombres devueltos por PostgreSQL, ejecuta una consulta GraphQL pública y limpia únicamente sus filas. La revisión `5f7aedd` integra el PR #195 de reserva exclusiva y el PR #196 de adopción para pedidos, que incorporó el transporte PostgreSQL compartido usado por catálogo.
+
+**Intervención humana** — El integrante E coordinó y autorizó la revalidación de CA-1 sobre la revisión exacta. El integrante A comprobó la custodia autorizada, realizó la ejecución y compartió las salidas originales con E, quien confirmó el resultado del piloto después del cambio de transporte.
+
+**Resultado verificado** — Codex ejecutó Vitest en Docker Linux con Node `22.24.0`, red deshabilitada y guardas de PostgreSQL para `Pool` y `Client`. La primera corrida falló en nueve pruebas porque el Dockerfile de aplicación omitía el manifiesto y las recetas del piloto. Se montaron esos archivos de la misma revisión en solo lectura y la repetición aprobó 1820/1820 pruebas y 97/97 archivos, sin modificar código ni pruebas. Pasaron `npm run typecheck`, `npm run codegen:check` y la validación estricta de OpenSpec. El checklist de seguridad aprobó los 37 controles críticos con salida `0` y registró tres recomendaciones pendientes.
+
+**Validación operativa** — La ejecución manual de CA-1 usó PostgreSQL real bajo reserva exclusiva y terminó con código `0`, sin reset ni seed. El cierre supervisado dejó vacío el registro persistente y conservó los 6 contenedores, 5 redes y 15 volúmenes preexistentes. La aplicación y PostgreSQL habituales permanecieron activos y saludables.
+
+**Decisión adoptada** — Coordinar con E las regresiones generales sobre una revisión común de `dev`, en un entorno autorizado, con aislamiento y comandos acordados de antemano. El equipo compartirá las evidencias entre las especificaciones y evaluará si el contrato REST de variedades requiere una comprobación dirigida adicional. El piloto CA-1 ya está acreditado.
+
+**Limitaciones** — OpenSpec registra 11/14 tareas completas. Siguen pendientes 4.1, 4.2 y 5.2. `npm test` y `npm run test:seguridad` permanecen bloqueados hasta la coordinación y autorización de las corridas generales.
+
+**Evidencia** — [Seguimiento de catálogo de variedades](openspec/changes/catalogo-variedades/tasks.md) · [Sesión abreviada de Codex](docs/sesiones/2026-12-23-verificacion-operativa-catalogo-variedades-abreviada.md).
+
+El original de 9171 líneas se conserva localmente fuera del repositorio. La sesión abreviada contiene 495 líneas, conserva los nueve prompts completos en orden cronológico y reduce el volumen en un 94,60 %.
