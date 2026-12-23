@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-function seleccionFuncionalCompleta(): boolean {
+function seleccionFuncionalCompleta(): string[] | undefined {
   try {
     const paquete = JSON.parse(
       readFileSync('package.json', 'utf8'),
@@ -20,12 +20,12 @@ function seleccionFuncionalCompleta(): boolean {
         (archivo: unknown) => typeof archivo === 'string',
       )
     ) {
-      return false;
+      return undefined;
     }
 
     const comando = paquete.scripts?.['test:node'];
 
-    if (typeof comando !== 'string') return false;
+    if (typeof comando !== 'string') return undefined;
 
     const prefijo = [
       'node',
@@ -40,7 +40,7 @@ function seleccionFuncionalCompleta(): boolean {
     if (!prefijo.every(
       (valor, indice) => tokens[indice] === valor,
     )) {
-      return false;
+      return undefined;
     }
 
     const seleccion = tokens.slice(prefijo.length);
@@ -50,10 +50,11 @@ function seleccionFuncionalCompleta(): boolean {
       aprobados.size === inventario.length &&
       seleccion.length === aprobados.size &&
       new Set(seleccion).size === seleccion.length &&
-      seleccion.every(archivo => aprobados.has(archivo))
-    );
+      seleccion.every(archivo => aprobados.has(archivo)) &&
+      aprobados.has('tests/pedidos.test.ts')
+    ) ? seleccion : undefined;
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -74,7 +75,7 @@ function findNpmCli(): string {
 function environmentWithoutDatabase(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const childEnvironment: NodeJS.ProcessEnv = {};
   for (const [name, value] of Object.entries(environment)) {
-    if (!name.startsWith('DB_')) childEnvironment[name] = value;
+    if (!/^(DB_|PG|DATABASE_URL$|ORIGEN_RESERVA_LOCAL$)/i.test(name)) childEnvironment[name] = value;
   }
   childEnvironment.NODE_ENV = 'test';
   return childEnvironment;
@@ -82,7 +83,7 @@ function environmentWithoutDatabase(environment: NodeJS.ProcessEnv): NodeJS.Proc
 
 async function main(): Promise<void> {
   const nodeScript = process.argv[2];
-  if (nodeScript !== 'test:node' && nodeScript !== 'test:node:todo') {
+  if (nodeScript !== 'test:funcional-local' && nodeScript !== 'test:node' && nodeScript !== 'test:node:todo') {
     console.error('Uso: npm test o npm run test:todo.');
     process.exitCode = 1;
     return;
@@ -100,21 +101,35 @@ async function main(): Promise<void> {
 
   const inheritedEnvironment = { ...process.env };
   const vitestEnvironment = environmentWithoutDatabase(inheritedEnvironment);
-  const seleccionValida =
-    nodeScript !== "test:node" || seleccionFuncionalCompleta();
-
-  if (!seleccionValida) {
-    console.error("Seleccion funcional incompleta, duplicada o no autorizada.");
-  }
-
   const results = await Promise.all([
-    seleccionValida
-      ? runNpmScriptWithCli(npmCli, nodeScript, inheritedEnvironment)
-      : Promise.resolve({ success: false }),
+    ejecutarNode(npmCli, nodeScript, inheritedEnvironment),
     runNpmScriptWithCli(npmCli, 'test:vitest', vitestEnvironment),
   ]);
 
   process.exitCode = results.every((result) => result.success) ? 0 : 1;
+}
+
+async function ejecutarNode(npmCli: string, script: string, entorno: NodeJS.ProcessEnv): Promise<ChildResult> {
+  if (script === 'test:node:todo') return runNpmScriptWithCli(npmCli, script, entorno);
+  const archivos = seleccionFuncionalCompleta();
+  if (!archivos) {
+    console.error('Seleccion funcional incompleta, duplicada o no autorizada.');
+    return { success: false };
+  }
+  if (script === 'test:node') return runNpmScriptWithCli(npmCli, script, entorno);
+  if (!entorno.ORIGEN_RESERVA_LOCAL || entorno.NODE_ENV !== 'test') {
+    console.error('La batería funcional requiere una constancia local vigente y NODE_ENV=test.');
+    return { success: false };
+  }
+  try {
+    const { ejecutarFuncionalLocal } = await import('./testing/runner-funcional-local');
+    const entornoHistorico = { ...entorno };
+    delete entornoHistorico.ORIGEN_RESERVA_LOCAL;
+    return { success: await ejecutarFuncionalLocal(archivos, entorno, argumentos => lanzar(argumentos, 'Node funcional', entornoHistorico)) };
+  } catch {
+    console.error('Falló la admisión, ejecución o cierre de la batería funcional local.');
+    return { success: false };
+  }
 }
 
 function runNpmScriptWithCli(
@@ -122,10 +137,14 @@ function runNpmScriptWithCli(
   script: string,
   environment: NodeJS.ProcessEnv
 ): Promise<ChildResult> {
+  return lanzar([npmCli, 'run', script], script, environment);
+}
+
+function lanzar(argumentos: string[], script: string, environment: NodeJS.ProcessEnv): Promise<ChildResult> {
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn(process.execPath, [npmCli, 'run', script], {
+      child = spawn(process.execPath, argumentos, {
         cwd: process.cwd(),
         env: environment,
         shell: false,

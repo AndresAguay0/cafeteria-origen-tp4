@@ -78,6 +78,12 @@ interface IpcHijoPiloto {
 
 type InstalacionHijoPiloto = Parameters<typeof import('./caso-piloto-catalogo').ejecutarParticipanteCatalogoPostgres>[4];
 
+interface RecorridoPedidosLocalHijo {
+  identificar(pid: number): Promise<IdentidadProceso>;
+  ejecutar(entrada: EntradaParticipante, canal: CanalParticipante, configuracion: Record<string, unknown>,
+    instalacion: InstalacionHijoPiloto, autorizarEscucha: () => Promise<boolean>): Promise<void>;
+}
+
 interface RecorridoSeguridadHijo {
   readonly planAutorizado: SolicitudPilotoDocker['solicitud'];
   // El registro local compone el bootstrap y los transportes. Su salida exitosa incluye el cierre del recorrido.
@@ -91,6 +97,7 @@ export async function ejecutarHijoPiloto(
   proceso: IpcHijoPiloto = process,
   recorridoSeguridad?: RecorridoSeguridadHijo,
   usarRegistroDelControl = false,
+  pedidosLocal?: RecorridoPedidosLocalHijo,
 ) {
   if (!proceso.send) throw fallo();
   let planAutorizado = recorridoSeguridad && copiarPlanParticipante(recorridoSeguridad.planAutorizado);
@@ -106,7 +113,7 @@ export async function ejecutarHijoPiloto(
       !objeto(configuracion.inventario)) throw fallo();
   const recibida = configuracion.solicitud as unknown as SolicitudParticipante;
   const inventario: InventarioDocker = configuracion.inventario;
-  const identidad = await identidadLinux(proceso.pid);
+  const identidad = await (pedidosLocal ? pedidosLocal.identificar(proceso.pid) : identidadLinux(proceso.pid));
   const ruta = inventario.ruta;
   if (perdido.signal.aborted || recibida.proceso?.pid !== identidad.pid || recibida.proceso.inicio !== identidad.inicio ||
       !ruta || !proceso.env.DB_PASSWORD) throw fallo();
@@ -182,7 +189,11 @@ export async function ejecutarHijoPiloto(
       diagnosticar() { /* El resultado fallido se devuelve sin SQL, filas ni secretos. */ },
     },
   };
-  if (solicitud.seleccionCalificada && planAutorizado && ejecutarSeguridad) {
+  if (pedidosLocal) {
+    if (!coincideSeleccionPiloto(seleccionPedidosDocker, solicitud.seleccion, solicitud.capacidades, solicitud.seleccionCalificada)) throw fallo();
+    await pedidosLocal.ejecutar(entrada, canal, configuracion, instalacion, () => autorizar('escuchar'));
+    if (!await autorizar('completado')) throw fallo();
+  } else if (solicitud.seleccionCalificada && planAutorizado && ejecutarSeguridad) {
     let acreditado = false;
     let escuchaSolicitada = false;
     let escuchaAutorizada: { readonly alcance: AlcanceSeguridad; readonly vigencia: AbortSignal } | undefined;

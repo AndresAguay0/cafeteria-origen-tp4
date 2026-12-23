@@ -1,5 +1,5 @@
 import { Client } from 'pg';
-import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
+import { entradaCoincide, evidenciaLocalCoincide, type DestinoCanonico, type InventarioDocker, type InventarioLocal, type PerfilTesting, type RutaTesting } from '../../src/testing/reserva-exclusiva';
 import type { ClienteSesionControl, ConfiguracionConexionControl, PuertosSesionControl } from './sesion-control';
 import { isIP } from 'node:net';
 
@@ -23,18 +23,13 @@ function evidenciaDockerCompleta(inventario: InventarioDocker): boolean {
     Array.isArray(inventario.observadores) && inventario.observadores.every(observador => observador.acceso === 'lectura');
 }
 
-function leerDestinoEfectivo(filas: readonly unknown[], inventario: InventarioDocker) {
-  const destino = inventario.destino;
-  const ruta = inventario.ruta;
-  if (!destino || !ruta) return undefined;
+function leerDestinoEfectivo(filas: readonly unknown[], destino: DestinoCanonico, ruta: RutaTesting, direccion: string) {
   if (filas.length !== 1) return undefined;
   const fila = filas[0];
   if (fila === null || typeof fila !== 'object' || Array.isArray(fila)) return undefined;
   const evidencia = fila as Record<string, unknown>;
   if (
-    typeof inventario.direccionPostgres !== 'string' ||
-    isIP(inventario.direccionPostgres) === 0 ||
-    evidencia.host !== inventario.direccionPostgres ||
+    evidencia.host !== direccion ||
     evidencia.puerto !== ruta.puerto ||
     evidencia.base !== destino.base
   ) return undefined;
@@ -59,9 +54,32 @@ function exigirConfiguracionCompatible(configuracion: ConfiguracionConexionContr
 }
 
 export function crearPuertosPostgresSesionControl(inventario: InventarioDocker): PuertosSesionControl {
+  return puertosControl(configuracion => {
+    exigirConfiguracionCompatible(configuracion, inventario);
+    if (!inventario.direccionPostgres) throw new Error('Falta la dirección de control acreditada.');
+    return inventario.direccionPostgres;
+  });
+}
+
+export function crearPuertosPostgresControlLocal(
+  perfil: Extract<PerfilTesting, { tipo: 'local' }>, inventario: InventarioLocal,
+): PuertosSesionControl {
+  return puertosControl(configuracion => {
+    if (!entradaCoincide(perfil, configuracion.ruta) || !evidenciaLocalCoincide(perfil, inventario) ||
+        configuracion.destino.instancia !== perfil.destino.instancia || configuracion.destino.base !== 'origen_test' ||
+        perfil.destino.base !== 'origen_test' || configuracion.usuario !== 'origen_test_app' ||
+        configuracion.dedicada !== true || configuracion.options !== '-c default_transaction_read_only=on' ||
+        !configuracion.password || configuracion.password.trim() !== configuracion.password) {
+      throw new Error('La sesión de control no coincide con la evidencia local autorizada.');
+    }
+    return configuracion.ruta.host;
+  });
+}
+
+function puertosControl(comprobar: (configuracion: ConfiguracionConexionControl) => string): PuertosSesionControl {
   return {
     crearCliente(configuracion): ClienteSesionControl {
-      exigirConfiguracionCompatible(configuracion, inventario);
+      const direccion = comprobar(configuracion);
       const cliente = new Client({
         host: configuracion.ruta.host,
         port: configuracion.ruta.puerto,
@@ -91,7 +109,7 @@ export function crearPuertosPostgresSesionControl(inventario: InventarioDocker):
               'SELECT host(inet_server_addr()) AS host, inet_server_port() AS puerto, current_database() AS base',
             );
             if (cerrando) return undefined;
-            return leerDestinoEfectivo(rows, inventario);
+            return leerDestinoEfectivo(rows, configuracion.destino, configuracion.ruta, direccion);
           } catch {
             return undefined;
           }

@@ -26,10 +26,9 @@ export async function ejecutarCasosPedidos(signal: AbortSignal): Promise<void> {
   const eventos = run({ files: [archivo], isolation: 'none', concurrency: 1, signal });
   eventos.on('test:fail', ({ details }) => { errores.push(details.error); });
   eventos.on('test:pass', ({ details, name, nesting, skip, todo }) => {
-    if (details.type === 'suite' && name === 'Pedidos' && nesting === 0 && !todo) {
-      if (skip) gruposOmitidos++;
-      else gruposEjecutados++;
-      return;
+    if (details.type === 'suite' && nesting === 0 && !todo) {
+      if (name === 'Pedidos' && skip) { gruposOmitidos++; return; }
+      if (name === 'Pedidos reservados' && !skip) { gruposEjecutados++; return; }
     }
     const esperado = esperados.find(({ nombre, nivel }) => name === nombre && nesting === nivel);
     if (details.type === 'suite' || !esperado || skip || todo || !pendientes.delete(esperado)) {
@@ -58,6 +57,9 @@ export async function ejecutarCasosPedidos(signal: AbortSignal): Promise<void> {
 const muffin = ['Muffin de chocolate', 'pasteleria', true, 2500] as const;
 const insertarMuffin = `INSERT INTO public.productos (nombre, tipo, activo, precio_base)
   SELECT $1, $2, $3, $4 WHERE NOT EXISTS (SELECT 1 FROM public.productos)
+  RETURNING id`;
+const insertarMuffinLocal = `INSERT INTO public.productos (nombre, tipo, activo, precio_base)
+  SELECT $1, $2, $3, $4 WHERE NOT EXISTS (SELECT 1 FROM public.productos WHERE nombre = $1)
   RETURNING id`;
 const borrarMuffin = `DELETE FROM public.productos
   WHERE id = $1 AND nombre = $2 AND tipo = $3 AND activo = $4 AND precio_base = $5
@@ -109,6 +111,7 @@ export async function ejecutarParticipantePedidos(
   canal: CanalParticipante,
   instalacion: Omit<InstalacionProveedorReservado, 'proposito'>,
   autorizarEscucha: () => Promise<boolean>,
+  modalidad: 'piloto' | 'local' = 'piloto',
 ): Promise<void> {
   if (!coincideSeleccionPiloto(seleccionPedidosDocker, entrada.solicitud.seleccion, entrada.solicitud.capacidades)) {
     throw new Error('Selección operativa de pedidos no autorizada.');
@@ -122,11 +125,14 @@ export async function ejecutarParticipantePedidos(
     let id: number | undefined;
     let poolPeticion: Awaited<typeof import('../../src/db')>['pool'] | undefined;
     try {
-      const alta = await preparacion.query<{ id: number }>(insertarMuffin, [...muffin]);
-      if (alta.rowCount !== 1 || alta.rows.length !== 1 || !Number.isSafeInteger(alta.rows[0].id) || alta.rows[0].id <= 0) {
+      const alta = await preparacion.query<{ id: number }>(modalidad === 'local' ? insertarMuffinLocal : insertarMuffin, [...muffin]);
+      const producto = alta.rows[0];
+      if (alta.rowCount === 1 && alta.rows.length === 1 && Number.isSafeInteger(producto.id) && producto.id > 0) {
+        id = producto.id;
+      } else if (modalidad !== 'local' || alta.rowCount !== 0 || alta.rows.length !== 0) {
         throw new Error('No se acreditó la preparación individual del Muffin de chocolate.');
       }
-      id = alta.rows[0].id;
+      // El hook reservado comprueba los atributos del fixture preexistente. Solo se retira una fila propia.
       await reserva.verificar();
       if (!await autorizarEscucha()) throw new Error('No se autorizó la escucha privada de pedidos.');
       signal.throwIfAborted();

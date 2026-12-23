@@ -135,6 +135,33 @@ y no necesita un servidor escuchando. Verificá CA-5 y los seis subtests de
 reset/seed sin omisiones y salida 0. Los fallos inyectados pueden producir
 mensajes genéricos de error interno.
 
+### Batería funcional con reserva local
+
+En el host Windows de Ailén, `ORIGEN_RESERVA_LOCAL` indica la ruta absoluta
+de la constancia emitida bajo su cuenta para el recorrido `pedidos-ca19-ca20`.
+La constancia y el directorio existente del registro son privados, están en
+discos locales fuera del checkout y permanecen bajo esa custodia. El registro
+es común a todas las invocaciones sobre la misma instancia y base.
+
+La constancia JSON identifica `servicio` (nombre del servicio de Windows),
+`instancia` (ruta canónica del directorio de datos, en minúsculas), `base`
+(`origen_test`), `puerto`, `ambito` (`pedidos-ca19-ca20`), `registro` (ruta
+absoluta) y `vigenteHasta` (fecha y hora ISO con zona). Incluye
+`esquemaPreparado` y `accesoRestringido` con valor `true` cuando Ailén puede
+acreditar el aprovisionamiento y la política de acceso. Las credenciales se
+entregan por el entorno, con el destino explícito indicado arriba y
+`SESSION_SECRET` configurado. La custodia y el inventario del servicio y sus
+listeners se contrastan en el host antes de abrir una conexión de control.
+
+Una vez acreditada la instancia, `npm test` ejecuta Vitest aislado y reserva
+CA-19 y CA-20. Tras el cierre confirmado, delega los demás casos en Node e
+incluye los cinco históricos de pedidos. La delegación también usa el
+registro para impedir que otra ejecución admita el destino mientras se
+ejecutan los casos históricos. Si queda una marca retenida, se
+aplica la recuperación autorizada descrita en el diseño de
+`integracion-runners-reserva`. La revisión aislada del runner deja pendiente
+la acreditación de la instancia concreta y la validación del ciclo operativo.
+
 ## Docker aislado
 
 Cargá las variables de la columna Compose en una terminal limpia. Usá el

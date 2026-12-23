@@ -226,7 +226,7 @@ async function comprobarCreacionLocal(
   propagarErrores(errores, 'Fallaron el caso de pedidos o su limpieza.');
 }
 
-describe('Pedidos', () => {
+describe('Pedidos reservados', () => {
   let muffin: { id: number; precio: number };
   before(async () => {
     const reserva = obtenerReservaPedidos();

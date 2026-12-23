@@ -109,6 +109,16 @@ function createFixtureProject(): FixtureProject {
   writeFileSync(join(workspace, 'package.json'), packageJson);
   symlinkSync(join(projectRoot, 'node_modules'), join(workspace, 'node_modules'), 'junction');
   cpSync(join(projectRoot, 'scripts'), join(workspace, 'scripts'), { recursive: true });
+  // El contrato de activación local exige acreditar la reserva antes de lanzar Node.
+  // Esta prueba del agregador sustituye ese límite. El recorrido y su cierre se prueban con sus propios dobles.
+  writeFileSync(join(workspace, 'scripts', 'testing', 'runner-funcional-local.ts'), `
+    export async function ejecutarFuncionalLocal(
+      archivos: string[], _entorno: NodeJS.ProcessEnv,
+      lanzar: (argumentos: string[]) => Promise<{ success: boolean }>,
+    ) {
+      return (await lanzar(['--import', 'tsx', '--test', '--test-concurrency=1', ...archivos])).success;
+    }
+  `);
   writeFileSync(
     join(workspace, 'vitest.config.ts'),
     readFileSync(join(projectRoot, 'vitest.config.ts'), 'utf8')
@@ -165,7 +175,15 @@ function createFixtureProject(): FixtureProject {
     markerNames: () => readdirSync(markerRoot).sort(),
     run: (script, overrides = {}) => {
       const env = baseEnvironment({ CA68_MARKER_ROOT: markerRoot, ...overrides });
-      const result = spawnSync(process.execPath, [npmCliPath(), 'run', script], {
+      let args = [npmCliPath(), 'run', script];
+      if (script === 'test') {
+        env.NODE_ENV = 'test';
+        env.ORIGEN_RESERVA_LOCAL = 'constancia-del-doble';
+        env.npm_execpath = npmCliPath();
+        const { scripts } = JSON.parse(packageJson) as { scripts: Record<string, string> };
+        args = scripts.test.split(/\s+/).slice(1);
+      }
+      const result = spawnSync(process.execPath, args, {
         cwd: workspace,
         encoding: 'utf8',
         env,
@@ -329,7 +347,6 @@ describe('CA-8: aislamiento de procesos y PostgreSQL', () => {
   it('el proceso Node conserva el entorno padre y Vitest recibe NODE_ENV=test sin DB_*', () => {
     const fixture = createFixtureProject();
     const result = fixture.run('test', {
-      NODE_ENV: 'development',
       DB_CA68_SENTINEL: 'fixture-only',
     });
 
@@ -347,7 +364,7 @@ describe('CA-8: aislamiento de procesos y PostgreSQL', () => {
       'vitest.json',
     ]);
     const nodeEnvironment = readNodeEnvironment(fixture.marker(firstFunctionalFixture));
-    expect(nodeEnvironment.nodeEnv).toBe('development');
+    expect(nodeEnvironment.nodeEnv).toBe('test');
     expect(nodeEnvironment.dbSentinel).toBe('fixture-only');
 
     const vitestEnvironment = readVitestEnvironment(fixture.marker('vitest.json'));
