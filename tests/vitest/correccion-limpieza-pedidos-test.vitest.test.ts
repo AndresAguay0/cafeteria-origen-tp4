@@ -377,12 +377,31 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
       const exportados = new Map<string, object>();
       const aliases: Record<string, string> = {
         './reserva-exclusiva': 'modelo', '../../src/testing/reserva-exclusiva': 'modelo',
+        './admision-seguridad': 'admision',
         './operaciones-reserva': 'guarda', '../scripts/testing/bootstrap-reserva': 'bootstrap',
         '../src/testing/proveedor-conexiones-reservadas': 'proveedor',
       };
-      for (const nombre of ['modelo', 'bootstrap', 'guarda', 'proveedor', 'adopcion']) {
+      for (const nombre of ['modelo', 'admision', 'bootstrap', 'guarda', 'proveedor', 'adopcion']) {
         const exports = Object.create(null);
         fuentes[nombre](modulo => {
+          if (modulo === 'node:path') return {
+            posix: {
+              normalize: (ruta: string) => ruta === 'tests/pedidos.test.ts'
+                ? ruta : fueraDeContrato('Ruta no contemplada'),
+            },
+          };
+          if (modulo === 'node:util') return {
+            isDeepStrictEqual: () => fueraDeContrato('Comparacion de seguridad no contemplada'),
+          };
+          if (modulo === './ciclo-http-seguridad') return {
+            conCicloHttpSeguridad: () => fueraDeContrato('Ciclo HTTP de seguridad no autorizado'),
+          };
+          if (modulo === './vigencia-http-reservada') return {
+            vigenciaHttpReservada: {
+              getStore: () => undefined,
+              run: () => fueraDeContrato('Ambito HTTP no autorizado'),
+            },
+          };
           if (modulo === 'node:events') return { EventEmitter: class {} };
           if (modulo === 'node:net') return { isIP: () => fueraDeContrato('Inspección de red fuera de esta prueba') };
           if (modulo === './aislamiento') return modulos.get('../src/testing/aislamiento')!;
@@ -550,9 +569,12 @@ beforeAll(async () => {
     'src/testing/arranque.ts', ['./aislamiento'], true);
   for (const [nombre, ruta, importaciones] of [
     ['modelo', '../../src/testing/reserva-exclusiva.ts', ['node:net']],
-    ['bootstrap', '../../scripts/testing/bootstrap-reserva.ts', ['../../src/testing/reserva-exclusiva']],
+    ['admision', '../../scripts/testing/admision-seguridad.ts',
+      ['./bootstrap-reserva', './cierre-reserva', '../../src/tipos', '../../src/testing/reserva-exclusiva']],
+    ['bootstrap', '../../scripts/testing/bootstrap-reserva.ts',
+      ['../../src/testing/reserva-exclusiva', 'node:path', 'node:util', './ciclo-http-seguridad', './admision-seguridad']],
     ['guarda', '../../src/testing/operaciones-reserva.ts', ['./aislamiento', './reserva-exclusiva']],
-    ['proveedor', '../../src/testing/proveedor-conexiones-reservadas.ts', ['node:events', './operaciones-reserva', './aislamiento', 'pg']],
+    ['proveedor', '../../src/testing/proveedor-conexiones-reservadas.ts', ['node:events', './operaciones-reserva', './aislamiento', 'pg', './vigencia-http-reservada']],
     ['adopcion', '../adopcion-reserva-pedidos.ts', ['../scripts/testing/bootstrap-reserva', '../src/testing/proveedor-conexiones-reservadas']],
   ] as const) fuentesAdopcion[nombre] = compilar(resolve(__dirname, ruta), ruta, importaciones, true);
 });
@@ -612,7 +634,7 @@ async function observar(escenario: Escenario, verificarRecorrido = true) {
   const json: string = await new Script(`
     dobles.cargarValidadores(cargarAislamiento, cargarArranque);
     dobles.ejecutarAdopcion(registrar, {
-      modelo: cargar_modelo, bootstrap: cargar_bootstrap, guarda: cargar_guarda,
+      modelo: cargar_modelo, admision: cargar_admision, bootstrap: cargar_bootstrap, guarda: cargar_guarda,
       proveedor: cargar_proveedor, adopcion: cargar_adopcion,
     }).then(resultado => JSON.stringify(resultado));
   `).runInContext(contexto, { timeout: 1000 });
