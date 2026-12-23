@@ -289,20 +289,28 @@ export async function ejecutarEntrada(
   try {
     const { recorrido, entorno, seleccion, precargas, seleccionCalificada } = entrada;
     switch (recorrido) {
-      case 'reservado':
-        if (!configuracionReservadaValida(entrada, politica)) return { codigoSalida: 1 };
-        break;
+      case 'reservado': {
+        if (!Array.isArray(seleccion) || !Array.isArray(precargas) ||
+            (seleccionCalificada !== undefined && (!seleccionCalificada || !Array.isArray(seleccionCalificada.capacidades)))) {
+          return { codigoSalida: 1 };
+        }
+        const configuracion: Lanzamiento = Object.freeze({
+          recorrido,
+          entorno: Object.freeze({ ...entorno }),
+          seleccion: Object.freeze([...seleccion]),
+          precargas: Object.freeze([...precargas]),
+          ...(seleccionCalificada ? { seleccionCalificada: copiarSeleccionCalificada(seleccionCalificada) } : {}),
+        });
+        if (!configuracionReservadaValida({ ...configuracion, heredado: entrada.heredado }, politica)) return { codigoSalida: 1 };
+        return await lanzar(configuracion);
+      }
       case 'historico':
       case 'aislado':
         if (seleccionCalificada !== undefined) return { codigoSalida: 1 };
-        break;
+        return await lanzar({ recorrido, entorno: { ...entorno }, seleccion: [...seleccion], precargas: [...precargas] });
       default:
         return { codigoSalida: 1 };
     }
-    return await lanzar({
-      recorrido, entorno: { ...entorno }, seleccion: [...seleccion], precargas: [...precargas],
-      ...(seleccionCalificada ? { seleccionCalificada: copiarSeleccionCalificada(seleccionCalificada) } : {}),
-    });
   } catch {
     return { codigoSalida: 1 };
   }
