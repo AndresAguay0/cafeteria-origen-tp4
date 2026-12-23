@@ -849,6 +849,26 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 
 **Evidencia** — Commit RED `afe63b6` · Commit GREEN `543eabc` · Documentación de la corrección `3d73a5a` · [Control del piloto](scripts/testing/control-piloto-docker.ts) · [Supervisor de cierre](scripts/testing/cierre-reserva.ts) · [Entrada operativa del piloto](scripts/testing/entrada-piloto-docker.ts) · [Caso de integración de catálogo](tests/integration/catalogo-variedades.integration.test.ts).
 
+---
+
+### 2026-12-22 · Integrante E (Ailén Villalba) · Implementación TDD de la adopción de reserva exclusiva para pedidos
+
+**Herramienta utilizada** — OpenAI Codex con razonamiento Medium y ChatGPT para la delimitación del alcance y revisión de los resultados.
+
+**Problema detectado** — La limpieza individual de CA-19 y CA-20 contaba con validaciones aisladas, pero todavía requería conectar el transporte PostgreSQL efectivo y garantizar la selección exclusiva de los casos, evitando la ejecución de los hooks históricos.
+
+**Propuesta del agente** — Acreditar el rechazo SQL mediante ErrorResponse y ReadyForQuery con estado E de la misma conexión, conectar el participante reservado de pedidos y excluir el grupo histórico durante la selección autorizada.
+
+**Intervención humana** — La integrante E delimitó la implementación según las especificaciones aprobadas, autorizó los commits RED y GREEN por separado, revisó los archivos modificados y exportó la sesión de Codex.
+
+**Decisión adoptada** — Mantener la incertidumbre cuando no exista evidencia suficiente del rechazo SQL, preservar las garantías de reserva exclusiva y ejecutar únicamente CA-19 y CA-20 mediante el participante reservado. No modificar la aplicación, el esquema GraphQL, los auxiliares compartidos ni las selecciones generales del runner.
+
+**Resultado verificado** — El commit RED registró dos fallos esperados y dos escenarios inicialmente verdes. En GREEN se aprobaron 139 pruebas aisladas, npm run typecheck y git diff --check.
+
+**Limitaciones** — La validación se realizó exclusivamente mediante dobles aislados. El participante de pedidos todavía no está registrado en un perfil operativo autorizado. Permanece pendiente acreditar la ejecución real y el drenaje de sus recursos. No se ejecutaron PostgreSQL, Docker, reset ni seed durante esta implementación.
+
+**Evidencia** — Commit RED `37e450c` · Commit GREEN `a0a733a` · [Sesión de Codex](docs/sesiones/ailen-tdd-adopcion-reserva-pedidos-operativa.md) · [Transporte PostgreSQL reservado](scripts/testing/transporte-postgres-reservado.ts) · [Participante reservado de pedidos](scripts/testing/participante-pedidos.ts).
+
 ## 2026-12-21 · Integrante A (Alesio Fabián Cragno) · Implementación parcial SDD/TDD de catálogo de variedades
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
