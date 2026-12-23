@@ -1,3 +1,4 @@
+import { seleccionFuncionalCompleta } from "./testing/inventario-runners";
 import { spawn } from 'node:child_process';
 
 interface ChildResult {
@@ -41,8 +42,17 @@ async function main(): Promise<void> {
 
   const inheritedEnvironment = { ...process.env };
   const vitestEnvironment = environmentWithoutDatabase(inheritedEnvironment);
+  const seleccionValida =
+    nodeScript !== "test:node" || seleccionFuncionalCompleta();
+
+  if (!seleccionValida) {
+    console.error("Seleccion funcional incompleta, duplicada o no autorizada.");
+  }
+
   const results = await Promise.all([
-    runNpmScriptWithCli(npmCli, nodeScript, inheritedEnvironment),
+    seleccionValida
+      ? runNpmScriptWithCli(npmCli, nodeScript, inheritedEnvironment)
+      : Promise.resolve({ success: false }),
     runNpmScriptWithCli(npmCli, 'test:vitest', vitestEnvironment),
   ]);
 
