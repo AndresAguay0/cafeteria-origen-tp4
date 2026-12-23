@@ -1,6 +1,7 @@
 import type { DestinoCanonico } from '../../src/testing/reserva-exclusiva';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
 import { posix } from 'node:path';
+import { conCicloHttpSeguridad } from './ciclo-http-seguridad';
 import {
   contratoCubreSeleccion, copiarInventarioAutorizado, copiarResultadosAprobados, esArchivoSeguridad, mismoInventarioSeguridad,
 } from './admision-seguridad';
@@ -228,6 +229,8 @@ interface AcreditacionArranqueSeguridad {
   readonly evidencia: EvidenciaGrafoSeguridad;
   readonly vigencia: AbortSignal;
   readonly solicitarEscucha?: CanalParticipante['solicitarEscuchaPrivada'];
+  readonly escucharPrivado?: PuertosAdmisionSeguridad['escucharPrivado'];
+  readonly abrirCasoHttp?: PuertosAdmisionSeguridad['abrirCasoHttp'];
 }
 
 type AcreditacionArranque =
@@ -251,6 +254,8 @@ async function acreditarArranque(
   const inventario = admisionSeguridad && Object.freeze(admisionSeguridad.inventario.map(caso => Object.freeze({ ...caso })));
   const modulos = admisionSeguridad && Object.freeze([...admisionSeguridad.modulosAutorizados]);
   const acreditarGrafo = admisionSeguridad?.acreditarGrafo?.bind(admisionSeguridad);
+  const escucharPrivado = admisionSeguridad?.escucharPrivado?.bind(admisionSeguridad);
+  const abrirCasoHttp = admisionSeguridad?.abrirCasoHttp?.bind(admisionSeguridad);
   const solicitarEscucha = canal.solicitarEscuchaPrivada?.bind(canal);
   const respuesta = await esperarAcreditacion(canal, desconexion, participante);
   if (desconexion.aborted || respuesta?.aceptada !== true ||
@@ -270,7 +275,7 @@ async function acreditarArranque(
   const observadosEnGrafo = copiarInventarioAutorizado(seleccion, declarado.inventario);
   if (!autorizados || !observadosEnGrafo || !mismoInventarioSeguridad(autorizados, observadosEnGrafo) || desconexion.aborted) return;
 
-  return { tipo: 'seguridad', vigencia: desconexion, solicitarEscucha, evidencia: Object.freeze({
+  return { tipo: 'seguridad', vigencia: desconexion, solicitarEscucha, escucharPrivado, abrirCasoHttp, evidencia: Object.freeze({
     alcance: Object.freeze({ participante, inventario: autorizados }), modulos, actividadNoReservada: Object.freeze([]),
   }) };
 }
@@ -295,20 +300,18 @@ interface AdmisionSeguridadAcreditada {
 }
 
 function continuarAdmisionSeguridad(
-  { evidencia, vigencia, solicitarEscucha }: AcreditacionArranqueSeguridad,
-  efectos: Pick<EfectosBootstrap, 'admisionSeguridad' | 'instalarGuarda'>,
+  { evidencia, vigencia, solicitarEscucha, escucharPrivado }: AcreditacionArranqueSeguridad,
+  efectos: Pick<EfectosBootstrap, 'instalarGuarda'>,
 ): AdmisionSeguridadAcreditada {
   const { alcance } = evidencia;
   const { participante, inventario } = alcance;
   const instalarGuarda = efectos.instalarGuarda.bind(efectos);
-  const admision = efectos.admisionSeguridad;
-  const escuchar = admision?.escucharPrivado.bind(admision);
   let iniciada = false;
 
   return Object.freeze({
     evidencia,
     async habilitarEscuchaPrivada() {
-      if (iniciada || vigencia.aborted || !escuchar) return false;
+      if (iniciada || vigencia.aborted || !escucharPrivado) return false;
       iniciada = true;
       try {
         await instalarGuarda(participante);
@@ -321,7 +324,7 @@ function continuarAdmisionSeguridad(
             !mismoInventarioSeguridad(inventario, autorizado.inventario)) return false;
 
         if (vigencia.aborted) return false;
-        await escuchar(alcance);
+        await escucharPrivado(alcance);
         return !vigencia.aborted;
       } catch {
         return false;
@@ -367,7 +370,8 @@ export async function arrancarParticipante(
       const admision = continuarAdmisionSeguridad(arranque, efectos);
       if (!await admision.habilitarEscuchaPrivada() || arranque.vigencia.aborted) return { codigoSalida: 1 };
       const salida = await admision.observarResultados(async ({ participante }) =>
-        (await efectos.cargarSuite(participante.seleccion)) ?? undefined);
+        (await conCicloHttpSeguridad(arranque.abrirCasoHttp, arranque.vigencia, () =>
+          efectos.cargarSuite(participante.seleccion))) ?? undefined);
       return arranque.vigencia.aborted ? { codigoSalida: 1 } : salida;
     }
     const { participante, vigencia } = arranque;

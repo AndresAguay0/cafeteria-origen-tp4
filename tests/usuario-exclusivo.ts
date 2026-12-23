@@ -7,6 +7,7 @@ import { validarEntornoTesting } from '../src/testing/arranque';
 import { verificarPrivilegiosTesting } from '../src/testing/aislamiento';
 import { obtenerAccesoFixtureUsuario, type ConexionFixtureUsuario } from '../src/testing/proveedor-conexiones-reservadas';
 import type { Rol } from '../src/tipos';
+import { vincularHttpCasoSeguridad } from '../scripts/testing/ciclo-http-seguridad';
 
 type Identidad = { id: number; username: string };
 type UsuarioExclusivo = Readonly<Identidad & { password: string }>;
@@ -42,7 +43,7 @@ function errorDeFixture(error: unknown, etapa: string, reservado: boolean): unkn
     : error;
 }
 
-/** El caso retira sus dependencias antes de devolver el control. Con reserva, la fixture retira las sesiones propias. */
+/** En seguridad reservada el puerto drena HTTP y retira las dependencias antes de la baja de la fixture. */
 export async function conUsuarioExclusivo(
   rol: Rol,
   caso: (usuario: UsuarioExclusivo) => Promise<void>,
@@ -76,10 +77,12 @@ export async function conUsuarioExclusivo(
   const password = randomBytes(24).toString('base64url');
   const hash = await bcrypt.hash(password, 12);
   const reserva = obtenerAccesoFixtureUsuario(pool);
+  const cicloHttp = vincularHttpCasoSeguridad(username, sesiones, reserva !== undefined);
   const errores: unknown[] = [];
   let id: number | undefined;
   let altaIntentada = false;
   let altaSinIdentidad = false;
+  let casoIniciado = false;
   let motivoLimpieza: 'limpieza-pendiente' | 'propiedad-dudosa' = 'limpieza-pendiente';
 
   async function ejecutarFase(
@@ -176,17 +179,27 @@ export async function conUsuarioExclusivo(
       errores.push(errorDeFixture(error, 'alta', reserva !== undefined));
       if (altaSinIdentidad) retener('escritura-incierta');
     }
-    if (id !== undefined && !errores.length) await caso({ id, username, password });
+    if (id !== undefined && !errores.length) {
+      cicloHttp?.comprobarVigencia();
+      casoIniciado = true;
+      await caso({ id, username, password });
+    }
   } catch (error) {
     errores.push(error);
   } finally {
-    if (reserva ? id !== undefined : altaIntentada) {
-      try {
-        await ejecutarFase('limpieza', limpiar);
-      } catch (error) {
-        errores.push(errorDeFixture(error, 'limpieza', reserva !== undefined));
-        retener(motivoLimpieza);
+    try {
+      if (cicloHttp) {
+        await cicloHttp.drenar(casoIniciado);
+        cicloHttp.comprobarVigencia();
       }
+      if (reserva ? id !== undefined : altaIntentada) {
+        await ejecutarFase('limpieza', limpiar);
+      }
+    } catch (error) {
+      errores.push(errorDeFixture(error, 'limpieza', reserva !== undefined));
+      retener(motivoLimpieza);
+    } finally {
+      cicloHttp?.terminar();
     }
   }
   if (errores.length === 1) throw errores[0];
