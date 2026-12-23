@@ -88,9 +88,14 @@ it('CA-8/CA-11: rechaza una orden ajena al protocolo antes de abrir conexiones',
 });
 
 it.each([
-  { escenario: 'el auxiliar se cierra', confirmado: true },
-  { escenario: 'persiste un PID adicional', confirmado: false },
-])('CA-4/CA-13: verifica el drenaje si $escenario', async ({ confirmado }) => {
+  { escenario: 'el auxiliar se cierra', estado: 'sale', confirmado: true },
+  { escenario: 'persiste un PID activo', estado: 'S', confirmado: false },
+  { escenario: 'solo queda un zombie', estado: 'Z', confirmado: true },
+  { escenario: 'el estado es desconocido', estado: '?', confirmado: false },
+  { escenario: 'no se puede leer el estado', estado: 'error', confirmado: false },
+  { escenario: 'el PID no coincide', estado: 'incompatible', confirmado: false },
+  { escenario: 'queda un zombie y otro proceso activo', estado: 'mixto', confirmado: false },
+])('CA-4/CA-13: verifica el drenaje si $escenario', async ({ confirmado, estado }) => {
   const c = preparar();
   const hijo = Object.assign(new EventEmitter(), {
     pid: 777, connected: true, exitCode: null, signalCode: null,
@@ -105,10 +110,29 @@ it.each([
     }),
   });
   dobles.fork.mockReturnValue(hijo);
-  dobles.proc.mockResolvedValue(`777 (node) S ${'0 '.repeat(18)}9876 0`);
-  dobles.procesos.mockResolvedValue([String(process.pid), '888', 'sys']);
+  dobles.proc.mockImplementation(async (ruta: string) => {
+    if (ruta === '/proc/777/stat') {
+      return `777 (node) S ${'0 '.repeat(18)}9876 0`;
+    }
+    if (ruta === '/proc/888/stat') {
+      if (estado === 'error') throw new Error('Lectura no confirmada');
+      const pid = estado === 'incompatible' ? 999 : 888;
+      const actual = estado === 'mixto' ? 'Z' :
+        estado === 'sale' || estado === 'incompatible' ? 'S' : estado;
+      return `${pid} (esbuild) ${actual} ${'0 '.repeat(18)}9877 0`;
+    }
+    if (ruta === '/proc/889/stat' && estado === 'mixto') {
+      return `889 (node) S ${'0 '.repeat(18)}9878 0`;
+    }
+    throw new Error('PID desconocido');
+  });
+  dobles.procesos.mockResolvedValue([
+    String(process.pid), '888', 'sys',
+    ...(estado === 'mixto' ? ['889'] : []),
+  ]);
   dobles.detenerEsbuild.mockImplementation(async () => {
-    if (confirmado) dobles.procesos.mockResolvedValueOnce([String(process.pid), '888', 'sys'])
+    if (estado === 'sale') dobles.procesos
+      .mockResolvedValueOnce([String(process.pid), '888', 'sys'])
       .mockResolvedValue([String(process.pid), 'sys']);
   });
   const destinoPiloto = { ...inventario, proyecto: 'ejecucion' };

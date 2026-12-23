@@ -291,7 +291,35 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
           await detenerEsbuild();
           const limite = performance.now() + 500;
           for (;;) {
-            const otros = (await readdir('/proc')).some(nombre => /^\d+$/.test(nombre) && nombre !== String(process.pid));
+            const procesos = (await readdir('/proc')).filter(
+              nombre => /^[0-9]+$/.test(nombre) && nombre !== String(process.pid),
+            );
+            let otros = false;
+            for (const pid of procesos) {
+              try {
+                const stat = await readFile('/proc/' + pid + '/stat', 'utf8');
+                const cierre = stat.lastIndexOf(')');
+                const campos = stat.slice(cierre + 2).split(' ');
+                const identidadValida = [
+                  stat.startsWith(pid + ' ('),
+                  cierre >= pid.length + 2,
+                  stat[cierre + 1] === ' ',
+                  /^[0-9]+$/.test(campos[19]),
+                ].every(Boolean);
+                // Solo un zombie identificado se considera terminado.
+                if (!identidadValida) {
+                  otros = true;
+                  break;
+                }
+                if (campos[0] !== 'Z') {
+                  otros = true;
+                  break;
+                }
+              } catch {
+                otros = true;
+                break;
+              }
+            }
             if (!otros) {
               drenajeConfirmado = true;
               break;
