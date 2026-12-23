@@ -112,8 +112,37 @@ export function copiarInventarioAutorizado(
   return requeridos.size === 0 ? Object.freeze(copia) : undefined;
 }
 
+function retirarCaso(pendientes: CasoSeguridad[], observado: CasoSeguridad): CasoSeguridad | undefined {
+  if (!observado || typeof observado !== 'object') return;
+  const { cambio, archivo, bloque, capacidad, criterio, tipo } = observado;
+  const rol = 'rol' in observado ? observado.rol : undefined;
+  const indice = pendientes.findIndex(caso =>
+    caso.cambio === cambio && caso.archivo === archivo && caso.bloque === bloque && caso.capacidad === capacidad &&
+    caso.criterio === criterio && caso.tipo === tipo && (caso.tipo === 'subcaso' ? caso.rol : undefined) === rol);
+  if (indice < 0) return;
+  return pendientes.splice(indice, 1)[0];
+}
+
 export function mismoInventarioSeguridad(esperado: readonly CasoSeguridad[], observado: readonly CasoSeguridad[]): boolean {
-  const clave = (caso: CasoSeguridad) => claveCaso(caso.capacidad, caso.criterio, caso.tipo, caso.tipo === 'subcaso' ? caso.rol : undefined);
-  const observadas = new Set(observado.map(clave));
-  return esperado.length === observadas.size && esperado.every(caso => observadas.has(clave(caso)));
+  if (!Array.isArray(observado) || esperado.length !== observado.length) return false;
+  const pendientes = [...esperado];
+  for (const caso of observado) {
+    if (!retirarCaso(pendientes, caso)) return false;
+  }
+  return pendientes.length === 0;
+}
+
+export function copiarResultadosAprobados(
+  inventario: readonly CasoSeguridad[], observados: readonly ResultadoCasoSeguridad[] | undefined,
+): readonly ResultadoCasoSeguridad[] | undefined {
+  if (!Array.isArray(observados) || inventario.length !== observados.length) return;
+  const pendientes = [...inventario];
+  const resultados: ResultadoCasoSeguridad[] = [];
+  for (const observado of observados) {
+    if (observado?.resultado !== 'aprobado') return;
+    const caso = retirarCaso(pendientes, observado.caso);
+    if (!caso) return;
+    resultados.push(Object.freeze({ caso, resultado: 'aprobado' }));
+  }
+  return pendientes.length === 0 ? Object.freeze(resultados) : undefined;
 }

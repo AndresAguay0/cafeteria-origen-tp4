@@ -375,6 +375,22 @@ describe('Observaciones de la ejecución acreditada', () => {
     expect(salida).toEqual({ codigoSalida: 0, resultados: f.resultados });
   });
 
+  it('CA-17/CA-25: el resultado acreditado permanece congelado e independiente del observador', async () => {
+    const f = escenario(falla30, inventarioFalla30);
+    const admision = await preparar(f);
+    const observados = structuredClone(f.resultados);
+    const salida = await admision.observarResultados(async () => observados);
+
+    expect(salida).toEqual({ codigoSalida: 0, resultados: f.resultados });
+    if (salida.codigoSalida !== 0 || !salida.resultados) throw new Error('Faltan los resultados acreditados');
+    expect(Object.isFrozen(salida.resultados)).toBe(true);
+    expect(salida.resultados.every(resultado => Object.isFrozen(resultado) && Object.isFrozen(resultado.caso))).toBe(true);
+    Reflect.set(observados[0], 'resultado', 'fallido');
+    Reflect.set(observados[0].caso, 'bloque', 'bloque-ajeno');
+    observados.pop();
+    expect(salida.resultados).toEqual(f.resultados);
+  });
+
   const identidadesIncorrectas = [
     ['con criterio ajeno', { criterio: 'CA-30' }],
     ['con capacidad ajena', { capacidad: 'sesion' }],
@@ -527,5 +543,40 @@ describe('Escucha sobre el grafo acreditado', () => {
     expect(await admision.habilitarEscuchaPrivada()).toBe(false);
     expect(f.efectos.canal.solicitarEscuchaPrivada).toHaveBeenCalledOnce();
     expect(f.efectos.admisionSeguridad.escucharPrivado).toHaveBeenCalledTimes(escuchasAntes);
+  });
+
+  it('CA-15/CA-16/CA-25: la misma continuación no duplica la guarda, la consulta ni la escucha', async () => {
+    const f = escenario(cookies, inventarioCookies);
+    const admision = await preparar(f);
+
+    expect(await Promise.all([admision.habilitarEscuchaPrivada(), admision.habilitarEscuchaPrivada()])).toEqual([true, false]);
+    expect(f.efectos.instalarGuarda).toHaveBeenCalledOnce();
+    expect(f.efectos.canal.solicitarEscuchaPrivada).toHaveBeenCalledOnce();
+    expect(f.efectos.admisionSeguridad.escucharPrivado).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { motivo: 'incompleto', inventario: inventarioCookies.slice(1) },
+    { motivo: 'duplicado', inventario: [...inventarioCookies, inventarioCookies[0]] },
+  ])('CA-15/CA-16/CA-25: el permiso con un inventario $motivo bloquea escucha y carga en el arranque integral', async ({ inventario }) => {
+    const f = escenario(cookies, inventarioCookies);
+    f.efectos.canal.solicitarEscuchaPrivada.mockResolvedValueOnce({ autorizada: true, alcance: { ...f.alcance, inventario } });
+
+    expect(await f.arrancar()).toEqual(rechazo);
+    expect(f.efectos.canal.solicitarEscuchaPrivada).toHaveBeenCalledExactlyOnceWith(f.alcance, f.control.signal);
+    expect(f.efectos.admisionSeguridad.escucharPrivado).not.toHaveBeenCalled();
+    expect(f.efectos.cargarSuite).not.toHaveBeenCalled();
+  });
+
+  it('CA-15/CA-25: perder la vigencia al completar la escucha bloquea la carga integral', async () => {
+    const f = escenario(cookies, inventarioCookies);
+    f.efectos.admisionSeguridad.escucharPrivado.mockImplementationOnce(async () => {
+      await Promise.resolve();
+      f.control.abort();
+    });
+
+    expect(await f.arrancar()).toEqual(rechazo);
+    expect(f.efectos.admisionSeguridad.escucharPrivado).toHaveBeenCalledExactlyOnceWith(f.alcance);
+    expect(f.efectos.cargarSuite).not.toHaveBeenCalled();
   });
 });

@@ -2,7 +2,7 @@ import type { DestinoCanonico } from '../../src/testing/reserva-exclusiva';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
 import { posix } from 'node:path';
 import {
-  contratoCubreSeleccion, copiarInventarioAutorizado, esArchivoSeguridad, mismoInventarioSeguridad,
+  contratoCubreSeleccion, copiarInventarioAutorizado, copiarResultadosAprobados, esArchivoSeguridad, mismoInventarioSeguridad,
 } from './admision-seguridad';
 import type {
   AcreditacionEscuchaSeguridad, AlcanceSeguridad, EvidenciaGrafoSeguridad, ObservarResultadosSeguridad, PuertosAdmisionSeguridad,
@@ -223,9 +223,16 @@ async function esperarAcreditacion(
   }
 }
 
+interface AcreditacionArranqueSeguridad {
+  readonly tipo: 'seguridad';
+  readonly evidencia: EvidenciaGrafoSeguridad;
+  readonly vigencia: AbortSignal;
+  readonly solicitarEscucha?: CanalParticipante['solicitarEscuchaPrivada'];
+}
+
 type AcreditacionArranque =
   | { readonly tipo: 'piloto'; readonly participante: SolicitudParticipante; readonly vigencia: AbortSignal }
-  | { readonly tipo: 'seguridad'; readonly evidencia: EvidenciaGrafoSeguridad; readonly vigencia: AbortSignal };
+  | AcreditacionArranqueSeguridad;
 
 async function acreditarArranque(
   entrada: EntradaParticipante,
@@ -244,6 +251,7 @@ async function acreditarArranque(
   const inventario = admisionSeguridad && Object.freeze(admisionSeguridad.inventario.map(caso => Object.freeze({ ...caso })));
   const modulos = admisionSeguridad && Object.freeze([...admisionSeguridad.modulosAutorizados]);
   const acreditarGrafo = admisionSeguridad?.acreditarGrafo?.bind(admisionSeguridad);
+  const solicitarEscucha = canal.solicitarEscuchaPrivada?.bind(canal);
   const respuesta = await esperarAcreditacion(canal, desconexion, participante);
   if (desconexion.aborted || respuesta?.aceptada !== true ||
       !coincideParticipante(participante, respuesta.participante)) return;
@@ -262,7 +270,7 @@ async function acreditarArranque(
   const observadosEnGrafo = copiarInventarioAutorizado(seleccion, declarado.inventario);
   if (!autorizados || !observadosEnGrafo || !mismoInventarioSeguridad(autorizados, observadosEnGrafo) || desconexion.aborted) return;
 
-  return { tipo: 'seguridad', vigencia: desconexion, evidencia: Object.freeze({
+  return { tipo: 'seguridad', vigencia: desconexion, solicitarEscucha, evidencia: Object.freeze({
     alcance: Object.freeze({ participante, inventario: autorizados }), modulos, actividadNoReservada: Object.freeze([]),
   }) };
 }
@@ -286,43 +294,63 @@ interface AdmisionSeguridadAcreditada {
   observarResultados(observar: ObservarResultadosSeguridad): Promise<SalidaBootstrap>;
 }
 
+function continuarAdmisionSeguridad(
+  { evidencia, vigencia, solicitarEscucha }: AcreditacionArranqueSeguridad,
+  efectos: Pick<EfectosBootstrap, 'admisionSeguridad' | 'instalarGuarda'>,
+): AdmisionSeguridadAcreditada {
+  const { alcance } = evidencia;
+  const { participante, inventario } = alcance;
+  const instalarGuarda = efectos.instalarGuarda.bind(efectos);
+  const admision = efectos.admisionSeguridad;
+  const escuchar = admision?.escucharPrivado.bind(admision);
+  let iniciada = false;
+
+  return Object.freeze({
+    evidencia,
+    async habilitarEscuchaPrivada() {
+      if (iniciada || vigencia.aborted || !escuchar) return false;
+      iniciada = true;
+      try {
+        await instalarGuarda(participante);
+        if (vigencia.aborted || !solicitarEscucha) return false;
+
+        const permiso = await solicitarEscucha(alcance, vigencia);
+        if (vigencia.aborted || permiso?.autorizada !== true) return false;
+        const autorizado = permiso.alcance;
+        if (!autorizado || !coincideParticipante(participante, autorizado.participante) ||
+            !mismoInventarioSeguridad(inventario, autorizado.inventario)) return false;
+
+        if (vigencia.aborted) return false;
+        await escuchar(alcance);
+        return !vigencia.aborted;
+      } catch {
+        return false;
+      }
+    },
+    async observarResultados(observar: ObservarResultadosSeguridad): Promise<SalidaBootstrap> {
+      try {
+        if (vigencia.aborted) return { codigoSalida: 1 };
+        const observados = await observar(alcance, vigencia);
+        if (vigencia.aborted) return { codigoSalida: 1 };
+        const resultados = copiarResultadosAprobados(inventario, observados);
+        return resultados && !vigencia.aborted ? { codigoSalida: 0, resultados } : { codigoSalida: 1 };
+      } catch {
+        return { codigoSalida: 1 };
+      }
+    },
+  });
+}
+
 // Continuación ligada al mismo canal que acreditó el grafo, sin despachar la suite.
+// La observación independiente solo valida resultados aislados. El arranque integral los toma de su propia carga.
 export async function prepararAdmisionSeguridad(
   entrada: EntradaParticipante,
   efectos: Pick<EfectosBootstrap, 'canal' | 'admisionSeguridad' | 'instalarGuarda'>,
 ): Promise<AdmisionSeguridadAcreditada | undefined> {
   try {
-    const { canal, admisionSeguridad } = efectos;
-    const instalarGuarda = efectos.instalarGuarda.bind(efectos);
-    const solicitarEscucha = canal?.solicitarEscuchaPrivada?.bind(canal);
-    const arranque = await acreditarArranque(entrada, { canal, admisionSeguridad });
+    const arranque = await acreditarArranque(entrada, efectos);
     if (arranque?.tipo !== 'seguridad' || arranque.vigencia.aborted) return;
-    const { evidencia, vigencia } = arranque;
-    const { alcance } = evidencia;
-
-    return Object.freeze({
-      evidencia,
-      async habilitarEscuchaPrivada() {
-        if (vigencia.aborted) return false;
-        try {
-          await instalarGuarda(alcance.participante);
-          if (!vigencia.aborted) await solicitarEscucha?.(alcance, vigencia);
-        } catch {
-          return false;
-        }
-        // Una respuesta del canal aún requiere validación y no habilita el puerto de escucha.
-        return false;
-      },
-      async observarResultados(observar: ObservarResultadosSeguridad): Promise<SalidaBootstrap> {
-        try {
-          if (!vigencia.aborted) await observar(alcance, vigencia);
-        } catch {
-          return { codigoSalida: 1 };
-        }
-        // Las observaciones no producen éxito hasta comprobarlas contra el inventario.
-        return { codigoSalida: 1 };
-      },
-    });
+    return continuarAdmisionSeguridad(arranque, efectos);
   } catch {
     return undefined;
   }
@@ -334,8 +362,14 @@ export async function arrancarParticipante(
 ): Promise<SalidaBootstrap> {
   try {
     const arranque = await acreditarArranque(entrada, efectos);
-    // Seguridad queda cerrada hasta disponer del permiso de escucha y la observación de resultados.
-    if (arranque?.tipo !== 'piloto' || arranque.vigencia.aborted) return { codigoSalida: 1 };
+    if (!arranque || arranque.vigencia.aborted) return { codigoSalida: 1 };
+    if (arranque.tipo === 'seguridad') {
+      const admision = continuarAdmisionSeguridad(arranque, efectos);
+      if (!await admision.habilitarEscuchaPrivada() || arranque.vigencia.aborted) return { codigoSalida: 1 };
+      const salida = await admision.observarResultados(async ({ participante }) =>
+        (await efectos.cargarSuite(participante.seleccion)) ?? undefined);
+      return arranque.vigencia.aborted ? { codigoSalida: 1 } : salida;
+    }
     const { participante, vigencia } = arranque;
     await efectos.instalarGuarda(participante);
     // La guarda también puede ceder el control mientras se instala.
