@@ -83,7 +83,7 @@ it.each([
   const temporal = mkdtempSync(prefijoTemporal);
   try {
     mkdirSync(resolve(temporal, 'scripts/testing'), { recursive: true });
-    for (const archivo of ['package.json', 'scripts/test-aggregate.ts', 'scripts/testing/inventario-funcional-aprobado.json']) {
+    for (const archivo of ['package.json', 'scripts/test-aggregate.ts', 'scripts/testing/seleccion-funcional.ts', 'scripts/testing/inventario-funcional-aprobado.json']) {
       copyFileSync(archivo, resolve(temporal, archivo));
     }
     // Sustituir la reserva local y delegar un hijo sintético con el lanzador real del agregador.
