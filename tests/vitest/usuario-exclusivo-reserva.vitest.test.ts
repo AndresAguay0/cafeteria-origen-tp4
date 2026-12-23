@@ -6,7 +6,7 @@ import type { QueryResult, QueryResultRow } from 'pg';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { EstadoPrivilegiosTesting } from '../../src/testing/aislamiento';
 import type { ConexionReservada, ContextoOperaciones, PropositoOperacion } from '../../src/testing/operaciones-reserva';
-import type { ClienteProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
+import type { ClienteProveedorReservado, ConexionFixtureUsuario } from '../../src/testing/proveedor-conexiones-reservadas';
 
 const uuid = '7f13e1c2-9a44-4b52-8a35-d07f8d5dbe91';
 const username = `fx_${uuid}`;
@@ -151,10 +151,48 @@ async function preparar(opciones: {
   const { conUsuarioExclusivo } = await import('../usuario-exclusivo');
   return {
     conUsuarioExclusivo, filas, anterior, envios, identificar, acreditarParticipante, retenerBarrera, liberaciones,
+    adquisiciones: () => serial,
     escrituras: () => envios.filter(({ sql }) => /^(insert|delete) /.test(sql)),
+    perdida: perdida.signal,
     perder: () => perdida.abort('canal'),
   };
 }
+
+it.each([
+  ['normal', undefined],
+  ['por error', new Error('Falló el callback de la fase simulada.')],
+] as const)('CA-AM-3: rechaza el acceso a la fase después de la salida %s', async (_, errorOriginal) => {
+  const reserva = await preparar();
+  const { pool } = await import('../../src/db');
+  const { obtenerAccesoFixtureUsuario } = await import('../../src/testing/proveedor-conexiones-reservadas');
+  const acceso = obtenerAccesoFixtureUsuario(pool);
+  if (!acceso) throw new Error('Falta el acceso de la fixture al proveedor instalado.');
+
+  const sql = 'SELECT id FROM usuarios WHERE username = $1';
+  const parametros = [reserva.anterior.username];
+  const operar = vi.fn(async (cliente: ConexionFixtureUsuario) => {
+    const resultado = await cliente.query<{ id: number }>(sql, parametros);
+    expect(resultado.rows.map(fila => fila.id)).toEqual([reserva.anterior.id]);
+    if (errorOriginal) throw errorOriginal;
+  });
+  const fase = acceso.conConsultas('preparacion', {
+    host: ruta.host, port: ruta.puerto, database: destino.base, usuario,
+  }, operar);
+  if (errorOriginal) await expect(fase).rejects.toBe(errorOriginal);
+  else await expect(fase).resolves.toBeUndefined();
+
+  expect(reserva.perdida.aborted).toBe(false);
+  expect(reserva.adquisiciones()).toBe(1);
+  expect(reserva.envios).toHaveLength(1);
+  expect(reserva.envios[0].proposito).toBe('preparacion');
+
+  const [[conservado]] = operar.mock.calls;
+  const [reutilizacion] = await Promise.allSettled([conservado.query(sql, parametros)]);
+
+  expect.soft(reutilizacion.status, 'La consulta fuera de fase debe rechazarse').toBe('rejected');
+  expect.soft(reserva.adquisiciones(), 'Adquisiciones después de la fase').toBe(1);
+  expect(reserva.envios, 'Despachos después de la fase').toHaveLength(1);
+});
 
 it('CA-AM-3: conserva UUID, propiedad y residuos usando preparación y limpieza acreditadas', async () => {
   const reserva = await preparar();
