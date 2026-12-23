@@ -368,3 +368,23 @@ y compatibilidad de las interfaces entregadas.
 - Revisión d7148c6: checklist de seguridad, 37/37 controles críticos aprobados, 3 recomendaciones pendientes y salida 0.
 
 La acreditación de npm test completo sin Docker en un entorno compatible y las baterías integrales en Docker permanecen pendientes.
+
+Resultado de la validación funcional Docker — 23/12/2026
+Revisión: d7829a65a980e6f3ee5722d70145d061fb4f21c7.
+Referencias: PR #227, #228 y #229.
+Perfil: Docker Desktop, Ubuntu WSL2.
+Contexto: default.
+Daemon: b1914c76-4e08-457c-8a2c-c85d04e7fbe1.
+Proyecto histórico: origen-testing-ca5-20261223233848.
+Volumen: origen-testing-ca5-20261223233848_datos_test.
+Imagen: sha256:ee8ff1564d757dde9ee7efce7fd2d2958c235960cc5bab43745b53f27497bfca.
+
+Resultados:
+Piloto CA-19 y CA-20: salida 0 y registro vacío.
+Node histórico: 304/304 aprobados, sin omisiones ni fallos.
+Vitest aislado sin red: 2016/2016 aprobados en 114 archivos.
+Cierre del proyecto histórico confirmado, conservando el volumen.
+
+Los tres tramos finalizaron con código de salida 0.
+La evidencia corresponde a CA-5 de integracion-runners-reserva.
+No acredita la batería general de seguridad ni npm test sin Docker.
