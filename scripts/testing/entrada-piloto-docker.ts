@@ -3,6 +3,7 @@ import { lstat, open, realpath, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { release } from 'node:os';
+import { getuid, platform } from 'node:process';
 import { crearAlmacenMarcasDisco } from './almacen-marcas-disco';
 import { crearSupervisorCierre } from './cierre-reserva';
 import { crearCustodiaRegistroHostLinux } from './custodia-registro-piloto';
@@ -413,10 +414,10 @@ export async function ejecutarEntradaPilotoDocker(
   return resultado;
 }
 
-async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: string, opcion?: string): Promise<ResultadoPilotoDocker> {
+export async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: string, opcion?: string): Promise<ResultadoPilotoDocker> {
   const fallo = () => new Error('Falta acreditar la custodia del contexto Docker Desktop del piloto.');
-  if (process.platform !== 'linux' || !/microsoft.*wsl2/i.test(release()) ||
-    process.getuid?.() === 0 || !isAbsolute(autoridad) || !isAbsolute(directorioRegistro)) throw fallo();
+  if (platform !== 'linux' || !/microsoft.*wsl2/i.test(release()) ||
+    getuid?.() === 0 || !isAbsolute(autoridad) || !isAbsolute(directorioRegistro)) throw fallo();
   const checkout = await realpath(process.cwd());
   const directorioProyecto = resolve(checkout, 'docker/testing');
   if (resolve(autoridad).startsWith(checkout + '/') || resolve(autoridad) === checkout) throw fallo();
@@ -425,7 +426,7 @@ async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: string, o
     const archivo = await open(autoridad, constants.O_RDONLY | constants.O_NOFOLLOW);
     try {
       const estado = await archivo.stat();
-      if (!estado.isFile() || estado.uid !== process.getuid?.() ||
+      if (!estado.isFile() || estado.uid !== getuid?.() ||
           (estado.mode & 0o777) !== 0o600 || estado.size <= 0 || estado.size > 8192) throw fallo();
       return await archivo.readFile('utf8');
     } finally { await archivo.close(); }
