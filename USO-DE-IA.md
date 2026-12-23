@@ -1022,8 +1022,57 @@ El original completo se conserva localmente fuera del repositorio.
 
 ---
 
+### 2026-12-23 · Integrante E (Ailén Villalba) · Usuarios exclusivos bajo reserva compartida
+
+**Herramienta utilizada** — Codex, con razonamiento Medium, y ChatGPT para coordinación, revisión humana asistida y control del alcance.
+
+**Problema detectado** — El auxiliar `conUsuarioExclusivo` dependía de `pool.options` y de propiedades de conexiones que la fachada reservada no expone. Esta incompatibilidad impedía utilizar los usuarios exclusivos desde las pruebas que requieren la infraestructura de reserva, incluidas las pendientes del integrante C.
+
+**Propuesta del agente** — Adaptar la fixture al proveedor reservado mediante un acceso interno vinculado al pool efectivamente instalado, conservando la firma pública, el UUID externo y las garantías históricas de propiedad y limpieza.
+
+**Intervención humana** — Se coordinó con el integrante C el contrato compartido y se priorizó esta implementación, conservando mediante stash el trabajo RED de migración funcional TP4. Se revisaron las regresiones y los cambios de implementación antes de cada commit.
+
+Durante la revisión del GREEN original se detectó que el acceso a consultas podía conservarse y reutilizarse después de finalizar el callback autorizado. Se solicitó una revisión focalizada al agente, que confirmó la incompatibilidad. Se exigieron dos regresiones adicionales antes de implementar la corrección.
+
+**Decisión adoptada** — Reutilizar las guardas, acreditaciones y mecanismos de retención existentes, sin fabricar metadatos ni introducir un segundo sistema de supervisión. Limitar el acceso a consultas a la duración de cada fase mediante un indicador independiente invalidado en `finally`.
+
+Se preservó el recorrido histórico únicamente cuando no existe un proveedor reservado instalado. No se ampliaron las responsabilidades de E a los consumidores específicos de seguridad del integrante C.
+
+**Resultado verificado** — El RED original obtuvo 9 fallos esperados y 99 regresiones históricas aprobadas. El GREEN original obtuvo 116 pruebas aprobadas.
+
+Las dos regresiones focalizadas posteriores confirmaron que era posible adquirir conexiones y despachar consultas fuera de la fase autorizada. Tras la corrección, la selección conjunta obtuvo 118 pruebas aprobadas y 0 fallidas.
+
+Los chequeos de tipos general y de Vitest, así como `git diff --check`, finalizaron correctamente.
+
+**Limitaciones** — La evidencia corresponde a pruebas aisladas con puertos simulados, entorno saneado, `envFile: false`, bloqueo de red y guarda de PostgreSQL. No se ejecutaron PostgreSQL, Docker ni baterías generales.
+
+La corrección impide iniciar consultas después del cierre de la fase. Las operaciones previamente iniciadas permanecen bajo las guardas existentes.
+
+Quedan pendientes los contratos compartidos de sesiones, la admisión reservada de seguridad, las selecciones persistentes de CSRF y la validación operativa autorizada. No se marcaron tareas OpenSpec como completadas.
+
+**Evidencia** — Commits `9c313a4` (RED original), `8fc8e61` (GREEN original) y `f189e68` (RED focalizado), junto con el commit GREEN definitivo de esta rama.
+
+Sesión exportada: [ailen-tdd-usuarios-exclusivos-reservados.md](docs/sesiones/ailen-tdd-usuarios-exclusivos-reservados.md).
+
 ---
 
+### 2026-12-23 · Integrante E (Ailén Villalba) · TDD de sesiones propias reservadas
+
+**Herramienta utilizada** — Codex, con razonamiento Medium, y ChatGPT para la revisión humana y coordinación del alcance.
+
+**Problema detectado** — La fixture `conUsuarioExclusivo` permitía eliminar al usuario de prueba sin acreditar previamente la retirada de sus sesiones. Esto podía dejar sesiones residuales, incluso cuando se perdía la respuesta del login.
+
+**Propuesta del agente** — Reutilizar el almacén real de sesiones y las garantías de propiedad de la fixture reservada, sin modificar la autenticación productiva ni depender de las cookies recibidas.
+
+**Intervención humana** — Se revisaron el middleware de sesiones, el servicio de autenticación, la fixture, las regresiones RED, la restauración global de mocks y el diff GREEN. Se exigió comprobar todas las identidades antes de eliminar sesiones, preservar las ajenas y verificar la ausencia de residuos antes de la baja SQL.
+
+**Decisión adoptada** — Incorporar exclusivamente al recorrido reservado la retirada de sesiones acreditadas mediante ID y username. Ante identidades contradictorias, retener la barrera por propiedad dudosa. Ante residuos o limpieza incierta, impedir la baja del usuario y retener la barrera por limpieza pendiente. Se conservaron la firma, el UUID externo, el recorrido histórico y la agregación de errores.
+
+**Resultado verificado** — RED auténtico con 5 pruebas fallidas, 2 aprobadas y 9 omitidas por selección. GREEN con 6 regresiones focalizadas aprobadas y 123 pruebas aprobadas en 9 suites aisladas. Ambos chequeos de tipos y `git diff --check` finalizaron correctamente. Las regresiones del RED permanecieron intactas.
+
+**Limitaciones** — No se ejecutaron la aplicación real, PostgreSQL, Docker ni las baterías generales. Queda pendiente acreditar durante la integración HTTP que el servidor utiliza el mismo almacén de sesiones y que no existen peticiones pendientes capaces de crear sesiones después de la limpieza. La retención se verificó mediante los puertos simulados.
+
+**Evidencia** — Commit RED `caff6ec`, commit GREEN `3c94d79` y [sesión exportada de Codex](docs/sesiones/ailen-tdd-sesiones-propias-reservadas.md).
 ### 2026-12-23 · Integrante E (Ailén Villalba) · SDD de adopción reservada de seguridad
 
 **Herramienta utilizada** — Codex con razonamiento Medium y ChatGPT para revisión humana, delimitación del alcance y coordinación de dependencias.
@@ -1041,6 +1090,87 @@ El original completo se conserva localmente fuera del repositorio.
 **Limitaciones** — Pendientes la aprobación grupal, el TDD de infraestructura, la integración y la acreditación operativa. El perfil PostgreSQL de falla 30 y la provisión del producto activo para CA-72 requieren coordinación previa. No se ejecutaron aplicación, PostgreSQL, Docker ni baterías generales.
 
 **Evidencia** — [Change adopcion-reserva-seguridad](openspec/changes/adopcion-reserva-seguridad/) y [sesión exportada de Codex](docs/sesiones/ailen-spec-adopcion-reserva-seguridad.md).
+
+---
+
+### 2026-12-23 · Integrante E (Ailén Villalba) · TDD de admisión reservada de seguridad
+
+**Herramienta utilizada** — Codex CLI, razonamiento Medium, sesión `ailen-tdd-admision-reserva-seguridad`, con revisión humana de los cambios, resultados y límites contractuales entre cada ciclo RED/GREEN.
+
+**Problema detectado** — La infraestructura reservada existente no garantizaba la acreditación específica de las selecciones de seguridad, la inmutabilidad de sus asignaciones, la correspondencia entre el grafo autorizado y el inventario de casos, ni la autorización independiente de escucha privada y la validación individual de resultados. Una acreditación exclusivamente booleana podía permitir avanzar sin evidencia estructurada suficiente.
+
+**Propuesta del agente** — Extender los mecanismos existentes de entrada, supervisor, canal y bootstrap mediante selecciones calificadas, evidencia estructurada del grafo, inventarios lógicos acreditados, autorización específica de escucha y comprobación individual de resultados. Separar los mecanismos mediante puertos simulados para obtener evidencia RED auténtica sin habilitar el despacho operativo.
+
+**Intervención humana** — Se revisaron los diffs y resultados de cada ciclo antes de autorizar sus commits. Se exigió corregir la inmutabilidad de las configuraciones, conservar las aserciones anteriores, eliminar la vía exclusivamente booleana, separar los fallos de acreditación de los correspondientes a escucha y resultados, y evitar que la observación aislada se utilizara como acreditación operativa. Se autorizó la adaptación mínima de fixtures simulados y sus trazas, sin debilitar las garantías originales. Se coordinó con el integrante C el inventario lógico de falla 30, las capacidades independientes de CSRF TP4, cookies CA-1 a CA-3 y la responsabilidad de C sobre la preparación y limpieza de productos propios para CA-70 y CA-72.
+
+**Decisión adoptada** — Reutilizar la infraestructura reservada existente, mantener cerrado el despacho operativo de seguridad y exigir el orden de acreditación IPC, acreditación estructurada del grafo, instalación de guarda, autorización específica, escucha privada, carga y validación de resultados. Comprobar cantidad, unicidad, identidad completa y estado aprobado de cada resultado. Conservar la vigencia de la reserva durante todas las etapas y congelar las estructuras acreditadas. No anticipar los títulos físicos de Node ni modificar los consumidores de C.
+
+**Resultado verificado** — Se registraron ciclos RED/GREEN independientes de admisión inicial, inmutabilidad, acreditación estructurada, rechazo de la vía booleana, escucha privada y resultados individuales. El RED definitivo registró 2 fallos contractuales y 26 aprobaciones. El GREEN definitivo obtuvo 26/26 pruebas de acreditación, 82/82 pruebas de inventario, escucha y resultados, y 18/18 regresiones directas, con 58 casos fuera del filtro de regresiones. Ambos proyectos TypeScript y git diff --check finalizaron correctamente. Se conservaron las aserciones RED y los centinelas registraron cero efectos externos.
+
+**Limitaciones** — La evidencia corresponde exclusivamente al contrato lógico y a puertos simulados. No se ejecutaron Docker, PostgreSQL real, aplicación real ni baterías generales. La observación independiente valida resultados aislados y no acredita una ejecución operativa. La protección contra concurrencia se aplica a una misma continuación; la exclusividad entre participantes depende del supervisor. Permanecen pendientes el drenaje HTTP, la vinculación del ciclo de vida de recursos, la retención y cierre supervisados, los inventarios físicos definitivos de C y la acreditación operativa conforme a CA-26.
+
+**Evidencia** — Especificación `adopcion-reserva-seguridad`, aprobada e integrada mediante PR #203. Commits `c34cc41`, `8c58da8`, `831f76c`, `61ba215`, `5e73b3d`, `b4fcf85`, `f07d4eb`, `d662406` y `41ffd01`. [Sesión completa de Codex](docs/sesiones/ailen-tdd-admision-reserva-seguridad.md).
+
+---
+
+---
+
+### 2026-12-23 · Integrante E (Ailén Villalba) · TDD de identidad de sesiones y drenaje HTTP reservado
+
+**Herramienta utilizada** — Codex CLI, razonamiento Medium, con asistencia de ChatGPT para la planificación, revisión del alcance contractual y revisión humana de los cambios.
+
+**Problema detectado** — La infraestructura de seguridad reservada todavía permitía utilizar un almacén HTTP de sesiones distinto del empleado por la fixture. Además, la pérdida de una respuesta HTTP podía provocar la retirada de sesiones y la eliminación del usuario exclusivo mientras el handler o su trabajo asociado continuaban activos. Ante un drenaje incierto, tampoco se garantizaba la conservación de los recursos dependientes.
+
+**Propuesta del agente** — Implementar un ciclo HTTP por caso mediante AsyncLocalStorage, vinculado a la carga acreditada del bootstrap, con asignación única del puerto, comparación por referencia del almacén real de sesiones, cierre de admisión y confirmación independiente del fin de las solicitudes y del trabajo asociado. Reutilizar la retención del proveedor reservado y conservar la firma de conUsuarioExclusivo y el UUID externo.
+
+**Intervención humana** — Se delimitó el ciclo a CA-19, CA-20 y las comprobaciones correspondientes de CA-25 de adopcion-reserva-seguridad, aprobada mediante PR #203. Se revisaron las tres pruebas RED, las declaraciones del puerto HTTP, la implementación GREEN, la integración con la fixture y las tres regresiones adicionales. Se verificó que las pruebas RED permanecieran intactas y que no se incorporaran modificaciones ajenas al alcance.
+
+**Decisión adoptada** — Registrar el GREEN como avance aislado, sin considerarlo una acreditación operativa ni una entrega definitiva al integrante C. Conservar el despacho operativo de seguridad cerrado hasta completar las garantías pendientes. No marcar todavía las tareas 3.1 y 3.2 de OpenSpec.
+
+**Resultado verificado** — El RED presentó 3 fallos contractuales esperados y 12 regresiones directas aprobadas. El GREEN obtuvo 3/3 pruebas RED originales, 3/3 regresiones nuevas y 16/16 regresiones directas aprobadas, con 161 pruebas fuera del filtro de regresiones directas. Ambos proyectos TypeScript y git diff --check finalizaron correctamente. Los centinelas registraron cero efectos externos, con NODE_ENV=test, entorno saneado sin DB_*, envFile: false y guarda PostgreSQL anterior al setup de estado.
+
+**Limitaciones** — El SQL, el acceso reservado y el transporte HTTP se simularon. Las suites históricas de fixture que introducen DB_* quedaron fuera de esta ejecución. Todavía deben implementarse y acreditarse el adaptador que observe el trabajo efectivo del servidor, la revocación durante preparación, petición y limpieza, la retención y el cierre supervisado integral, la integración con Supertest y los contratos persistentes de CSRF. No se ejecutaron Docker, PostgreSQL real, aplicación real, sockets reales ni procesos operativos. La infraestructura todavía no se considera lista para su entrega al integrante C.
+
+**Evidencia** —
+
+- RED: `59071be`.
+- GREEN aislado: `a01cc82`.
+- [Sesión exportada de Codex](docs/sesiones/ailen-tdd-drenaje-http-reserva-seguridad.md).
+
+---
+
+---
+
+### 2026-12-23 · Integrante E (Ailén Villalba) · TDD de revocación, transporte y cierre reservado de seguridad
+
+**Herramienta utilizada** — Codex CLI con razonamiento Medium y asistencia de ChatGPT para delimitar el alcance, revisar resultados y preparar verificaciones manuales.
+
+**Problema detectado** — Faltaba integrar la revocación, el drenaje HTTP, la limpieza de recursos propios, el participante IPC y el lanzador Docker reservado, preservando las garantías compartidas requeridas por C.
+
+**Propuesta del agente** — Reutilizar la fixture de usuarios exclusivos, el proveedor reservado, las guardas, el canal IPC y el supervisor existentes. Incorporar únicamente los enlaces necesarios para acreditar un recorrido controlado de E.
+
+**Intervención humana** — Se revisaron los resultados RED/GREEN antes de registrar los commits. Se limitaron las modificaciones a la infraestructura acordada mediante PR #203. Se realizaron verificaciones manuales focalizadas de los enlaces operativos y del hijo IPC, comprobando la integridad de las regresiones y los resultados esperados. Se excluyeron los consumidores de C y las ampliaciones opcionales.
+
+**Decisión adoptada** — Mantener el despacho operativo bloqueado hasta obtener la autorización correspondiente. Reutilizar los mecanismos existentes y exigir evidencia positiva de drenaje, limpieza y cierre supervisado antes de liberar la marca.
+
+**Resultado verificado** —
+
+| Ciclo | RED | GREEN | Regresiones directas |
+| --- | --- | --- | --- |
+| Revocación y cierre | 253cdb2 | aa541b0 | 54 aprobadas |
+| Transporte y cierre | e48e5de | aa57efa | 11 aprobadas |
+| Enlaces operativos | 9be7924 | b5a5d8d | 2 aprobadas |
+| Hijo IPC | 4ac0aad | fffc744 | 5 aprobadas |
+| Recorrido de E | 3d724c7 | 06a7435 | 28 aprobadas |
+| Lanzador Docker | e40994e | 6109a8b | 37 regresiones y 5 comprobaciones de autorización aprobadas |
+
+Los GREEN focalizados correspondientes finalizaron correctamente. Ambos proyectos TypeScript y las comprobaciones de diferencias también finalizaron correctamente según las ejecuciones registradas. Los centinelas de las corridas finales informaron cero efectos externos.
+
+**Limitaciones** — Las ejecuciones correspondieron a pruebas aisladas con puertos simulados. Durante las etapas previas se registraron vencimientos de ejecución y un lanzamiento de Node aislado involuntario por un filtro histórico; esas corridas no constituyen evidencia aprobada. No se acreditaron Docker, PostgreSQL, Supertest ni la aplicación real de forma operativa. CA-26, la revisión conjunta y la entrega definitiva de las interfaces permanecen pendientes.
+
+**Evidencia** — [Sesión exportada de Codex](docs/sesiones/ailen-tdd-revocacion-limpieza-cierre-seguridad.md).
+
+---
 
 ## 2026-12-23 · Integrante A (Alesio Fabián Cragno) · Verificación operativa de catálogo de variedades
 

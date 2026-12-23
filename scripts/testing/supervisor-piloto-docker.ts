@@ -1,6 +1,7 @@
 import { entradaCoincide, evidenciaDockerCoincide, identificadorExplicito, type InventarioDocker, type PerfilTesting, type RutaTesting } from '../../src/testing/reserva-exclusiva';
 import type { MarcaPersistente, ControlRecorrido, PuertosDrenaje, ResultadoCierre, SupervisorCierreReserva, RegistroCierreReserva } from './cierre-reserva';
-import { arrancarParticipante, type EntornoExplicito, type IdentidadProceso, type EfectosBootstrap, type SalidaBootstrap, type SolicitudParticipante } from './bootstrap-reserva';
+import { arrancarParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type EntornoExplicito, type IdentidadProceso, type EfectosBootstrap, type SalidaBootstrap, type SolicitudParticipante } from './bootstrap-reserva';
+import { copiarResultadosAprobados, inventarioRecorridoSeguridadE } from './admision-seguridad';
 import type { RegistroReserva } from './reserva-exclusiva';
 import type { SesionControlVerificable } from './sesion-control';
 
@@ -32,10 +33,10 @@ export function capacidadesSeleccionPiloto(seleccion: SeleccionPiloto) {
 }
 
 export function coincideSeleccionPiloto(
-  seleccion: SeleccionPiloto, archivos: unknown, capacidades: unknown,
+  seleccion: SeleccionPiloto, archivos: unknown, capacidades: unknown, calificada?: unknown,
 ): boolean {
   const esperadas = capacidadesSeleccionPiloto(seleccion);
-  return Array.isArray(archivos) && archivos.length === 1 && archivos[0] === seleccion.archivo &&
+  return calificada === undefined && Array.isArray(archivos) && archivos.length === 1 && archivos[0] === seleccion.archivo &&
     Array.isArray(capacidades) && capacidades.length === esperadas.length &&
     esperadas.every((capacidad, indice) => capacidades[indice] === capacidad);
 }
@@ -117,17 +118,23 @@ export async function ejecutarPilotoDocker(
   solicitud: SolicitudPilotoDocker,
   puertos: PuertosSupervisorPilotoDocker,
   opcion?: string,
+  planSeguridadAutorizado?: PlanParticipantePiloto,
 ): Promise<ResultadoPilotoDocker> {
   const { ejecucion, perfil, ruta, plazoCierreMs, solicitud: plan } = solicitud;
-  const seleccionAprobada = resolverSeleccionPiloto(opcion);
-  const rutaSuite = seleccionAprobada.archivo;
+  const planE = planSeguridadAutorizado && copiarPlanParticipante(planSeguridadAutorizado);
+  const inventarioE = planE && opcion === undefined && coincidePlanSeguridadAutorizado(planE, plan)
+    ? inventarioRecorridoSeguridadE(planE.seleccionCalificada) : undefined;
+  if (planE && !inventarioE) return { admitida: false, etapa: 'perfil' };
+  const seleccionAprobada = inventarioE ? undefined : resolverSeleccionPiloto(opcion);
+  const rutaSuite = seleccionAprobada?.archivo ?? plan.seleccion[0];
   if (!identificadorExplicito(ejecucion) || !entradaCoincide(perfil, ruta) ||
     plan.ejecucion !== ejecucion || plan.modo !== 'test' || 'proceso' in plan ||
     plan.destino.instancia !== perfil.destino.instancia ||
     plan.destino.base !== perfil.destino.base ||
-    !coincideSeleccionPiloto(seleccionAprobada, plan.seleccion, plan.capacidades)) {
+    (seleccionAprobada && !coincideSeleccionPiloto(seleccionAprobada, plan.seleccion, plan.capacidades, plan.seleccionCalificada))) {
     return { admitida: false, etapa: 'perfil' };
   }
+  const asignacion = copiarPlanParticipante(plan);
 
   let inventario: InventarioDocker;
   try {
@@ -213,12 +220,6 @@ export async function ejecutarPilotoDocker(
     return { admitida: false, etapa: 'control' };
   }
 
-  const asignacion = Object.freeze({
-    ...plan,
-    destino: Object.freeze({ ...plan.destino }),
-    seleccion: Object.freeze([...plan.seleccion]),
-    capacidades: Object.freeze([...plan.capacidades]),
-  });
   let configurado: Awaited<ReturnType<PuertosSupervisorPilotoDocker['participante']>>;
   let proceso: IdentidadProceso;
   try {
@@ -255,17 +256,26 @@ export async function ejecutarPilotoDocker(
           throw new Error('La selección del piloto no está autorizada.');
         }
         try {
-          await configurado.efectos.cargarSuite(seleccion);
+          const resultados = await configurado.efectos.cargarSuite(seleccion);
+          if (sesion.perdida.aborted) throw new Error('La reserva se perdió durante la ejecución de la suite.');
+          return resultados;
         } catch (error: unknown) {
           falloSuite = error;
           huboFalloSuite = true;
           throw error;
         }
-        if (sesion.perdida.aborted) throw new Error('La reserva se perdió durante la ejecución de la suite.');
       },
     };
     const entrada = { entorno: configurado.entorno, solicitud: contexto.solicitud };
-    bootstrap = await arrancarParticipante(entrada, efectos);
+    if (inventarioE) {
+      // El hijo ya realizó el bootstrap acreditado. El host valida el resultado remoto antes del cierre.
+      const observados = await efectos.cargarSuite(asignacion.seleccion);
+      const resultados = copiarResultadosAprobados(inventarioE, observados ?? undefined);
+      if (!resultados) throw new Error('No se acreditaron los resultados individuales del recorrido reservado.');
+      bootstrap = { codigoSalida: 0, resultados };
+    } else {
+      bootstrap = await arrancarParticipante(entrada, efectos);
+    }
   } catch (error: unknown) {
     falloSuite = error;
     huboFalloSuite = true;

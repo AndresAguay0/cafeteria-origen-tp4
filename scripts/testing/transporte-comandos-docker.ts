@@ -208,6 +208,7 @@ export async function crearProyectoComposePiloto(configuracion: {
   readonly daemonId: string;
   readonly proyecto: string;
   readonly checkout: string;
+  readonly autorizacionSeguridadE?: import('./admision-seguridad').AutorizacionRecorridoSeguridadE;
 }) {
   const { contexto, daemonId, proyecto, checkout } = configuracion;
   if (!identificador(contexto) || !identificador(daemonId) ||
@@ -217,6 +218,7 @@ export async function crearProyectoComposePiloto(configuracion: {
   const entorno: NodeJS.ProcessEnv = process.env.PATH ? { PATH: process.env.PATH } : {};
   const entornoCompose = {
     ...entorno,
+    ...(configuracion.autorizacionSeguridadE && { PILOTO_AUTORIZACION_E: JSON.stringify(configuracion.autorizacionSeguridadE) }),
     PILOTO_DB_ADMIN_PASSWORD: randomBytes(32).toString('hex'),
     PILOTO_DB_PASSWORD: randomBytes(32).toString('hex'),
   };
@@ -227,6 +229,23 @@ export async function crearProyectoComposePiloto(configuracion: {
   const filtro = `label=com.docker.compose.project=${proyecto}`;
   const volumen = `${proyecto}_datos_piloto`;
   const redNombre = `${proyecto}_red_piloto`;
+
+  async function comprobarRevisionE() {
+    const autorizacion = configuracion.autorizacionSeguridadE;
+    if (!autorizacion) return;
+    async function git(args: readonly string[]) {
+      const proceso = spawn('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args], {
+        cwd: checkout, shell: false, windowsHide: true, env: entorno, stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      return (await esperarCierre(proceso, timeoutPredeterminadoMs, salidaPredeterminadaBytes)).stdout.trim();
+    }
+    if (await git(['rev-parse', 'HEAD']) !== autorizacion.seleccion.revision ||
+        await git(['status', '--porcelain=v1', '--untracked-files=all', '--ignored=matching', '--',
+          '.dockerignore', 'docker-compose.reserva-piloto.yml', 'docker/testing', 'docker/initdb/01-esquema.sql',
+          'package.json', 'package-lock.json', 'tsconfig.json', 'src', 'scripts/testing', 'tests/integration/catalogo-variedades.integration.test.ts',
+          'tests/adopcion-reserva-pedidos.ts', 'tests/helpers.ts', 'tests/pedidos.test.ts', 'tests/usuario-exclusivo.ts',
+        ])) throw new Error('El checkout no corresponde a la revisión aprobada del recorrido de E.');
+  }
 
   async function ejecutar(args: readonly string[], plazoMs = timeoutPredeterminadoMs): Promise<string> {
     try {
@@ -263,6 +282,7 @@ export async function crearProyectoComposePiloto(configuracion: {
     return !redNombrada && !volumenNombrado;
   }
 
+  await comprobarRevisionE();
   await comprobarDaemon();
   if (!await proyectoAusente()) throw fallo();
   await ejecutar([...compose, 'up', '--build', '--no-start', 'db-test', 'control-piloto'], 600_000);
@@ -285,6 +305,7 @@ export async function crearProyectoComposePiloto(configuracion: {
     recursos: Object.freeze({ contenedor, control, red, volumen }),
     passwordTesting: entornoCompose.PILOTO_DB_PASSWORD,
     async iniciarControl() {
+      await comprobarRevisionE();
       await comprobarDaemon();
       if (!coincide(await listar())) throw fallo();
       await ejecutar(['start', contenedor], 60_000);

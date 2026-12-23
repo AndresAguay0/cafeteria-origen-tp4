@@ -3,6 +3,7 @@ import { lstat, open, realpath, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { release } from 'node:os';
+import { getuid, platform } from 'node:process';
 import { crearAlmacenMarcasDisco } from './almacen-marcas-disco';
 import { crearSupervisorCierre } from './cierre-reserva';
 import { crearCustodiaRegistroHostLinux } from './custodia-registro-piloto';
@@ -13,7 +14,11 @@ import { crearProyectoComposePiloto, crearTransporteComandosDocker, formatoEndpo
 import { escribirPiloto, mensajesPiloto, objeto } from './control-piloto-docker';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { SesionControlVerificable } from './sesion-control';
-import type { IdentidadProceso } from './bootstrap-reserva';
+import { coincideParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type IdentidadProceso } from './bootstrap-reserva';
+import {
+  archivoRecorridoSeguridadE, capacidadesRecorridoSeguridadE, copiarResultadosAprobados, inventarioRecorridoSeguridadE,
+  leerAutorizacionRecorridoSeguridadE, type AutorizacionRecorridoSeguridadE,
+} from './admision-seguridad';
 import type { MarcaPersistente } from './cierre-reserva';
 import { setTimeout as esperar } from 'node:timers/promises';
 import {
@@ -27,12 +32,17 @@ export { seleccionPilotoDocker };
 type ControlPiloto = Pick<PuertosSupervisorPilotoDocker, 'conectarControl' | 'participante' | 'recorrido' | 'drenaje'> &
   Pick<PuertosPreflightPilotoDocker, 'abrirSonda'>;
 
+const opcionSeguridadE = '--seguridad-e';
+const seleccionPilotoE = Object.freeze({ archivo: archivoRecorridoSeguridadE, caso: 'Recorrido controlado de seguridad de E' });
+type SeleccionEntradaPiloto = ReturnType<typeof resolverSeleccionPiloto> | typeof seleccionPilotoE;
+
 export async function conectarCanalControlPiloto(proceso: Pick<ChildProcessWithoutNullStreams, 'stdin' | 'stdout' | 'stderr'> & {
   once(evento: 'error', listener: (error: Error) => void): void;
   once(evento: 'close', listener: (codigo: number | null, senal: NodeJS.Signals | null) => void): void;
   unref?(): void;
 }, confirmarCierre?: () => Promise<boolean>, comprobarAutoridad?: () => Promise<void>,
-comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
+comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>,
+planSeguridadAutorizado?: SolicitudPilotoDocker['solicitud']): Promise<
   ControlPiloto & { cerrarCanal(): Promise<void>; resolverDbTest(): Promise<readonly string[]> }
 > {
   const perder = new AbortController();
@@ -43,7 +53,8 @@ comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
   let cierre: Promise<void> | undefined;
   let responder: ((valor: unknown) => void) | undefined;
   let participante: IdentidadProceso | undefined;
-  let marcaPedidos: MarcaPersistente | undefined;
+  let marcaConCustodia: MarcaPersistente | undefined;
+  const planSeguridad = planSeguridadAutorizado && copiarPlanParticipante(planSeguridadAutorizado);
   const terminado = new Promise<boolean>(resolver => {
     proceso.once('error', () => { perder.abort(); resolver(false); });
     proceso.once('close', (codigo, senal) => {
@@ -69,7 +80,7 @@ comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
       if (tipo !== 'cerrar' && tipo !== 'salir') {
         try {
           await comprobarAutoridad?.();
-          if (marcaPedidos && await comprobarMarca?.(marcaPedidos) !== true) throw fallo();
+          if (marcaConCustodia && await comprobarMarca?.(marcaConCustodia) !== true) throw fallo();
         } catch { perder.abort(); proceso.stdin.destroy(); throw fallo(); }
       }
       if (tipo === 'salir') finalizando = true;
@@ -128,7 +139,7 @@ comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
   }
 
   try {
-    if ((await pedir('inicio')).listo !== true) throw fallo();
+    if ((await pedir('inicio', planSeguridad ? { planSeguridadAutorizado: planSeguridad } : {})).listo !== true) throw fallo();
   } catch {
     abandonarCanal();
     throw fallo();
@@ -141,42 +152,56 @@ comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
       return ips;
     },
     async participante({ solicitud, sesion, marca }) {
+      const { seleccion, capacidades, seleccionCalificada } = solicitud;
+      const pedidos = coincideSeleccionPiloto(seleccionPedidosDocker, seleccion, capacidades, seleccionCalificada);
+      const seguridad = coincidePlanSeguridadAutorizado(planSeguridad, solicitud);
+      if (!seguridad && !pedidos && !coincideSeleccionPiloto(seleccionPilotoDocker, seleccion, capacidades, seleccionCalificada)) throw fallo();
+      const plan = copiarPlanParticipante(solicitud);
+      if (seguridad && (marca.ejecucion !== plan.ejecucion || marca.destino.instancia !== plan.destino.instancia ||
+          marca.destino.base !== plan.destino.base)) throw fallo();
       if (comprobarMarca && !await comprobarMarca(marca)) throw fallo();
-      if (coincideSeleccionPiloto(seleccionPedidosDocker, solicitud.seleccion, solicitud.capacidades)) {
+      if (pedidos || seguridad) {
         if (!comprobarMarca || !comprobarAutoridad) throw fallo();
-        marcaPedidos = marca;
-      } else if (!coincideSeleccionPiloto(seleccionPilotoDocker, solicitud.seleccion, solicitud.capacidades)) {
-        throw fallo();
+        marcaConCustodia = Object.freeze({ ...marca, destino: Object.freeze({ ...marca.destino }) });
       }
-      const respuesta = await pedir('lanzar', { plan: solicitud, marca });
+      const respuesta = await pedir('lanzar', { plan, marca: marcaConCustodia ?? marca });
       const identidad = respuesta.proceso;
       if (!objeto(identidad) || typeof identidad.pid !== 'number' || !Number.isSafeInteger(identidad.pid) ||
           identidad.pid <= 0 || typeof identidad.inicio !== 'string' || !/^\d+$/.test(identidad.inicio)) throw fallo();
       const procesoAsignado = Object.freeze({ pid: identidad.pid, inicio: identidad.inicio });
       participante = procesoAsignado;
+      const asignada = Object.freeze({ ...plan, proceso: procesoAsignado });
+      const vigencia = AbortSignal.any([perder.signal, sesion.perdida]);
       return {
         proceso: procesoAsignado,
-        entorno: { NODE_ENV: 'test', DB_NAME: solicitud.destino.base },
+        entorno: { NODE_ENV: 'test', DB_NAME: asignada.destino.base },
         efectos: {
           canal: {
-            desconexion: perder.signal,
+            desconexion: vigencia,
             async solicitar(presentada) {
+              if (vigencia.aborted || !coincideParticipante(asignada, presentada, seguridad ? planSeguridad : undefined)) {
+                return { aceptada: false };
+              }
               await sesion.verificarBloqueo();
-              return presentada.ejecucion === solicitud.ejecucion &&
-                presentada.proceso.pid === procesoAsignado.pid && presentada.proceso.inicio === procesoAsignado.inicio
-                ? { aceptada: true, participante: presentada } : { aceptada: false };
+              return vigencia.aborted ? { aceptada: false } : { aceptada: true, participante: asignada };
             },
           },
           async instalarGuarda() { await sesion.verificarBloqueo(); },
           async cargarSuite(seleccion) {
-            if (seleccion.length !== 1 || seleccion[0] !== solicitud.seleccion[0] ||
+            if (vigencia.aborted || seleccion.length !== 1 || seleccion[0] !== asignada.seleccion[0] ||
                 (await pedir('ejecutar')).iniciado !== true) throw fallo();
-            const plazo = AbortSignal.any([perder.signal, AbortSignal.timeout(60_000)]);
+            const plazo = AbortSignal.any([vigencia, AbortSignal.timeout(60_000)]);
             while (!plazo.aborted) {
               const estado = await pedir('estado');
               if (estado.terminado === true) {
-                if (estado.exitoso === true) return;
-                throw new Error(marcaPedidos
+                if (estado.exitoso === true && (!seguridad || estado.completado === true)) {
+                  const inventarioE = seguridad && inventarioRecorridoSeguridadE(asignada.seleccionCalificada);
+                  if (!inventarioE) return;
+                  const resultados = copiarResultadosAprobados(inventarioE, Array.isArray(estado.resultados) ? estado.resultados : undefined);
+                  if (resultados) return resultados;
+                }
+                if (seguridad) throw new Error('No se confirmó la finalización del participante reservado de seguridad.');
+                throw new Error(pedidos
                   ? 'Falló la selección CA-19 y CA-20 en el participante.'
                   : 'Falló el caso CA-1 de catálogo en el participante.');
               }
@@ -189,6 +214,11 @@ comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
     },
     recorrido({ marca, solicitud }) {
       if (!participante || participante.pid !== solicitud.proceso.pid || participante.inicio !== solicitud.proceso.inicio) throw fallo();
+      // La revisión de la marca identifica esta adquisición. La selección conserva la revisión aprobada en la constancia.
+      if (solicitud.seleccionCalificada &&
+          (!marcaConCustodia || marcaConCustodia.ejecucion !== marca.ejecucion || marcaConCustodia.revision !== marca.revision ||
+            marcaConCustodia.destino.instancia !== marca.destino.instancia || marcaConCustodia.destino.base !== marca.destino.base ||
+            !coincidePlanSeguridadAutorizado(planSeguridad, copiarPlanParticipante(solicitud)))) throw fallo();
       return { marca, hijo: participante, descendientes: [], backends: [] };
     },
     drenaje({ solicitud, sesion }) {
@@ -304,7 +334,7 @@ export interface PuertosEntradaPilotoDocker {
   conectarProyecto(
     proyecto: string,
     creado: Pick<Awaited<ReturnType<typeof crearProyectoComposePiloto>>, 'recursos' | 'passwordTesting'>,
-    seleccion: ReturnType<typeof resolverSeleccionPiloto>,
+    seleccion: SeleccionEntradaPiloto,
   ): Promise<{
     readonly solicitud: SolicitudPilotoDocker;
     readonly inspeccion: PuertosInspeccionDockerHost;
@@ -318,8 +348,17 @@ export async function ejecutarEntradaPilotoDocker(
   },
   puertos: PuertosEntradaPilotoDocker,
   opcion?: string,
+  autorizacionSeguridadE?: AutorizacionRecorridoSeguridadE,
 ): Promise<ResultadoPilotoDocker> {
-  const seleccion = resolverSeleccionPiloto(opcion);
+  const esE = opcion === opcionSeguridadE;
+  const autorizacionE = esE && leerAutorizacionRecorridoSeguridadE(
+    autorizacionSeguridadE?.seleccion, autorizacionSeguridadE?.vigenteHasta,
+  );
+  if (esE ? !autorizacionE : autorizacionSeguridadE !== undefined) {
+    throw new Error('La constancia no corresponde a la selección solicitada.');
+  }
+  const seleccionAnterior = esE ? undefined : resolverSeleccionPiloto(opcion);
+  const seleccion = seleccionAnterior ?? seleccionPilotoE;
   const { checkout, directorioProyecto, directorioRegistro } = rutas;
   const archivo = await lstat(resolve(checkout, seleccion.archivo)).catch(() => undefined);
   if (!archivo?.isFile()) throw new Error('Falta el caso de integración acordado.');
@@ -332,8 +371,15 @@ export async function ejecutarEntradaPilotoDocker(
 
   const proyecto = `piloto-${randomUUID()}`;
   const registro = crearRegistroPersistente(crearAlmacenMarcasDisco(directorioRegistro), randomUUID);
-  const creado = await crearProyectoComposePiloto({ proyecto, checkout, contexto: rutas.contexto, daemonId: rutas.daemonId });
+  const creado = await crearProyectoComposePiloto({
+    proyecto, checkout, contexto: rutas.contexto, daemonId: rutas.daemonId,
+    ...(autorizacionE && { autorizacionSeguridadE: autorizacionE }),
+  });
   const { control: idControl, contenedor, red, volumen } = creado.recursos;
+  const planE = autorizacionE ? copiarPlanParticipante({
+    ejecucion: proyecto, modo: 'test', destino: { instancia: JSON.stringify([rutas.daemonId, volumen]), base: 'origen_test' },
+    seleccion: [seleccionPilotoE.archivo], capacidades: capacidadesRecorridoSeguridadE, seleccionCalificada: autorizacionE.seleccion,
+  }) : undefined;
   const { solicitud, inspeccion } =
     await puertos.conectarProyecto(proyecto, { recursos: creado.recursos, passwordTesting: creado.passwordTesting }, seleccion).catch(() => {
       throw new Error('No se pudo acreditar el aprovisionamiento del proyecto piloto.');
@@ -342,7 +388,10 @@ export async function ejecutarEntradaPilotoDocker(
     solicitud.perfil.contenedor !== contenedor || solicitud.perfil.red !== red || solicitud.perfil.volumen !== volumen ||
     solicitud.perfil.miembros.length !== 2 || !solicitud.perfil.miembros.includes(solicitud.perfil.contenedor) ||
     idControl === solicitud.perfil.contenedor || !solicitud.perfil.miembros.includes(idControl) ||
-    !coincideSeleccionPiloto(seleccion, solicitud.solicitud.seleccion, solicitud.solicitud.capacidades)) {
+    (planE && (!coincidePlanSeguridadAutorizado(planE, solicitud.solicitud) ||
+      solicitud.perfil.destino.instancia !== planE.destino.instancia || solicitud.perfil.destino.base !== planE.destino.base)) ||
+    (seleccionAnterior && !coincideSeleccionPiloto(seleccionAnterior, solicitud.solicitud.seleccion, solicitud.solicitud.capacidades,
+      solicitud.solicitud.seleccionCalificada))) {
     throw new Error('El proyecto aprovisionado no corresponde al piloto autorizado.');
   }
 
@@ -354,6 +403,7 @@ export async function ejecutarEntradaPilotoDocker(
       return actual?.ejecucion === marca.ejecucion && actual.revision === marca.revision &&
         actual.destino.instancia === marca.destino.instancia && actual.destino.base === marca.destino.base;
     },
+    planE,
   );
   let resultado: ResultadoPilotoDocker;
   try {
@@ -373,7 +423,7 @@ export async function ejecutarEntradaPilotoDocker(
       participante: canal.participante,
       recorrido: canal.recorrido,
       drenaje: canal.drenaje,
-    }, opcion);
+    }, planE ? undefined : opcion, planE);
   } catch (error: unknown) {
     await canal.cerrarCanal().catch(() => undefined);
     throw error;
@@ -391,10 +441,10 @@ export async function ejecutarEntradaPilotoDocker(
   return resultado;
 }
 
-async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: string, opcion?: string): Promise<ResultadoPilotoDocker> {
+export async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: string, opcion?: string): Promise<ResultadoPilotoDocker> {
   const fallo = () => new Error('Falta acreditar la custodia del contexto Docker Desktop del piloto.');
-  if (process.platform !== 'linux' || !/microsoft.*wsl2/i.test(release()) ||
-    process.getuid?.() === 0 || !isAbsolute(autoridad) || !isAbsolute(directorioRegistro)) throw fallo();
+  if (platform !== 'linux' || !/microsoft.*wsl2/i.test(release()) ||
+    getuid?.() === 0 || !isAbsolute(autoridad) || !isAbsolute(directorioRegistro)) throw fallo();
   const checkout = await realpath(process.cwd());
   const directorioProyecto = resolve(checkout, 'docker/testing');
   if (resolve(autoridad).startsWith(checkout + '/') || resolve(autoridad) === checkout) throw fallo();
@@ -403,7 +453,7 @@ async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: string, o
     const archivo = await open(autoridad, constants.O_RDONLY | constants.O_NOFOLLOW);
     try {
       const estado = await archivo.stat();
-      if (!estado.isFile() || estado.uid !== process.getuid?.() ||
+      if (!estado.isFile() || estado.uid !== getuid?.() ||
           (estado.mode & 0o777) !== 0o600 || estado.size <= 0 || estado.size > 8192) throw fallo();
       return await archivo.readFile('utf8');
     } finally { await archivo.close(); }
@@ -422,6 +472,9 @@ async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: string, o
       !Array.isArray(aprobado.custodios) || aprobado.custodios.length === 0 ||
       !aprobado.custodios.every(nombre => typeof nombre === 'string' && nombre.trim().length > 0)) throw fallo();
   const { contexto, daemonId, endpoint, vigenteHasta, uidSocket, gidSocket } = aprobado;
+  const autorizacionE = opcion === opcionSeguridadE
+    ? leerAutorizacionRecorridoSeguridadE(aprobado.seleccion, vigenteHasta) : undefined;
+  if (opcion === opcionSeguridadE && !autorizacionE) throw fallo();
   const dockerAutoridad = crearTransporteComandosDocker({ contexto, daemonId });
   async function autorizarDaemon(contextoActual: string, daemonActual: string) {
     if (contexto !== contextoActual || daemonId !== daemonActual || !(Date.parse(vigenteHasta) > Date.now()) ||
@@ -449,7 +502,9 @@ async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: string, o
           perfil: { tipo: 'docker', destino, ruta, proyecto, daemon: daemonId, contenedor, red, volumen, miembros, observadores: [] },
           solicitud: {
             ejecucion: proyecto, destino, modo: 'test',
-            seleccion: [seleccion.archivo], capacidades: capacidadesSeleccionPiloto(seleccion),
+            seleccion: [seleccion.archivo],
+            capacidades: seleccion.archivo === archivoRecorridoSeguridadE ? capacidadesRecorridoSeguridadE : capacidadesSeleccionPiloto(seleccion),
+            ...(autorizacionE && { seleccionCalificada: autorizacionE.seleccion }),
           },
         },
         inspeccion: {
@@ -481,17 +536,21 @@ async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: string, o
         },
       };
     },
-  }, opcion);
+  }, opcion, autorizacionE);
 }
 
 if (require.main === module) {
   const [autoridad, registro, opcion, ...sobrantes] = process.argv.slice(2);
-  if (!autoridad || !registro || sobrantes.length || (opcion !== undefined && opcion !== opcionPedidosDocker)) {
-    console.error('Uso: node --import tsx scripts/testing/entrada-piloto-docker.ts <constancia-absoluta> <registro-absoluto> [--pedidos-ca19-ca20]');
+  if (!autoridad || !registro || sobrantes.length ||
+      (opcion !== undefined && opcion !== opcionPedidosDocker && opcion !== opcionSeguridadE)) {
+    console.error('Uso: node --import tsx scripts/testing/entrada-piloto-docker.ts <constancia-absoluta> <registro-absoluto> [--pedidos-ca19-ca20 | --seguridad-e]');
     process.exitCode = 1;
   } else {
     void ejecutarDesdeWsl(autoridad, registro, opcion).then(resultado => {
-      if (resultado.admitida) console.log(resolverSeleccionPiloto(opcion).caso);
+      if (resultado.admitida) {
+        if (opcion === opcionSeguridadE) console.log(JSON.stringify(resultado));
+        else console.log(resolverSeleccionPiloto(opcion).caso);
+      }
       else {
         console.error('El piloto no pudo completar la reserva. Revisar la etapa:', resultado.etapa ?? 'desconocida');
         process.exitCode = 1;
