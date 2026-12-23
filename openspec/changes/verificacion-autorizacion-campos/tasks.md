@@ -1,6 +1,12 @@
 ## 1. Adecuación SDD y referencia
 
-La especificación funcional y la excepción de verde inicial cuentan con aprobación grupal. La acreditación operativa de las interfaces de E está documentada en `docs/base-testing.md`. La adecuación SDD de C requiere su propia revisión. La referencia estática de la adecuación es `afd784d60f51ace06fcbb4b4503f36c11a081022`.
+La especificación funcional y la excepción de verde inicial cuentan con aprobación grupal. La adecuación SDD de C, preparada sobre `afd784d60f51ace06fcbb4b4503f36c11a081022`, fue aprobada por el grupo e integrada por el PR #216 (spec `c295d2e`). La implementación comenzó el 23/12/2026 en `dev`, con el árbol limpio y HEAD y `origin/dev` en `d7598366e589f832652639ee17d0c4f8d9712db8`. La acreditación documentada en `docs/base-testing.md` corresponde al recorrido de E.
+
+### Estado de la adaptación de C al 23/12/2026
+
+- **Implementado y revisado estáticamente**. Los puntos 2.1 a 2.7 y 3.1 a 3.3 tienen código para diez escenarios. Para 3.4 y 3.5 se implementaron los controles de drenaje, propiedad, limpieza y comunicación de fallos. La comprobación operativa de esas garantías sigue pendiente. Se mantienen las casillas abiertas según `openspec/config.yaml` hasta poder realizar las verificaciones requeridas.
+- **Pendiente con E**. Para 1.1, 1.2, 3.5 y 4.1 a 4.3 falta revisar juntos los accesos, el límite de trabajo GraphQL y el inventario, integrar la selección, acreditar el perfil y coordinar la autorización. Se obtuvo el inventario del código para entregar a E. El PR #214 no activa estos casos.
+- **Pendiente de ejecución**. Toda la sección 5. No hay resultado inicial, comprobación de residuos ni acreditación operativa de C.
 
 - [ ] 1.1 Obtener y registrar la aprobación grupal de la adecuación SDD antes de implementar. Revisar con E la compatibilidad de los consumidores de CA-24 a CA-29 y el reparto de responsabilidades.
 - [ ] 1.2 Registrar HEAD y estado Git al iniciar la implementación. Revisar estáticamente las dependencias de la selección, las fases de acceso y las precondiciones de recursos con E. Dejar la verificación operativa de destino, identidad, privilegios y esquema para la entrada autorizada.
