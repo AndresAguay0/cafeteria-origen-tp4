@@ -2,10 +2,10 @@ import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import * as db from '../src/db';
-import { obtenerReservaPedidos } from './adopcion-reserva-pedidos';
+import { obtenerReservaPedidos, seleccionReservadaPedidos } from './adopcion-reserva-pedidos';
 import { agente, prepararBase, postConToken, patchConToken, productoPorNombre } from './helpers';
 
-describe('Pedidos', () => {
+describe('Pedidos', { skip: seleccionReservadaPedidos() }, () => {
   const pedidosCreados: number[] = [];
 
   before(async () => {

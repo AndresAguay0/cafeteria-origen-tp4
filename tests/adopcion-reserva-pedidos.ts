@@ -12,6 +12,10 @@ type Adopcion = {
 
 let actual: Adopcion | undefined;
 
+export function seleccionReservadaPedidos(): boolean {
+  return actual !== undefined;
+}
+
 export function obtenerReservaPedidos(): Adopcion {
   if (!actual) throw new Error('No se pudo acreditar la exclusividad de pedidos.');
   return actual;

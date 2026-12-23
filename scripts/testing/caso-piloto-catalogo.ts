@@ -8,6 +8,7 @@ import {
 } from '../../src/testing/proveedor-conexiones-reservadas';
 import type { EstadoPrivilegiosTesting } from '../../src/testing/aislamiento';
 import { seleccionPilotoDocker } from './supervisor-piloto-docker';
+import { consultarPostgresReservado } from './transporte-postgres-reservado';
 
 const { archivo, caso: nombreCaso } = seleccionPilotoDocker;
 const insertar = `INSERT INTO public.productos (nombre, tipo, variedad, activo, precio_base)
@@ -194,7 +195,7 @@ export async function ejecutarParticipanteCatalogoPostgres(
             return cliente.query<EstadoPrivilegiosTesting>(sql, parametros ? [...parametros] : undefined);
           },
           query<Fila extends QueryResultRow>(sql: string, parametros: readonly unknown[]) {
-            return cliente.query<Fila>(sql, [...parametros]);
+            return consultarPostgresReservado<Fila>(cliente, sql, parametros, puertos.sesion.perdida);
           },
           liberar(descartar) { cliente.release(descartar); },
         };
