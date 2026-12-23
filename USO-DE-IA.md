@@ -519,6 +519,10 @@ Valentina se hizo cargo del cliente GraphQL y de las pantallas de sesión, catá
 
 **Coordinación pendiente** — Valentina revisó doce tareas de preparación y coordinación. Siete esperan confirmación o evidencia de E sobre testing y entorno. Cinco necesitan acuerdos funcionales entre integrantes. No se marcaron como cerradas porque la evidencia disponible aún no cumple todos los requisitos. Esta entrada resume el trabajo y no es una exportación original.
 
+### 23/12/2026 · Validación aislada del frontend
+
+Valentina aportó los [resultados de la revisión `814fe8a`](docs/cierre-frontend-integrante-d.md#validación-aislada-del-23122026). Codex los documentó sin repetir las pruebas. Aprobaron el control de tipos, la comprobación de Codegen y los 178 casos de reseñas y barra. Vitest registró 1814/1820 pruebas aprobadas y seis fallos en cuatro suites de infraestructura, sin causa determinada. No se cerraron tareas adicionales.
+
 ---
 
 ## Integrante E — Ailén Villalba
