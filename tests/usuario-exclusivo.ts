@@ -4,6 +4,7 @@ import type { PoolClient, PoolConfig } from 'pg';
 import { pool } from '../src/db';
 import { validarEntornoTesting } from '../src/testing/arranque';
 import { verificarPrivilegiosTesting } from '../src/testing/aislamiento';
+import { obtenerAccesoFixtureUsuario, type ConexionFixtureUsuario } from '../src/testing/proveedor-conexiones-reservadas';
 import type { Rol } from '../src/tipos';
 
 type Identidad = { id: number; username: string };
@@ -33,8 +34,9 @@ async function conConexionVerificada(operacion: (cliente: PoolClient) => Promise
 }
 
 // Los errores de PostgreSQL pueden incluir la fila completa en detail.
-function errorDeFixture(error: unknown, etapa: string): unknown {
-  return error instanceof Error && ('code' in error || 'detail' in error)
+function errorDeFixture(error: unknown, etapa: string, reservado: boolean): unknown {
+  const esErrorDelDriver = (causa: unknown) => causa instanceof Error && ('code' in causa || 'detail' in causa);
+  return esErrorDelDriver(error) || (reservado && error instanceof Error && esErrorDelDriver(error.cause))
     ? new Error(`Falló la operación de ${etapa} del usuario de prueba.`)
     : error;
 }
@@ -72,11 +74,30 @@ export async function conUsuarioExclusivo(
   }
   const password = randomBytes(24).toString('base64url');
   const hash = await bcrypt.hash(password, 12);
+  const reserva = obtenerAccesoFixtureUsuario(pool);
   const errores: unknown[] = [];
   let id: number | undefined;
   let altaIntentada = false;
+  let altaSinIdentidad = false;
+  let motivoLimpieza: 'limpieza-pendiente' | 'propiedad-dudosa' = 'limpieza-pendiente';
 
-  async function crear(cliente: PoolClient) {
+  async function ejecutarFase(
+    finalidad: 'preparacion' | 'limpieza', operar: (cliente: ConexionFixtureUsuario) => Promise<void>,
+  ) {
+    if (!reserva) return conConexionVerificada(operar);
+    const { host, database, usuario } = validarEntornoTesting(process.env);
+    await reserva.conConsultas(finalidad, { host, database, usuario, port: Number(process.env.DB_PORT) }, operar);
+  }
+
+  function retener(motivo: 'escritura-incierta' | typeof motivoLimpieza) {
+    try {
+      reserva?.retener(motivo);
+    } catch {
+      errores.push(new Error('No se pudo confirmar la retención de la reserva de pruebas.'));
+    }
+  }
+
+  async function crear(cliente: ConexionFixtureUsuario) {
     const previa = await cliente.query('SELECT id FROM usuarios WHERE username = $1', [username]);
     if (previa.rows.length) throw new Error('Nombre de prueba ocupado.');
 
@@ -86,22 +107,23 @@ export async function conUsuarioExclusivo(
        VALUES ($1, $2, $3, $4) RETURNING id`,
       [username, hash, rol, 'Usuario de prueba']
     );
-    if (alta.rows.length !== 1 || !Number.isSafeInteger(alta.rows[0].id)) {
+    if (alta.rows.length !== 1 || !Number.isSafeInteger(alta.rows[0]?.id)) {
+      altaSinIdentidad = true;
       throw new Error('Alta sin identificador inequívoco.');
     }
     id = alta.rows[0].id;
   }
 
-  async function limpiar(cliente: PoolClient) {
-    // Si se perdió la respuesta, el hash con sal propia distingue el alta de una
-    // inserción concurrente. Nunca se recupera por nombre solamente.
+  async function limpiar(cliente: ConexionFixtureUsuario) {
+    // En la recuperación histórica el hash con sal propia distingue el alta de una inserción concurrente.
     const { rows } = await cliente.query<Identidad>(
       'SELECT id, username FROM usuarios WHERE username = $1 AND password = $2',
       [username, hash]
     );
     const propia = rows[0];
-    if (rows.length !== 1 || !Number.isSafeInteger(propia.id) ||
+    if (rows.length !== 1 || !propia || !Number.isSafeInteger(propia.id) ||
         propia.username !== username || (id !== undefined && propia.id !== id)) {
+      motivoLimpieza = 'propiedad-dudosa';
       throw new Error('No se pudo confirmar la propiedad del usuario de prueba.');
     }
     const baja = await cliente.query(
@@ -118,23 +140,25 @@ export async function conUsuarioExclusivo(
 
   try {
     try {
-      await conConexionVerificada(crear);
+      await ejecutarFase('preparacion', crear);
     } catch (error) {
       // Una violación de unicidad confirma que el INSERT no creó una fila.
-      if (error instanceof Error && 'code' in error && error.code === '23505') {
+      if (!reserva && error instanceof Error && 'code' in error && error.code === '23505') {
         altaIntentada = false;
       }
-      errores.push(errorDeFixture(error, 'alta'));
+      errores.push(errorDeFixture(error, 'alta', reserva !== undefined));
+      if (altaSinIdentidad) retener('escritura-incierta');
     }
     if (id !== undefined && !errores.length) await caso({ id, username, password });
   } catch (error) {
     errores.push(error);
   } finally {
-    if (altaIntentada) {
+    if (reserva ? id !== undefined : altaIntentada) {
       try {
-        await conConexionVerificada(limpiar);
+        await ejecutarFase('limpieza', limpiar);
       } catch (error) {
-        errores.push(errorDeFixture(error, 'limpieza'));
+        errores.push(errorDeFixture(error, 'limpieza', reserva !== undefined));
+        retener(motivoLimpieza);
       }
     }
   }

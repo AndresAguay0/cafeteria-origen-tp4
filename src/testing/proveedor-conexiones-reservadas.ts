@@ -39,20 +39,47 @@ export interface InstalacionProveedorReservado {
   adquirir(): Promise<ClienteProveedorReservado>;
 }
 
-let proveedor: Pool | undefined;
+type PropositoFixtureUsuario = 'preparacion' | 'limpieza';
+type DestinoFixtureUsuario = { host: string; port: number; database: string; usuario: string };
+type MotivoRetencion = Parameters<PuertosOperaciones['retenerBarrera']>[0];
+
+export interface ConexionFixtureUsuario {
+  query<Fila extends QueryResultRow>(sql: string, parametros: unknown[]): Promise<QueryResult<Fila>>;
+}
+
+interface AccesoFixtureUsuario {
+  conConsultas(
+    proposito: PropositoFixtureUsuario,
+    entorno: DestinoFixtureUsuario,
+    operar: (cliente: ConexionFixtureUsuario) => Promise<void>,
+  ): Promise<void>;
+  retener(motivo: MotivoRetencion): void;
+}
+
+let proveedor: { pool: Pool; fixtureUsuario: AccesoFixtureUsuario } | undefined;
 let rutaFijada = false;
 
 export function instalarProveedorReservado(instalacion: InstalacionProveedorReservado): void {
   if (rutaFijada || proveedor) throw new Error('El proveedor de conexiones debe instalarse antes de cargar la base de datos.');
-  proveedor = crearPoolReservado(instalacion);
+  proveedor = construirProveedorReservado(instalacion);
 }
 
 export function fijarProveedorReservado(): Pool | undefined {
   rutaFijada = true;
-  return proveedor;
+  return proveedor?.pool;
+}
+
+export function obtenerAccesoFixtureUsuario(pool: Pool): AccesoFixtureUsuario | undefined {
+  if (!proveedor) return undefined;
+  if (!rutaFijada || pool !== proveedor.pool) throw new Error('El pool no corresponde a la reserva de pruebas fijada.');
+  return proveedor.fixtureUsuario;
 }
 
 export function crearPoolReservado(instalacion: InstalacionProveedorReservado): Pool {
+  return construirProveedorReservado(instalacion).pool;
+}
+
+function construirProveedorReservado(instalacion: InstalacionProveedorReservado) {
   const { puertos, proposito } = instalacion;
   const contexto: ContextoOperaciones = Object.freeze({
     ...instalacion.contexto,
@@ -65,11 +92,17 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
   const perdida = AbortSignal.any([sesion.perdida, revocacion.signal]);
   const prestamos = new Set<{ cerrar(): Promise<void> }>();
   let cerrado = false;
+  let barreraRetenida = false;
 
   function revocar(motivo: MotivoPerdida | 'conexion-incompatible'): void {
     if (revocacion.signal.aborted) return;
     revocacion.abort(motivo);
     sesion.invalidar(motivo);
+  }
+
+  function retenerBarrera(motivo: MotivoRetencion): void {
+    puertos.retenerBarrera(motivo);
+    barreraRetenida = true;
   }
 
   const guarda = crearGuardaOperaciones(contexto, {
@@ -78,7 +111,7 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
       comprobar: solicitud => sesion.comprobar(solicitud),
       invalidar: revocar,
     },
-    retenerBarrera: motivo => puertos.retenerBarrera(motivo),
+    retenerBarrera,
     diagnosticar: codigo => puertos.diagnosticar(codigo),
   });
 
@@ -86,7 +119,7 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
     if (cerrado || perdida.aborted) throw new Error('La reserva de pruebas ya no está vigente.');
   }
 
-  async function acreditar(): Promise<void> {
+  async function acreditar(...propositos: PropositoOperacion[]): Promise<void> {
     exigirVigencia();
     let acreditado: boolean;
     try {
@@ -99,11 +132,14 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
       throw new Error('No se pudo acreditar el participante de pruebas.');
     }
     exigirVigencia();
-    if (!contexto.capacidades.includes(proposito)) throw new Error('La operación no está autorizada en esta reserva.');
+    if (propositos.some(operacion => !contexto.capacidades.includes(operacion))) {
+      throw new Error('La operación no está autorizada en esta reserva.');
+    }
   }
 
-  async function adquirir(via: FuenteConexionReservada['via']) {
-    await acreditar();
+  async function adquirir(via: FuenteConexionReservada['via'], propositoFixture?: PropositoFixtureUsuario) {
+    const finalidad = propositoFixture ?? proposito;
+    await acreditar(finalidad);
     exigirVigencia();
     let efectivo: ClienteProveedorReservado;
     try {
@@ -128,7 +164,7 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
       if (requiereReversion) {
         try {
           revocar('actividad');
-          puertos.retenerBarrera('escritura-incierta');
+          retenerBarrera('escritura-incierta');
         }
         finally { efectivo.liberar(true); }
         return;
@@ -141,7 +177,7 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
         liberarUnaVez(false);
       } catch {
         try { revocar('actividad'); } catch { /* El proveedor sigue revocado. */ }
-        try { puertos.retenerBarrera('cierre'); } catch { /* No se permite más trabajo aunque falle el aviso. */ }
+        try { retenerBarrera('cierre'); } catch { /* No se permite más trabajo aunque falle el aviso. */ }
         throw new Error('No se pudo devolver la conexión reservada.');
       }
     }
@@ -164,6 +200,7 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
       query: (sql, parametros) => efectivo.consultarCatalogo(sql, parametros),
       async enviar(operacion) {
         if (!envio) throw new Error('No hay una operación reservada activa.');
+        if (propositoFixture) exigirVigencia();
         return envio(operacion);
       },
       async devolver(descartar) {
@@ -181,7 +218,7 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
         if (liberada || cierreSolicitado) throw new Error('La conexión reservada ya fue devuelta.');
         activa = true;
         try {
-          if (via !== 'pool-directo') await acreditar();
+          if (via !== 'pool-directo') await acreditar(finalidad);
           exigirVigencia();
           let resultado: QueryResult<Fila> | undefined;
           let causa: unknown;
@@ -194,7 +231,7 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
               throw error;
             }
           };
-          const estado = await guarda.ejecutar({ proposito, sql, parametros: valores }, {
+          const estado = await guarda.ejecutar({ proposito: finalidad, sql, parametros: valores }, {
             via,
             async adquirir() { return adaptado; },
           });
@@ -227,14 +264,35 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
     return Object.freeze({ query, release: solicitarLiberacion });
   }
 
+  async function consultaDirecta<Fila extends QueryResultRow>(
+    sql: string, parametros: readonly unknown[], propositoFixture?: PropositoFixtureUsuario,
+  ): Promise<QueryResult<Fila>> {
+    const valores = [...parametros];
+    const prestado = await adquirir('pool-directo', propositoFixture);
+    return prestado.query<Fila>(sql, valores);
+  }
+
+  const fixtureUsuario: AccesoFixtureUsuario = {
+    async conConsultas(finalidad, entorno, operar) {
+      await acreditar('preparacion', 'limpieza');
+      if (entorno.host !== contexto.ruta.host || entorno.port !== contexto.ruta.puerto ||
+          entorno.database !== contexto.destino.base || entorno.usuario !== contexto.usuario) {
+        throw new Error('Destino de pruebas no autorizado.');
+      }
+      await operar({ query: (sql, parametros) => consultaDirecta(sql, parametros, finalidad) });
+      exigirVigencia();
+    },
+    retener(motivo) {
+      if (!barreraRetenida) retenerBarrera(motivo);
+    },
+  };
+
   const fachada = Object.assign(new EventEmitter(), {
     async query<Fila extends QueryResultRow>(sql: string, parametros: readonly unknown[] = []): Promise<QueryResult<Fila>> {
       if (typeof sql !== 'string' || !Array.isArray(parametros) || arguments.length > 2) {
         throw new Error('La conexión reservada requiere SQL y parámetros mediante promesas.');
       }
-      const valores = [...parametros];
-      const prestado = await adquirir('pool-directo');
-      return prestado.query<Fila>(sql, valores);
+      return consultaDirecta<Fila>(sql, parametros);
     },
     async connect() {
       if (arguments.length !== 0) throw new Error('La conexión reservada requiere préstamos mediante promesas.');
@@ -248,5 +306,5 @@ export function crearPoolReservado(instalacion: InstalacionProveedorReservado): 
 
   // db.ts conserva el tipo histórico de pg. La fachada reservada solo ofrece los
   // métodos anteriores y el emisor local, sin exponer el cliente ni su transporte.
-  return fachada as unknown as Pool;
+  return { pool: fachada as unknown as Pool, fixtureUsuario };
 }
