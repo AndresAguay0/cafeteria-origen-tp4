@@ -55,7 +55,8 @@ La integración real de `yo` requiere el endpoint y el resolver de B. Coordinarl
     - Evidencia: 102/102 pruebas de cliente-graphql y 595/595 pruebas Vitest aprobadas en 37 archivos.
     - Typecheck, codegen:check, OpenSpec estricto y git diff --check aprobados.
 
-- [ ] 6.7 Coordinar la integración con frontend-admin CA-37 y CA-38 y migracion-csrf-token-graphql CA-30.
+- [x] 6.7 Coordinar la integración con frontend-admin CA-37 y CA-38 y migracion-csrf-token-graphql CA-30.
+  - **Cerrada al 23/12/2026.** Decisión 17 y PR #143, #160, #161, #162 y #168. Cliente CA-15 y CA-16, migración CSRF CA-30 y administración CA-37 y CA-38 cubren la consulta del token, el POST único a `/api/admin/imagenes` y el descarte de resultados obsoletos. `eec4727` vincula el panel con el transporte real.
 
 ## 7. Operaciones administrativas constantes (C.2)
 
