@@ -35,3 +35,19 @@ existente y delegar únicamente las selecciones autorizadas.
 - **THEN** la batería informa un resultado no exitoso
 - **AND** conserva los diagnósticos y las garantías de retención
   de la infraestructura existente.
+
+#### Scenario: CA-5 Validación funcional completa en Docker
+
+- **GIVEN** una misma revisión con el inventario funcional aprobado, el
+  piloto Docker de pedidos acreditado y la delegación histórica autorizada
+  para un destino Docker privado distinto
+- **WHEN** se valida la batería funcional completa en Docker
+- **THEN** CA-19 y CA-20 de pedidos se ejecutan en el piloto reservado,
+  incluidos los subcasos sin mesa y sin cliente, y Node ejecuta una vez el
+  resto del inventario, incluidos los cinco casos históricos de pedidos
+  y las regresiones de limpieza con sus procesos hijos
+- **AND** Vitest ejecuta una vez su selección habitual en un contenedor
+  aislado, con las guardas vigentes y sin acceso a PostgreSQL ni a Docker
+- **AND** el resultado conjunto acredita la revisión, los casos y los
+  cierres de los tres tramos. Una omisión, duplicación en la selección,
+  fallo o cierre incierto impide informar éxito conforme a CA-1 a CA-4.
