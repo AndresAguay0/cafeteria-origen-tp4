@@ -13,7 +13,7 @@ import { crearProyectoComposePiloto, crearTransporteComandosDocker, formatoEndpo
 import { escribirPiloto, mensajesPiloto, objeto } from './control-piloto-docker';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { SesionControlVerificable } from './sesion-control';
-import type { IdentidadProceso } from './bootstrap-reserva';
+import { coincideParticipante, copiarPlanParticipante, type IdentidadProceso } from './bootstrap-reserva';
 import type { MarcaPersistente } from './cierre-reserva';
 import { setTimeout as esperar } from 'node:timers/promises';
 import {
@@ -141,37 +141,40 @@ comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
       return ips;
     },
     async participante({ solicitud, sesion, marca }) {
+      const { seleccion, capacidades, seleccionCalificada } = solicitud;
+      const pedidos = coincideSeleccionPiloto(seleccionPedidosDocker, seleccion, capacidades, seleccionCalificada);
+      if (!pedidos && !coincideSeleccionPiloto(seleccionPilotoDocker, seleccion, capacidades, seleccionCalificada)) throw fallo();
+      const plan = copiarPlanParticipante(solicitud);
       if (comprobarMarca && !await comprobarMarca(marca)) throw fallo();
-      if (coincideSeleccionPiloto(seleccionPedidosDocker, solicitud.seleccion, solicitud.capacidades)) {
+      if (pedidos) {
         if (!comprobarMarca || !comprobarAutoridad) throw fallo();
         marcaPedidos = marca;
-      } else if (!coincideSeleccionPiloto(seleccionPilotoDocker, solicitud.seleccion, solicitud.capacidades)) {
-        throw fallo();
       }
-      const respuesta = await pedir('lanzar', { plan: solicitud, marca });
+      const respuesta = await pedir('lanzar', { plan, marca });
       const identidad = respuesta.proceso;
       if (!objeto(identidad) || typeof identidad.pid !== 'number' || !Number.isSafeInteger(identidad.pid) ||
           identidad.pid <= 0 || typeof identidad.inicio !== 'string' || !/^\d+$/.test(identidad.inicio)) throw fallo();
       const procesoAsignado = Object.freeze({ pid: identidad.pid, inicio: identidad.inicio });
       participante = procesoAsignado;
+      const asignada = Object.freeze({ ...plan, proceso: procesoAsignado });
+      const vigencia = AbortSignal.any([perder.signal, sesion.perdida]);
       return {
         proceso: procesoAsignado,
-        entorno: { NODE_ENV: 'test', DB_NAME: solicitud.destino.base },
+        entorno: { NODE_ENV: 'test', DB_NAME: asignada.destino.base },
         efectos: {
           canal: {
-            desconexion: perder.signal,
+            desconexion: vigencia,
             async solicitar(presentada) {
+              if (vigencia.aborted || !coincideParticipante(asignada, presentada)) return { aceptada: false };
               await sesion.verificarBloqueo();
-              return presentada.ejecucion === solicitud.ejecucion &&
-                presentada.proceso.pid === procesoAsignado.pid && presentada.proceso.inicio === procesoAsignado.inicio
-                ? { aceptada: true, participante: presentada } : { aceptada: false };
+              return vigencia.aborted ? { aceptada: false } : { aceptada: true, participante: asignada };
             },
           },
           async instalarGuarda() { await sesion.verificarBloqueo(); },
           async cargarSuite(seleccion) {
-            if (seleccion.length !== 1 || seleccion[0] !== solicitud.seleccion[0] ||
+            if (vigencia.aborted || seleccion.length !== 1 || seleccion[0] !== asignada.seleccion[0] ||
                 (await pedir('ejecutar')).iniciado !== true) throw fallo();
-            const plazo = AbortSignal.any([perder.signal, AbortSignal.timeout(60_000)]);
+            const plazo = AbortSignal.any([vigencia, AbortSignal.timeout(60_000)]);
             while (!plazo.aborted) {
               const estado = await pedir('estado');
               if (estado.terminado === true) {
@@ -342,7 +345,8 @@ export async function ejecutarEntradaPilotoDocker(
     solicitud.perfil.contenedor !== contenedor || solicitud.perfil.red !== red || solicitud.perfil.volumen !== volumen ||
     solicitud.perfil.miembros.length !== 2 || !solicitud.perfil.miembros.includes(solicitud.perfil.contenedor) ||
     idControl === solicitud.perfil.contenedor || !solicitud.perfil.miembros.includes(idControl) ||
-    !coincideSeleccionPiloto(seleccion, solicitud.solicitud.seleccion, solicitud.solicitud.capacidades)) {
+    !coincideSeleccionPiloto(seleccion, solicitud.solicitud.seleccion, solicitud.solicitud.capacidades,
+      solicitud.solicitud.seleccionCalificada)) {
     throw new Error('El proyecto aprovisionado no corresponde al piloto autorizado.');
   }
 

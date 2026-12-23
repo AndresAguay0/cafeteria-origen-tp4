@@ -1,5 +1,6 @@
 import type { DestinoCanonico } from '../../src/testing/reserva-exclusiva';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
+import { posix } from 'node:path';
 
 export type EntornoExplicito = Readonly<Record<string, string | undefined>>;
 export type CapacidadParticipante = 'leer' | 'preparar' | 'escuchar';
@@ -15,6 +16,15 @@ export interface IdentidadCanal {
   readonly desconexion?: AbortSignal;
 }
 
+export interface SeleccionCalificada {
+  readonly cambio: string;
+  readonly capacidades: readonly string[];
+  readonly archivo: string;
+  readonly bloque: string;
+  readonly revision: string;
+  readonly perfil: string;
+}
+
 export interface SolicitudParticipante {
   readonly ejecucion: string;
   readonly destino: DestinoCanonico;
@@ -22,6 +32,7 @@ export interface SolicitudParticipante {
   readonly modo: 'test';
   readonly seleccion: readonly string[];
   readonly capacidades: readonly CapacidadParticipante[];
+  readonly seleccionCalificada?: SeleccionCalificada;
 }
 
 export interface ParticipanteAsignado extends SolicitudParticipante {
@@ -56,6 +67,8 @@ export interface EntradaParticipante {
 
 export interface EfectosBootstrap {
   readonly canal?: CanalParticipante;
+  // Comprueba el registro autorizado de la asignación sin evaluar el grafo de la suite.
+  acreditarCarga?(participante: SolicitudParticipante, vigencia: AbortSignal): Promise<boolean>;
   instalarGuarda(participante: SolicitudParticipante): Promise<void>;
   cargarSuite(seleccion: readonly string[]): Promise<void>;
 }
@@ -66,12 +79,14 @@ export interface EntradaRunner {
   readonly heredado: EntornoExplicito;
   readonly seleccion: readonly string[];
   readonly precargas: readonly string[];
+  readonly seleccionCalificada?: SeleccionCalificada;
 }
 
 export interface PoliticaEntrada {
   readonly seleccionReservada: readonly string[];
   readonly entornoReservado: EntornoExplicito;
   readonly precargasPermitidas: readonly string[];
+  readonly seleccionCalificada?: SeleccionCalificada;
 }
 
 export interface Lanzamiento {
@@ -79,12 +94,20 @@ export interface Lanzamiento {
   readonly entorno: EntornoExplicito;
   readonly seleccion: readonly string[];
   readonly precargas: readonly string[];
+  readonly seleccionCalificada?: SeleccionCalificada;
 }
 
 export type SalidaBootstrap = { readonly codigoSalida: 0 } | { readonly codigoSalida: 1 };
 
 const configuracionDeCarga = /^(?:NODE_OPTIONS|NODE_PATH|DOTENV_.*|TSX_TSCONFIG_PATH)$/i;
 const configuracionDeDestino = /^(?:NODE_ENV|DB_.*|PG.*|DATABASE_URL)$/i;
+const contratosSeguridad = new Map<string, { cambio: string; capacidades: readonly string[] }>([
+  ['tests/seguridad-graphql.test.ts', { cambio: 'verificacion-autorizacion-campos', capacidades: ['autorizacion'] }],
+  ['tests/seguridad.test.ts', {
+    cambio: 'adaptacion-tests-tp4-csrf-graphql', capacidades: ['sesion', 'crear-pedido', 'imagenes-ruta', 'administracion'],
+  }],
+  ['tests/seguridad-sesion-cookies.test.ts', { cambio: 'adaptacion-tests-tp4-csrf-graphql', capacidades: ['sesion-cookies'] }],
+]);
 
 function listaExplicita(valores: readonly string[]): boolean {
   return Array.isArray(valores) && new Set(valores).size === valores.length &&
@@ -95,34 +118,66 @@ function mismaSeleccion(esperada: readonly string[], recibida: readonly string[]
   return esperada.length === recibida.length && esperada.every((ruta, indice) => ruta === recibida[indice]);
 }
 
+function seleccionCalificadaValida(archivos: readonly string[], seleccion?: SeleccionCalificada): boolean {
+  const requiereAcreditacion = archivos.some(archivo =>
+    contratosSeguridad.has(posix.normalize(archivo.replaceAll('\\', '/')).toLowerCase()));
+  if (seleccion === undefined) return !requiereAcreditacion;
+  if (!seleccion || archivos.length !== 1 || archivos[0] !== seleccion.archivo) return false;
+  const contrato = contratosSeguridad.get(seleccion.archivo);
+  return !!contrato && seleccion.cambio === contrato.cambio &&
+    identificadorExplicito(seleccion.bloque) && identificadorExplicito(seleccion.revision) &&
+    identificadorExplicito(seleccion.perfil) && listaExplicita(seleccion.capacidades) &&
+    seleccion.capacidades.length > 0 && seleccion.capacidades.every(capacidad => contrato.capacidades.includes(capacidad));
+}
+
+function mismaSeleccionCalificada(esperada?: SeleccionCalificada, recibida?: SeleccionCalificada): boolean {
+  if (!esperada || !recibida) return esperada === recibida;
+  return esperada.cambio === recibida.cambio && esperada.archivo === recibida.archivo &&
+    esperada.bloque === recibida.bloque && esperada.revision === recibida.revision && esperada.perfil === recibida.perfil &&
+    mismaSeleccion(esperada.capacidades, recibida.capacidades);
+}
+
+function copiarSeleccionCalificada(seleccion: SeleccionCalificada): SeleccionCalificada {
+  const { cambio, capacidades, archivo, bloque, revision, perfil } = seleccion;
+  return Object.freeze({ cambio, capacidades: Object.freeze([...capacidades]), archivo, bloque, revision, perfil });
+}
+
 function participanteValido(participante: SolicitudParticipante): boolean {
   return participante?.modo === 'test' && identificadorExplicito(participante.ejecucion) &&
     identificadorExplicito(participante.destino?.instancia) && identificadorExplicito(participante.destino.base) &&
     Number.isSafeInteger(participante.proceso?.pid) && participante.proceso.pid > 0 &&
     identificadorExplicito(participante.proceso.inicio) && listaExplicita(participante.seleccion) &&
-    participante.seleccion.length > 0 && listaExplicita(participante.capacidades) &&
+    participante.seleccion.length > 0 && seleccionCalificadaValida(participante.seleccion, participante.seleccionCalificada) &&
+    listaExplicita(participante.capacidades) &&
     participante.capacidades.length > 0 && participante.capacidades.every(capacidad =>
       capacidad === 'leer' || capacidad === 'preparar' || capacidad === 'escuchar');
 }
 
-function coincideParticipante(esperado: SolicitudParticipante, recibido: SolicitudParticipante): boolean {
+export function coincideParticipante(esperado: SolicitudParticipante, recibido: SolicitudParticipante): boolean {
   return participanteValido(recibido) && esperado.ejecucion === recibido.ejecucion &&
     esperado.modo === recibido.modo && esperado.destino.instancia === recibido.destino.instancia &&
     esperado.destino.base === recibido.destino.base && esperado.proceso.pid === recibido.proceso.pid &&
     esperado.proceso.inicio === recibido.proceso.inicio && mismaSeleccion(esperado.seleccion, recibido.seleccion) &&
+    mismaSeleccionCalificada(esperado.seleccionCalificada, recibido.seleccionCalificada) &&
     esperado.capacidades.length === recibido.capacidades.length &&
     esperado.capacidades.every(capacidad => recibido.capacidades.includes(capacidad));
 }
 
-function copiarParticipante(solicitud: SolicitudParticipante): SolicitudParticipante {
+export function copiarPlanParticipante(solicitud: Omit<SolicitudParticipante, 'proceso'>): Omit<SolicitudParticipante, 'proceso'> {
+  const calificada = solicitud.seleccionCalificada;
   return Object.freeze({
     ejecucion: solicitud.ejecucion,
     destino: Object.freeze({ instancia: solicitud.destino.instancia, base: solicitud.destino.base }),
-    proceso: Object.freeze({ pid: solicitud.proceso.pid, inicio: solicitud.proceso.inicio }),
     modo: solicitud.modo,
     seleccion: Object.freeze([...solicitud.seleccion]),
     capacidades: Object.freeze([...solicitud.capacidades]),
+    ...(calificada ? { seleccionCalificada: copiarSeleccionCalificada(calificada) } : {}),
   });
+}
+
+function copiarParticipante(solicitud: SolicitudParticipante): SolicitudParticipante {
+  const { pid, inicio } = solicitud.proceso;
+  return Object.freeze({ ...copiarPlanParticipante(solicitud), proceso: Object.freeze({ pid, inicio }) });
 }
 
 export function acreditarParticipante(
@@ -188,11 +243,14 @@ export async function arrancarParticipante(
     if (desconexion.aborted || respuesta?.aceptada !== true ||
         !coincideParticipante(esperado, respuesta.participante)) return { codigoSalida: 1 };
 
+    if (esperado.seleccionCalificada &&
+        (await efectos.acreditarCarga?.(esperado, desconexion) !== true || desconexion.aborted)) return { codigoSalida: 1 };
+
     await efectos.instalarGuarda(esperado);
     // La guarda también puede ceder el control mientras se instala.
     if (desconexion.aborted) return { codigoSalida: 1 };
     await efectos.cargarSuite(esperado.seleccion);
-    return { codigoSalida: 0 };
+    return { codigoSalida: desconexion.aborted ? 1 : 0 };
   } catch {
     return { codigoSalida: 1 };
   }
@@ -204,6 +262,8 @@ function configuracionReservadaValida(entrada: EntradaRunner, politica: Politica
   if (entorno.NODE_ENV !== 'test' || !identificadorExplicito(entorno.DB_NAME) ||
       !listaExplicita(seleccion) || seleccion.length === 0 || !listaExplicita(politica.seleccionReservada) ||
       !mismaSeleccion(politica.seleccionReservada, seleccion) || !listaExplicita(precargas) ||
+      !seleccionCalificadaValida(seleccion, entrada.seleccionCalificada) ||
+      !mismaSeleccionCalificada(politica.seleccionCalificada, entrada.seleccionCalificada) ||
       !listaExplicita(politica.precargasPermitidas) ||
       !precargas.every(precarga => politica.precargasPermitidas.includes(precarga))) return false;
 
@@ -227,18 +287,22 @@ export async function ejecutarEntrada(
   lanzar: (configuracion: Lanzamiento) => Promise<SalidaBootstrap>,
 ): Promise<SalidaBootstrap> {
   try {
-    const { recorrido, entorno, seleccion, precargas } = entrada;
+    const { recorrido, entorno, seleccion, precargas, seleccionCalificada } = entrada;
     switch (recorrido) {
       case 'reservado':
         if (!configuracionReservadaValida(entrada, politica)) return { codigoSalida: 1 };
         break;
       case 'historico':
       case 'aislado':
+        if (seleccionCalificada !== undefined) return { codigoSalida: 1 };
         break;
       default:
         return { codigoSalida: 1 };
     }
-    return await lanzar({ recorrido, entorno: { ...entorno }, seleccion: [...seleccion], precargas: [...precargas] });
+    return await lanzar({
+      recorrido, entorno: { ...entorno }, seleccion: [...seleccion], precargas: [...precargas],
+      ...(seleccionCalificada ? { seleccionCalificada: copiarSeleccionCalificada(seleccionCalificada) } : {}),
+    });
   } catch {
     return { codigoSalida: 1 };
   }

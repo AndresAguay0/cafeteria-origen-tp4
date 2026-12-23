@@ -72,7 +72,8 @@ async function ejecutarHijoPiloto() {
   const inventario: InventarioDocker = configuracion.inventario;
   const identidad = await identidadLinux(process.pid);
   const ruta = inventario.ruta;
-  if (solicitud.proceso.pid !== identidad.pid || solicitud.proceso.inicio !== identidad.inicio ||
+  if (solicitud.seleccionCalificada !== undefined ||
+      solicitud.proceso.pid !== identidad.pid || solicitud.proceso.inicio !== identidad.inicio ||
       !ruta || !process.env.DB_PASSWORD) throw fallo();
 
   const pendientes = new Map<number, (valido: boolean) => void>();
@@ -214,8 +215,9 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
             mensaje.plan.ejecucion !== inventarioAcreditado.proyecto || mensaje.plan.modo !== 'test' ||
             mensaje.plan.destino.instancia !== inventarioAcreditado.destino.instancia ||
             mensaje.plan.destino.base !== inventarioAcreditado.destino.base) throw fallo();
-        const pedidos = coincideSeleccionPiloto(seleccionPedidosDocker, mensaje.plan.seleccion, mensaje.plan.capacidades);
-        if (!pedidos && !coincideSeleccionPiloto(seleccionPilotoDocker, mensaje.plan.seleccion, mensaje.plan.capacidades)) throw fallo();
+        const { seleccion: archivos, capacidades, seleccionCalificada } = mensaje.plan;
+        const pedidos = coincideSeleccionPiloto(seleccionPedidosDocker, archivos, capacidades, seleccionCalificada);
+        if (!pedidos && !coincideSeleccionPiloto(seleccionPilotoDocker, archivos, capacidades, seleccionCalificada)) throw fallo();
         const seleccion = pedidos ? seleccionPedidosDocker : seleccionPilotoDocker;
         await sesion.verificarBloqueo();
         const control = sesion;
