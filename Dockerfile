@@ -35,6 +35,11 @@ COPY tests ./tests
 COPY docker-compose.yml docker-compose.test.yml Dockerfile ./
 COPY docker/testing/preparar.sql ./docker/testing/preparar.sql
 
+# Insumos versionados de las regresiones aisladas del piloto reservado.
+COPY docker-compose.reserva-piloto.yml ./
+COPY docker/testing/piloto-control.Dockerfile docker/testing/piloto-control.Dockerfile.dockerignore ./docker/testing/
+COPY docker/testing/piloto-postgres.Dockerfile docker/testing/piloto-postgres.Dockerfile.dockerignore ./docker/testing/
+
 # Carpeta de archivos subidos y directorio temporal
 # utilizado por los fixtures de infraestructura de Vitest.
 RUN mkdir -p /app/uploads /app/node_modules/.cache
