@@ -9,6 +9,9 @@ import {
 import {
   capacidadesSeleccionPiloto, seleccionPedidosDocker, seleccionPilotoDocker,
 } from '../../scripts/testing/supervisor-piloto-docker';
+import type {
+  CasoSeguridad, EvidenciaGrafoSeguridad, PuertosAdmisionSeguridad,
+} from '../../scripts/testing/admision-seguridad';
 
 const { accesos, bloquear } = vi.hoisted(() => {
   const accesos: string[] = [];
@@ -74,6 +77,29 @@ const recorridos = [
 const entorno = { NODE_ENV: 'test', DB_NAME: 'base-simulada' };
 const rechazo = { codigoSalida: 1 } as const;
 
+function identidadCriterio({ cambio, archivo, bloque }: SeleccionCalificada, capacidad: string, criterio: string) {
+  return { cambio, archivo, bloque, capacidad, criterio };
+}
+
+// Inventarios para probar los puertos simulados de cada selección, con identificadores contractuales.
+const inventariosSimulados = new Map<string, readonly CasoSeguridad[]>([
+  [falla30.archivo, [
+    ...['CA-24', 'CA-25', 'CA-27', 'CA-28'].map(ca => ({ ...identidadCriterio(falla30, 'autorizacion', ca), tipo: 'caso' as const })),
+    ...['CA-26', 'CA-29'].flatMap(ca => {
+      const padre = identidadCriterio(falla30, 'autorizacion', ca);
+      return [
+        { ...padre, tipo: 'padre' as const },
+        ...(['MOZO', 'BARISTA', 'ADMIN'] as const).map(rol => ({ ...padre, tipo: 'subcaso' as const, rol })),
+      ];
+    }),
+  ]],
+  [csrfTp4.archivo, [
+    { ...identidadCriterio(csrfTp4, 'sesion', 'CA-71'), tipo: 'caso' },
+    { ...identidadCriterio(csrfTp4, 'crear-pedido', 'CA-72'), tipo: 'caso' },
+  ]],
+  [cookies.archivo, ['CA-1', 'CA-2'].map(ca => ({ ...identidadCriterio(cookies, 'sesion-cookies', ca), tipo: 'caso' as const }))],
+]);
+
 function solicitudPara(calificada: SeleccionCalificada): SolicitudParticipante {
   return {
     ejecucion: 'ejecucion-simulada', destino: { instancia: 'instancia-simulada', base: entorno.DB_NAME },
@@ -104,9 +130,14 @@ function puertosPara(asignada: SolicitudParticipante) {
     estado: () => 'activo' as const,
     registrar: vi.fn((_presentada: SolicitudParticipante) => { traza.push('acreditación IPC'); }),
   };
-  const acreditarCarga = vi.fn<NonNullable<EfectosBootstrap['acreditarCarga']>>(async () => {
+  const inventario = inventariosSimulados.get(asignada.seleccion[0]);
+  if (!inventario) throw new Error('Falta el inventario simulado de la selección asignada');
+  const alcance = { participante: asignada, inventario };
+  const modulos = ['entrada-simulada'];
+  const evidencia: EvidenciaGrafoSeguridad = { alcance, modulos, actividadNoReservada: [] };
+  const acreditarGrafo = vi.fn<NonNullable<PuertosAdmisionSeguridad['acreditarGrafo']>>(async () => {
     traza.push('acreditar carga');
-    return true;
+    return evidencia;
   });
   const efectos = {
     canal: {
@@ -115,11 +146,14 @@ function puertosPara(asignada: SolicitudParticipante) {
         marcaPropia: true, bloqueoVigente: true, asignado: { ...asignada, canal: identidadCanal },
       }, identidadCanal, presentada, registro)),
     },
-    acreditarCarga,
+    admisionSeguridad: {
+      inventario, modulosAutorizados: modulos, acreditarGrafo,
+      escucharPrivado: vi.fn(async () => { traza.push('escucha simulada'); }),
+    },
     instalarGuarda: vi.fn<EfectosBootstrap['instalarGuarda']>(async () => { traza.push('instalar guarda'); }),
     cargarSuite: vi.fn<EfectosBootstrap['cargarSuite']>(async () => { traza.push('solicitar carga'); }),
   } satisfies EfectosBootstrap;
-  return { control, efectos, registro, traza };
+  return { alcance, control, efectos, evidencia, registro, traza };
 }
 
 function diferida<T>() {
@@ -130,7 +164,7 @@ function diferida<T>() {
 
 it.each(recorridos)('$criterio/CA-25: admite por su propia acreditación la selección de $calificada.archivo', async ({ calificada }) => {
   const asignada = solicitudPara(calificada);
-  const { control, efectos, registro, traza } = puertosPara(asignada);
+  const { alcance, control, efectos, registro, traza } = puertosPara(asignada);
 
   const salida = await ejecutarEntrada(entradaPara(calificada), politicaPara(calificada), lanzamiento =>
     arrancarParticipante({
@@ -139,10 +173,10 @@ it.each(recorridos)('$criterio/CA-25: admite por su propia acreditación la sele
       }
     }, efectos));
 
-  expect(salida).toEqual({ codigoSalida: 0 });
-  expect(traza).toEqual(['acreditación IPC', 'acreditar carga', 'instalar guarda', 'solicitar carga']);
   expect(registro.registrar).toHaveBeenCalledExactlyOnceWith(asignada);
-  expect(efectos.acreditarCarga).toHaveBeenCalledExactlyOnceWith(asignada, control.signal);
+  expect(efectos.admisionSeguridad.acreditarGrafo).toHaveBeenCalledExactlyOnceWith(alcance, control.signal);
+  expect(salida, traza.join(' → ')).toEqual({ codigoSalida: 0 });
+  expect(traza).toEqual(['acreditación IPC', 'acreditar carga', 'instalar guarda', 'solicitar carga']);
   expect(efectos.instalarGuarda).toHaveBeenCalledExactlyOnceWith(asignada);
   expect(efectos.cargarSuite).toHaveBeenCalledExactlyOnceWith([calificada.archivo]);
 });
@@ -178,20 +212,21 @@ it.each([
 
   expect(await arrancarParticipante({ entorno, solicitud: solicitudPara(ajena) }, efectos)).toEqual(rechazo);
   expect(efectos.canal.solicitar).toHaveBeenCalledExactlyOnceWith(solicitudPara(ajena));
-  expect(efectos.acreditarCarga).not.toHaveBeenCalled();
+  expect(efectos.admisionSeguridad.acreditarGrafo).not.toHaveBeenCalled();
   expect(traza).toEqual([]);
 });
 
 it.each([csrfTp4, cookies])('CA-18/CA-25: una negativa del puerto de carga de $archivo impide guarda y carga', async calificada => {
   const asignada = solicitudPara(calificada);
   const { efectos, traza } = puertosPara(asignada);
-  efectos.acreditarCarga.mockImplementationOnce(async () => {
+  efectos.admisionSeguridad.acreditarGrafo.mockImplementationOnce(async () => {
     traza.push('acreditar carga: denegada');
-    return false;
+    return undefined;
   });
 
   expect(await arrancarParticipante({ entorno, solicitud: asignada }, efectos)).toEqual(rechazo);
   expect(traza).toEqual(['acreditación IPC', 'acreditar carga: denegada']);
+  expect(efectos.instalarGuarda).not.toHaveBeenCalled();
   expect(efectos.cargarSuite).not.toHaveBeenCalled();
 });
 
@@ -203,16 +238,16 @@ it('CA-16/CA-18/CA-25: una respuesta IPC positiva para otra revisión no llega a
 
   expect(await arrancarParticipante({ entorno, solicitud }, efectos)).toEqual(rechazo);
   expect(efectos.canal.solicitar).toHaveBeenCalledExactlyOnceWith(solicitud);
-  expect(efectos.acreditarCarga).not.toHaveBeenCalled();
+  expect(efectos.admisionSeguridad.acreditarGrafo).not.toHaveBeenCalled();
   expect(traza).toEqual([]);
 });
 
 it('CA-15/CA-18/CA-25: la desconexión durante la acreditación de carga invalida su confirmación tardía', async () => {
   const asignada = solicitudPara(cookies);
-  const { control, efectos, traza } = puertosPara(asignada);
+  const { alcance, control, efectos, evidencia, traza } = puertosPara(asignada);
   const iniciada = diferida<AbortSignal>();
-  const pendiente = diferida<boolean>();
-  efectos.acreditarCarga.mockImplementationOnce(async (_, vigencia) => {
+  const pendiente = diferida<EvidenciaGrafoSeguridad | undefined>();
+  efectos.admisionSeguridad.acreditarGrafo.mockImplementationOnce(async (_, vigencia) => {
     traza.push('acreditación de carga pendiente');
     iniciada.resolver(vigencia);
     const resultado = await pendiente.promesa;
@@ -223,15 +258,18 @@ it('CA-15/CA-18/CA-25: la desconexión durante la acreditación de carga invalid
   const arranque = arrancarParticipante({ entorno, solicitud: asignada }, efectos);
   try {
     expect(await Promise.race([iniciada.promesa, arranque])).toBe(control.signal);
+    expect(efectos.admisionSeguridad.acreditarGrafo).toHaveBeenCalledExactlyOnceWith(alcance, control.signal);
     expect(traza).toEqual(['acreditación IPC', 'acreditación de carga pendiente']);
     control.abort();
-    pendiente.resolver(true);
+    pendiente.resolver(evidencia);
     expect(await arranque).toEqual(rechazo);
     expect(traza).toEqual([
       'acreditación IPC', 'acreditación de carga pendiente', 'acreditación de carga confirmada tras desconexión',
     ]);
+    expect(efectos.instalarGuarda).not.toHaveBeenCalled();
+    expect(efectos.cargarSuite).not.toHaveBeenCalled();
   } finally {
-    pendiente.resolver(false);
+    pendiente.resolver(undefined);
     await arranque;
   }
 });
@@ -240,7 +278,7 @@ it('CA-16/CA-25: el verificador de carga recibe la asignación congelada pese a 
   const mutable = structuredClone(csrfTp4);
   const solicitud = solicitudPara(mutable);
   const asignada = structuredClone(solicitud);
-  const { control, efectos, traza } = puertosPara(asignada);
+  const { alcance, control, efectos, traza } = puertosPara(asignada);
   const acreditar = efectos.canal.solicitar.getMockImplementation();
   if (!acreditar) throw new Error('Falta el puerto IPC simulado');
   efectos.canal.solicitar.mockImplementationOnce(async presentada => {
@@ -251,13 +289,15 @@ it('CA-16/CA-25: el verificador de carga recibe la asignación congelada pese a 
     return acreditar(presentada);
   });
 
-  expect(await arrancarParticipante({ entorno, solicitud }, efectos)).toEqual({ codigoSalida: 0 });
-  expect(efectos.acreditarCarga).toHaveBeenCalledExactlyOnceWith(asignada, control.signal);
-  const [[entregada]] = efectos.acreditarCarga.mock.calls;
+  const salida = await arrancarParticipante({ entorno, solicitud }, efectos);
+  const grafo = efectos.admisionSeguridad.acreditarGrafo;
+  expect(grafo).toHaveBeenCalledExactlyOnceWith(alcance, control.signal);
+  const [[{ participante: entregada }]] = grafo.mock.calls;
   expect(Object.isFrozen(entregada)).toBe(true);
   expect(Object.isFrozen(entregada.seleccion)).toBe(true);
   expect(Object.isFrozen(entregada.seleccionCalificada)).toBe(true);
   expect(Object.isFrozen(entregada.seleccionCalificada?.capacidades)).toBe(true);
+  expect(salida, traza.join(' → ')).toEqual({ codigoSalida: 0 });
   expect(traza).toEqual(['acreditación IPC', 'acreditar carga', 'instalar guarda', 'solicitar carga']);
 });
 

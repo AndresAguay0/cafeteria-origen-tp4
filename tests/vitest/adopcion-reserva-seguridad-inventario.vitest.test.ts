@@ -222,6 +222,20 @@ it('CA-18/CA-25: la admisión estructurada sin evidencia no usa como sustituto l
   expect(f.efectos.cargarSuite).not.toHaveBeenCalled();
 });
 
+it('CA-16/CA-18/CA-25: una selección calificada con solo acreditación booleana positiva queda sin guarda ni carga', async () => {
+  const f = escenario(cookies, inventarioCookies);
+  const { admisionSeguridad: _, ...sinEvidencia } = f.efectos;
+  const acreditarCarga = vi.fn(async () => true);
+
+  const salida = await f.arrancar({ ...sinEvidencia, acreditarCarga });
+
+  expect({
+    salida,
+    guardas: f.efectos.instalarGuarda.mock.calls.length,
+    cargas: f.efectos.cargarSuite.mock.calls.length,
+  }, f.traza.join(' → ')).toEqual({ salida: rechazo, guardas: 0, cargas: 0 });
+});
+
 it('CA-16/CA-18/CA-25: la evidencia recibida tras perder la vigencia queda sin carga', async () => {
   const f = escenario(cookies, inventarioCookies);
   const grafo = f.efectos.admisionSeguridad.acreditarGrafo;
