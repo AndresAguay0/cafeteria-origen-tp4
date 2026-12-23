@@ -136,3 +136,7 @@ La [sección de Valentina en USO-DE-IA](../USO-DE-IA.md#integrante-d--valentina-
 - **Cierre común.** El retiro definitivo de REST corresponde al integrante que finalice último sus tareas de implementación e integración, según el acuerdo grupal. El PR #185 está integrado en `dev` mediante `e9e9886`. El PR #182 estaba abierto y validado en la última consulta confirmada. No se verificó después su estado y este informe no asume que se haya mergeado. Ninguna especificación se archiva en este cierre documental.
 
 La evidencia permite seguir las siete funcionalidades desde sus escenarios hasta los cambios de interfaz y las pruebas registradas. El alcance acreditado termina en las revisiones y entornos identificados. El cierre integral depende de las verificaciones pendientes de cada pantalla y de la integración grupal.
+
+## Verificación manual del 22/12/2026
+
+El registro de entorno, evidencia directa, comprobaciones informadas y límites está en [Verificación manual del frontend](verificacion-manual-frontend.md). La evidencia es parcial y no cierra tareas completas.

@@ -954,6 +954,21 @@ test('CA-20: elimina el borrador y la advertencia al cambiar de cuenta', async (
   expect(vista.publicaciones()).toHaveLength(1);
 });
 
+test('CA-20: conserva el borrador anónimo en el primer login y lo elimina tras cierre incierto confirmado por yo nulo', async () => {
+  const vista = await abrirFormulario();
+  vista.texto.value = 'Borrador anónimo';
+  vista.puntaje.value = '2';
+  vista.notificar({ estado: 'autenticada', identidad: { id: '7', usuario: 'luna', nombre: 'Lucía', rol: 'CLIENTE' }, motivo: 'inicio' });
+  expect(vista.texto.value).toBe('Borrador anónimo');
+  expect(vista.puntaje.value).toBe('2');
+  vista.notificar({ estado: 'verificando', identidad: null, motivo: 'salida-incierta', operacion: 'cerrar' });
+  expect(vista.texto.value).toBe('');
+  vista.notificar({ estado: 'anonima', identidad: null, motivo: 'cierre', operacion: null });
+  expect(vista.texto.value).toBe('');
+  expect(vista.puntaje.value).toBe('5');
+  expect(vista.publicaciones()).toHaveLength(0);
+});
+
 test.each([
   ['misma cuenta', '7', 'éxito'],
   ['misma cuenta', '7', 'UNAUTHENTICATED'],
