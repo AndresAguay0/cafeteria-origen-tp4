@@ -57,8 +57,10 @@ La integración real de `yo` requiere el endpoint y el resolver de B. Coordinarl
 
 ## 7. Operaciones administrativas constantes (C.2)
 
-- [ ] 7.1 Rojo — CA-18. Verificar que R3 y R4 detecten las 13 operaciones inline de `admin.js`. Confirmar que R5 preserve las huellas originales de los 16 documentos y sus vínculos en `63fd2da` y que R6 mantenga la protección de imágenes (CA-1, CA-13 y CA-17).
-- [ ] 7.2 Verde — CA-18. Extraer las 13 operaciones a constantes sin cambiar documentos, variables, consumidores, permisos, concurrencia ni manejo de errores. Verificar R3–R6, las pruebas del panel y el extractor de documentos reales.
+- [x] 7.1 Rojo — CA-18. Verificar que R3 y R4 detecten las 13 operaciones inline de `admin.js`. Confirmar que R5 preserve las huellas originales de los 16 documentos y sus vínculos en `63fd2da` y que R6 mantenga la protección de imágenes (CA-1, CA-13 y CA-17).
+  - `811bd69` agregó R3–R6. La ejecución exploratoria registrada abajo dio fallos en R3 y R4 y aprobó R5 y R6. Git confirma que `admin.js` y `graphql.js` eran idénticos a los de `63fd2da`. El diff con `e106495` identifica los 13 literales en las llamadas.
+- [x] 7.2 Verde — CA-18. Extraer las 13 operaciones a constantes sin cambiar documentos, variables, consumidores, permisos, concurrencia ni manejo de errores. Verificar R3–R6, las pruebas del panel y el extractor de documentos reales.
+  - `e106495` solo agregó las constantes y sustituyó los 13 argumentos en `admin.js`. El equipo validó `2bb5137` con Node v22.24.0. Pasaron Vitest (1198/1198, incluidos R3–R6 y el panel), `npm test` y seguridad (213/213, incluida la suite de límites que importa el extractor de documentos reales). [Resultados y entorno del PR #182](../../../docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md).
 
 ### Pendiente grupal de cierre (C.1)
 

@@ -477,9 +477,19 @@ Valentina se hizo cargo del cliente GraphQL y de las pantallas de sesión, catá
 
 **Pendientes** — Coordinación de Playwright con la integrante E y cierre formal de las tareas de preparación e integración que aún requieran confirmación.
 
-### 21 de diciembre de 2026 · Evidencia posterior a la integración
+### 2026-12-21 · CA-18 de cliente-graphql · Operaciones constantes del panel
 
-**Operaciones constantes del panel** — Valentina solicitó a Codex documentar el ciclo reproducido tras el corte eléctrico. Codex consultó los commits RED `811bd69` y GREEN `e106495` del CA-18 de `cliente-graphql`. Valentina informó 1198/1198 en Vitest con Node 24. La validación externa integral posterior del commit `2bb5137602d5d87e506e84ad4edcc17424cde231` fue realizada por Andrés Aguayo con Node v22.24.0. El equipo confirmó typecheck, Codegen, OpenSpec estricto, Vitest 1198/1198, npm test con 308/308 Node y 1198/1198 Vitest, seguridad 213/213 y checklist 37/37. El checklist se corrió sobre el clon de la rama. El timeout de CA-7 con desarrollo encendido queda para revisión de E. El [resumen documental de la rama](https://github.com/AndresAguay0/cafeteria-origen-tp4/blob/2bb5137602d5d87e506e84ad4edcc17424cde231/docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md) corresponde al [#182](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/182).
+**Intervención humana** — Valentina informó que se reprodujo el ciclo RED/GREEN tras un corte eléctrico y aportó el resultado de Vitest (1198/1198) con Node 24.
+
+**Intervención del agente** — OpenAI Codex consultó el historial de Git y documentó las pruebas R3–R6 del commit RED `811bd69` y la extracción de 13 operaciones GraphQL a constantes en el commit GREEN `e106495`.
+
+**Validación externa del PR #182** — Andrés Aguayo y el equipo validaron `2bb5137602d5d87e506e84ad4edcc17424cde231` con Node v22.24.0. Aprobaron typecheck, `codegen:check`, OpenSpec estricto de `cliente-graphql` y Vitest (1198/1198 en 61 archivos). Con desarrollo detenido y `origen_test` aislada, `npm test` aprobó 308/308 de Node y 1198/1198 de Vitest. Seguridad aprobó 213/213. Ambos comandos terminaron con salida 0. El equipo ejecutó el checklist sobre el clon de la rama, sin el comando Docker de `AGENTS.md`, y aprobó 37/37 controles críticos.
+
+**Revisión y cierre** — Codex contrastó los commits y el registro exploratorio con los resultados comunicados por el equipo y documentó el cierre de 7.1 y 7.2. Con desarrollo encendido, CA-7 de `ca-6-8-runner-aggregation.vitest.test.ts` agotó el límite de 60 segundos. La posible incidencia de la carga de la máquina queda para revisión de E. AUTH-13, AUTH-15 y CFG-05 siguen pendientes fuera del PR.
+
+**Evidencia** — [Sesión abreviada de CA-18](docs/sesiones/2026-12-21-cliente-graphql-ca-18-abreviada.md) · [PR #182](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/182).
+
+### 21 de diciembre de 2026 · Evidencia posterior a la integración
 
 **Cierre de tareas** — Valentina pidió a Codex justificar cada casilla con registros históricos. El [#183](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/183) documentó 26 cierres en `931ce30`. Se conservaron pendientes la comprobación manual de sesión y ocho tareas de cobertura de reseñas y barra. La revisión posterior se centró en esos huecos.
 
