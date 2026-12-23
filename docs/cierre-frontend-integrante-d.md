@@ -106,6 +106,15 @@ Los acuerdos de A, B y E se detallan abajo. Sigue pendiente acreditar con C la r
 
 ### Preparación y coordinación
 
+#### Revisión del 23/12/2026 de cliente-graphql 1.2 y frontend-barra 1.2
+
+Ailén confirmó por el historial de Git que Vitest y los mocks compartidos ya estaban incorporados. Se verificó que `30f32f4`, `c74c72b` y `8f69b6e` son ancestros de ambos primeros RED, `aaa4472` (cliente) y `b6d8050` (barra). Esto acredita disponibilidad previa. Las confirmaciones del 22/12 y la comprobación de Git dejan sin demostrar cuándo se coordinó con E.
+
+- **Cliente 1.2 sigue abierta.** Se acreditan ruta, extensión, descubrimiento y antecedentes Docker. Falta acreditar la confirmación con E antes del primer RED y el resultado integral de `npm test` sin Docker para el cliente, con unitarios, resolvers e integración, incluida la resolución del bloqueo de Node por `ENOTFOUND db`.
+- **Barra 1.2 sigue abierta.** Se reconoce la base sin Docker y el uso de dobles de consulta y sesión. E confirmó también el soporte de temporizadores simulados y promesas controlables con restauración. Falta acreditar la coordinación con E antes de implementar sobre Vitest, DOM aislado y esos recursos.
+
+**Validación focalizada informada por Ailén** sobre `4846bca` con Node 22.23.3 y Vitest 5.0.5. Hubo 18 aprobados, 1 fallido y 10 omitidos por filtro. Cinco fallos anteriores no se reprodujeron. CA-15 persistió por timeout de 7666 ms frente al límite de 5000 ms. Esta ejecución parcial no acredita la suite integral. Según lo informado, el PR #204 se integró y la reserva exclusiva de PostgreSQL sigue sin acreditación operativa.
+
 Se revisaron doce tareas abiertas en los siete cambios. Siete requieren confirmación o evidencia de coordinación con E sobre Vitest, DOM, aislamiento, líneas de base y recorridos. Las otras cinco requieren acuerdos funcionales entre integrantes sobre acceso, contratos, transiciones, cola y alcance de cambios. Los documentos actuales acreditan algunos contratos y resultados parciales, pero no satisfacen todos los requisitos de esas tareas. Las doce permanecen abiertas hasta registrar las confirmaciones y evidencias faltantes.
 
 ### Actualización limitada del 22/12/2026
