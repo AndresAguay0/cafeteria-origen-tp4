@@ -3,6 +3,7 @@
 ## 1. Preparación
 
 - [ ] 1.1 Obtener aprobación por PR y registrar acuerdos con A, B y C del diseño. Registrar con Alesio la coordinación pendiente sobre FIFO, ASC/DESC, límite de 50 y rendimiento. No iniciar pruebas ni implementación de CA-31 a CA-35 sin aprobación de la propuesta correspondiente, ni del transporte REST de CA-37 sin acordar ambas rutas y aprobar la revisión de cliente-graphql. Resolver antes del ciclo afectado las propuestas de cuenta y reseñas, la revisión separada de cliente-graphql y los contratos pendientes. Si cambia el alcance, revisar primero la especificación por PR.
+  - **Pendiente al 23/12/2026.** Falta acreditar la aprobación de cuenta y moderación antes de los respectivos ciclos de CA-31 a CA-35 y la revisión de C sobre costo y profundidad de consultas agrupadas, restricciones de archivos y seguridad de mensajes.
 - [x] 1.2 Confirmar con E Vitest, entorno DOM, módulos, dobles de consultar y sesion, archivos simulados y entorno aislado de integración.
   - Cierre documental del 23/12/2026. Ailén Villalba (E) confirmó la adecuación de los dobles de acceso, imágenes y concurrencia para cobertura aislada. La [evidencia de preparación del panel](../../../docs/cierre-frontend-integrante-d.md#preparación-del-panel-del-23122026) reúne la infraestructura confirmada el 22/12, las suites revisadas y el entorno aislado de integración. La validación real por roles sigue abierta en 11.1.
 

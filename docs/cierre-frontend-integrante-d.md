@@ -5,6 +5,17 @@
 
 **Actualización documental del 22/12/2026:** limitada a siete tareas de preparación y coordinación de testing de D; se conserva el corte y los antecedentes del 21/12. Ver [Preparación y coordinación](#preparación-y-coordinación).
 
+## Acuerdos contractuales del 23/12/2026
+
+Se cierran dos de las cuatro tareas revisadas. Este cuadro actualiza los estados históricos que se conservan más abajo. Los cierres se basan en contratos aprobados e integrados y no atribuyen una fecha a la coordinación humana.
+
+| Tarea | Estado | Evidencia de cierre o requisito pendiente |
+|---|---|---|
+| [cliente-graphql 6.7](../openspec/changes/cliente-graphql/tasks.md) | Cerrada | Decisión 17 y PR #143, #160, #161, #162 y #168. Cliente CA-15 y CA-16, migración CSRF CA-30 y administración CA-37 y CA-38 cubren la consulta del token, el POST único a `/api/admin/imagenes` y el descarte de resultados obsoletos. `eec4727` vincula el panel con el transporte real. |
+| [frontend-sesion 1.1](../openspec/changes/frontend-sesion/tasks.md) | Cerrada | PR #35, #109, #143, #153 y #161. Sesión CA-16 y CA-17 y la confirmación de B acreditan los accesos y el relevo de reseñas. Administración CA-31 a CA-33 y CA-37 y CA-38, junto con migración CSRF CA-30, cubren cuenta propia, subida centralizada e invalidación del token temporal. Las decisiones 17, 29, 32, 44 y 54 definen CSRF, permisos, regeneración y cierre de sesiones. |
+| [frontend-admin 1.1](../openspec/changes/frontend-admin/tasks.md) | Pendiente | Falta acreditar la aprobación de cuenta y moderación antes de los respectivos ciclos de CA-31 a CA-35 y la revisión de C sobre costo y profundidad de consultas agrupadas, restricciones de archivos y seguridad de mensajes. |
+| [frontend-barra 1.1](../openspec/changes/frontend-barra/tasks.md) | Pendiente | Falta acreditar el acuerdo específico con C sobre la recuperación ante `TOO_MANY_REQUESTS` definida en CA-24. |
+
 ## Responsabilidades y arquitectura
 
 La [distribución original](sesiones/2026-12-14-sdd-frontend.txt#L107) asignó a D el cliente compartido, las pantallas, la preservación del estado, el manejo de errores, las especificaciones y sus pruebas. A aportó catálogo, pedidos y DataLoader. B trabajó sobre autenticación, autorización y operaciones administrativas. C coordinó seguridad y límites. E asumió infraestructura, aislamiento de datos, Docker y recorridos Playwright.
