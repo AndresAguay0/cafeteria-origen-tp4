@@ -1022,6 +1022,26 @@ El original completo se conserva localmente fuera del repositorio.
 
 ---
 
+---
+
+### 2026-12-23 · Integrante E (Ailén Villalba) · SDD de adopción reservada de seguridad
+
+**Herramienta utilizada** — Codex con razonamiento Medium y ChatGPT para revisión humana, delimitación del alcance y coordinación de dependencias.
+
+**Problema detectado** — La infraestructura de reserva exclusiva admite actualmente las selecciones de catálogo y pedidos, pero no contempla la admisión operativa de falla 30 ni los recorridos persistentes de adaptación CSRF del integrante C. Las suites históricas contienen imports, hooks y limpiezas globales incompatibles con una selección reservada sin adaptación.
+
+**Propuesta del agente** — Crear el change `adopcion-reserva-seguridad`, reutilizando los mecanismos existentes de acreditación, conexiones reservadas, transporte HTTP, propiedad de recursos y cierre supervisado. Incorporar los criterios CA-15 a CA-26 a la capacidad `reserva-exclusiva-testing`.
+
+**Intervención humana** — Se revisaron las especificaciones de los consumidores, la distribución de responsabilidades, la numeración de los criterios, la independencia de las selecciones y las garantías de sesiones y drenaje HTTP. Se solicitó ajustar la secuencia de integración y separar la acreditación de E de la implementación posterior de los casos de C para evitar dependencias circulares.
+
+**Decisión adoptada** — Mantener una única especificación de adopción con autorizaciones independientes para falla 30, CSRF TP4 y cookies. Desarrollar las adaptaciones sobre `feat/infra-reserva-compartida-impl` después de aprobar e integrar la especificación. Presentar conjuntamente la infraestructura completa y acreditar sus interfaces mediante un recorrido controlado y autorizado antes de habilitar las tareas dependientes de C.
+
+**Resultado verificado** — Propuesta, diseño, tareas, metadatos y delta de especificación preparados y revisados. Validación estricta de OpenSpec satisfactoria. Todas las tareas permanecen sin marcar. No se modificó código productivo ni se implementaron los mecanismos propuestos.
+
+**Limitaciones** — Pendientes la aprobación grupal, el TDD de infraestructura, la integración y la acreditación operativa. El perfil PostgreSQL de falla 30 y la provisión del producto activo para CA-72 requieren coordinación previa. No se ejecutaron aplicación, PostgreSQL, Docker ni baterías generales.
+
+**Evidencia** — [Change adopcion-reserva-seguridad](openspec/changes/adopcion-reserva-seguridad/) y [sesión exportada de Codex](docs/sesiones/ailen-spec-adopcion-reserva-seguridad.md).
+
 ## 2026-12-23 · Integrante A (Alesio Fabián Cragno) · Verificación operativa de catálogo de variedades
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec para preparar la prueba, ejecutar las verificaciones aisladas y registrar la evidencia. El integrante A realizó manualmente la revalidación operativa en Docker Desktop sobre Ubuntu WSL 2.
