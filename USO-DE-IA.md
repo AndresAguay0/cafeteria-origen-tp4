@@ -1054,6 +1054,26 @@ Quedan pendientes los contratos compartidos de sesiones, la admisión reservada 
 
 Sesión exportada: [ailen-tdd-usuarios-exclusivos-reservados.md](docs/sesiones/ailen-tdd-usuarios-exclusivos-reservados.md).
 
+---
+
+### 2026-12-23 · Integrante E (Ailén Villalba) · TDD de sesiones propias reservadas
+
+**Herramienta utilizada** — Codex, con razonamiento Medium, y ChatGPT para la revisión humana y coordinación del alcance.
+
+**Problema detectado** — La fixture `conUsuarioExclusivo` permitía eliminar al usuario de prueba sin acreditar previamente la retirada de sus sesiones. Esto podía dejar sesiones residuales, incluso cuando se perdía la respuesta del login.
+
+**Propuesta del agente** — Reutilizar el almacén real de sesiones y las garantías de propiedad de la fixture reservada, sin modificar la autenticación productiva ni depender de las cookies recibidas.
+
+**Intervención humana** — Se revisaron el middleware de sesiones, el servicio de autenticación, la fixture, las regresiones RED, la restauración global de mocks y el diff GREEN. Se exigió comprobar todas las identidades antes de eliminar sesiones, preservar las ajenas y verificar la ausencia de residuos antes de la baja SQL.
+
+**Decisión adoptada** — Incorporar exclusivamente al recorrido reservado la retirada de sesiones acreditadas mediante ID y username. Ante identidades contradictorias, retener la barrera por propiedad dudosa. Ante residuos o limpieza incierta, impedir la baja del usuario y retener la barrera por limpieza pendiente. Se conservaron la firma, el UUID externo, el recorrido histórico y la agregación de errores.
+
+**Resultado verificado** — RED auténtico con 5 pruebas fallidas, 2 aprobadas y 9 omitidas por selección. GREEN con 6 regresiones focalizadas aprobadas y 123 pruebas aprobadas en 9 suites aisladas. Ambos chequeos de tipos y `git diff --check` finalizaron correctamente. Las regresiones del RED permanecieron intactas.
+
+**Limitaciones** — No se ejecutaron la aplicación real, PostgreSQL, Docker ni las baterías generales. Queda pendiente acreditar durante la integración HTTP que el servidor utiliza el mismo almacén de sesiones y que no existen peticiones pendientes capaces de crear sesiones después de la limpieza. La retención se verificó mediante los puertos simulados.
+
+**Evidencia** — Commit RED `caff6ec`, commit GREEN `3c94d79` y [sesión exportada de Codex](docs/sesiones/ailen-tdd-sesiones-propias-reservadas.md).
+
 ## 2026-12-23 · Integrante A (Alesio Fabián Cragno) · Verificación operativa de catálogo de variedades
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec para preparar la prueba, ejecutar las verificaciones aisladas y registrar la evidencia. El integrante A realizó manualmente la revalidación operativa en Docker Desktop sobre Ubuntu WSL 2.
