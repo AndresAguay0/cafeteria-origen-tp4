@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { servirControlPiloto } from '../../scripts/testing/control-piloto-docker';
+import { escribirPiloto, mensajesPiloto, servirControlPiloto } from '../../scripts/testing/control-piloto-docker';
 import { conectarCanalControlPiloto } from '../../scripts/testing/entrada-piloto-docker';
 import { capacidadesSeleccionPiloto, seleccionPedidosDocker } from '../../scripts/testing/supervisor-piloto-docker';
 
@@ -51,6 +51,68 @@ function preparar() {
 }
 
 beforeEach(() => { vi.resetAllMocks(); });
+
+it.each([false, true])('CA-19/CA-20: la salida 0 acredita éxito solo con confirmación previa (%s)', async completado => {
+  const inventarioPiloto = { ...inventario, proyecto: 'pedidos' };
+  dobles.proc.mockResolvedValue(`777 (node) S ${'0 '.repeat(18)}9876 0`);
+  dobles.sonda.mockResolvedValue({
+    observarSesion: async () => ({}),
+    leerCatalogo: async () => ({ esquemaVerificado: true, catalogoVacio: true }),
+    cerrar: async () => 'confirmado',
+  });
+  dobles.sesion.mockResolvedValue({
+    perdida: new AbortController().signal,
+    validarDestino: async () => true,
+    identidadBackend: () => ({ pid: 42, inicio: 'inicio' }),
+    verificarBloqueo: async () => undefined,
+    cerrar: async () => undefined,
+  });
+  const hijo = Object.assign(new EventEmitter(), {
+    pid: 777, connected: true, exitCode: null, signalCode: null,
+    send: vi.fn((_mensaje: object, callback: (error: Error | null) => void) => callback(null)),
+    disconnect() { hijo.connected = false; hijo.emit('disconnect'); },
+    kill: vi.fn(),
+  });
+  dobles.fork.mockReturnValue(hijo);
+  const { proceso, servidor } = preparar();
+  const respuestas = mensajesPiloto(proceso.stdout);
+  let id = 0;
+  async function rpc(tipo: string, datos: object = {}) {
+    await escribirPiloto(proceso.stdin, { id: ++id, tipo, ...datos });
+    const respuesta = (await respuestas.next()).value as { ok: boolean; resultado: unknown };
+    expect(respuesta.ok).toBe(true);
+    return respuesta.resultado;
+  }
+  try {
+    await rpc('inicio');
+    await rpc('sonda', { inventario: inventarioPiloto });
+    await rpc('abrir', { inventario: inventarioPiloto });
+    await rpc('lanzar', {
+      marca: { destino, ejecucion: 'pedidos', revision: 'revision' },
+      plan: {
+        destino, ejecucion: 'pedidos', modo: 'test', seleccion: [seleccionPedidosDocker.archivo],
+        capacidades: capacidadesSeleccionPiloto(seleccionPedidosDocker),
+      },
+    });
+    await rpc('ejecutar');
+    hijo.emit('message', { id: 1, proposito: 'acreditar' });
+    await vi.waitFor(() => expect(hijo.send).toHaveBeenCalledWith({ id: 1, autorizado: true }, expect.any(Function)));
+    if (completado) {
+      hijo.emit('message', { id: 2, proposito: 'completado' });
+      await vi.waitFor(() => expect(hijo.send).toHaveBeenCalledWith({ id: 2, autorizado: true }, expect.any(Function)));
+    }
+    const antesDeSalir = await rpc('estado');
+    hijo.disconnect();
+    hijo.emit('exit', 0, null);
+    const despuesDeSalir = await rpc('estado');
+    expect(despuesDeSalir).toMatchObject({ terminado: true, exitoso: completado });
+    expect(antesDeSalir).toEqual({ completado, terminado: false, exitoso: false });
+    expect(despuesDeSalir).toHaveProperty('completado', completado);
+  } finally {
+    proceso.stdin.end();
+    await servidor;
+  }
+});
 
 it('CA-8/CA-12: comunica evidencia de sonda cerrada y opera una sola sesión y bloqueo por el canal', async () => {
   const c = preparar();
