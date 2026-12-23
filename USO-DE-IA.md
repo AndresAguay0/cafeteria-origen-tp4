@@ -533,6 +533,18 @@ Después, Valentina pidió contrastar los resultados de Ailén con Git y los PR 
 
 El [PR #210](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/210) documentó en `45bbe51` e integró en `367f2f3` la acreditación exclusiva del recorrido de E. El 23/12/2026 se validó `0077dad81e13bef8a4164d5a994c8f6ebafc673e` con Docker desde WSL2 y PostgreSQL privado. CA-24 aprobó, el cierre fue correcto y el supervisor liberó la reserva.
 
+### 23/12/2026 · Teclado nativo de reseñas y barra
+
+A pedido de Valentina, Codex preparó fuera del repositorio un servidor temporal en `127.0.0.1:49173` con el frontend de `5663e8b`, respuestas GraphQL en memoria e identidades ficticias CLIENTE y BARISTA. Valentina realizó las comprobaciones en Opera basado en Chromium sobre Windows, sin backend real, PostgreSQL ni Docker.
+
+Valentina verificó Enter y el bloqueo de publicaciones en reseñas (CA-12 y CA-13), y el avance con Enter y Espacio por separado en barra (CA-21). Codex [registró sus observaciones y los contadores](docs/verificacion-manual-frontend.md#teclado-nativo-del-23122026), identificando la captura de finalización de barra según lo informado por Valentina. No se repitieron las comprobaciones. Reseñas 4.1 y barra 5.1 quedan como candidatas a cierre. Esta evidencia complementa Vitest y no sustituye `npm test` integral ni Playwright con API real.
+
+### 23/12/2026 · Verificación manual de sesión
+
+A pedido de Valentina, Codex adaptó únicamente el simulador temporal para controlar las respuestas de `ConsultarSesion` y observar los estados, generaciones y suscripciones del frontend real de `5663e8b`. Valentina realizó las comprobaciones en Opera basado en Chromium sobre Windows con GraphQL simulado en memoria en `127.0.0.1:49173`, sin PostgreSQL, Docker ni backend real.
+
+Valentina informó que [CA-1 a CA-5 de sesión](docs/verificacion-manual-frontend.md#sesión-del-23122026) resultaron satisfactorios, incluida la retirada inmediata de información privada y la recuperación de la sesión. Codex documentó su confirmación sin repetir las comprobaciones. `frontend-sesion 2.2` sigue abierta como candidata a cierre hasta acreditar `npm test` integral con una base aislada.
+
 ---
 
 ## Integrante E — Ailén Villalba
