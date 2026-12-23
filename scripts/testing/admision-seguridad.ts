@@ -51,8 +51,10 @@ export interface PuertosAdmisionSeguridad {
   readonly inventario: readonly CasoSeguridad[];
   readonly modulosAutorizados: readonly string[];
   acreditarGrafo?(alcance: AlcanceSeguridad, vigencia: AbortSignal): Promise<EvidenciaGrafoSeguridad | undefined>;
+  acreditarRecursos?(alcance: AlcanceSeguridad, vigencia: AbortSignal): Promise<ConfirmacionCierre>;
   escucharPrivado(alcance: AlcanceSeguridad): Promise<void>;
   abrirCasoHttp?(username: string): HttpCasoSeguridad;
+  confirmarFinCasos?(alcance: AlcanceSeguridad, vigencia: AbortSignal): Promise<ConfirmacionCierre>;
 }
 
 interface ContratoSeguridad {
