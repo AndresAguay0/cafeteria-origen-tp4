@@ -1,7 +1,17 @@
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { setImmediate } from 'node:timers/promises';
+import type { InstalacionProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
+import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
+import { vigenciaHttpReservada } from '../../src/testing/vigencia-http-reservada';
 import type { Sesion } from '../../src/tipos';
 import type { conUsuarioExclusivo } from '../../tests/usuario-exclusivo';
+import { inventarioRecorridoSeguridadE, type HttpCasoSeguridad } from './admision-seguridad';
+import { arrancarParticipante } from './bootstrap-reserva';
 import type { EntradaParticipante, CanalParticipante, SalidaBootstrap, SolicitudParticipante } from './bootstrap-reserva';
-import type { CasoTransporteHttp } from './transporte-http-seguridad';
+import { confirmarDrenaje } from './ciclo-http-seguridad';
+import { conTransportePostgresReservado } from './transporte-postgres-reservado';
+import { abrirCasoSupertestSeguridad, type CasoTransporteHttp } from './transporte-http-seguridad';
 
 interface ClienteRecorridoE {
   post(ruta: string): { send(datos: { username: string; password: string }): PromiseLike<unknown> };
@@ -18,7 +28,155 @@ export interface PuertosRecorridoSeguridadE {
 }
 
 export async function ejecutarRecorridoSeguridadE(
-  _entrada: EntradaParticipante, _puertos: PuertosRecorridoSeguridadE,
+  entrada: EntradaParticipante, puertos: PuertosRecorridoSeguridadE,
 ): Promise<SalidaBootstrap> {
-  return { codigoSalida: 1 };
+  const inventario = inventarioRecorridoSeguridadE(entrada.solicitud.seleccionCalificada);
+  if (!inventario) return { codigoSalida: 1 };
+  const uuid = randomUUID();
+  const username = 'fx_' + uuid;
+  const vigencia = puertos.canal.desconexion;
+  const modulos = [inventario[0].archivo];
+  let aplicacion: Awaited<ReturnType<PuertosRecorridoSeguridadE['cargarAplicacion']>> | undefined;
+  let http: CasoTransporteHttp<ClienteRecorridoE> | undefined;
+  let frontera: HttpCasoSeguridad | undefined;
+  let vigenciaCaso = vigencia;
+  let admisionCerrada = false;
+  let cierreListener: ReturnType<CasoTransporteHttp<ClienteRecorridoE>['cerrarListener']> | undefined;
+  const cerrarListener = () => cierreListener ??= http?.cerrarListener();
+  try {
+    return await arrancarParticipante(entrada, {
+      canal: puertos.canal,
+      instalarGuarda: participante => puertos.instalarProveedor(participante),
+      admisionSeguridad: {
+        inventario, modulosAutorizados: modulos,
+        async acreditarGrafo(alcance) { return { alcance, modulos, actividadNoReservada: [] }; },
+        async escucharPrivado() {
+          aplicacion = await puertos.cargarAplicacion();
+          vigencia.throwIfAborted();
+          let solicitudes: ReturnType<HttpCasoSeguridad['confirmarFinSolicitudes']> | undefined;
+          let trabajo: ReturnType<HttpCasoSeguridad['confirmarFinTrabajoAsociado']> | undefined;
+          // La fixture identifica el caso antes del alta. El listener se abre desde su callback, con el alta confirmada.
+          frontera = {
+            almacenSesiones: aplicacion.almacenSesiones,
+            vincularVigencia(ambito) { vigenciaCaso = ambito; },
+            cerrarAdmision() {
+              if (admisionCerrada) return;
+              http?.cerrarAdmision();
+              admisionCerrada = true;
+            },
+            confirmarFinSolicitudes: async () => solicitudes ??= http?.confirmarFinSolicitudes() ?? Promise.resolve('confirmado'),
+            confirmarFinTrabajoAsociado: async () => trabajo ??= http?.confirmarFinTrabajoAsociado() ?? Promise.resolve('confirmado'),
+            async limpiarDependencias() {},
+          };
+        },
+        abrirCasoHttp(propietario) {
+          if (propietario !== username || !frontera) throw new Error('Caso HTTP ajeno al recorrido de E.');
+          return frontera;
+        },
+        async confirmarFinCasos() { return await cerrarListener() === 'confirmado' ? 'confirmado' : 'incierto'; },
+      },
+      async cargarSuite() {
+        const app = aplicacion;
+        const caso = frontera;
+        if (!app || !caso) throw new Error('Falta el transporte privado del recorrido de E.');
+        const sesionesPrevias = new Map(caso.almacenSesiones);
+        let idPropio: number | undefined;
+        await puertos.conUsuarioExclusivo('cliente', async usuario => {
+          if (usuario.username !== username) throw new Error('No se acreditó el usuario del recorrido de E.');
+          idPropio = usuario.id;
+          vigenciaCaso.throwIfAborted();
+          http = await app.abrirCasoHttp(username, vigenciaCaso);
+          if (http.almacenSesiones !== caso.almacenSesiones || admisionCerrada || vigenciaCaso.aborted) {
+            throw new Error('No se acreditó el listener o el almacén de sesiones de E.');
+          }
+          try {
+            await http.cliente.post('/api/auth/login').send({ username, password: usuario.password });
+          } catch {
+            // La propiedad se comprueba en el almacén efectivo después de acreditar el drenaje.
+          }
+          caso.cerrarAdmision();
+          await confirmarDrenaje(vigenciaHttpReservada.getStore() ?? vigencia,
+            caso.confirmarFinSolicitudes, caso.confirmarFinTrabajoAsociado);
+          const creadas = [...caso.almacenSesiones].filter(([sid, sesion]) =>
+            !sesionesPrevias.has(sid) && sesion.usuario.id === usuario.id && sesion.usuario.username === username);
+          if (creadas.length !== 1) throw new Error('No se acreditó la sesión propia del recorrido de E.');
+        }, { uuid });
+        if (idPropio === undefined ||
+            [...caso.almacenSesiones.values()].some(({ usuario }) => usuario.id === idPropio || usuario.username === username) ||
+            [...sesionesPrevias].some(([sid, sesion]) => caso.almacenSesiones.get(sid) !== sesion)) {
+          throw new Error('No se acreditó la limpieza individual del recorrido de E.');
+        }
+        return [{ caso: inventario[0], resultado: 'aprobado' }];
+      },
+    });
+  } finally {
+    await cerrarListener();
+  }
+}
+
+export async function ejecutarRecorridoSeguridadEPostgres(
+  entrada: EntradaParticipante, canal: CanalParticipante, inventario: InventarioDocker,
+  instalacion: Omit<InstalacionProveedorReservado, 'proposito' | 'adquirir' | 'contexto'> & {
+    contexto: Omit<InstalacionProveedorReservado['contexto'], 'capacidades'>;
+  },
+): Promise<SalidaBootstrap> {
+  const password = entrada.entorno.DB_PASSWORD;
+  if (!password) return { codigoSalida: 1 };
+  let salida: SalidaBootstrap = { codigoSalida: 1 };
+  await conTransportePostgresReservado(inventario, password, {
+    ...instalacion, contexto: { ...instalacion.contexto, capacidades: ['preparacion', 'peticion', 'limpieza'] },
+  }, async base => {
+    let pool: (typeof import('../../src/db'))['pool'] | undefined;
+    try {
+      salida = await ejecutarRecorridoSeguridadE(entrada, {
+        canal,
+        async instalarProveedor() {
+          const { instalarProveedorReservado } = await import('../../src/testing/proveedor-conexiones-reservadas');
+          instalarProveedorReservado({ ...base, proposito: 'peticion' });
+        },
+        async conUsuarioExclusivo(...args) {
+          const fixture = await import('../../tests/usuario-exclusivo');
+          return fixture.conUsuarioExclusivo(...args);
+        },
+        async cargarAplicacion() {
+          const { default: supertest } = await import('supertest');
+          pool = (await import('../../src/db')).pool;
+          const { default: app } = await import('../../src/app');
+          const { sesiones } = await import('../../src/middleware/sesion');
+          return {
+            almacenSesiones: sesiones,
+            async abrirCasoHttp(username, vigencia) {
+              const caso = await abrirCasoSupertestSeguridad({ tipo: 'usuario-exclusivo', username }, vigencia, {
+                almacenSesiones: sesiones, crearServidor: createServer, crearAgente: destino => supertest.agent(destino),
+                async atender(req, res) {
+                  if (req.method !== 'POST' || req.url !== '/api/auth/login') throw new Error('Petición ajena al recorrido de E.');
+                  // El login existente termina su trabajo antes del envío de la respuesta.
+                  // Un cierre prematuro deja incierto ese límite y revoca la reserva.
+                  await new Promise<void>((resolve, reject) => {
+                    res.once('finish', resolve);
+                    res.once('close', () => {
+                      if (!res.writableFinished) {
+                        try {
+                          instalacion.puertos.retenerBarrera('limpieza-pendiente');
+                          reject(new Error('No se confirmó el fin del login.'));
+                        } catch (error) { reject(error); }
+                      }
+                    });
+                    app(req, res);
+                  });
+                  await setImmediate();
+                },
+              }, async () => {});
+              if (!caso) throw new Error('No se acreditó el listener de E.');
+              return caso;
+            },
+          };
+        },
+      });
+    } finally {
+      try { await pool?.end(); }
+      catch (error) { instalacion.puertos.retenerBarrera('cierre'); throw error; }
+    }
+  });
+  return salida;
 }

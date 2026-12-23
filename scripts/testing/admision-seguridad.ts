@@ -64,7 +64,17 @@ interface ContratoSeguridad {
 }
 
 // Identidades lógicas. El registro físico de Node se acredita por separado.
+export const archivoRecorridoSeguridadE = 'scripts/testing/recorrido-seguridad-e.ts';
+
+export function inventarioRecorridoSeguridadE(seleccion?: SeleccionCalificada): readonly CasoSeguridad[] | undefined {
+  if (seleccion?.archivo !== archivoRecorridoSeguridadE || seleccion.cambio !== 'adopcion-reserva-seguridad' ||
+      seleccion.capacidades.length !== 1 || seleccion.capacidades[0] !== 'sesion-cookies') return;
+  const { archivo, cambio, bloque } = seleccion;
+  return Object.freeze([Object.freeze({ archivo, cambio, bloque, capacidad: 'sesion-cookies', criterio: 'CA-24', tipo: 'caso' as const })]);
+}
+
 const contratos = new Map<string, ContratoSeguridad>([
+  [archivoRecorridoSeguridadE, { cambio: 'adopcion-reserva-seguridad', criterios: { 'sesion-cookies': ['CA-24'] } }],
   ['tests/seguridad-graphql.test.ts', {
     cambio: 'verificacion-autorizacion-campos', criterios: { autorizacion: ['CA-24', 'CA-25', 'CA-27', 'CA-28'] },
   }],

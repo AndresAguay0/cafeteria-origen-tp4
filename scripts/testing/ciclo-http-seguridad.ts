@@ -30,7 +30,7 @@ export function vincularHttpCasoSeguridad(
   return vincularCasoActivo.getStore()?.(username, sesiones, reserva);
 }
 
-async function confirmarDrenaje(
+export async function confirmarDrenaje(
   vigencia: AbortSignal,
   confirmarSolicitudes: HttpCasoSeguridad['confirmarFinSolicitudes'],
   confirmarTrabajo: HttpCasoSeguridad['confirmarFinTrabajoAsociado'],

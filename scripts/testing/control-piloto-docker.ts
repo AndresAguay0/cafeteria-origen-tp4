@@ -10,7 +10,9 @@ import {
   acreditarParticipante, coincideParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type CanalParticipante,
   type EntradaParticipante, type IdentidadProceso, type SalidaBootstrap, type SolicitudParticipante,
 } from './bootstrap-reserva';
-import { copiarResultadosAprobados, type AlcanceSeguridad, type ResultadoCasoSeguridad } from './admision-seguridad';
+import {
+  copiarResultadosAprobados, inventarioRecorridoSeguridadE, type AlcanceSeguridad, type ResultadoCasoSeguridad,
+} from './admision-seguridad';
 import {
   capacidadesSeleccionPiloto, coincideSeleccionPiloto, seleccionPedidosDocker, seleccionPilotoDocker,
   type SolicitudPilotoDocker,
@@ -21,6 +23,7 @@ import { crearPuertosPostgresSesionControl } from './transporte-postgres-sesion-
 
 const maxMensaje = 32 * 1024;
 const clave = [0x454245, 1] as const;
+const argumentoHijoSeguridadE = '--participante-seguridad-e';
 
 function fallo(): Error {
   return new Error('El canal del control piloto no pudo confirmarse.');
@@ -85,10 +88,11 @@ interface RecorridoSeguridadHijo {
 export async function ejecutarHijoPiloto(
   proceso: IpcHijoPiloto = process,
   recorridoSeguridad?: RecorridoSeguridadHijo,
+  usarRegistroDelControl = false,
 ) {
   if (!proceso.send) throw fallo();
-  const planAutorizado = recorridoSeguridad && copiarPlanParticipante(recorridoSeguridad.planAutorizado);
-  const ejecutarSeguridad = recorridoSeguridad?.ejecutar.bind(recorridoSeguridad);
+  let planAutorizado = recorridoSeguridad && copiarPlanParticipante(recorridoSeguridad.planAutorizado);
+  let ejecutarSeguridad = recorridoSeguridad?.ejecutar.bind(recorridoSeguridad);
   const perdido = new AbortController();
   const enviar = (mensaje: object) => proceso.send?.(mensaje, error => { if (error) perdido.abort(); });
   proceso.once('disconnect', () => perdido.abort());
@@ -104,6 +108,19 @@ export async function ejecutarHijoPiloto(
   const ruta = inventario.ruta;
   if (perdido.signal.aborted || recibida.proceso?.pid !== identidad.pid || recibida.proceso.inicio !== identidad.inicio ||
       !ruta || !proceso.env.DB_PASSWORD) throw fallo();
+  if (usarRegistroDelControl) {
+    const registro = configuracion.registroSeguridad;
+    if (planAutorizado || !objeto(registro) || !objeto(registro.planAutorizado) ||
+        !inventarioRecorridoSeguridadE(recibida.seleccionCalificada)) throw fallo();
+    const { proceso: _, ...planRecibido } = recibida;
+    const autorizado = registro.planAutorizado as unknown as SolicitudPilotoDocker['solicitud'];
+    if (!coincidePlanSeguridadAutorizado(autorizado, planRecibido)) throw fallo();
+    planAutorizado = copiarPlanParticipante(autorizado);
+    ejecutarSeguridad = async (entrada, canal, observado, instalacion) => {
+      const { ejecutarRecorridoSeguridadEPostgres } = await import('./recorrido-seguridad-e');
+      return ejecutarRecorridoSeguridadEPostgres(entrada, canal, observado, instalacion);
+    };
+  }
 
   let solicitud = recibida;
   if (recibida.seleccionCalificada !== undefined) {
@@ -227,6 +244,8 @@ export async function servirControlPiloto(
   let ejecutando = false;
   let trabajoBloqueado = false;
   let trabajoCompletado = false;
+  let registroSeguridad: { readonly planAutorizado: SolicitudPilotoDocker['solicitud'] } | undefined;
+  let resultadosHijo: readonly ResultadoCasoSeguridad[] | undefined;
   let requiereFinExplicito = false;
   let drenajeConfirmado = false;
   let catalogoVacio = false;
@@ -294,10 +313,11 @@ export async function servirControlPiloto(
           ? planSeguridad : undefined;
         if (!seguridad && !pedidos && !coincideSeleccionPiloto(seleccionPilotoDocker, archivos, capacidades, seleccionCalificada)) throw fallo();
         requiereFinExplicito = pedidos || seguridad !== undefined;
+        registroSeguridad = seguridad && { planAutorizado: seguridad };
         const seleccion = pedidos ? seleccionPedidosDocker : seleccionPilotoDocker;
         await sesion.verificarBloqueo();
         const control = sesion;
-        const proceso = fork(__filename, ['--participante'], {
+        const proceso = fork(__filename, [seguridad ? argumentoHijoSeguridadE : '--participante'], {
           execArgv: ['--import', 'tsx'],
           env: {
             NODE_ENV: 'test', DB_HOST: entorno.DB_HOST, DB_PORT: entorno.DB_PORT,
@@ -365,7 +385,10 @@ export async function servirControlPiloto(
                     registrar() { registrado = true; },
                   }, seguridad).aceptada;
                 } else if (proposito === 'completado') {
-                  autorizado = trabajoCompletado = requiereFinExplicito && registrado;
+                  const inventarioE = inventarioRecorridoSeguridadE(seguridad?.seleccionCalificada);
+                  if (inventarioE) resultadosHijo = copiarResultadosAprobados(inventarioE, Array.isArray(peticion.resultados)
+                    ? peticion.resultados : undefined);
+                  autorizado = trabajoCompletado = requiereFinExplicito && registrado && (!inventarioE || !!resultadosHijo);
                 } else {
                   autorizado = registrado && (proposito === 'vigencia' || (seguridad
                     ? (proposito === 'escuchar' || proposito === 'peticion') && seguridad.capacidades.includes('escuchar') ||
@@ -390,13 +413,14 @@ export async function servirControlPiloto(
         await sesion.verificarBloqueo();
         ejecutando = true;
         await new Promise<void>((resolve, reject) => hijo?.send(
-          { tipo: 'ejecutar', solicitud: solicitudHijo, inventario: inventarioAcreditado },
+          { tipo: 'ejecutar', solicitud: solicitudHijo, inventario: inventarioAcreditado, ...(registroSeguridad && { registroSeguridad }) },
           error => error ? reject(fallo()) : resolve(),
         ));
         return { iniciado: true };
       case 'estado':
         return {
           ...(requiereFinExplicito && { completado: trabajoCompletado }),
+          ...(trabajoCompletado && resultadosHijo && { resultados: resultadosHijo }),
           terminado: !!finHijo, exitoso: !trabajoBloqueado && finHijo?.exitoso === true,
         };
       case 'drenar': {
@@ -495,8 +519,9 @@ export async function servirControlPiloto(
 }
 
 if (require.main === module) {
-  const participante = process.argv[2] === '--participante';
-  void (participante ? ejecutarHijoPiloto() : servirControlPiloto(process.stdin, process.stdout, process.env)).catch(() => {
+  const seguridadE = process.argv[2] === argumentoHijoSeguridadE;
+  const participante = seguridadE || process.argv[2] === '--participante';
+  void (participante ? ejecutarHijoPiloto(process, undefined, seguridadE) : servirControlPiloto(process.stdin, process.stdout, process.env)).catch(() => {
     process.stderr.write('No se pudo mantener el control piloto.\n');
     process.exitCode = 1;
   }).finally(() => {

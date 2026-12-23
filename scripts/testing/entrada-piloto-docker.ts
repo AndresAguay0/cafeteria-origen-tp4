@@ -14,6 +14,7 @@ import { escribirPiloto, mensajesPiloto, objeto } from './control-piloto-docker'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { SesionControlVerificable } from './sesion-control';
 import { coincideParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type IdentidadProceso } from './bootstrap-reserva';
+import { copiarResultadosAprobados, inventarioRecorridoSeguridadE } from './admision-seguridad';
 import type { MarcaPersistente } from './cierre-reserva';
 import { setTimeout as esperar } from 'node:timers/promises';
 import {
@@ -185,7 +186,12 @@ planSeguridadAutorizado?: SolicitudPilotoDocker['solicitud']): Promise<
             while (!plazo.aborted) {
               const estado = await pedir('estado');
               if (estado.terminado === true) {
-                if (estado.exitoso === true && (!seguridad || estado.completado === true)) return;
+                if (estado.exitoso === true && (!seguridad || estado.completado === true)) {
+                  const inventarioE = seguridad && inventarioRecorridoSeguridadE(asignada.seleccionCalificada);
+                  if (!inventarioE) return;
+                  const resultados = copiarResultadosAprobados(inventarioE, Array.isArray(estado.resultados) ? estado.resultados : undefined);
+                  if (resultados) return resultados;
+                }
                 if (seguridad) throw new Error('No se confirmó la finalización del participante reservado de seguridad.');
                 throw new Error(pedidos
                   ? 'Falló la selección CA-19 y CA-20 en el participante.'
