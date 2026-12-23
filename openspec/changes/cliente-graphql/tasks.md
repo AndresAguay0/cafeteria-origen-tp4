@@ -34,7 +34,8 @@ El [cierre de cola-barra](../archive/2026-12-20-cola-barra/tasks.md) registrado 
 
 ## 5. Verificación conjunta
 
-- [ ] 5.1 Verificar que `npm test` incluye los doce criterios, que `npm run test:seguridad` pasa y que `npm run check:security` termina en ✔. Registrar resultados en el PR y señalar para revisión sesión, validación de respuestas y manejo de errores.
+- [x] 5.1 Verificar que `npm test` incluye los doce criterios, que `npm run test:seguridad` pasa y que `npm run check:security` termina en ✔. Registrar resultados en el PR y señalar para revisión sesión, validación de respuestas y manejo de errores.
+  - Cierre documental del 23/12/2026. El [PR #67](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/67) identifica CA-1 a CA-12 y solicita revisar sesión, validación de respuestas y privacidad de errores. El [registro del PR #182](https://github.com/AndresAguay0/cafeteria-origen-tp4/blob/5388ab6/SEGURIDAD-GRAPHQL.md#5-evidencias-y-resultados-de-testing) completa la evidencia. En `2bb5137`, `scripts/test-aggregate.ts` ejecutaba `test:vitest` y el patrón de `vitest.config.ts` incluía las suites `cliente-graphql*.vitest.test.ts` con los doce CA. `npm test` terminó con salida 0 (308/308 Node y 1198/1198 Vitest), seguridad 213/213 y checklist ✔ 37/37 sobre el clon. El detalle del entorno figura en el [cierre de D](../../../docs/cierre-frontend-integrante-d.md#ramas-remotas-consultadas).
 
 La integración real de `yo` requiere el endpoint y el resolver de B. Coordinarla en la migración de sesión. La revisión de `textContent`, del estado de cada pantalla y de las excepciones REST corresponde a las migraciones posteriores.
 

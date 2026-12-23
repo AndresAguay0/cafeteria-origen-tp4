@@ -86,7 +86,23 @@ La rama `test/frontend-regresiones-finales` registró en el commit `5f7e05d` och
 
 **Integración de cobertura final — PR #192.** El PR `test/cobertura-final-resenas-barra` se integró mediante `5bd27ac` (cambio de pruebas `40ba9be`). En Node v24.16.0, la ejecución focalizada inicial quedó en 177/178 y la final en 178/178 pruebas de cuatro archivos; typecheck y `git diff --check` aprobaron. Se añadieron tres casos: reseñas CA-20 (primer login con borrador anónimo y cierre incierto confirmado por `yo: null`); barra CA-16 (turno automático durante mutación y reconciliación pendiente); barra CA-27/CA-29 (finalización de mutación obsoleta tras perder permisos). El fallo inicial de CA-16 fue del doble: configuraba la promesa de reconciliación después de resolver la mutación. Se corrigió el orden y se conservó la aserción de exclusión. No hubo defecto productivo ni fase roja legítima.
 
-El nuevo caso de reseñas amplía 5.1; sigue sin cubrirse en esta ampliación la secuencia completa de borradores editados y aviso de incertidumbre hasta su eliminación tras `yo: null`. En 6.1, CA-13 mantiene una sola publicación activa hasta que termina su transporte, por lo que no es alcanzable una publicación ajena activa cuyo bloqueo pueda liberar una finalización antigua; se registra como impedimento contractual, no se simula. La nueva cobertura de barra aporta a 4.1 la colisión de turno con mutación/reconciliación pendiente, y a 7.1 la finalización obsoleta tras perder permisos. Siguen pendientes para 7.1 las variantes de cierre confirmado, abandono y reautenticación del mismo usuario mientras la mutación sigue activa. La evidencia histórica también deja 3.1 y 6.1 de barra como candidatas a cierre por cobertura registrada; esto no equivale a marcarlas ni sustituye la validación integral. Ninguna tarea OpenSpec se marca en esta revisión: no se ejecutó `npm test` agregado después de estas regresiones.
+### Balance del 23/12/2026
+
+Sobre `dev` en `7818397`, los siete cambios de D suman **88 de 109 tareas cerradas**. Se acredita [cliente GraphQL 5.1](../openspec/changes/cliente-graphql/tasks.md#5-verificación-conjunta) con los PR #67 y #182. Los resultados de esa revisión preceden a las regresiones posteriores.
+
+Las autorizaciones de verdes iniciales documentadas para #184 (`b25c289`) y #186 (`5f7e05d`) corresponden a esas ampliaciones. El resultado de #192 acredita 178/178 focalizadas. Falta acreditar `npm test` posterior para marcar las siguientes tareas. Los pilotos de catálogo y pedidos de E (#195 y #196) validaron la reserva para esos pilotos y no autorizan por sí solos otras ejecuciones.
+
+| Tarea abierta | Evidencia y condición restante |
+|---|---|
+| Reseñas 4.1 | Clic, manejador directo y bloqueo cubiertos. Falta Enter nativo durante el envío. |
+| Reseñas 5.1 | CA-16 a CA-20 incluyen rechazo parcial, coincidencia pública y primer login. El caso de #192 notifica cierre después de simular incertidumbre. No observa la consulta real de `yo` ni comprueba al reingresar que desaparecieron las ediciones y el aviso protegidos. |
+| Reseñas 6.1 | CA-23 cubre reautenticación, rechazo obsoleto y bloqueos por verificación o cierre. CA-13 impide dos publicaciones simultáneas. Aclarar con el equipo cómo acreditar el bloqueo ajeno y la restricción de permisos, dado que CA-8 admite los cuatro roles autenticados. |
+| Barra 3.1, 4.1 y 6.1 | Candidatas tras validación agregada. CA-6 a CA-12 cubren límites, alias y duplicados. CA-13 a CA-17 cubren reloj, actualización manual, colisiones y reconciliación. CA-23 a CA-26 cubren respuestas parciales, confirmaciones inválidas, tasa, recuperación y propiedad del bloqueo. |
+| Barra 5.1 y 7.1 | Falta teclado nativo en 5.1. En 7.1 hay retirada de datos, almacenamiento, abandono y expiración con lectura pendiente, cambios de generación y pérdida de permisos durante una mutación. Falta acreditar el cierre explícito confirmado con operación pendiente. |
+
+La [verificación manual](verificacion-manual-frontend.md) aporta `yo: null` a sesión 2.2 y catálogo inicial y filtro EXPRESO/Colombia a catálogo 6.1. Falta observar identidad, generaciones y retirada de datos en navegador. El carrito local, la lectura de reseñas y el acceso anónimo al panel fueron informados por Valentina. El PR #164 aporta compra y seguimiento públicos y avance de barra. Siguen pendientes los registros integrales de catálogo 6.1, carrito, sesión y reseñas 7.1, barra 8.1 y administración 11.1, incluida la matriz real de roles.
+
+Los acuerdos de A, B y E se detallan abajo. Sigue pendiente acreditar con C la recuperación por tasa en barra 1.1 y completar los acuerdos de sesión y administración 1.1. En cliente 6.7, `eec4727` acredita la conexión del panel, pero falta constancia de coordinación con CA-30 de la migración CSRF. Cliente y barra 1.2 mantienen sus requisitos de anterioridad.
 
 ### Preparación y coordinación
 
