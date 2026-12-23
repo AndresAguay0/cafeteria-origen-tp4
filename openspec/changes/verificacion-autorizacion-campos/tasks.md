@@ -1,36 +1,40 @@
-## 1. Aprobación y línea base
+## 1. Adecuación SDD y referencia
 
-- [ ] 1.1 Obtener aprobación grupal de la spec y de la excepción de verde inicial, y autorización para implementar.
-- [ ] 1.2 Confirmar entorno local aislado de la decisión 56, identidad y permisos efectivos del pool y esquema listo. Si falta garantía, detenerse y solicitar decisión humana antes de implementar.
-- [ ] 1.3 Registrar HEAD, estado Git y línea base con los comandos de la sección 5 antes de cambiar tests. Comparar con 160/160 de seguridad, 481/481 funcionales, 37/37 críticos y typecheck limpio.
+La especificación funcional y la excepción de verde inicial cuentan con aprobación grupal. La acreditación operativa de las interfaces de E está documentada en `docs/base-testing.md`. La adecuación SDD de C requiere su propia revisión. La referencia estática de la adecuación es `afd784d60f51ace06fcbb4b4503f36c11a081022`.
 
-## 2. Preparación de CA-24 a CA-29
+- [ ] 1.1 Obtener y registrar la aprobación grupal de la adecuación SDD antes de implementar. Revisar con E la compatibilidad de los consumidores de CA-24 a CA-29 y el reparto de responsabilidades.
+- [ ] 1.2 Registrar HEAD y estado Git al iniciar la implementación. Revisar estáticamente las dependencias de la selección, las fases de acceso y las precondiciones de recursos con E. Dejar la verificación operativa de destino, identidad, privilegios y esquema para la entrada autorizada.
 
-- [ ] 2.1 Separar el bloque HTTP real en `tests/seguridad-graphql.test.ts` con Supertest y preparación local al bloque. Tomar inventario previo de filas y sesiones.
-- [ ] 2.2 Generar marcas únicas por escenario y rol. Registrar `t.after` antes de escribir, con registro de ids y recuperación por producto propio ante respuesta parcial o ausente.
-- [ ] 2.3 Insertar producto válido y usuarios exclusivos sin sobrescribir filas. Registrar ids, crear sesiones propias, comprobar rol con `yo` y aislar visitantes sin cookie.
-- [ ] 2.4 Capturar id antes de aserciones. Verificar propiedad, borrar por ids parametrizados con cascada de ítems, retirar productos, cerrar sesiones y borrar usuarios propios aun ante fallos. Evitar limpiezas globales y rollback externo.
+## 2. Registro y tests de CA-24 a CA-29
 
-## 3. Casos HTTP de regresión
+Implementar esta sección y sus auxiliares sin ejecutar pruebas persistentes. La selección reservada de `tests/seguridad-graphql.test.ts` conserva el recorrido HTTP con la aplicación real.
 
-- [ ] 3.1 CA-24 verificar creación anónima, persistencia, cliente nulo y ausencia del nombre y de errores.
-- [ ] 3.2 CA-25 verificar lo mismo con CLIENTE mediante alias y fragmento.
-- [ ] 3.3 CA-26 comprobar el nombre exacto en subtests separados de MOZO, BARISTA y ADMIN.
-- [ ] 3.4 CA-27 comparar error público UNAUTHENTICATED exacto, mesa nula, campos públicos conservados y ausencia de historial y detalles internos.
-- [ ] 3.5 CA-28 comprobar el mismo alcance con CLIENTE y FORBIDDEN exacto mediante fragmento y alias.
-- [ ] 3.6 CA-29 comprobar número y lista conforme al SDL sin fijar contenido en subtests de MOZO, BARISTA y ADMIN.
+- [ ] 2.1 Registrar exclusivamente el bloque de falla 30 y sus hooks en la ruta reservada. Separar los hooks raíz, imports con efectos, esquemas de prueba y delegaciones históricas según el diseño. Diferir la carga hasta completar la admisión y la instalación de guardas.
+- [ ] 2.2 CA-24 verificar creación anónima, persistencia real del nombre, cliente nulo y ausencia del nombre y de errores en la respuesta.
+- [ ] 2.3 CA-25 verificar lo mismo con CLIENTE mediante alias y fragmento.
+- [ ] 2.4 CA-26 comprobar el nombre exacto en subtests secuenciales independientes de MOZO, BARISTA y ADMIN.
+- [ ] 2.5 CA-27 comparar el error público UNAUTHENTICATED exacto, mesa nula, campos públicos conservados y ausencia de historial y detalles internos.
+- [ ] 2.6 CA-28 comprobar el mismo alcance con CLIENTE y FORBIDDEN exacto mediante fragmento y alias.
+- [ ] 2.7 CA-29 comprobar número y lista conforme al SDL sin fijar contenido en subtests secuenciales independientes de MOZO, BARISTA y ADMIN.
 
-## 4. Primera ejecución y aislamiento
+## 3. Consumidores compartidos y recursos de CA-24 a CA-29
 
-- [ ] 4.1 Ejecutar primero `docker compose exec app node --import tsx --test tests/seguridad-graphql.test.ts` con los casos nuevos. Registrar resultados originales por CA y rol, código de salida y limpieza.
-- [ ] 4.2 Clasificar resultados inesperados. Separar infraestructura, datos y sesión de fallos de contrato. Ante incumplimiento real documentar y detenerse antes de modificar producción.
-- [ ] 4.3 Comparar inventarios antes y después, verificar ausencia de residuos y conservación de datos ajenos. Revisar cierre ante aserciones fallidas y respuestas parciales. Repetir en serie y comprobar que los otros bloques siguen pasando.
+- [ ] 3.1 Preparar un UUID v4 y un registro de recursos y cierre por escenario efectivo y rol antes de toda operación creadora. Insertar sin sobrescribir un producto válido y propio por el acceso de preparación. Capturar el alta confirmada y registrar los intentos que puedan requerir conciliación.
+- [ ] 3.2 Usar `conUsuarioExclusivo(rol, caso, { uuid })` para los roles autenticados, el almacén de sesiones real y un agente propio por caso en el transporte privado compartido. Comprobar por `yo` id, usuario y rol para los autenticados y `null` para el visitante sin cookie.
+- [ ] 3.3 Capturar el id de pedido antes de las aserciones, verificar propiedad y leer la persistencia por los accesos previstos. Contemplar datos parciales y respuesta perdida, con conciliación de recursos inequívocamente propios únicamente cuando se confirme el drenaje y la reserva permita las consultas.
+- [ ] 3.4 Vincular el cierre HTTP y la limpieza dependiente al ciclo de la fixture y aplicar las interfaces de drenaje a los casos anónimos. Al confirmar el fin de solicitudes y trabajo del servidor, borrar pedidos propios y comprobar la cascada de ítems antes de retirar el producto. Verificar el retiro de sesiones y usuario por la fixture. Comprobar ausencia de residuos propios y preservación de recursos ajenos.
+- [ ] 3.5 Conservar errores originales y de limpieza o cierre. Comunicar pérdida de reserva, propiedad dudosa, incertidumbre o residuos al cierre compartido, preservando los recursos dudosos y respetando la retención de la barrera. Confirmar con E el límite de trabajo GraphQL y la composición de los puertos para el cierre.
 
-## 5. Verificación final y evidencia
+## 4. Inventario y autorización operativa
 
-- [ ] 5.1 Ejecutar `docker compose exec app node --import tsx --test tests/seguridad-graphql.test.ts`.
-- [ ] 5.2 Ejecutar `docker compose exec app npm run test:seguridad`.
-- [ ] 5.3 Ejecutar `docker compose exec app npm test` antes de marcar tareas.
-- [ ] 5.4 Ejecutar `docker compose exec app npm run check:security` y comprobar el cierre en ✔.
-- [ ] 5.5 Ejecutar `docker compose exec app npm run typecheck`.
-- [ ] 5.6 Registrar totales, omisiones, códigos de salida y evidencia de aislamiento sin secretos. Revisar el diff. Con verde inicial aprobado registrar solo el commit de regresión tras la spec, sin rojo artificial, protecciones desactivadas, ajustes para forzar éxito ni feat vacío.
+- [ ] 4.1 Obtener y entregar a E el inventario efectivo para la revisión integrada, con archivos, grafo, bloques, hooks, títulos, jerarquía, roles y subcasos de Node. Cotejar los diez escenarios y los doce registros de admisión, incluidos los padres CA-26 y CA-29.
+- [ ] 4.2 Confirmar con E que la selección exacta quedó integrada y explícitamente autorizada para su revisión y perfil existente acreditado, con el grafo exclusivo, las capacidades y los recursos requeridos. El avance de runners y la acreditación del recorrido de E conservan su alcance propio.
+- [ ] 4.3 Coordinar la ventana con E y el equipo. Confirmar custodia, destino privado de testing según la decisión 56, esquema disponible y entrada supervisada. Delegar las comprobaciones operativas del destino, identidad y privilegios a las guardas existentes. Mantener bloqueada la ejecución mientras falte una precondición.
+
+## 5. Primera ejecución, verificación final y evidencia
+
+- [ ] 5.1 Ejecutar los diez escenarios por primera vez únicamente mediante la entrada integrada y autorizada para la ventana coordinada. Registrar los resultados reales por CA y rol, la observación de los padres, el código de salida y el estado de limpieza y cierre.
+- [ ] 5.2 Clasificar los resultados inesperados según su causa y analizar cualquier incumplimiento real con el grupo antes de corregir. Si todos pasan, registrar el verde inicial real conforme a la excepción aprobada y el commit de regresión posterior a la spec. Conservar las aserciones y controles, sin fases artificiales ni commits vacíos.
+- [ ] 5.3 Verificar propiedad, ausencia de residuos propios, conservación de recursos ajenos y cierre positivo, incluso en los caminos de aserción fallida o respuesta parcial. Si corresponde repetir en serie, coordinar la autorización y la ventana de la repetición.
+- [ ] 5.4 Completar las verificaciones integrales de seguridad y funcionales, el checklist de seguridad y el typecheck por las vías integradas y autorizadas que correspondan. Verificar la conservación de los bloques históricos en sus selecciones aprobadas. Los comandos históricos de Docker, el Node directo, CA-5 y los filtros de nombres son insuficientes para habilitar una ejecución persistente.
+- [ ] 5.5 Registrar revisión, selección, perfil, totales, omisiones, códigos de salida y evidencia saneada de aislamiento y cierre. Revisar el diff y cerrar el cambio con las verificaciones requeridas.
