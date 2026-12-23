@@ -72,10 +72,14 @@ export function fotografiarAlmacen(almacen: ReadonlyMap<string, Sesion>) {
   return new Map([...almacen].map(([id, entrada]) => [id, { entrada, estado: structuredClone(entrada) }] as const));
 }
 
-export function comprobarAlmacen(almacen: ReadonlyMap<string, Sesion>, previo: ReturnType<typeof fotografiarAlmacen>, sid?: string) {
+export function comprobarSesionesPrevias(almacen: ReadonlyMap<string, Sesion>, previo: ReturnType<typeof fotografiarAlmacen>) {
   for (const [id, { entrada, estado }] of previo) {
     assert.ok(almacen.get(id) === entrada && isDeepStrictEqual(entrada, estado), 'Cambió una sesión ajena al recorrido.');
   }
+}
+
+export function comprobarAlmacen(almacen: ReadonlyMap<string, Sesion>, previo: ReturnType<typeof fotografiarAlmacen>, sid?: string) {
+  comprobarSesionesPrevias(almacen, previo);
   for (const id of almacen.keys()) {
     assert.ok(previo.has(id) || id === sid, 'Apareció una sesión sin propiedad acreditada.');
   }
@@ -252,10 +256,10 @@ function comprobarIdentidadRest(respuesta: Awaited<ReturnType<typeof yoRest>>, s
 
 export function registrarSesionTp4Reservada(
   alcance: AlcanceSeguridad, puertos: Puertos, operaciones: Operaciones,
-  autenticacion: Pick<ReturnType<typeof prepararAutenticacionTp4Reservada>, 'registrarLogoutCa71'>,
+  autenticacion: Pick<ReturnType<typeof prepararAutenticacionTp4Reservada>, 'registrarCa70' | 'registrarLogoutCa71'>,
 ) {
   ambitoActivo(operaciones);
-  comprobarSeleccion(alcance, 'tests/seguridad.test.ts', bloqueSesion, 'sesion', ['CA-66', 'CA-67', 'CA-71']);
+  comprobarSeleccion(alcance, 'tests/seguridad.test.ts', bloqueSesion, 'sesion', ['CA-66', 'CA-67', 'CA-70', 'CA-71']);
   const bloqueoLocal = new AbortController();
   return describe(bloqueSesion, () => {
     test('CA-66: lee el token GraphQL sin modificar la sesión', async () => {
@@ -291,6 +295,7 @@ export function registrarSesionTp4Reservada(
       if (fallos.length) throw new AggregateError(fallos, 'Falló una variante sin sesión válida.');
     });
 
+    autenticacion.registrarCa70();
     autenticacion.registrarLogoutCa71();
   });
 }

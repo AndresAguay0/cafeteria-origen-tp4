@@ -45,6 +45,15 @@ test('Regresión TP4: detecta mutaciones y cambios de entradas en sesiones ajena
   original.usuario.rol = 'admin';
   assert.throws(() => comprobarAlmacen(almacen, previo), /Cambió una sesión ajena/);
   original.usuario.rol = 'barista';
+  original.usuario.username = 'otra-identidad';
+  assert.throws(() => comprobarAlmacen(almacen, previo), /Cambió una sesión ajena/);
+  original.usuario.username = 'sintetico';
+  original.csrfToken = 'otro-valor-sintetico';
+  assert.throws(() => comprobarAlmacen(almacen, previo), /Cambió una sesión ajena/);
+  original.csrfToken = 'valor-sintetico';
+  original.creadaEn = 0;
+  assert.throws(() => comprobarAlmacen(almacen, previo), /Cambió una sesión ajena/);
+  original.creadaEn = 1;
   assert.throws(() => comprobarAlmacen(new Map([['ajena', structuredClone(original)]]), previo), /Cambió una sesión ajena/);
   assert.throws(() => comprobarAlmacen(new Map(), previo), /Cambió una sesión ajena/);
   almacen.set('otra', structuredClone(original));
