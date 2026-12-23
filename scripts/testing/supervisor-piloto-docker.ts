@@ -117,6 +117,7 @@ export async function ejecutarPilotoDocker(
   solicitud: SolicitudPilotoDocker,
   puertos: PuertosSupervisorPilotoDocker,
   opcion?: string,
+  _planSeguridadAutorizado?: PlanParticipantePiloto,
 ): Promise<ResultadoPilotoDocker> {
   const { ejecucion, perfil, ruta, plazoCierreMs, solicitud: plan } = solicitud;
   const seleccionAprobada = resolverSeleccionPiloto(opcion);
