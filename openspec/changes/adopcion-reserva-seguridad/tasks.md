@@ -1,0 +1,32 @@
+# Tareas
+
+## 1. Aprobación SDD
+
+- [ ] 1.1 Obtener aprobación e integración de la especificación y verificar con E y C el alcance del delta, los CA-15 a CA-26 y el límite entre infraestructura y consumidor. Registrar aprobación e integración antes del TDD.
+- [ ] 1.2 Registrar por selección los requisitos de recursos y dependencias aprobados. Si está pendiente el perfil operativo de falla 30, el origen del producto de CA-72 de la adaptación o la excepción de verde inicial de C, mantener bloqueada la etapa afectada y documentar la decisión antes de habilitarla.
+
+## 2. TDD aislado de admisión y selección
+
+- [ ] 2.1 Escribir los tests CA-15 a CA-18 y las comprobaciones CA-25 sobre la entrada, el bootstrap y el despacho con puertos simulados. Incluir precargas, selección parcial, roles omitidos o duplicados, CA homónimos, hooks raíz, pérdida entre pasos y autorizaciones cruzadas. Registrar en RED el incumplimiento contractual de cada mecanismo nuevo, con traza de efectos y causa verificable.
+- [ ] 2.2 Implementar el contrato explícito de selección y su acreditación en la entrada, el supervisor, el canal y el bootstrap existentes. Verificar GREEN aislado de CA-15 a CA-18 y CA-25 con registro selectivo simulado, y constatar que las autorizaciones previas conservan su alcance. Documentar la forma de identificar bloque, criterios, roles y capacidades sin anticipar los títulos de Node de C.
+
+## 3. TDD aislado de peticiones, fixtures y cierre
+
+- [ ] 3.1 Escribir los tests CA-19 a CA-24 y las comprobaciones CA-25 de orden y aislamiento. Modelar un almacén compartido y otro discordante, login con respuesta perdida, trabajo HTTP que sobrevive al cliente, pérdida de vigencia, escrituras inciertas, propiedad ajena y cierres incompletos. Con puertos simulados y centinelas de efectos externos, registrar RED por ausencia del mecanismo contractual.
+- [ ] 3.2 Adoptar el proveedor y la fixture compartidos, conservar firma y UUID y enlazar la escucha privada y el drenaje por caso al cierre de la fixture. Conectar retención y cierre al supervisor vigente. Verificar GREEN aislado de CA-19 a CA-25, precedencia del drenaje sobre las bajas, errores agregados y ausencia de efectos externos. Documentar el contrato de ciclo de vida y las señales que impiden limpiar.
+
+## 4. Revisión e integración
+
+- [ ] 4.1 Con la especificación aprobada e integrada y el TDD de E completo, presentar a revisión conjunta la infraestructura requerida por C. Las adaptaciones pueden desarrollarse sobre `feat/infra-reserva-compartida-impl`. Revisar todos los mecanismos compartidos y las adaptaciones, incluidos la fijación única del proveedor, propósitos autorizados, contrato de la fixture, sesiones propias y manejo de altas inciertas.
+- [ ] 4.2 Integrar conjuntamente la infraestructura compartida y las adaptaciones de E tras comprobar la evidencia RED/GREEN y las regresiones aisladas del proveedor, bootstrap, participante de pedidos y supervisor. Comprobar estáticamente que la ruta reservada no depende de la delegación histórica ni modifica las selecciones generales. Registrar la revisión integrada antes de la acreditación operativa.
+
+## 5. Acreditación operativa de infraestructura
+
+- [ ] 5.1 Conforme a CA-26, acordar el recorrido controlado de E, su selección exacta y la ventana específica de ejecución. Registrar revisión integrada, perfil existente, destino privado, esquema disponible, decisión 56, custodia y capacidades autorizadas para ese recorrido.
+- [ ] 5.2 Acreditar las interfaces de E con ese recorrido antes de que C avance con implementación dependiente. Verificar continuidad de reserva, destino, proveedor y almacén de sesiones, transporte, drenaje, limpieza y cierre positivo del supervisor. Registrar la evidencia operativa de E por separado de las pruebas aisladas y de la validación posterior de C. Documentar cualquier retención.
+
+## 6. Entrega de interfaces a C y validación por selección
+
+- [ ] 6.1 Entregar a C el contrato de admisión, preparación, petición, persistencia, drenaje, baja y recuperación, con la evidencia de E y las condiciones de activación. Verificar con C la compatibilidad de la fixture y el reparto de responsabilidades, antes de que avance con preparación o ejecución dependiente.
+- [ ] 6.2 Con los consumidores integrados por C y la aprobación que corresponda a sus criterios, revisar sus precondiciones de GraphQL, REST, archivos y procesos y los inventarios efectivos de archivos, bloques, títulos, roles y subcasos. Confirmar que cada entrada expone solo sus casos y hooks acreditados y que la prueba de registro rechaza cualquier diferencia antes de la carga. La aprobación de un inventario no habilita otra selección.
+- [ ] 6.3 En las ventanas coordinadas aplicar CA-26 por separado a falla 30, CSRF TP4 y cookies. Registrar resultados individuales, revisión y salida, verificación de propiedad y ausencia de residuos, preservación de recursos previos y cierre positivo. Documentar el bloqueo específico si falta una precondición o el cierre queda retenido.
