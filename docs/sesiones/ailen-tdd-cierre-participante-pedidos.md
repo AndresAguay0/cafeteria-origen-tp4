@@ -96,23 +96,23 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     ?? docs/sesiones/ailen-tdd-seguridad-base-testing.md
     ?? docs/sesiones/ailen-tdd-testing-fixtures-exclusivas-chat.md
     4141821 docs: registrar evidencias TDD del perfil reservado de pedidos
-    
+
     624ad21 feat: habilitar piloto reservado de CA-19 y CA-20 (verde)
     GREEN: 142 regresiones aisladas, selección real con Node 22, typecheck y diff check. Validación operativa WSL 2 pendiente.
-    
+
     da48820 test: cubrir selección operativa de pedidos (rojo)
     RED aislado: 2 fallos de selección operativa y 4 escenarios verdes.
-    
+
     9d0a605 docs: registrar evidencias TDD de adopcion reservada de pedidos
-    
+
     a0a733a feat: conectar transporte y participante reservado de pedidos (verde)
     GREEN aislado: 139 pruebas pertinentes, typecheck y diff --check. Se mantiene el perfil operativo exclusivo del CA-1 de catálogo.
-    
+
     37e450c test: cubrir transporte y selección reservada de pedidos (rojo)
     RED aislado: ErrorResponse con ReadyForQuery E no permite ROLLBACK y el grupo histórico ejecuta prepararBase. Los dos escenarios sin evidencia suficiente pasan inicialmente.
-    
+
     # Decisiones de diseÃ±o: API GraphQL de CafeterÃ­a Origen
-    
+
     | # | Tema | DecisiÃ³n | Motivo |
     |---|---|---|---|
     | 1 | `Producto.stock` | Se quita del esquema y de los inputs. | El TP4 no tiene la columna ni el dato. |
@@ -171,9 +171,9 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     | 54 | ContraseÃ±as y ediciÃ³n de usuarios | Rigen para `cambiarMiContrasena` y `actualizarUsuario` y, mientras exista el REST, para `POST /api/admin/cambiar-contrasena` y `PUT /api/admin/usuarios/:id`, porque van en el service. Una contraseÃ±a nueva tiene de 8 a 72 bytes en UTF-8, al menos una letra y un dÃ­gito, y no puede ser igual al usuario, sin distinguir mayÃºsculas, ni a la contraseÃ±a actual, que se compara con el hash guardado. Si no cumple: `BAD_USER_INPUT` con el mensaje fijo de la dec. 30. Cambiar la propia contraseÃ±a cierra todas las sesiones del usuario, incluida la actual: la respuesta llega igual y la siguiente peticiÃ³n ya no tiene sesiÃ³n. `actualizarUsuario` cierra las sesiones del usuario afectado si cambia `usuario`, `nombre` o la contraseÃ±a, y se permite sobre el propio ADMIN con la misma regla. `input` vacÃ­o, `usuario` vacÃ­o o `null` y `usuario` repetido: `BAD_USER_INPUT`. Un `nombre` vacÃ­o o `null` se guarda como `null`. `cambiarMiContrasena` no pide la contraseÃ±a actual. | bcrypt usa solo los primeros 72 bytes: contar caracteres dejarÃ­a pasar contraseÃ±as que se recortan sin aviso. La sesiÃ³n guarda una copia del usuario y del nombre, igual que del rol (dec. 44), y una contraseÃ±a cambiada tiene que dejar afuera a quien conocÃ­a la anterior. Pedir la contraseÃ±a actual exige cambiar el esquema y queda pendiente de una spec aprobada. |
     | 55 | Datos de producto | Rigen para `crearProducto` y `actualizarProducto` y, mientras exista el REST, para `POST` y `PUT /api/admin/productos`, porque van en el service. El `nombre` se recorta con los espacios de los extremos antes de validar y se guarda recortado. No puede quedar vacÃ­o ni ser igual al de otro producto sin distinguir mayÃºsculas (`lower(nombre) = lower($1)`, sin contar el propio producto al actualizar). `precioBase` es un entero de 1 a 99.999.999 y `precioPorGramo`, un entero de 0 a 99.999.999. `gramosCafe` es un entero de 0 a 2.147.483.647 o `null`. `variedad` es `Brasil`, `Colombia`, `EtiopÃ­a` o `null`. En el REST, `tipo` es `espresso`, `filtrado` o `pasteleria`. Un nombre repetido responde 409 en el REST y `BAD_USER_INPUT` por GraphQL. Cualquier otro rechazo responde 400 en el REST y `BAD_USER_INPUT` por GraphQL. NingÃºn rechazo cambia datos. La baja sigue siendo lÃ³gica (`activo = false`). | Las columnas de precio son `NUMERIC(10, 2)` y `gramos` es `INTEGER`, y el esquema los expone como `Int`. Un decimal, un valor fuera de rango, o un tipo o una variedad desconocidos terminarÃ­a en `INTERNAL_SERVER_ERROR`. La pastelerÃ­a usa `precioPorGramo` 0. Recortar y comparar sin distinguir mayÃºsculas evita nombres que solo difieren en espacios o mayÃºsculas. El 409 conserva la respuesta que el REST ya daba para un nombre repetido. |
     | 56 | Base aislada, reset y seed para testing | Se utilizarÃ¡ una base PostgreSQL exclusiva de testing, con un usuario dedicado sin privilegios sobre las bases de desarrollo y producciÃ³n. Las mutaciones `resetear` y `sembrar` se definirÃ¡n en una extensiÃ³n del SDL disponible exclusivamente con `NODE_ENV=test`, sin modificar el esquema de producciÃ³n. Antes de ejecutar operaciones de escritura de reset o seed se comprobarÃ¡n explÃ­citamente la configuraciÃ³n y la identidad efectiva de la base y del usuario conectado. El reset limpiarÃ¡ los datos y las sesiones de prueba; el seed cargarÃ¡ datos reproducibles. El entorno de testing no deberÃ¡ exponerse pÃºblicamente. Se mantendrÃ¡ el aislamiento de Vitest y la compatibilidad con PostgreSQL local y Docker. | La consigna exige reset y seed antes de cada recorrido E2E y que las mutaciones no existan en producciÃ³n. El aislamiento evita modificar accidentalmente datos reales y permite ejecutar pruebas reproducibles sin depender de la base de desarrollo. |
-    
+
     ## Notas para el README (Lo voy a agregar al readme cuando lo dejemos mas preparado)
-    
+
     - La consigna menciona el stock del panel, pero el TP4 no tiene esa columna. Se decidiÃ³ no agregarla.
     - `probarConexion` devuelve `ResultadoPing` en lugar de `Boolean!`, para que el panel siga mostrando la salida del comando.
     - El panel de administraciÃ³n conserva sus funciones. Las operaciones que no estÃ¡n en la consigna exigen rol ADMIN.
@@ -396,7 +396,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     Falta un argumento en la lista de par�metros.
         + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
         + FullyQualifiedErrorId : MissingArgument
-    
+
     ✗ (1) • 179ms
 
 ## Activity
@@ -412,7 +412,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     import type { CanalParticipante, EntradaParticipante } from './bootstrap-reserva';
     import { coincideSeleccionPiloto, seleccionPedidosDocker } from './supervisor-piloto-docker';
     import { conTransportePostgresReservado } from './transporte-postgres-reservado';
-    
+
     const archivo = resolve(__dirname, '../../tests/pedidos.test.ts');
     const esperados = [
       { nombre: 'CA-19: REST acepta 100 unidades y calcula el total', nivel: 1 },
@@ -420,7 +420,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       { nombre: 'sin mesa', nivel: 2 },
       { nombre: 'sin cliente', nivel: 2 },
     ] as const;
-    
+
     export async function ejecutarCasosPedidos(signal: AbortSignal): Promise<void> {
       const errores: unknown[] = [];
       const pendientes = new Set(esperados);
@@ -449,7 +449,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       }
       if (errores.length) throw new AggregateError(errores, 'Falló la selección reservada de pedidos.');
     }
-    
+
     const muffin = ['Muffin de chocolate', 'pasteleria', true, 2500] as const;
     const insertarMuffin = `INSERT INTO public.productos (nombre, tipo, activo, precio_base)
       SELECT $1, $2, $3, $4 WHERE NOT EXISTS (SELECT 1 FROM public.productos)
@@ -457,7 +457,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     const borrarMuffin = `DELETE FROM public.productos
       WHERE id = $1 AND nombre = $2 AND tipo = $3 AND activo = $4 AND precio_base = $5
       RETURNING id`;
-    
+
     async function ejecutarHttpReservado(signal: AbortSignal): Promise<void> {
       const escuchar = Server.prototype.listen;
       const escucharEnLoopback: (this: Server, puerto: number, host: string) => Server = escuchar;
@@ -498,7 +498,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       }
       if (errores.length) throw new AggregateError(errores, 'Falló la escucha privada o el cierre de pedidos.');
     }
-    
+
     export async function ejecutarParticipantePedidos(
       entrada: EntradaParticipante,
       canal: CanalParticipante,
@@ -547,7 +547,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       });
       if (salida.codigoSalida !== 0) throw new Error('No se acreditó el participante de pedidos.');
     }
-    
+
     export async function ejecutarParticipantePedidosPostgres(
       entrada: EntradaParticipante,
       canal: CanalParticipante,
@@ -567,7 +567,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     import { Module } from 'node:module';
     import { Server, Socket } from 'node:net';
     import { ejecutarCasosPedidos } from '../../../scripts/testing/participante-pedidos';
-    
+
     const native = require('node:test') as typeof import('node:test');
     const historicos: string[] = [];
     const registrarAfter = native.after;
@@ -581,7 +581,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     });
     Server.prototype.listen = () => { throw new Error('La regresión de Node no permite sockets.'); };
     Socket.prototype.connect = () => { throw new Error('La regresión de Node no permite conectarse.'); };
-    
+
     function sustituir(ruta: string, exports: object) {
       const archivo = require.resolve(ruta + '.ts');
       const modulo = new Module(archivo);
@@ -589,7 +589,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       modulo.loaded = true;
       require.cache[archivo] = modulo;
     }
-    
+
     const casos: string[] = [];
     const pedidos = [{ id: 1 }];
     const items = [{ id: 1, pedido_id: 1 }];
@@ -610,7 +610,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       assert.ok(['BEGIN', 'COMMIT'].includes(sql), sql);
       return {};
     }
-    
+
     sustituir('../../../src/db', {
       query() { historicos.push('db.query'); assert.fail(); },
     });
@@ -650,7 +650,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         return { status: 201, body: { id: 2, items: [{ cantidad: 100 }], total: 250000 } };
       },
     });
-    
+
     void ejecutarCasosPedidos(new AbortController().signal).then(() => {
       assert.deepEqual(casos, ['CA-19', 'sin mesa', 'sin cliente']);
       assert.deepEqual(historicos, []);
@@ -678,39 +678,39 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       author: openspec
       version: "1.0"
     ---
-    
+
     Implement tasks from an OpenSpec change.
-    
+
     **Store selection:** If the user names a store (a store is a standalone OpenSpec repo registered on this machine) or the work lives in one, run `openspec store list --json` to discover registered store ids, then pass `--store <id>` on the commands that read or write specs and changes (`new change`, `status`, `instructions`, `lifecycle actions`, `list`, `show`, `validate`, `archive`, `doctor`, `context`, `schemas`, `view`). Once selected, treat `--store <id>` as sticky for the rest of the workflow. Every unscoped example of those commands below is shorthand: before running it, append the flag. For example, run `openspec status --change "<name>" --json --store "<id>"`, not the unscoped form shown below. Other commands do not take the flag. Hints printed by commands already carry the flag; keep it on follow-ups. Without a store, commands act on the nearest local `openspec/` root.
-    
+
     **Project check:** These steps expect a project that already uses OpenSpec. Before the first step that writes anything (`new change`, `archive`, `sync specs`, or authoring an artifact file), confirm the project has a root: run `openspec list --json` (with `--store <id>` when a store is selected). Read the JSON even if the command exits non-zero.
-    
+
     If an OpenSpec JSON error has `recovery: agent`, follow its `fix`, tell the user what you did, and retry the failed command. If recovery fails or requires permissions you don't have, stop and report the error. If `recovery: user`, stop and show the user the error and its fix.
-    
+
     If `root` is an object, continue. If `"root": null`, check the status before assuming the project is uninitialized. Commands such as `openspec new change` can create a root as a side effect.
-    
+
     If `"root": null` and a `status` error message starts with `Declared in` or `Invalid store declaration in` and names this project's `openspec/config.yaml` (or `config.yml`), the project uses OpenSpec but its declared store cannot be resolved. Stop before writing and show the user that error's `message` and `fix`. Do not follow the branches below.
-    
+
     Otherwise, with no root, what happens next depends on how this workflow was reached:
-    
+
     - **Auto-selected**: you chose this workflow yourself, without the user naming OpenSpec, naming this skill, or invoking this skill by name. Stop using OpenSpec and answer the request normally, as you would with no OpenSpec installed. Do not ask them to set anything up and do not mention OpenSpec setup.
     - **Explicit OpenSpec request**: the user named OpenSpec, named this skill, or invoked this skill by name. Stop before writing and ask how to proceed: set this project up (`openspec init`), target a store they already have (`--store <id>`), or continue without OpenSpec for this request. Wait for their answer.
-    
+
     In both branches, never create the root as a side effect: do not run `openspec init` until the user asks for it, do not hand-create `openspec/` files, and do not let a command create it.
-    
+
     **Input**: Optionally specify a change name (e.g., `openspec-apply-change add-auth`). If omitted, check if it can be inferred from conversation context. If vague or ambiguous you MUST prompt for available changes.
-    
+
     **Steps**
-    
+
     1. **Select the change**
-    
+
        If a name is provided, use it. Otherwise:
        - Infer from conversation context if the user mentioned a change
        - Auto-select if only one active change exists
        - If ambiguous, run `openspec list --json` to get available changes and ask the user to select one
-    
+
        Always announce: "Using change: <name>" and how to override (e.g., `openspec-apply-change <other>`).
-    
+
     2. **Check status to understand the schema**
        ```bash
        openspec status --change "<name>" --json
@@ -719,13 +719,13 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
        - `schemaName`: The workflow being used (e.g., "spec-driven")
        - `planningHome`, `changeRoot`, and `actionContext`: planning scope and edit constraints
        - Which artifact contains the tasks (typically "tasks" for spec-driven, check status for others)
-    
+
     3. **Get apply instructions**
-    
+
        ```bash
        openspec instructions apply --change "<name>" --json
        ```
-    
+
        This returns:
        - `contextFiles`: artifact ID -> array of concrete file paths (varies by schema - could be proposal/specs/design/tasks or spec/tests/implementation/docs)
        - Progress (total, complete, remaining)
@@ -735,20 +735,20 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
        - Optional `operationGuidance`: current advisory guidance for apply
        - `missingArtifacts` (when present): required artifact ids with no output
        - Optional `lifecycle` (`before`, `completed`, `handling`) or `lifecycleError`: project lifecycle actions for this run. Older CLIs omit both. When both are absent, skip every lifecycle step below.
-    
+
        **Handle states:**
        - If `state: "blocked"`: show the message and pause implementation. Skip lifecycle actions.
          - If `missingArtifacts` is non-empty: show the missing artifacts and the recovery step from the CLI’s `instruction` field. Keep the selected store on any follow-up command.
          - Otherwise, follow the CLI instruction to create or repair the schema-configured tracking file from existing planning artifacts. Do not assume another artifact is ready or start implementation while blocked.
        - If `state: "all_done"`: report that all tracked tasks are complete and suggest review or verification as appropriate before archiving. Skip `lifecycle.before`. If `lifecycle.completed` is present, read every `contextFiles` path first, then handle it following `lifecycle.handling`. If `lifecycleError` is present, report it and finish.
        - Otherwise: proceed to implementation
-    
+
        Treat `context` as a required prompt-level input. Read and consider it, and
        apply relevant project facts, conventions, and constraints while implementing.
        Treat `operationGuidance` as optional additive advice. Read and consider every
        entry, and follow entries that are applicable and compatible with the built-in
        workflow.
-    
+
        Keep both fields separate from CLI-returned state, missing artifacts, tasks,
        progress, `contextFiles`, and the built-in `instruction`. They are not
        evidence of task completion, do not replace the built-in instruction, and do
@@ -757,31 +757,31 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
        conflict and preserve the controlling value. If guidance is inapplicable or
        conflicts with those controlling inputs, do not follow it and explain why.
        These are prompt-level behavior contracts, not enforceable checks.
-    
+
     4. **Read context files**
-    
+
        Read every file path listed under `contextFiles` from the apply instructions output.
        The files depend on the schema being used:
        - **spec-driven**: proposal, specs, design, tasks
        - Other schemas: follow the contextFiles from CLI output
-    
+
        Do not copy `context` or `operationGuidance` verbatim into implementation
        files or planning artifacts unless the user separately asks for that content.
-    
+
        When ready to implement, once per start or resume and before any edits:
        - If `lifecycleError` is present: report its `issues` and `fix`, and stop before editing anything.
        - If `lifecycle.before` is present: handle it following `lifecycle.handling`.
-    
+
     5. **Show current progress**
-    
+
        Display:
        - Schema being used
        - Progress: "N/M tasks complete"
        - Remaining tasks overview
        - Dynamic instruction from CLI
-    
+
     6. **Implement tasks (loop until done or blocked)**
-    
+
        For each pending task:
        - Show which task is being worked on
        - Make the code changes required
@@ -790,76 +790,76 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
        - Mark the task complete at its returned `sourcePath` and `line`: `- [ ]` → `- [x]`
        - Rerun the apply instructions and confirm that task is now done and progress changed
        - Continue to next task
-    
+
        Ignore `lifecycle` and `lifecycleError` on these reruns. Lifecycle actions come only from the Step 3 read.
-    
+
        **Pause if:**
        - Task is unclear → ask for clarification
        - Implementation reveals a design issue → suggest updating artifacts
        - A task needs work beyond what the spec and tasks describe, or you are tempted to drop, narrow, defer, or accept exceptions to specified behavior to make it fit → surface the added scope and ask; do not absorb it silently
        - Error or blocker encountered → report and wait for guidance
        - User interrupts
-    
+
     7. **On completion or pause, show status**
-    
+
        Display:
        - Tasks completed this session
        - Overall progress: "N/M tasks complete"
        - If all done (the latest apply response has `state: "all_done"` on tracked schemas, or implementation finished without pausing on schemas without task tracking): report completion and suggest review or verification as appropriate before archiving. Then, if `lifecycle.completed` from Step 3 is present, handle it once following `lifecycle.handling`. If `lifecycleError` is present, report it and finish.
        - If paused: explain why and wait for guidance. Do not handle `lifecycle.completed`.
-    
+
     **Output During Implementation**
-    
+
     ```
     ## Implementing: <change-name> (schema: <schema-name>)
-    
+
     Working on task 3/7: <task description>
     [...implementation happening...]
     ✓ Task complete
-    
+
     Working on task 4/7: <task description>
     [...implementation happening...]
     ✓ Task complete
     ```
-    
+
     **Output On Completion**
-    
+
     ```
     ## Implementation Complete
-    
+
     **Change:** <change-name>
     **Schema:** <schema-name>
     **Progress:** 7/7 tasks complete ✓
-    
+
     ### Completed This Session
     - [x] Task 1
     - [x] Task 2
     ...
-    
+
     All tracked tasks are complete. Review or verify the change as appropriate
     before archiving. Review the completed work, then ask to archive this change.
     ```
-    
+
     **Output On Pause (Issue Encountered)**
-    
+
     ```
     ## Implementation Paused
-    
+
     **Change:** <change-name>
     **Schema:** <schema-name>
     **Progress:** 4/7 tasks complete
-    
+
     ### Issue Encountered
     <description of the issue>
-    
+
     **Options:**
     1. <option 1>
     2. <option 2>
     3. Other approach
-    
+
     What would you like to do?
     ```
-    
+
     **Guardrails**
     - Keep going through tasks until done or blocked
     - Always read context files before starting (from the apply instructions output)
@@ -880,14 +880,14 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     - Take lifecycle actions only from the Step 3 read, never from `openspec lifecycle actions`
     - Handle `lifecycle.before` once before edits and `lifecycle.completed` once when Apply finishes implementing (`state: "all_done"` on tracked schemas, or after finishing without pausing on schemas without task tracking), never when blocked or paused
     - What an action does, including pausing for input, comes from its own `instructions`
-    
+
     **Fluid Workflow Integration**
-    
+
     This skill supports the "actions on a change" model:
-    
+
     - **Can be invoked anytime**: Before all artifacts are done (if tasks exist), after partial implementation, interleaved with other actions
     - **Allows artifact updates**: If implementation reveals design issues, suggest updating artifacts - not phase-locked, work fluidly
-    
+
     adopcion-reserva-limpieza-pedidos
     correccion-limpieza-pedidos-test
     limpieza-pedidos-test
@@ -897,8 +897,8 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     v22.23.3
     C:\nvm4w\nodejs\node.exe
     True
-    
-    
+
+
     ✓ • 375ms
 
 ## Activity
@@ -919,18 +919,18 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     import { conectarSesionControl, type SesionControlVerificable } from './sesion-control';
     import { abrirSondaPostgresPreflight, crearPuertosPgSondaPreflight } from './sonda-postgres-preflight';
     import { crearPuertosPostgresSesionControl } from './transporte-postgres-sesion-control';
-    
+
     const maxMensaje = 32 * 1024;
     const clave = [0x454245, 1] as const;
-    
+
     function fallo(): Error {
       return new Error('El canal del control piloto no pudo confirmarse.');
     }
-    
+
     export function objeto(valor: unknown): valor is Record<string, unknown> {
       return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
     }
-    
+
     export async function* mensajesPiloto(entrada: Readable): AsyncGenerator<unknown> {
       entrada.setEncoding('utf8');
       let pendiente = '';
@@ -947,22 +947,22 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       }
       if (pendiente !== '') throw fallo();
     }
-    
+
     export function escribirPiloto(salida: Writable, mensaje: object): Promise<void> {
       const texto = JSON.stringify(mensaje);
       if (Buffer.byteLength(texto) > maxMensaje) return Promise.reject(fallo());
       return new Promise((resolve, reject) => salida.write(texto + '\n', error => error ? reject(fallo()) : resolve()));
     }
-    
+
     async function identidadLinux(pid: number): Promise<IdentidadProceso> {
       const stat = await readFile(`/proc/${pid}/stat`, 'utf8');
       const campos = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
       if (!stat.startsWith(`${pid} (`) || !/^\d+$/.test(campos[19]) || campos[0] === 'Z') throw fallo();
       return { pid, inicio: campos[19] };
     }
-    
+
     const propositos = ['preparacion', 'peticion', 'persistencia', 'limpieza'];
-    
+
     async function ejecutarHijoPiloto() {
       if (!process.send) throw fallo();
       const perdido = new AbortController();
@@ -980,7 +980,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       const ruta = inventario.ruta;
       if (solicitud.proceso.pid !== identidad.pid || solicitud.proceso.inicio !== identidad.inicio ||
           !ruta || !process.env.DB_PASSWORD) throw fallo();
-    
+
       const pendientes = new Map<number, (valido: boolean) => void>();
       let id = 0;
       process.on('message', (mensaje: unknown) => {
@@ -1037,7 +1037,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       } else throw fallo();
       if (perdido.signal.aborted) throw fallo();
     }
-    
+
     // La entrada procede del proceso del host unido a stdin mediante Docker. El
     // servicio no escucha en la red y no acepta comandos SQL ni credenciales por RPC.
     export async function servirControlPiloto(entrada: Readable, salida: Writable, entorno: NodeJS.ProcessEnv): Promise<void> {
@@ -1046,7 +1046,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         entorno.DB_NAME !== 'origen_test' || entorno.DB_PORT !== '5432' || entorno.DB_HOST !== 'db-test' ||
         !passwordExplicita || passwordExplicita.trim() !== passwordExplicita) throw fallo();
       const password: string = passwordExplicita;
-    
+
       let sesion: SesionControlVerificable | undefined;
       let sondeado: string | undefined;
       let inventarioAcreditado: InventarioDocker | undefined;
@@ -1285,7 +1285,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         if (sesion) await sesion.cerrar().catch(() => { throw fallo(); });
       }
     }
-    
+
     if (require.main === module) {
       const participante = process.argv[2] === '--participante';
       void (participante ? ejecutarHijoPiloto() : servirControlPiloto(process.stdin, process.stdout, process.env)).catch(() => {
@@ -1324,12 +1324,12 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       capacidadesSeleccionPiloto, coincideSeleccionPiloto,
       type PuertosSupervisorPilotoDocker, type ResultadoPilotoDocker, type SolicitudPilotoDocker,
     } from './supervisor-piloto-docker';
-    
+
     export { seleccionPilotoDocker };
-    
+
     type ControlPiloto = Pick<PuertosSupervisorPilotoDocker, 'conectarControl' | 'participante' | 'recorrido' | 'drenaje'> &
       Pick<PuertosPreflightPilotoDocker, 'abrirSonda'>;
-    
+
     export async function conectarCanalControlPiloto(proceso: Pick<ChildProcessWithoutNullStreams, 'stdin' | 'stdout' | 'stderr'> & {
       once(evento: 'error', listener: (error: Error) => void): void;
       once(evento: 'close', listener: (codigo: number | null, senal: NodeJS.Signals | null) => void): void;
@@ -1364,7 +1364,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         }
         if (!finalizando) perder.abort();
       })().catch(() => perder.abort());
-    
+
       function pedir(tipo: string, datos: object = {}) {
         const promesa = turno.then(async () => {
           if (perder.signal.aborted || finalizando) throw fallo();
@@ -1402,7 +1402,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         turno = promesa.then(() => undefined, () => undefined);
         return promesa;
       }
-    
+
       function cerrarCanal() {
         cierre ??= (async () => {
           if (!perder.signal.aborted) {
@@ -1418,7 +1418,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         })();
         return cierre;
       }
-    
+
       if ((await pedir('inicio')).listo !== true) { proceso.stdin.destroy(); throw fallo(); }
       return {
         cerrarCanal,
@@ -1584,7 +1584,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         },
       };
     }
-    
+
     export interface PuertosEntradaPilotoDocker {
       autorizarDaemon(contexto: string, daemonId: string): Promise<boolean>;
       // El host liga el canal y sus observaciones a los recursos que acaba de crear.
@@ -1597,7 +1597,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         readonly inspeccion: PuertosInspeccionDockerHost;
       }>;
     }
-    
+
     export async function ejecutarEntradaPilotoDocker(
       rutas: {
         readonly checkout: string; readonly directorioProyecto: string; readonly directorioRegistro: string;
@@ -1616,7 +1616,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         }
       }
       await exigirAutoridad();
-    
+
       const proyecto = `piloto-${randomUUID()}`;
       const registro = crearRegistroPersistente(crearAlmacenMarcasDisco(directorioRegistro), randomUUID);
       const creado = await crearProyectoComposePiloto({ proyecto, checkout, contexto: rutas.contexto, daemonId: rutas.daemonId });
@@ -1632,7 +1632,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         !coincideSeleccionPiloto(seleccion, solicitud.solicitud.seleccion, solicitud.solicitud.capacidades)) {
         throw new Error('El proyecto aprovisionado no corresponde al piloto autorizado.');
       }
-    
+
       await exigirAutoridad();
       const canal = await conectarCanalControlPiloto(
         await creado.iniciarControl(), creado.confirmarControlCerrado, exigirAutoridad,
@@ -1677,7 +1677,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       }
       return resultado;
     }
-    
+
     async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: string, opcion?: string): Promise<ResultadoPilotoDocker> {
       const fallo = () => new Error('Falta acreditar la custodia del contexto Docker Desktop del piloto.');
       if (process.platform !== 'linux' || !/microsoft.*wsl2/i.test(release()) ||
@@ -1695,7 +1695,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
           return await archivo.readFile('utf8');
         } finally { await archivo.close(); }
       }
-    
+
       const documento = await leerAutoridad();
       const aprobado: unknown = JSON.parse(documento);
       if (!objeto(aprobado) || typeof aprobado.contexto !== 'string' || typeof aprobado.daemonId !== 'string' ||
@@ -1721,7 +1721,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         const daemon = await dockerAutoridad.ejecutar(['info', '--format', '{{json .ID}}']);
         return JSON.parse(daemon.stdout) === daemonId;
       }
-    
+
       return ejecutarEntradaPilotoDocker({ checkout, directorioProyecto, directorioRegistro, contexto, daemonId }, {
         autorizarDaemon,
         async conectarProyecto(proyecto, { recursos }, seleccion) {
@@ -1770,7 +1770,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         },
       }, opcion);
     }
-    
+
     if (require.main === module) {
       const [autoridad, registro, opcion, ...sobrantes] = process.argv.slice(2);
       if (!autoridad || !registro || sobrantes.length || (opcion !== undefined && opcion !== opcionPedidosDocker)) {
@@ -1806,7 +1806,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     openspec/changes/reserva-exclusiva-testing/specs\reserva-exclusiva-testing\spec.md:106:- **AND** solo la recuperación autorizada con evidencia de cierre y resolución de residuos o descarte del destino puede levantar la retención. El cierre del hijo, una instantánea vacía o el vencimiento de un plazo no la levantan por sí solos.
     openspec/changes/reserva-exclusiva-testing/specs\reserva-exclusiva-testing\spec.md:115:- **WHEN** se evalúan admisión, importación, operación, pérdida y cierre con dobles
     624ad21 GREEN: 142 regresiones aisladas, selección real con Node 22, typecheck y diff check. Validación operativa WSL 2 pendiente.
-    
+
     36936d4
     3d73a5a
     543eabc
@@ -1829,12 +1829,12 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     b09daa3
     3208d73
     27b0bc5
-    
+
     CommandType     Name                                               Version    Source
     -----------     ----                                               -------    ------
     ExternalScript  openspec.ps1                                                  C:\nvm4w\nodejs\openspec.ps1
-    
-    
+
+
     ✓ • 751ms
 
 ## Activity
@@ -1863,12 +1863,12 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       capacidadesSeleccionPiloto, coincideSeleccionPiloto,
       type PuertosSupervisorPilotoDocker, type ResultadoPilotoDocker, type SolicitudPilotoDocker,
     } from './supervisor-piloto-docker';
-    
+
     export { seleccionPilotoDocker };
-    
+
     type ControlPiloto = Pick<PuertosSupervisorPilotoDocker, 'conectarControl' | 'participante' | 'recorrido' | 'drenaje'> &
       Pick<PuertosPreflightPilotoDocker, 'abrirSonda'>;
-    
+
     export async function conectarCanalControlPiloto(proceso: Pick<ChildProcessWithoutNullStreams, 'stdin' | 'stdout' | 'stderr'> & {
       once(evento: 'error', listener: (error: Error) => void): void;
       once(evento: 'close', listener: (codigo: number | null, senal: NodeJS.Signals | null) => void): void;
@@ -1903,7 +1903,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         }
         if (!finalizando) perder.abort();
       })().catch(() => perder.abort());
-    
+
       function pedir(tipo: string, datos: object = {}) {
         const promesa = turno.then(async () => {
           if (perder.signal.aborted || finalizando) throw fallo();
@@ -1941,7 +1941,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         turno = promesa.then(() => undefined, () => undefined);
         return promesa;
       }
-    
+
       function cerrarCanal() {
         cierre ??= (async () => {
           if (!perder.signal.aborted) {
@@ -1957,7 +1957,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         })();
         return cierre;
       }
-    
+
       if ((await pedir('inicio')).listo !== true) { proceso.stdin.destroy(); throw fallo(); }
       return {
         cerrarCanal,
@@ -2028,7 +2028,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     scripts/testing\transporte-comandos-docker.ts:312:    async confirmarControlCerrado(): Promise<boolean> {
     scripts/testing\entrada-piloto-docker.ts:335:    await creado.iniciarControl(), creado.confirmarControlCerrado, exigirAutoridad,
     scripts/testing\entrada-piloto-docker.ts:366:  if (await creado.confirmarControlCerrado() !== true) {
-    
+
         scripts/testing/entrada-piloto-docker.ts:456:    console.error('Uso: node --import tsx
     scripts/testing/entrada-piloto-docker.ts <constancia-absoluta> <registro-absoluto>');
         docs/base-testing.md:182:node --import tsx scripts/testing/entrada-piloto-docker.ts
@@ -2054,8 +2054,8 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     e7cd32a test: agregar regresiones RED de reversion bajo reserva exclusiva Co-authored-by: Codex <codex@openai.com>
     3fb0095 test: cubrir UUID externo en fixtures exclusivas (RED) Co-authored-by: Codex <codex@openai.com>
     c89d899 spec: ampliar fixtures exclusivas con UUID externo Co-authored-by: Codex <codex@openai.com>
-    
-    
+
+
     ✗ (1) • 373ms
 
 ## Activity
@@ -2106,7 +2106,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     $ node -e "const n=process.binding('natives'); const s=n['internal/child_process'].split('\n'); for(const [a,b] of [[620,650],[915,950]]) console.log(s.slice(a-1,b).join('\n')); const t=n['internal/test_runner/harness'].split('\n'); console.log(t.slice(202,242).join('\n'));"; Get-Content -Encoding UTF8 tests/vitest/reserva-canal-control-piloto.vitest.test.ts; Get-Content -Encoding UTF8 tests/vitest/reserva-entrada-piloto-docker.vitest.test.ts -TotalCount 130; rg -n 'pedidos-runner|envFile' tests/vitest vitest.config.ts
           if (recvHandle)
             pendingHandle = recvHandle;
-    
+
           for (const message of parseChannelMessages(channel, pool)) {
             // There will be at most one NODE_HANDLE message in every chunk we
             // read because SCM_RIGHTS messages don't get coalesced. Make sure
@@ -2131,42 +2131,42 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
           maybeClose(target);
         }
       };
-    
+
       // Object where socket lists will live
       channel.sockets = { got: {}, send: {} };
-    
+
       };
-    
+
       target._disconnect = function() {
         assert(this.channel);
-    
+
         // This marks the fact that the channel is actually disconnected.
         this.channel = null;
         this[kChannelHandle] = null;
-    
+
         if (this._pendingMessage)
           closePendingHandle(this);
-    
+
         let fired = false;
         function finish() {
           if (fired) return;
           fired = true;
-    
+
           channel.close();
           target.emit('disconnect');
         }
-    
+
         // If a message is being read, then wait for it to complete.
         if (channel.buffering) {
           this.once('message', finish);
           this.once('internalMessage', finish);
-    
+
           return;
         }
-    
+
         process.nextTick(finish);
       };
-    
+
       function emit(event, message, handle) {
         if ('internalMessage' === event || target.listenerCount('message')) {
           target.emit(event, message, handle);
@@ -2175,9 +2175,9 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
           testResources.delete(asyncId);
         },
       });
-    
+
       hook.enable();
-    
+
       const exceptionHandler =
         createProcessEventHandler('uncaughtException', root);
       const rejectionHandler =
@@ -2191,7 +2191,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         root.postRun(new ERR_TEST_FAILURE(
           'Promise resolution is still pending but the event loop has already resolved',
           kCancelledByParent));
-    
+
         hook.disable();
         process.removeListener('uncaughtException', exceptionHandler);
         process.removeListener('unhandledRejection', rejectionHandler);
@@ -2201,12 +2201,12 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
           process.removeListener('SIGTERM', terminationHandler);
         }
       };
-    
+
       const terminationHandler = () => {
         exitHandler();
         process.exit();
       };
-    
+
       process.on('uncaughtException', exceptionHandler);
       process.on('unhandledRejection', rejectionHandler);
       process.on('beforeExit', exitHandler);
@@ -2216,7 +2216,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     import { beforeEach, expect, it, vi } from 'vitest';
     import { servirControlPiloto } from '../../scripts/testing/control-piloto-docker';
     import { conectarCanalControlPiloto } from '../../scripts/testing/entrada-piloto-docker';
-    
+
     const dobles = vi.hoisted(() => ({
       sonda: vi.fn(), sesion: vi.fn(), fork: vi.fn(), proc: vi.fn(), procesos: vi.fn(), detenerEsbuild: vi.fn(),
     }));
@@ -2233,7 +2233,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     }));
     vi.mock('../../scripts/testing/sesion-control', () => ({ conectarSesionControl: dobles.sesion }));
     vi.mock('../../scripts/testing/transporte-postgres-sesion-control', () => ({ crearPuertosPostgresSesionControl: () => ({}) }));
-    
+
     const destino = { instancia: 'instancia', base: 'origen_test' };
     const ruta = { host: 'db-test', puerto: 5432 };
     const inventario = { destino, ruta, direccionPostgres: '172.28.0.2' };
@@ -2245,7 +2245,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       NODE_ENV: 'test', DB_USER: 'origen_test_app', DB_PASSWORD: 'credencial-ficticia',
       DB_NAME: 'origen_test', DB_HOST: 'db-test', DB_PORT: '5432',
     };
-    
+
     function preparar() {
       const stdin = new PassThrough();
       const stdout = new PassThrough();
@@ -2260,9 +2260,9 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       });
       return { proceso, servidor };
     }
-    
+
     beforeEach(() => { vi.resetAllMocks(); });
-    
+
     it('CA-8/CA-12: comunica evidencia de sonda cerrada y opera una sola sesión y bloqueo por el canal', async () => {
       const c = preparar();
       const sonda = {
@@ -2291,7 +2291,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       expect(sesion.cerrar).toHaveBeenCalledOnce();
       expect(sesion.intentarBloqueo).toHaveBeenCalledExactlyOnceWith([0x454245, 1]);
     });
-    
+
     it('CA-8/CA-11: rechaza una orden ajena al protocolo antes de abrir conexiones', async () => {
       const c = preparar();
       c.proceso.stdin.write('{"id":1,"tipo":"inicio"}\n{"id":2,"tipo":"query"}\n');
@@ -2299,7 +2299,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       expect(dobles.sonda).not.toHaveBeenCalled();
       expect(dobles.sesion).not.toHaveBeenCalled();
     });
-    
+
     it.each([
       { escenario: 'el auxiliar se cierra', estado: 'sale', confirmado: true },
       { escenario: 'persiste un PID activo', estado: 'S', confirmado: false },
@@ -2390,7 +2390,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     import { PassThrough } from 'node:stream';
     import { ejecutarEntradaPilotoDocker, seleccionPilotoDocker, type PuertosEntradaPilotoDocker } from '../../scripts/testing/entrada-piloto-docker';
     import type { PuertosSupervisorPilotoDocker } from '../../scripts/testing/supervisor-piloto-docker';
-    
+
     const dobles = vi.hoisted(() => ({
       lstat: vi.fn(),
       almacen: vi.fn(),
@@ -2414,14 +2414,14 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       ejecutarPilotoDocker: dobles.supervisor,
     }));
     vi.mock('../../scripts/testing/transporte-comandos-docker', () => ({ crearProyectoComposePiloto: dobles.crearProyecto }));
-    
+
     const rutas = {
       checkout: '/home/piloto/repo', directorioProyecto: '/tmp/piloto', directorioRegistro: '/var/lib/piloto/marcas',
       contexto: 'piloto-local', daemonId: 'daemon',
     };
     const destino = { instancia: 'instancia-piloto', base: 'origen_test' };
     const ruta = { host: 'db-test', puerto: 5432 };
-    
+
     function preparar() {
       const descartarPropio = vi.fn(async () => 'confirmado' as const);
       const inspeccion = { docker: { ejecutar: vi.fn() }, observarFrontera: vi.fn() };
@@ -2457,12 +2457,12 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       }));
       return { autorizarDaemon: vi.fn(async () => true), conectarProyecto, creado, descartarPropio, inspeccion, control };
     }
-    
+
     beforeEach(() => {
       vi.resetAllMocks();
       dobles.lstat.mockResolvedValue({ isFile: () => true });
     });
-    
+
     it('CA-2/CA-7: si falta el caso de A no aprovisiona ni abre el registro', async () => {
       const c = preparar();
       dobles.lstat.mockRejectedValueOnce(new Error('No existe'));
@@ -2471,7 +2471,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       expect(c.conectarProyecto).not.toHaveBeenCalled();
       expect(dobles.almacen).not.toHaveBeenCalled();
     });
-    
+
     it('CA-2/CA-8/CA-12: compone custodia, preflight y cierre propios antes del descarte', async () => {
       const c = preparar();
       const registro = { leer: vi.fn() };
@@ -2490,7 +2490,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         expect(c.descartarPropio).not.toHaveBeenCalled();
         return { admitida: true, bootstrap: { codigoSalida: 0 }, cierre: { estado: 'liberada' } };
       });
-    
+
       await expect(ejecutarEntradaPilotoDocker(rutas, c)).resolves.toMatchObject({ admitida: true });
       expect(c.conectarProyecto).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^piloto-/), {
         recursos: c.creado.recursos, passwordTesting: c.creado.passwordTesting,
@@ -2499,7 +2499,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       expect(dobles.custodia).toHaveBeenCalledWith(expect.objectContaining({ directorio: rutas.directorioRegistro }), c.inspeccion.docker);
       expect(c.descartarPropio).toHaveBeenCalledOnce();
     });
-    
+
     it('CA-2: si falta acreditar la autoridad no crea ni arranca el proyecto', async () => {
       const c = preparar();
       c.autorizarDaemon.mockResolvedValueOnce(false);
@@ -2507,7 +2507,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       expect(dobles.crearProyecto).not.toHaveBeenCalled();
       expect(c.creado.iniciarControl).not.toHaveBeenCalled();
     });
-    
+
     it('CA-11/CA-13: conserva el proyecto si el supervisor no confirma la liberación', async () => {
       const c = preparar();
       const resultado = { admitida: false, cierre: { estado: 'retenida' } };
@@ -2524,7 +2524,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     import { execFile } from 'node:child_process';
     import { promisify } from 'node:util';
     import { expect, it } from 'vitest';
-    
+
     it('CA-19/CA-20: Node ejecuta los casos originales y omite los cinco históricos y sus hooks', async () => {
       const { stdout } = await promisify(execFile)(process.execPath, ['--eval', `
         const { registerHooks } = require('node:module');
@@ -2552,7 +2552,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       }
       if (![contenedor, control, red].every(id => /^[a-f0-9]{64}$/.test(id)) ||
         contenedor === control || !coincide(observados)) throw fallo();
-    
+
       return {
         recursos: Object.freeze({ contenedor, control, red, volumen }),
         passwordTesting: entornoCompose.PILOTO_DB_PASSWORD,
@@ -2665,75 +2665,75 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     $ git log -8 --format='%h %an <%ae> %b'; rg -n 'Co-authored-by' AGENTS.md USO-DE-IA.md; Get-Content -Encoding UTF8 openspec/changes/adopcion-reserva-limpieza-pedidos/specs/limpieza-pedidos-test/spec.md; Get-Content -Encoding UTF8 vitest.config.ts
     4141821 Ailén Villalba <ailuv0324@gmail.com>
     624ad21 Ailén Villalba <ailuv0324@gmail.com> GREEN: 142 regresiones aisladas, selección real con Node 22, typecheck y diff check. Validación operativa WSL 2 pendiente.
-    
+
     da48820 Ailén Villalba <ailuv0324@gmail.com> RED aislado: 2 fallos de selección operativa y 4 escenarios verdes.
-    
+
     9d0a605 Ailén Villalba <ailuv0324@gmail.com>
     a0a733a Ailén Villalba <ailuv0324@gmail.com> GREEN aislado: 139 pruebas pertinentes, typecheck y diff --check. Se mantiene el perfil operativo exclusivo del CA-1 de catálogo.
-    
+
     37e450c Ailén Villalba <ailuv0324@gmail.com> RED aislado: ErrorResponse con ReadyForQuery E no permite ROLLBACK y el grupo histórico ejecuta prepararBase. Los dos escenarios sin evidencia suficiente pasan inicialmente.
-    
+
     526955a Ailén Villalba <ailuv0324@gmail.com>
     a85884e Ailén Villalba <ailuv0324@gmail.com> # Conflicts:
     #    USO-DE-IA.md
-    
+
     ## ADDED Requirements
-    
+
     ### Requirement: Adopción efectiva de la reserva exclusiva
-    
+
     La ejecución de CA-19 y CA-20 SHALL utilizar la infraestructura de reserva exclusiva mediante un participante acreditado, conexiones autorizadas y garantías vigentes durante las operaciones afectadas.
-    
+
     #### Scenario: CA-AD-1 Acreditación efectiva
-    
+
     - **GIVEN** una ejecución sin proveedor reservado, participante autorizado o reserva vigente
     - **WHEN** se intenta preparar o ejecutar CA-19 o CA-20
     - **THEN** se rechaza la operación antes de la escritura afectada
     - **AND** se informa el motivo sin exponer secretos
-    
+
     #### Scenario: CA-AD-2 Operaciones autorizadas
-    
+
     - **GIVEN** un participante acreditado para el destino y propósito correspondientes
     - **WHEN** se realiza una operación de preparación, petición, persistencia o limpieza
     - **THEN** se utilizan las capacidades y conexiones autorizadas
     - **AND** se comprueban la identidad y los privilegios efectivos
     - **AND** la limpieza transaccional conserva el cliente acreditado
-    
+
     #### Scenario: CA-AD-3 Pérdida de garantías
-    
+
     - **GIVEN** una ejecución inicialmente acreditada
     - **WHEN** se pierde la reserva, la identidad efectiva o los privilegios autorizados
     - **THEN** se bloquean las operaciones posteriores afectadas
     - **AND** se conservan los errores originales
     - **AND** ante incertidumbre sobre una escritura enviada se mantiene la barrera correspondiente
-    
+
     ### Requirement: Verificación aislada de la adopción
-    
+
     La adopción SHALL verificarse mediante regresiones aisladas que ejerciten el mecanismo real de acreditación con dependencias simuladas y preserven los criterios originales de limpieza.
-    
+
     #### Scenario: CA-AD-4 Regresiones aisladas
-    
+
     - **GIVEN** las regresiones existentes de CA-4 a CA-10
     - **WHEN** se verifica la adopción mediante Vitest
     - **THEN** se utiliza el mecanismo real de acreditación con puertos simulados
     - **AND** no se accede a PostgreSQL, Docker, red ni aplicación real
     - **AND** no se modifican las aserciones funcionales originales para obtener resultados favorables
-    
+
     #### Scenario: CA-AD-5 Preservación de regresiones
-    
+
     - **GIVEN** los casos REST y selecciones previamente aprobados
     - **WHEN** se integra la adopción de CA-19 y CA-20
     - **THEN** se conservan los datos, aserciones y subcasos originales
     - **AND** no se modifican los auxiliares compartidos ni las selecciones sin aprobación independiente
-    
+
     #### Scenario: CA-AD-6 Bloqueo operativo
-    
+
     - **GIVEN** una adopción con evidencia aislada favorable pero sin acreditación operativa completa
     - **WHEN** se intenta habilitar una ejecución real afectada
     - **THEN** se mantiene el bloqueo
     - **AND** se exige la integración revisada y la acreditación del perfil autorizado
     import { defineConfig } from 'vitest/config';
     import { resolve } from 'node:path';
-    
+
     export default defineConfig({
       test: {
         include: ['tests/vitest/**/*.vitest.test.{ts,js}'],
@@ -2763,7 +2763,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     node:os:306
         throw new ERR_SYSTEM_ERROR(ctx);
               ^
-    
+
     SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_os_get_passwd returned ENOMEM (not enough memory)
         at Object.userInfo (node:os:306:11)
         at Object.<anonymous> (D:\Programas\Programas\Programacion VI\trabajo-practico-4\node_modules\tsx\dist\client-XItNFmsq.cjs:1:198)
@@ -2785,12 +2785,12 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       errno: [Getter/Setter],
       syscall: [Getter/Setter]
     }
-    
+
     Node.js v22.23.3
     node:os:306
         throw new ERR_SYSTEM_ERROR(ctx);
               ^
-    
+
     SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_os_get_passwd returned ENOMEM (not enough memory)
         at Object.userInfo (node:os:306:11)
         at Object.<anonymous> (D:\Programas\Programas\Programacion VI\trabajo-practico-4\node_modules\tsx\dist\client-XItNFmsq.cjs:1:198)
@@ -2812,7 +2812,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       errno: [Getter/Setter],
       syscall: [Getter/Setter]
     }
-    
+
     Node.js v22.23.3
     padre disconnect
     hijo disconnect
@@ -2825,10 +2825,10 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     package.json
     README.md
     win32-x64
-    cceso denegado. 
+    cceso denegado.
     C�digo de error: Wsl/E_ACCESSDENIED
     Si este error fue inesperado, considere la posibilidad de buscar problemas existentes o presentar un nuevo problema en https://github.com/microsoft/WSL/issues.
-    
+
     ✗ (1) • 556ms
 
 ## Activity
@@ -2861,7 +2861,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
     node:os:306
         throw new ERR_SYSTEM_ERROR(ctx);
         ^
-    
+
     SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_os_get_passwd returned ENOMEM (not enough memory)
         at Object.userInfo (node:os:306:11)
         at [eval]:1:20
@@ -2882,12 +2882,12 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       errno: [Getter/Setter],
       syscall: [Getter/Setter]
     }
-    
+
     Node.js v22.23.3
     node:os:306
         throw new ERR_SYSTEM_ERROR(ctx);
               ^
-    
+
     SystemError [ERR_SYSTEM_ERROR]: A system error occurred: uv_os_get_passwd returned ENOMEM (not enough memory)
         at Object.userInfo (node:os:306:11)
         at Object.<anonymous> (D:\Programas\Programas\Programacion VI\trabajo-practico-4\node_modules\tsx\dist\client-XItNFmsq.cjs:1:198)
@@ -2909,7 +2909,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       errno: [Getter/Setter],
       syscall: [Getter/Setter]
     }
-    
+
     Node.js v22.23.3
     ✗ (1) • 1.84s
 
@@ -2996,7 +2996,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         huboFalloSuite = true;
         bootstrap = { codigoSalida: 1 };
       }
-    
+
       let cierre: ResultadoCierre = { estado: 'retenida' };
       try {
         const recorrido = puertos.recorrido(contexto);
@@ -3036,7 +3036,7 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
       } catch {
         cierre = { estado: 'retenida' };
       }
-    
+
       if (huboFalloSuite) throw falloSuite;
       if (bootstrap.codigoSalida !== 0) return { admitida: false, bootstrap, cierre, etapa: 'bootstrap' };
       return {
@@ -3044,11 +3044,11 @@ Voy a leer las decisiones y las specs aprobadas, y seguir el ciclo del participa
         ...(cierre.estado === 'retenida' ? { etapa: 'cierre' as const } : {})
       };
     }
-    
+
     6625a61 Co-authored-by: Codex <codex@openai.com>
     e7cd32a Co-authored-by: Codex <codex@openai.com>
-    
-    
+
+
     ✓ • 348ms
 
 ## Assistant
@@ -3095,9 +3095,9 @@ Ya reproduje una pérdida de `close` en Node 22 cuando el padre desconecta el IP
     @@ -5,2 +7,3 @@
      import { conectarCanalControlPiloto } from '../../scripts/testing/entrada-piloto-docker';
     +import { capacidadesSeleccionPiloto, seleccionPedidosDocker } from '../../scripts/testing/supervisor-piloto-docker';
-     
+
     @@ -89,2 +92,76 @@
-     
+
     +it('CA-19/CA-20, CA-13: observa la salida real aunque el controlador haya desconectado IPC', async () => {
     +  const { fork: forkReal } = await vi.importActual<typeof import('node:child_process')>('node:child_process');
     +  const hijo = forkReal('-e', [`
@@ -3208,23 +3208,23 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
 
     $ Get-Content -Encoding UTF8 scripts/vitest-state-setup.ts -TotalCount 110; Get-Content -Encoding UTF8 scripts/vitest-pg-guard.ts -TotalCount 75; git status --short --untracked-files=no; Get-ChildItem -Name 'vitest.piloto*'
     import { afterEach, beforeEach, vi } from 'vitest';
-    
+
     type PropertySnapshot = PropertyDescriptor | undefined;
     type StorageEntry = readonly [key: string, value: string];
-    
+
     interface TestStateSnapshot {
       fetch: PropertySnapshot;
       consultar: PropertySnapshot;
       localStorage: Storage | undefined;
       localStorageEntries: StorageEntry[] | undefined;
     }
-    
+
     let snapshot: TestStateSnapshot | undefined;
-    
+
     beforeEach(() => {
       let storage: Storage | undefined;
       let storageEntries: StorageEntry[] | undefined;
-    
+
       if (typeof window !== 'undefined') {
         storage = window.localStorage;
         storageEntries = [];
@@ -3233,7 +3233,7 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
           if (key !== null) storageEntries.push([key, storage.getItem(key) ?? '']);
         }
       }
-    
+
       snapshot = {
         fetch: Object.getOwnPropertyDescriptor(globalThis, 'fetch'),
         consultar: Object.getOwnPropertyDescriptor(globalThis, 'consultar'),
@@ -3241,7 +3241,7 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
         localStorageEntries: storageEntries,
       };
     });
-    
+
     afterEach(() => {
       const errors: Error[] = [];
       const attempt = (operation: string, action: () => void): void => {
@@ -3255,11 +3255,11 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
           );
         }
       };
-    
+
       attempt('vi.restoreAllMocks', () => vi.restoreAllMocks());
       attempt('vi.resetAllMocks', () => vi.resetAllMocks());
       attempt('vi.unstubAllGlobals', () => vi.unstubAllGlobals());
-    
+
       const currentSnapshot = snapshot;
       attempt('descriptor de fetch', () => {
         restoreDescriptor('fetch', currentSnapshot?.fetch);
@@ -3267,7 +3267,7 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
       attempt('descriptor de globalThis.consultar', () => {
         restoreDescriptor('consultar', currentSnapshot?.consultar);
       });
-    
+
       if (currentSnapshot?.localStorage && currentSnapshot.localStorageEntries) {
         const storage = currentSnapshot.localStorage;
         let currentKeys: string[] = [];
@@ -3277,7 +3277,7 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
             (_, index) => storage.key(index)
           ).filter((key): key is string => key !== null);
         });
-    
+
         for (const key of currentKeys) {
           attempt(`borrado de localStorage[${key}]`, () => {
             storage.removeItem(key);
@@ -3289,7 +3289,7 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
           });
         }
       }
-    
+
       let fakeTimers = false;
       attempt('comprobación de timers falsos', () => {
         fakeTimers = vi.isFakeTimers();
@@ -3298,13 +3298,13 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
         attempt('vi.clearAllTimers', () => vi.clearAllTimers());
         attempt('vi.useRealTimers', () => vi.useRealTimers());
       }
-    
+
       snapshot = undefined;
       if (errors.length > 0) {
         throw new AggregateError(errors, 'No se pudo restaurar completamente el estado del test.');
       }
     });
-    
+
     function restoreDescriptor(property: 'fetch' | 'consultar', descriptor: PropertySnapshot): void {
       if (descriptor === undefined) {
         if (!Reflect.deleteProperty(globalThis, property)) {
@@ -3316,7 +3316,7 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
     }
     import { EventEmitter } from 'node:events';
     import { vi } from 'vitest';
-    
+
     function isQueryStream(value: unknown): boolean {
       return (
         typeof value === 'object' &&
@@ -3325,23 +3325,23 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
         typeof value.submit === 'function'
       );
     }
-    
+
     function findCallback(arguments_: readonly unknown[]): unknown {
       return arguments_.find((argument) => typeof argument === 'function');
     }
-    
+
     vi.doMock('pg', async (importOriginal) => {
       type Pg = typeof import('pg');
       const { default: porDefecto, ...nombradas } = await importOriginal<Pg & { readonly default?: Pg }>();
       const postgresAccessBlocked = new Error(
         'CA-8: las consultas a PostgreSQL están deshabilitadas en las suites Vitest.'
       );
-    
+
       class GuardedConnection extends EventEmitter {
         protected queryCallback(arguments_: readonly unknown[]): unknown {
           return findCallback(arguments_);
         }
-    
+
         query(...arguments_: unknown[]): Promise<never> | void {
           const callback = this.queryCallback(arguments_);
           if (typeof callback === 'function') {
@@ -3353,7 +3353,7 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
           }
           return Promise.reject(postgresAccessBlocked);
         }
-    
+
         end(callback?: () => void): Promise<void> | void {
           if (callback) {
             callback();
@@ -3362,7 +3362,7 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
           return Promise.resolve();
         }
       }
-    
+
       class GuardedPool extends GuardedConnection {
         connect(...arguments_: unknown[]): Promise<never> | void {
           const callback = findCallback(arguments_);
@@ -3373,7 +3373,7 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
           return Promise.reject(postgresAccessBlocked);
         }
       }
-    
+
       class GuardedClient extends GuardedConnection {
         protected override queryCallback(arguments_: readonly unknown[]): unknown {
           const callback = super.queryCallback(arguments_);
@@ -3384,7 +3384,7 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
           }
           return undefined;
         }
-    
+
         connect(callback?: (error: Error) => void): Promise<never> | void {
           if (typeof callback === 'function') {
             callback(postgresAccessBlocked);
@@ -3409,26 +3409,26 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
           Remove-Item -LiteralPath $pilotoConfig
         }
         exit $pilotoExit
-    
+
      RUN  v5.0.5 D:/Programas/Programas/Programacion VI/trabajo-practico-4
-    
+
      ❯ tests/vitest/reserva-canal-control-piloto.vitest.test.ts (11 tests | 2 failed | 9 skipped) 11239ms
        × CA-19/CA-20, CA-13: observa la salida real aunque el controlador haya desconectado IPC 1174ms
        × CA-13: el vencimiento del cierre desvincula al host de un adjunto que sigue vivo 10064ms
-    
+
     ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
-    
+
      FAIL  tests/vitest/reserva-canal-control-piloto.vitest.test.ts > CA-19/CA-20, CA-13: observa la salida real aunque el controlador haya desconectado IPC
     AssertionError: expected 'sigue pendiente' to deeply equal ObjectContaining{…}
-    
+
     - Expected:
     ObjectContaining {
       "message": StringContaining "Falló la selección",
     }
-    
+
     + Received:
     "sigue pendiente"
-    
+
      ❯ tests/vitest/reserva-canal-control-piloto.vitest.test.ts:135:23
         133|     const reloj = AbortSignal.timeout(1000);
         134|     const observado = await Promise.race([resultado, once(reloj, 'abor…
@@ -3436,9 +3436,9 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
            |                       ^
         136|     const drenaje = canal.drenaje({ marca, sesion, solicitud: { ...sol…
         137|     await expect(drenaje.bloquearTrabajo()).resolves.toBe('incierto');
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
-    
+
      FAIL  tests/vitest/reserva-canal-control-piloto.vitest.test.ts > CA-13: el vencimiento del cierre desvincula al host de un adjunto que sigue vivo
     AssertionError: expected "unref" to be called once, but got 0 times
      ❯ tests/vitest/reserva-canal-control-piloto.vitest.test.ts:159:19
@@ -3448,15 +3448,15 @@ Voy a volver a correr las dos regresiones RED con `mergeConfig`, los `setupFiles
            |                   ^
         160|     expect(proceso.stdout.destroyed && proceso.stderr.destroyed).toBe(…
         161|   } finally {
-    
+
     ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
-    
-    
+
+
      Test Files  1 failed (1)
           Tests  2 failed | 9 skipped (11)
        Start at  22:33:21
        Duration  12.31s (tests 93%, transform 4%, import 2%)
-    
+
     ✗ (1) • 13.93s
 
 ## Activity
@@ -3564,7 +3564,7 @@ Las dos regresiones fallaron por el motivo esperado. El hijo salió con código 
     +      if (!confirmacion || perder.signal.aborted) { abandonarCanal(); throw fallo(); }
          })();
     @@ -118,3 +119,18 @@
-     
+
     -  if ((await pedir('inicio')).listo !== true) { proceso.stdin.destroy(); throw fallo(); }
     +  function abandonarCanal() {
     +    perder.abort();
@@ -3625,15 +3625,15 @@ Las dos regresiones fallaron por el motivo esperado. El hijo salió con código 
           Remove-Item -LiteralPath $pilotoConfig
         }
         exit $pilotoExit
-    
+
      RUN  v5.0.5 D:/Programas/Programas/Programacion VI/trabajo-practico-4
-    
-    
+
+
      Test Files  6 passed (6)
           Tests  66 passed (66)
        Start at  22:36:00
        Duration  13.88s (tests 77%, import 15%, transform 6%, setup 1%)
-    
+
     ✓ • 14.84s
 
 ## Assistant
