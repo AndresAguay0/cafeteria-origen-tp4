@@ -19,7 +19,7 @@ const privilegios: EstadoPrivilegiosTesting = {
   heredaPrivilegiosIncompatibles: false, grantsFueraDeTesting: false,
 };
 
-type PasoCatalogo = 'backend' | 'privilegios' | 'adquisicion' | 'propiedad' | 'liberacion';
+type PasoCatalogo = 'backend' | 'privilegios' | 'adquisicion' | 'propiedad' | 'liberacion' | 'actividad';
 type Respuesta = readonly [PasoCatalogo, readonly unknown[] | Error];
 
 const validar = [['backend', [backend]], ['privilegios', [privilegios]]] as const satisfies readonly Respuesta[];
@@ -86,6 +86,10 @@ function escenario(respuestas: readonly Respuesta[], opciones: {
         case 'liberacion':
           expect(sql).toContain('pg_advisory_unlock($1::int, $2::int)');
           expect(parametros).toEqual(clave);
+          break;
+        case 'actividad':
+          expect(sql).toContain('application_name = $1 AND usename = current_user');
+          expect(parametros).toEqual(['origen-reserva-doble']);
           break;
       }
       if (respuesta instanceof Error) throw respuesta;
@@ -182,6 +186,22 @@ it('control 2.2: un bloqueo ocupado nunca se atribuye ni se libera desde esta se
   await expect(sesion.liberarBloqueo()).rejects.toThrow();
   expect(caso.consultas).toHaveLength(cantidad);
   expect(caso.traza.at(-1)).toBe('adquisicion');
+});
+
+it('CA-10: la actividad local acredita backends propios y rechaza cualquier backend ajeno', async () => {
+  const controles: Respuesta = ['propiedad', [propio]];
+  const escritor = { pid: 202, inicio: backend.inicio, propio: true };
+  const caso = escenario([...validar, ...adquirir,
+    controles, ['actividad', [escritor]], controles,
+    controles, ['actividad', [escritor, { ...escritor, pid: 203, propio: false }]], controles,
+  ]);
+  const sesion = await caso.abrir();
+  expect(await sesion.validarDestino(esperado.destino)).toBe(true);
+  expect(await sesion.intentarBloqueo(clave)).toBe(true);
+  expect(await sesion.backendsParticipante?.('origen-reserva-doble')).toEqual([{ pid: escritor.pid, inicio: escritor.inicio }]);
+  expect(await sesion.backendsParticipante?.('origen-reserva-doble')).toBeUndefined();
+  expect(caso.pendientes).toEqual([]);
+  await sesion.cerrar();
 });
 
 it('control 2.2: una clave ajena se rechaza sin enviar una consulta de bloqueo', async () => {

@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
+import { entradaCoincide, evidenciaLocalCoincide, type InventarioDocker, type InventarioLocal, type PerfilTesting } from '../../src/testing/reserva-exclusiva';
 import type { InstalacionProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
 import type { EstadoPrivilegiosTesting } from '../../src/testing/aislamiento';
 import type { PoolClient, QueryResultRow } from 'pg';
@@ -74,13 +74,40 @@ export async function conTransportePostgresReservado(
     inventario.compartidoConDesarrollo !== false || inventario.esquemaPreparado !== true) {
     throw new Error('El destino PostgreSQL del participante no está acreditado.');
   }
+  return conPoolAcreditado(direccion, 5432, password, instalacion, ejecutar);
+}
+
+export async function conTransportePostgresLocal(
+  perfil: Extract<PerfilTesting, { tipo: 'local' }>, inventario: InventarioLocal, password: string,
+  instalacion: Omit<InstalacionProveedorReservado, 'proposito' | 'adquirir'>,
+  ejecutar: (instalacion: Omit<InstalacionProveedorReservado, 'proposito'>) => Promise<void>,
+): Promise<void> {
+  const { contexto } = instalacion;
+  const { puerto } = contexto.ruta;
+  if (process.env.NODE_ENV !== 'test' || contexto.usuario !== 'origen_test_app' ||
+      contexto.destino.base !== 'origen_test' || contexto.destino.base !== perfil.destino.base ||
+      contexto.destino.instancia !== perfil.destino.instancia || !password || password.trim() !== password ||
+      puerto === undefined || !entradaCoincide(perfil, contexto.ruta) || !evidenciaLocalCoincide(perfil, inventario)) {
+    throw new Error('El destino PostgreSQL local del participante no está acreditado.');
+  }
+  return conPoolAcreditado(contexto.ruta.host, puerto, password, instalacion, ejecutar, `origen-reserva-${contexto.ejecucion}`);
+}
+
+async function conPoolAcreditado(
+  direccion: string, puerto: number, password: string,
+  instalacion: Omit<InstalacionProveedorReservado, 'proposito' | 'adquirir'>,
+  ejecutar: (instalacion: Omit<InstalacionProveedorReservado, 'proposito'>) => Promise<void>,
+  aplicacion?: string,
+): Promise<void> {
+  const { contexto, puertos } = instalacion;
   const { Pool: PoolPg } = await import('pg');
   let transporte: InstanceType<typeof PoolPg> | undefined;
   function obtenerTransporte() {
     if (!transporte) {
       transporte = new PoolPg({
-        host: direccion, port: 5432, database: contexto.destino.base, user: contexto.usuario,
+        host: direccion, port: puerto, database: contexto.destino.base, user: contexto.usuario,
         password, ssl: false, max: 2, connectionTimeoutMillis: 5000, query_timeout: 5000,
+        ...(aplicacion ? { application_name: aplicacion } : {}),
       });
       transporte.on('error', () => puertos.sesion.invalidar('actividad'));
     }

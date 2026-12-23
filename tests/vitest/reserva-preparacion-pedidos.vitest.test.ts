@@ -73,3 +73,16 @@ it('CA-AD-3: si se pierde la reserva tras preparar, bloquea la escucha y el borr
   expect(f.baja).not.toHaveBeenCalled();
   expect(f.end).toHaveBeenCalledTimes(3);
 });
+
+it('CA-AD-2: el perfil local conserva el Muffin preexistente de la delegación histórica', async () => {
+  const f = preparar();
+  f.alta.mockResolvedValueOnce({ rowCount: 0, rows: [] });
+  const autorizarEscucha = vi.fn(async () => false);
+  await expect(ejecutarParticipantePedidos(f.entrada, f.canal, f.instalacion, autorizarEscucha, 'local'))
+    .rejects.toThrow(/ejecución reservada/);
+  expect(f.alta).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('WHERE nombre = $1'),
+    ['Muffin de chocolate', 'pasteleria', true, 2500]);
+  expect(autorizarEscucha).toHaveBeenCalledOnce();
+  expect(f.baja).not.toHaveBeenCalled();
+  expect(f.end).toHaveBeenCalledTimes(3);
+});
