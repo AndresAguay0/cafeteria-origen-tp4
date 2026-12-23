@@ -1,0 +1,51 @@
+services:
+  db-test:
+    build:
+      context: .
+      dockerfile: docker/testing/piloto-postgres.Dockerfile
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if [ "$${POSTGRES_PASSWORD}" = "$${DB_PASSWORD}" ]; then
+          echo "El administrador y la aplicación requieren claves distintas." >&2
+          exit 1
+        fi
+        exec docker-entrypoint.sh postgres
+    environment:
+      POSTGRES_DB: origen_test
+      POSTGRES_USER: origen_test_admin
+      POSTGRES_PASSWORD: "${PILOTO_DB_ADMIN_PASSWORD:?Falta la clave administrativa exclusiva del piloto}"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+      DB_PASSWORD: "${PILOTO_DB_PASSWORD:?Falta la clave exclusiva del rol de testing}"
+    volumes:
+      - datos_piloto:/var/lib/postgresql/data
+    networks: [red_piloto]
+
+  control-piloto:
+    build:
+      context: .
+      dockerfile: docker/testing/piloto-control.Dockerfile
+    working_dir: /piloto
+    command: [node, --import, tsx, scripts/testing/control-piloto-docker.ts]
+    stdin_open: true
+    environment:
+      NODE_ENV: test
+      DB_HOST: db-test
+      DB_PORT: "5432"
+      DB_NAME: origen_test
+      DB_USER: origen_test_app
+      DB_PASSWORD: "${PILOTO_DB_PASSWORD:?Falta la clave exclusiva del rol de testing}"
+    depends_on:
+      db-test:
+        condition: service_started
+    networks: [red_piloto]
+
+networks:
+  red_piloto:
+    driver: bridge
+    internal: true
+
+volumes:
+  datos_piloto:
+    driver: local

@@ -1,4 +1,4 @@
-# Uso de IA — Bitácora del equipo
+]633;E;{   git show origin/dev:USO-DE-IA.md | sed -n '1,792p'\x3b   git show HEAD:USO-DE-IA.md | sed -n '722,801p'\x3b   git show origin/dev:USO-DE-IA.md | sed -n '793,$p'\x3b } > USO-DE-IA.md;6a70004d-abd4-4940-9ad7-2a626ac36031]633;C# Uso de IA — Bitácora del equipo
 
 ## Integrante A — Alesio Fabián Cragno
 
@@ -789,6 +789,86 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 **Limitaciones** — No se utilizó PostgreSQL real ni Docker durante estas verificaciones aisladas. Las verificaciones exigidas por AGENTS.md permanecen pendientes de ejecución en un entorno autorizado. La adopción en falla 30 corresponde al integrante C y requiere la acreditación de `reserva-exclusiva-testing`.
 
 **Evidencia** — [Especificación aprobada](openspec/changes/fixtures-usuario-uuid-externo/), [pruebas aisladas](tests/vitest/usuario-exclusivo-uuid-externo.vitest.test.ts) y [documentación del auxiliar](docs/testing-fixtures-exclusivas.md).
+
+## 2026-12-22 · Integrante E (Ailén Villalba) · Implementación de reserva exclusiva del entorno de testing
+
+**Herramienta utilizada** — OpenAI Codex, OpenSpec y ChatGPT.
+
+**Solicitud y diagnóstico** — Implementar la infraestructura de reserva exclusiva necesaria para ejecutar pruebas de integración sobre un destino PostgreSQL privado, conservando las garantías de aislamiento y limpieza.
+
+**Propuesta del agente** — Incorporar la identificación del destino, el registro persistente de reservas, el supervisor, la acreditación de procesos, el proveedor de conexiones reservado y el aprovisionamiento de un entorno Docker descartable.
+
+**Revisión humana** — Se revisaron las propuestas y las pruebas aisladas, se exigió conservar las barreras ante incertidumbre y se limitó la primera integración operativa al caso CA-1 de catálogo de variedades proporcionado por el integrante A.
+
+**Decisión adoptada** — Ejecutar un piloto específico en Docker Desktop con Ubuntu WSL 2, utilizando PostgreSQL privado, sin reset ni seed y sin modificar las bases de desarrollo existentes.
+
+**Resultado verificado** — Se implementó la entrada operativa del piloto. Las verificaciones aisladas de la integración registraron 73/73 pruebas aprobadas, además de typecheck y git diff --check satisfactorios.
+
+**Limitaciones** — Las pruebas aisladas no acreditan por sí mismas el ciclo operativo completo ni la adopción por las suites consumidoras.
+
+**Evidencia** — [Especificación](openspec/changes/reserva-exclusiva-testing/) · [Guía de testing](docs/base-testing.md) · Commits `c49a53b` y `77f5a26`.
+
+---
+
+## 2026-12-22 · Integrante E (Ailén Villalba) · Validación real del piloto CA-1 y corrección del drenaje
+
+**Herramienta utilizada** — OpenAI Codex y ChatGPT.
+
+**Solicitud y diagnóstico** — Validar el piloto de catálogo de variedades en Docker Desktop con Ubuntu WSL 2, previa autorización del integrante A y comprobación de las condiciones de aislamiento.
+
+**Intervención humana** — Se preparó el entorno WSL 2, se verificaron el contexto Docker, los permisos del socket y el registro persistente, y se ejecutó manualmente el piloto autorizado.
+
+**Resultado observado** — El participante CA-1 terminó exitosamente. Se acreditaron la sonda de solo lectura, el esquema, el catálogo vacío, la reserva y la identidad del participante. Sin embargo, la confirmación del drenaje posterior devolvió un resultado negativo. El supervisor conservó la marca y los recursos privados.
+
+**Propuesta del agente** — Codex identificó como causa probable la permanencia de un proceso auxiliar de esbuild asociado a tsx. Se incorporó el cierre de su servicio y una espera acotada de hasta 500 ms para comprobar nuevamente los procesos existentes.
+
+**Decisión adoptada** — Mantener la exigencia de ausencia de procesos adicionales y la comprobación obligatoria de backends. Ante cualquier incertidumbre, conservar la reserva sin habilitar una liberación automática.
+
+**Resultado de la corrección** — Aprobaron 50/50 pruebas aisladas, npm run typecheck y git diff --check. La corrección se registró en el commit `6d07956`.
+
+**Limitaciones** — La causa del proceso adicional no se confirmó directamente durante el incidente. La recuperación autorizada de la reserva retenida y la segunda ejecución real permanecen pendientes. No se considera acreditado el ciclo completo del piloto.
+
+**Evidencia** — [Guía de testing](docs/base-testing.md) · [Control del piloto](scripts/testing/control-piloto-docker.ts) · [Pruebas de regresión](tests/vitest/reserva-canal-control-piloto.vitest.test.ts) · Commit `6d07956`.
+
+---
+
+### 2026-12-22 · Integrante E (Ailén Villalba) · Corrección TDD del drenaje del piloto de reserva exclusiva
+
+**Herramienta utilizada** — ChatGPT, con implementación manual y sin utilizar Codex.
+
+**Problema detectado** — Durante la segunda ejecución del piloto Docker de CA-1 de catálogo de variedades, el participante finalizó correctamente, pero el supervisor no pudo confirmar el drenaje de los procesos. La infraestructura conservó preventivamente la marca de reserva y el proyecto privado.
+
+**Propuesta del agente** — Investigar el comportamiento del proceso auxiliar de esbuild utilizado por tsx. Mediante una comprobación controlada en WSL se observó que, después de solicitar su detención, podía permanecer registrado como proceso zombie. Se propuso distinguir los procesos terminados de aquellos activos o cuyo estado no pudiera acreditarse.
+
+**Intervención humana** — La integrante E ejecutó las comprobaciones de diagnóstico, revisó los resultados, incorporó las regresiones RED antes de modificar la implementación y verificó manualmente la corrección GREEN. El integrante A autorizó el descarte exclusivo del segundo proyecto retenido, la recuperación supervisada de su marca y la posterior repetición del piloto.
+
+**Decisión adoptada** — Consultar el estado de los procesos mediante `/proc/<pid>/stat` y considerar terminado únicamente un proceso zombie cuya identidad pueda verificarse. Los procesos activos, estados desconocidos, errores de lectura e identidades inconsistentes continúan impidiendo la confirmación del drenaje. Se conservaron las restantes garantías de cierre y reserva exclusiva.
+
+**Resultado verificado** — En RED se obtuvieron 8 pruebas aprobadas y 1 fallida esperada. En GREEN se aprobaron las 9 pruebas específicas del drenaje. Las regresiones de aislamiento y cierre registraron inicialmente 30 pruebas aprobadas y 1 timeout correspondiente a CA-14. La reejecución individual de CA-14 con un timeout de 30000 ms resultó satisfactoria, sin modificar permanentemente las pruebas. En total se aprobaron los 40 casos verificados. También pasaron `npm run typecheck` y `git diff --check` sobre el archivo modificado.
+
+**Limitaciones** — La presencia del proceso zombie fue reproducida en WSL, pero todavía no se confirmó como causa del fallo dentro de Docker. La recuperación de la segunda reserva y la tercera ejecución real del piloto permanecen pendientes. Durante esta corrección no se ejecutaron Docker, PostgreSQL, reset ni seed. Las ejecuciones generales contra PostgreSQL continúan bloqueadas.
+
+**Evidencia** — Commit RED `afe63b6` · [Pruebas del canal y drenaje del piloto](tests/vitest/reserva-canal-control-piloto.vitest.test.ts) · [Implementación del control piloto](scripts/testing/control-piloto-docker.ts) · [Pruebas de aislamiento](tests/vitest/reserva-aislamiento.vitest.test.ts) · [Pruebas de cierre](tests/vitest/reserva-cierre.vitest.test.ts).
+
+---
+
+### 2026-12-22 · Integrante E (Ailén Villalba) · Validación operativa y cierre del piloto de reserva exclusiva
+
+**Herramienta utilizada** — ChatGPT, con ejecución y verificación manual de los procedimientos operativos, sin utilizar Codex.
+
+**Problema detectado** — Las dos primeras ejecuciones del piloto completaron correctamente el caso funcional CA-1 de catálogo de variedades, pero no consiguieron confirmar el drenaje de los procesos. La infraestructura conservó preventivamente las reservas y los proyectos privados correspondientes.
+
+**Propuesta del agente** — Recuperar exclusivamente los proyectos retenidos mediante el procedimiento supervisado aprobado, verificar la identidad y ausencia de actividad de sus recursos y repetir el piloto después de incorporar la corrección TDD del drenaje de procesos zombie.
+
+**Intervención humana** — El integrante A autorizó expresamente el descarte y la recuperación de los proyectos retenidos, así como la repetición del piloto. La integrante E verificó manualmente la identidad del daemon, los contenedores, las redes, los volúmenes, las marcas persistentes y la ausencia de actividad de clientes. También comprobó que los recursos ajenos al piloto permanecieran intactos.
+
+**Decisión adoptada** — Mantener las garantías de reserva exclusiva y recuperación supervisada, sin eliminar manualmente las marcas ni flexibilizar las condiciones de cierre. Ejecutar nuevamente el caso CA-1 sobre una instancia privada y descartable de PostgreSQL mediante Docker Desktop y WSL 2.
+
+**Resultado verificado** — Las dos recuperaciones supervisadas finalizaron con estado `liberada` y sin marcas restantes. La tercera ejecución del piloto aprobó el caso `CA-1: devuelve variedades distintas con descripción`, con código de salida 0. La inspección posterior confirmó que el registro de reservas estaba vacío y que no permanecían contenedores, redes ni volúmenes del piloto. Los seis contenedores ajenos al proyecto conservaron sus identificadores y permanecieron funcionando.
+
+**Limitaciones** — La validación operativa corresponde exclusivamente al caso piloto CA-1. No implica la habilitación automática de las suites generales contra PostgreSQL ni acredita todavía la adopción efectiva de la reserva exclusiva por los casos CA-19 y CA-20 de pedidos. No se ejecutaron reset ni seed.
+
+**Evidencia** — Commit RED `afe63b6` · Commit GREEN `543eabc` · Documentación de la corrección `3d73a5a` · [Control del piloto](scripts/testing/control-piloto-docker.ts) · [Supervisor de cierre](scripts/testing/cierre-reserva.ts) · [Entrada operativa del piloto](scripts/testing/entrada-piloto-docker.ts) · [Caso de integración de catálogo](tests/integration/catalogo-variedades.integration.test.ts).
 
 ## 2026-12-21 · Integrante A (Alesio Fabián Cragno) · Implementación parcial SDD/TDD de catálogo de variedades
 

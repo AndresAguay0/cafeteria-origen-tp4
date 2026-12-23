@@ -1,0 +1,9 @@
+**
+!docker
+docker/**
+!docker/testing
+docker/testing/**
+!docker/testing/preparar.sql
+!docker/initdb
+docker/initdb/**
+!docker/initdb/01-esquema.sql
