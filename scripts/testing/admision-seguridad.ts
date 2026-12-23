@@ -1,6 +1,7 @@
 import type { SeleccionCalificada, SolicitudParticipante } from './bootstrap-reserva';
 import type { ConfirmacionCierre } from './cierre-reserva';
 import type { Sesion } from '../../src/tipos';
+import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
 
 type IdentidadCriterio = Pick<SeleccionCalificada, 'cambio' | 'archivo' | 'bloque'> & {
   readonly capacidad: string;
@@ -65,6 +66,27 @@ interface ContratoSeguridad {
 
 // Identidades lógicas. El registro físico de Node se acredita por separado.
 export const archivoRecorridoSeguridadE = 'scripts/testing/recorrido-seguridad-e.ts';
+export const capacidadesRecorridoSeguridadE = Object.freeze(['leer', 'preparar', 'escuchar'] as const);
+
+export interface AutorizacionRecorridoSeguridadE {
+  readonly seleccion: SeleccionCalificada;
+  readonly vigenteHasta: string;
+}
+
+export function leerAutorizacionRecorridoSeguridadE(
+  seleccion: unknown, vigenteHasta: unknown,
+): AutorizacionRecorridoSeguridadE | undefined {
+  if (typeof vigenteHasta !== 'string' || !(Date.parse(vigenteHasta) > Date.now()) ||
+      !seleccion || typeof seleccion !== 'object' || Array.isArray(seleccion) || Object.keys(seleccion).length !== 6) return;
+  const { cambio, archivo, bloque, capacidades, revision, perfil } = seleccion as Partial<SeleccionCalificada>;
+  if (cambio !== 'adopcion-reserva-seguridad' || archivo !== archivoRecorridoSeguridadE ||
+      !identificadorExplicito(bloque) || !identificadorExplicito(revision) || !identificadorExplicito(perfil) ||
+      !Array.isArray(capacidades) || capacidades.length !== 1 || capacidades[0] !== 'sesion-cookies') return;
+  return Object.freeze({
+    seleccion: Object.freeze({ cambio, archivo, bloque, revision, perfil, capacidades: Object.freeze(['sesion-cookies']) }),
+    vigenteHasta,
+  });
+}
 
 export function inventarioRecorridoSeguridadE(seleccion?: SeleccionCalificada): readonly CasoSeguridad[] | undefined {
   if (seleccion?.archivo !== archivoRecorridoSeguridadE || seleccion.cambio !== 'adopcion-reserva-seguridad' ||

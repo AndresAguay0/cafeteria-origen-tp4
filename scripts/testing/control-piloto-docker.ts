@@ -1,17 +1,19 @@
 import type { Readable, Writable } from 'node:stream';
+import { randomBytes } from 'node:crypto';
 import { platform } from 'node:process';
 import { fork, type ChildProcess } from 'node:child_process';
 import { readFile, readdir } from 'node:fs/promises';
 import { lookup } from 'node:dns/promises';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { stop as detenerEsbuild } from 'esbuild';
-import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
+import { identificadorExplicito, type InventarioDocker } from '../../src/testing/reserva-exclusiva';
 import {
   acreditarParticipante, coincideParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type CanalParticipante,
   type EntradaParticipante, type IdentidadProceso, type SalidaBootstrap, type SolicitudParticipante,
 } from './bootstrap-reserva';
 import {
-  copiarResultadosAprobados, inventarioRecorridoSeguridadE, type AlcanceSeguridad, type ResultadoCasoSeguridad,
+  capacidadesRecorridoSeguridadE, copiarResultadosAprobados, inventarioRecorridoSeguridadE,
+  leerAutorizacionRecorridoSeguridadE, type AlcanceSeguridad, type ResultadoCasoSeguridad,
 } from './admision-seguridad';
 import {
   capacidadesSeleccionPiloto, coincideSeleccionPiloto, seleccionPedidosDocker, seleccionPilotoDocker,
@@ -230,7 +232,11 @@ export async function servirControlPiloto(
     entorno.DB_NAME !== 'origen_test' || entorno.DB_PORT !== '5432' || entorno.DB_HOST !== 'db-test' ||
     !passwordExplicita || passwordExplicita.trim() !== passwordExplicita) throw fallo();
   const password: string = passwordExplicita;
-  const planSeguridad = planSeguridadAutorizado && copiarPlanParticipante(planSeguridadAutorizado);
+  let planSeguridad = planSeguridadAutorizado && copiarPlanParticipante(planSeguridadAutorizado);
+  const constancia: unknown = entorno.PILOTO_AUTORIZACION_E ? JSON.parse(entorno.PILOTO_AUTORIZACION_E) : undefined;
+  const autorizacionE = objeto(constancia) ? leerAutorizacionRecorridoSeguridadE(constancia.seleccion, constancia.vigenteHasta) : undefined;
+  if (entorno.PILOTO_AUTORIZACION_E && (!autorizacionE || planSeguridad)) throw fallo();
+  const custodiaVigente = () => !autorizacionE || Date.parse(autorizacionE.vigenteHasta) > Date.now();
 
   let sesion: SesionControlVerificable | undefined;
   let sondeado: string | undefined;
@@ -251,10 +257,25 @@ export async function servirControlPiloto(
   let catalogoVacio = false;
   async function atender(mensaje: Record<string, unknown>): Promise<object> {
     if (mensaje.tipo === 'inicio') {
-      if (siguiente !== 2 || platform !== 'linux') throw fallo();
+      if (siguiente !== 2 || platform !== 'linux' || !custodiaVigente()) throw fallo();
+      const presentado = mensaje.planSeguridadAutorizado;
+      if (autorizacionE) {
+        if (!objeto(presentado) || !identificadorExplicito(presentado.ejecucion) ||
+            !objeto(presentado.destino) || !identificadorExplicito(presentado.destino.instancia) ||
+            presentado.destino.base !== 'origen_test') throw fallo();
+        const { seleccion } = autorizacionE;
+        const esperado = copiarPlanParticipante({
+          ejecucion: presentado.ejecucion, modo: 'test',
+          destino: { instancia: presentado.destino.instancia, base: presentado.destino.base },
+          seleccion: [seleccion.archivo], capacidades: capacidadesRecorridoSeguridadE, seleccionCalificada: seleccion,
+        });
+        if (!coincidePlanSeguridadAutorizado(esperado, presentado)) throw fallo();
+        planSeguridad = esperado;
+      } else if (presentado !== undefined && !coincidePlanSeguridadAutorizado(planSeguridad, presentado)) throw fallo();
       return { listo: true };
     }
     if (siguiente <= 2 || (cerrado && mensaje.tipo !== 'salir')) throw fallo();
+    if (mensaje.tipo !== 'cerrar' && mensaje.tipo !== 'salir' && !custodiaVigente()) throw fallo();
     const inventario: InventarioDocker | undefined = objeto(mensaje.inventario) ? mensaje.inventario : undefined;
     switch (mensaje.tipo) {
       case 'salir':
@@ -309,8 +330,9 @@ export async function servirControlPiloto(
             mensaje.plan.destino.base !== inventarioAcreditado.destino.base) throw fallo();
         const { seleccion: archivos, capacidades, seleccionCalificada } = mensaje.plan;
         const pedidos = coincideSeleccionPiloto(seleccionPedidosDocker, archivos, capacidades, seleccionCalificada);
-        const seguridad = planSeguridad && coincidePlanSeguridadAutorizado(planSeguridad, mensaje.plan, mensaje.marca.revision)
+        const seguridad = planSeguridad && coincidePlanSeguridadAutorizado(planSeguridad, mensaje.plan)
           ? planSeguridad : undefined;
+        if (autorizacionE && !seguridad) throw fallo();
         if (!seguridad && !pedidos && !coincideSeleccionPiloto(seleccionPilotoDocker, archivos, capacidades, seleccionCalificada)) throw fallo();
         requiereFinExplicito = pedidos || seguridad !== undefined;
         registroSeguridad = seguridad && { planAutorizado: seguridad };
@@ -322,6 +344,13 @@ export async function servirControlPiloto(
           env: {
             NODE_ENV: 'test', DB_HOST: entorno.DB_HOST, DB_PORT: entorno.DB_PORT,
             DB_NAME: entorno.DB_NAME, DB_USER: entorno.DB_USER, DB_PASSWORD: password,
+            // La fixture comparte la guarda de entorno de testing. Estos valores solo viven en el hijo de E.
+            ...(autorizacionE && seguridad && {
+              SESSION_SECRET: randomBytes(32).toString('hex'),
+              TEST_RESET_TOKEN: randomBytes(32).toString('hex'),
+              TEST_CLIENT_PASSWORD: randomBytes(32).toString('hex'),
+              TEST_BARISTA_PASSWORD: randomBytes(32).toString('hex'),
+            }),
           },
           stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
         });
@@ -376,7 +405,8 @@ export async function servirControlPiloto(
             if (!trabajoBloqueado && !trabajoCompletado && ejecutando && proceso.connected) {
               const actual = await identidadLinux(identidad.pid);
               await control.verificarBloqueo();
-              if (actual.inicio === identidad.inicio && proceso.connected && !trabajoBloqueado && !control.perdida.aborted) {
+              if (actual.inicio === identidad.inicio && proceso.connected && !trabajoBloqueado && !control.perdida.aborted &&
+                  custodiaVigente()) {
                 if (proposito === 'acreditar' && !registrado) {
                   autorizado = acreditarParticipante({
                     marcaPropia: true, bloqueoVigente: true, asignado: { ...solicitud, canal },

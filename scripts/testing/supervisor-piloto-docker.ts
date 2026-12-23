@@ -197,8 +197,7 @@ export async function ejecutarPilotoDocker(
     const propia = await puertos.registro.leer(perfil.destino);
     if (!propia || propia.ejecucion !== ejecucion ||
       propia.destino.instancia !== perfil.destino.instancia || propia.destino.base !== perfil.destino.base ||
-      !identificadorExplicito(propia.revision) ||
-      (planE && !coincidePlanSeguridadAutorizado(planE, asignacion, propia.revision))) return { admitida: false, etapa: 'registro' };
+      !identificadorExplicito(propia.revision)) return { admitida: false, etapa: 'registro' };
     marca = propia;
   } catch {
     return { admitida: false, etapa: 'registro' };

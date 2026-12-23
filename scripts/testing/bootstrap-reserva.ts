@@ -137,11 +137,10 @@ function seleccionCalificadaValida(archivos: readonly string[], seleccion?: Sele
 
 // El plan aprobado proviene de la autoridad local del canal, fuera de los mensajes IPC.
 export function coincidePlanSeguridadAutorizado(
-  aprobado: Omit<SolicitudParticipante, 'proceso'> | undefined, recibido: unknown, revision?: unknown,
+  aprobado: Omit<SolicitudParticipante, 'proceso'> | undefined, recibido: unknown,
 ): boolean {
   const seleccion = aprobado?.seleccionCalificada;
-  return !!aprobado && !!seleccion && (revision === undefined || revision === seleccion.revision) &&
-    formaSeleccionCalificada(aprobado.seleccion, seleccion) && isDeepStrictEqual(aprobado, recibido);
+  return !!aprobado && !!seleccion && formaSeleccionCalificada(aprobado.seleccion, seleccion) && isDeepStrictEqual(aprobado, recibido);
 }
 
 function mismaSeleccionCalificada(esperada?: SeleccionCalificada, recibida?: SeleccionCalificada): boolean {

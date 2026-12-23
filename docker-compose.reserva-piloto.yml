@@ -36,6 +36,7 @@ services:
       DB_NAME: origen_test
       DB_USER: origen_test_app
       DB_PASSWORD: "${PILOTO_DB_PASSWORD:?Falta la clave exclusiva del rol de testing}"
+      PILOTO_AUTORIZACION_E: "${PILOTO_AUTORIZACION_E:-}"
     depends_on:
       db-test:
         condition: service_started
