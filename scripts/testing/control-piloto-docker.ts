@@ -7,9 +7,10 @@ import { setTimeout as esperar } from 'node:timers/promises';
 import { stop as detenerEsbuild } from 'esbuild';
 import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
 import {
-  acreditarParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type CanalParticipante,
+  acreditarParticipante, coincideParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type CanalParticipante,
   type EntradaParticipante, type IdentidadProceso, type SalidaBootstrap, type SolicitudParticipante,
 } from './bootstrap-reserva';
+import { copiarResultadosAprobados, type AlcanceSeguridad, type ResultadoCasoSeguridad } from './admision-seguridad';
 import {
   capacidadesSeleccionPiloto, coincideSeleccionPiloto, seleccionPedidosDocker, seleccionPilotoDocker,
   type SolicitudPilotoDocker,
@@ -74,6 +75,7 @@ type InstalacionHijoPiloto = Parameters<typeof import('./caso-piloto-catalogo').
 
 interface RecorridoSeguridadHijo {
   readonly planAutorizado: SolicitudPilotoDocker['solicitud'];
+  // El registro local compone el bootstrap y los transportes. Su salida exitosa incluye el cierre del recorrido.
   ejecutar(
     entrada: EntradaParticipante, canal: CanalParticipante, inventario: Readonly<InventarioDocker>,
     instalacion: InstalacionHijoPiloto,
@@ -82,9 +84,11 @@ interface RecorridoSeguridadHijo {
 
 export async function ejecutarHijoPiloto(
   proceso: IpcHijoPiloto = process,
-  _recorridoSeguridad?: RecorridoSeguridadHijo,
+  recorridoSeguridad?: RecorridoSeguridadHijo,
 ) {
   if (!proceso.send) throw fallo();
+  const planAutorizado = recorridoSeguridad && copiarPlanParticipante(recorridoSeguridad.planAutorizado);
+  const ejecutarSeguridad = recorridoSeguridad?.ejecutar.bind(recorridoSeguridad);
   const perdido = new AbortController();
   const enviar = (mensaje: object) => proceso.send?.(mensaje, error => { if (error) perdido.abort(); });
   proceso.once('disconnect', () => perdido.abort());
@@ -94,13 +98,24 @@ export async function ejecutarHijoPiloto(
   });
   if (!objeto(configuracion) || configuracion.tipo !== 'ejecutar' || !objeto(configuracion.solicitud) ||
       !objeto(configuracion.inventario)) throw fallo();
-  const solicitud = configuracion.solicitud as unknown as SolicitudParticipante;
+  const recibida = configuracion.solicitud as unknown as SolicitudParticipante;
   const inventario: InventarioDocker = configuracion.inventario;
   const identidad = await identidadLinux(proceso.pid);
   const ruta = inventario.ruta;
-  if (solicitud.seleccionCalificada !== undefined ||
-      solicitud.proceso.pid !== identidad.pid || solicitud.proceso.inicio !== identidad.inicio ||
+  if (perdido.signal.aborted || recibida.proceso?.pid !== identidad.pid || recibida.proceso.inicio !== identidad.inicio ||
       !ruta || !proceso.env.DB_PASSWORD) throw fallo();
+
+  let solicitud = recibida;
+  if (recibida.seleccionCalificada !== undefined) {
+    const { proceso: _, ...planRecibido } = recibida;
+    if (!planAutorizado || !ejecutarSeguridad || !coincidePlanSeguridadAutorizado(planAutorizado, planRecibido) ||
+        proceso.env.NODE_ENV !== 'test' || proceso.env.DB_NAME !== planAutorizado.destino.base ||
+        inventario.proyecto !== planAutorizado.ejecucion ||
+        inventario.destino?.instancia !== planAutorizado.destino.instancia ||
+        inventario.destino.base !== planAutorizado.destino.base) throw fallo();
+    solicitud = Object.freeze({ ...planAutorizado, proceso: Object.freeze(identidad) });
+    if (!coincideParticipante(solicitud, recibida, planAutorizado)) throw fallo();
+  }
 
   const pendientes = new Map<number, (valido: boolean) => void>();
   let id = 0;
@@ -116,13 +131,13 @@ export async function ejecutarHijoPiloto(
     for (const responder of pendientes.values()) responder(false);
     pendientes.clear();
   }, { once: true });
-  function autorizar(proposito: string) {
+  function autorizar(proposito: string, resultados?: readonly ResultadoCasoSeguridad[]) {
     if (perdido.signal.aborted) return Promise.resolve(false);
     const correlacion = ++id;
     return new Promise<boolean>(resolve => {
       const reloj = setTimeout(() => perdido.abort(), 5000);
       pendientes.set(correlacion, valido => { clearTimeout(reloj); resolve(valido); });
-      enviar({ id: correlacion, proposito });
+      enviar({ id: correlacion, proposito, ...(resultados ? { resultados } : {}) });
     });
   }
   const entrada = { solicitud, entorno: proceso.env };
@@ -148,7 +163,34 @@ export async function ejecutarHijoPiloto(
       diagnosticar() { /* El resultado fallido se devuelve sin SQL, filas ni secretos. */ },
     },
   };
-  if (coincideSeleccionPiloto(seleccionPedidosDocker, solicitud.seleccion, solicitud.capacidades)) {
+  if (solicitud.seleccionCalificada && planAutorizado && ejecutarSeguridad) {
+    let acreditado = false;
+    let escuchaSolicitada = false;
+    let escuchaAutorizada: { readonly alcance: AlcanceSeguridad; readonly vigencia: AbortSignal } | undefined;
+    const canalSeguridad: CanalParticipante = {
+      desconexion: perdido.signal,
+      async solicitar(presentada) {
+        if (acreditado || !coincideParticipante(solicitud, presentada, planAutorizado)) return { aceptada: false };
+        acreditado = await autorizar('acreditar') && !perdido.signal.aborted;
+        return acreditado ? { aceptada: true, participante: solicitud } : { aceptada: false };
+      },
+      async solicitarEscuchaPrivada(alcance, vigencia) {
+        if (!acreditado || escuchaSolicitada || vigencia.aborted || perdido.signal.aborted ||
+            !coincideParticipante(solicitud, alcance.participante, planAutorizado) ||
+            !Array.isArray(alcance.inventario) || !alcance.inventario.length) return { autorizada: false };
+        escuchaSolicitada = true;
+        const inventario = Object.freeze(alcance.inventario.map(caso => Object.freeze({ ...caso })));
+        if (!await autorizar('escuchar') || vigencia.aborted || perdido.signal.aborted) return { autorizada: false };
+        const autorizado = Object.freeze({ participante: solicitud, inventario });
+        escuchaAutorizada = { alcance: autorizado, vigencia };
+        return { autorizada: true, alcance: autorizado };
+      },
+    };
+    const salida = await ejecutarSeguridad(entrada, canalSeguridad, inventario, instalacion);
+    if (salida.codigoSalida !== 0 || perdido.signal.aborted || !escuchaAutorizada || escuchaAutorizada.vigencia.aborted) throw fallo();
+    const resultados = copiarResultadosAprobados(escuchaAutorizada.alcance.inventario, salida.resultados);
+    if (!resultados || !await autorizar('completado', resultados) || escuchaAutorizada.vigencia.aborted) throw fallo();
+  } else if (coincideSeleccionPiloto(seleccionPedidosDocker, solicitud.seleccion, solicitud.capacidades)) {
     const { ejecutarParticipantePedidosPostgres } = await import('./participante-pedidos');
     await ejecutarParticipantePedidosPostgres(entrada, canal, inventario, proceso.env.DB_PASSWORD, instalacion,
       () => autorizar('escuchar'));
