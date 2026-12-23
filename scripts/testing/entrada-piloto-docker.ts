@@ -30,6 +30,7 @@ type ControlPiloto = Pick<PuertosSupervisorPilotoDocker, 'conectarControl' | 'pa
 export async function conectarCanalControlPiloto(proceso: Pick<ChildProcessWithoutNullStreams, 'stdin' | 'stdout' | 'stderr'> & {
   once(evento: 'error', listener: (error: Error) => void): void;
   once(evento: 'close', listener: (codigo: number | null, senal: NodeJS.Signals | null) => void): void;
+  unref?(): void;
 }, confirmarCierre?: () => Promise<boolean>, comprobarAutoridad?: () => Promise<void>,
 comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
   ControlPiloto & { cerrarCanal(): Promise<void>; resolverDbTest(): Promise<readonly string[]> }
@@ -111,12 +112,27 @@ comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>): Promise<
       const confirmacion = await Promise.race([terminado, new Promise<boolean>(resolve => {
         plazo.addEventListener('abort', () => resolve(false), { once: true });
       })]);
-      if (!confirmacion || perder.signal.aborted) { perder.abort(); throw fallo(); }
+      if (!confirmacion || perder.signal.aborted) { abandonarCanal(); throw fallo(); }
     })();
     return cierre;
   }
 
-  if ((await pedir('inicio')).listo !== true) { proceso.stdin.destroy(); throw fallo(); }
+  function abandonarCanal() {
+    perder.abort();
+    // El adjunto local puede seguir vivo. Desvincularlo no confirma el cierre
+    // remoto ni habilita la liberación de la marca.
+    proceso.stdin.destroy();
+    proceso.stdout.destroy();
+    proceso.stderr.destroy();
+    proceso.unref?.();
+  }
+
+  try {
+    if ((await pedir('inicio')).listo !== true) throw fallo();
+  } catch {
+    abandonarCanal();
+    throw fallo();
+  }
   return {
     cerrarCanal,
     async resolverDbTest() {

@@ -147,7 +147,7 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
   let siguiente = 1;
   let cerrado = false;
   let hijo: ChildProcess | undefined;
-  let salidaHijo: Promise<{ codigo: number | null; senal: NodeJS.Signals | null }> | undefined;
+  let salidaHijo: Promise<{ exitoso: boolean }> | undefined;
   let finHijo: Awaited<typeof salidaHijo>;
   let solicitudHijo: SolicitudParticipante | undefined;
   let ejecutando = false;
@@ -226,15 +226,30 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
           stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
         });
         hijo = proceso;
-        salidaHijo = new Promise(resolve => {
-          proceso.on('error', () => { trabajoBloqueado = true; });
-          proceso.once('close', (codigo, senal) => {
-            finHijo = { codigo, senal };
-            resolve(finHijo);
-          });
-        });
         const desconexion = new AbortController();
-        proceso.once('disconnect', () => desconexion.abort());
+        salidaHijo = new Promise(resolve => {
+          let salida: { codigo: number | null; senal: NodeJS.Signals | null } | undefined;
+          const registrarFin = (codigo: number | null, senal: NodeJS.Signals | null) => {
+            if (finHijo) return;
+            finHijo = { exitoso: ejecutando && !trabajoBloqueado && codigo === 0 && senal === null };
+            resolve(finHijo);
+          };
+          // No hay pipes de stdio del participante. Si cerramos IPC desde el padre,
+          // Node puede omitir close aunque ya haya emitido disconnect y exit.
+          proceso.on('error', () => {
+            trabajoBloqueado = true;
+            if (!proceso.pid) registrarFin(null, null);
+          });
+          proceso.once('exit', (codigo, senal) => {
+            salida = { codigo, senal };
+            if (desconexion.signal.aborted) registrarFin(codigo, senal);
+          });
+          proceso.once('disconnect', () => {
+            desconexion.abort();
+            if (salida) registrarFin(salida.codigo, salida.senal);
+          });
+          proceso.once('close', registrarFin);
+        });
         control.perdida.addEventListener('abort', () => {
           trabajoBloqueado = true;
           if (proceso.connected) proceso.disconnect();
@@ -292,14 +307,22 @@ export async function servirControlPiloto(entrada: Readable, salida: Writable, e
         ));
         return { iniciado: true };
       case 'estado':
-        return { terminado: !!finHijo, exitoso: ejecutando && finHijo?.codigo === 0 && finHijo.senal === null };
+        return { terminado: !!finHijo, exitoso: !trabajoBloqueado && finHijo?.exitoso === true };
       case 'drenar': {
+        const exitoObservado = !trabajoBloqueado && finHijo?.exitoso === true;
         trabajoBloqueado = true;
         if (!hijo || !solicitudHijo || !salidaHijo) throw fallo();
         if (hijo.connected) hijo.disconnect();
-        const fin = await salidaHijo;
         drenajeConfirmado = false;
-        if (ejecutando && fin.codigo === 0 && fin.senal === null) {
+        const reloj = new AbortController();
+        try {
+          // El RPC del host vence a los 15 segundos. Un hijo que no sale deja
+          // el drenaje incierto y permite al controlador atender la salida.
+          await Promise.race([salidaHijo, esperar(5000, undefined, { signal: reloj.signal, ref: false })]);
+        } finally {
+          reloj.abort();
+        }
+        if (exitoObservado && !sesion?.perdida.aborted) {
           // tsx puede dejar vivo el servicio esbuild del propio control.
           // Su API pide la parada, pero la salida se comprueba en /proc.
           await detenerEsbuild();
