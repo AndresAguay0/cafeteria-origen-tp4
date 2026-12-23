@@ -23,3 +23,21 @@ No incorporar perfiles nuevos ni modificar las suites de C.
 
 La integración concreta de sus selecciones dependerá de los
 inventarios efectivos que entregue C.
+
+## Activación de la batería funcional local
+
+- Conservar el inventario funcional aprobado en
+  scripts/testing/inventario-funcional-aprobado.json.
+- Mantener las delegaciones históricas expresamente autorizadas,
+  con sus modos y casos existentes.
+- Ejecutar CA-19 y CA-20 de pedidos mediante la reserva exclusiva,
+  sin omitir ni duplicar los casos históricos.
+- Completar la composición operativa del perfil local ya definido
+  en reserva-exclusiva-testing, reutilizando la infraestructura
+  de admisión, supervisión, conexiones y cierre existente.
+- Utilizar exclusivamente PostgreSQL privado conforme a la
+  decisión 56 y base-testing.
+- Mantener Vitest independiente de PostgreSQL y Docker.
+- No modificar las aserciones funcionales, las suites de C,
+  las pruebas de frontend ni los recorridos Playwright.
+- No habilitar ejecuciones reales hasta acreditar sus precondiciones.
