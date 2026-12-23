@@ -954,6 +954,29 @@ test('CA-20: elimina el borrador y la advertencia al cambiar de cuenta', async (
   expect(vista.publicaciones()).toHaveLength(1);
 });
 
+test('CA-20: el cierre confirmado elimina el aviso de incertidumbre y la misma cuenta no lo recupera al volver', async () => {
+  const vista = await abrirFormulario('autenticada');
+  const aviso = vista.dom.getElementById('resena-feedback')!;
+  vista.consultar.mockRejectedValueOnce(new Error('Fallo de red'));
+  vista.texto.value = 'Opinión privada';
+  vista.enviar();
+  await setImmediate();
+  expect(aviso.textContent).toBe(advertencia);
+
+  vista.notificar({
+    estado: 'verificando', identidad: null, motivo: 'cerrando', operacion: 'cerrar',
+  });
+  vista.notificar({ estado: 'anonima', identidad: null, motivo: 'cierre' });
+  expect(aviso.textContent).not.toContain(advertencia);
+
+  vista.notificar({
+    estado: 'autenticada',
+    identidad: { id: '7', usuario: 'luna', nombre: 'Lucía', rol: 'CLIENTE' },
+    motivo: 'inicio',
+  });
+  expect(aviso.textContent).not.toContain(advertencia);
+});
+
 test('CA-20: conserva el borrador anónimo en el primer login y lo elimina tras cierre incierto confirmado por yo nulo', async () => {
   const vista = await abrirFormulario();
   vista.texto.value = 'Borrador anónimo';
