@@ -16,6 +16,7 @@ import { prepararBase, productoPorNombre } from './helpers';
 const RAIZ = resolve(__dirname, '..');
 const SUITE_PEDIDOS = 'tests/pedidos.test.ts';
 const SUITE_REPORTES = 'tests/reportes.test.ts';
+const CASOS_HISTORICOS_PEDIDOS = 5;
 const TIEMPO_MAXIMO_MS = 120_000;
 
 interface FotoIds {
@@ -81,10 +82,16 @@ function assertMismosIds(antes: FotoIds, despues: FotoIds): void {
 function correrSuite(archivo: string): Promise<Corrida> {
   const entornoHijo = { ...process.env };
   delete entornoHijo.NODE_TEST_CONTEXT;
+  const argumentos = ['--import', 'tsx', '--test', '--test-reporter=tap'];
+  if (archivo === SUITE_PEDIDOS) {
+    // CA-19 y CA-20 se ejecutan en el participante acreditado del runner.
+    argumentos.push('--test-skip-pattern=^Pedidos reservados$');
+  }
+  argumentos.push(archivo);
   return new Promise((resolver) => {
     execFile(
       process.execPath,
-      ['--import', 'tsx', '--test', '--test-reporter=tap', archivo],
+      argumentos,
       {
         cwd: RAIZ,
         env: entornoHijo,
@@ -104,6 +111,7 @@ function correrSuite(archivo: string): Promise<Corrida> {
 const CONTADORES_TAP = {
   tests: /^# tests (\d+)$/m,
   fail: /^# fail (\d+)$/m,
+  pass: /^# pass (\d+)$/m,
 };
 
 /** Valor de un contador del resumen TAP del hijo, o null si no aparece. */
@@ -131,6 +139,14 @@ function assertSuiteEnVerde(archivo: string, corrida: Corrida): void {
     0,
     `${archivo} informó fallos (# fail: ${fallos ?? 'ausente'}):\n${detalle}`
   );
+  if (archivo === SUITE_PEDIDOS) {
+    const aprobados = contadorTap(corrida.salida, 'pass');
+    assert.equal(
+      aprobados,
+      CASOS_HISTORICOS_PEDIDOS,
+      `${archivo} ejecutó ${aprobados ?? 'un número desconocido'} de los ${CASOS_HISTORICOS_PEDIDOS} casos históricos con éxito:\n${detalle}`
+    );
+  }
 }
 
 async function filasDe(ids: number[]): Promise<{ pedidos: FilaPedido[]; items: FilaItem[] }> {
