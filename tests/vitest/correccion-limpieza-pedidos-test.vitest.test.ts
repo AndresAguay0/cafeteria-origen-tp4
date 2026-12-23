@@ -26,6 +26,7 @@ type Escenario = {
   limpieza?: 'error SQL' | 'cero filas' | 'dos filas' | 'residuo' | 'rollback';
   garantia?: Garantia;
   perdida?: boolean;
+  todosLosRegistrados?: boolean;
 };
 
 const deletePorId = 'DELETE FROM pedidos WHERE id = $1';
@@ -47,7 +48,7 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
   type Cierre = () => void | Promise<void>;
   type Contexto = { after(fn: Cierre): void; test(nombre: string, fn: Callback): Promise<void> };
   type Callback = (ctx: Contexto) => void | Promise<void>;
-  type Grupo = { padre?: Grupo; preparaciones: Cierre[]; cierres: Cierre[] };
+  type Grupo = { padre?: Grupo; omitido?: boolean; preparaciones: Cierre[]; cierres: Cierre[] };
   const raiz: Grupo = { preparaciones: [], cierres: [] };
   const grupos = [raiz];
   let grupoActual = raiz;
@@ -301,12 +302,13 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
 
   const modulos = new Map<string, object>([
     ['node:test', {
-      describe(_nombre: string, registrar: () => void) {
+      describe(_nombre: string, opciones: { skip?: boolean } | (() => void), registrar?: () => void) {
         const padre = grupoActual;
-        const grupo: Grupo = { padre, preparaciones: [], cierres: [] };
+        const grupo: Grupo = { padre, omitido: typeof opciones !== 'function' && opciones.skip,
+          preparaciones: [], cierres: [] };
         grupos.push(grupo);
         grupoActual = grupo;
-        try { registrar(); }
+        try { (typeof opciones === 'function' ? opciones : registrar!)(); }
         finally { grupoActual = padre; }
       },
       before: (fn: Cierre) => grupoActual.preparaciones.push(fn),
@@ -489,7 +491,15 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
       if (elegir('CA-19').length !== 1 || elegir('CA-20').length !== 1 || !grupos.some(grupo => grupo.cierres.length > 0)) {
         fueraDeContrato('No se capturaron los casos y el cierre colectivo originales');
       }
+    if (escenario.todosLosRegistrados) {
+      for (const caso of registrados) {
+        if (caso.grupo.omitido) continue;
+        // Los cinco casos históricos quedan fuera del modelo SQL de este doble.
+        await ejecutarEnGrupo(/^CA-1[9]:|^CA-20:/.test(caso.nombre) ? caso : { ...caso, fn() {} });
+      }
+    } else {
       await ejecutarEnGrupo(elegir(escenario.caso)[0]);
+    }
       return informar();
   }
 }
@@ -656,6 +666,16 @@ test('CA-AD-5: conserva las dos omisiones REST y prescinde de inicializar la bas
   ]);
   expect(r.borrados).toEqual([]);
   expect(r.eventos).not.toContain('prepararBase');
+});
+
+test('CA-AD-5: el registro reservado excluye los casos históricos y sus hooks sin filtro del ejecutor', async () => {
+  const r = await observar({ caso: 'CA-20', rechazar: true, todosLosRegistrados: true }, false);
+  expect.soft(r.eventos).not.toContain('prepararBase');
+  expect.soft(r.ejecuciones).toEqual([
+    'CA-19: REST acepta 100 unidades y calcula el total',
+    'CA-20: REST exige mesa y cliente sin guardar pedidos incompletos',
+    'sin mesa', 'sin cliente',
+  ]);
 });
 
 test('CA-AD-6: el caso permanece bloqueado si no está disponible la adopción operativa', async () => {
