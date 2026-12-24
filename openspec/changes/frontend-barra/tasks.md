@@ -4,7 +4,7 @@ Cada CA-N debe tener al menos una prueba cuyo nombre lo cite. Mantener las regre
 
 ## 1. Preparación
 
-- [ ] 1.1 Verificar aprobaciones por PR y acuerdos con Alesio, Andy y C sobre contrato de sesión, permisos, consistencia y costo de alias, cobertura, orden, pedidos sin ítems y política de recuperación por tasa. Confirmar con el equipo dónde resolver cancelación y entrega.
+- [x] 1.1 Verificar aprobaciones por PR y acuerdos con Alesio, Andy y C sobre contrato de sesión, permisos, consistencia y costo de alias, cobertura, orden, pedidos sin ítems y política de recuperación por tasa. Confirmar con el equipo dónde resolver cancelación y entrega.
   - **Pendiente al 23/12/2026.** Falta acreditar el acuerdo específico con C sobre la recuperación ante `TOO_MANY_REQUESTS` definida en CA-24.
   - Confirmar la disponibilidad de orden: OrdenPedido en Query.pedidos según la decisión 50 y el cambio cola-barra.
   - Actualización documental del 22/12/2026: A confirmó la decisión 50 y el contrato de PR #124/#150: FIFO por ID ASC en ambos alias de barra; DESC predeterminado en `Query.pedidos` y fijo para `Mesa.pedidos`; 50 por estado; dos alias independientes sin garantía de instantánea común; cuatro consultas SQL, profundidad 4 y costo 802; ítems vacíos admitidos; transiciones generales PENDIENTE→CANCELADO y LISTO→ENTREGADO, mientras la barra solo expone PENDIENTE→EN_PREPARACION→LISTO. La aprobación de acuerdos de recuperación por límite de tasa con C sigue pendiente; no se cierra 1.1. La confirmación actual no se retrodata como acuerdo previo al RED.
@@ -26,12 +26,12 @@ Cada CA-N debe tener al menos una prueba cuyo nombre lo cite. Mantener las regre
 
 ## 4. Temporización y actualización
 
-- [ ] 4.1 Rojo — CA-13, CA-14, CA-15, CA-16, CA-17. Simular 9.999 y 10.000 ms, varios turnos ocupados, actualización a los 8 segundos, colisiones de disparadores, prioridad de reconciliación y hora de última lectura válida.
+- [x] 4.1 Rojo — CA-13, CA-14, CA-15, CA-16, CA-17. Simular 9.999 y 10.000 ms, varios turnos ocupados, actualización a los 8 segundos, colisiones de disparadores, prioridad de reconciliación y hora de última lectura válida.
 - [x] 4.2 Verde — CA-13, CA-14, CA-15, CA-16, CA-17. Coordinar un reloj, actualización manual y transporte exclusivo sin turnos acumulados ni pausa por visibilidad.
 
 ## 5. Transiciones
 
-- [ ] 5.1 Rojo — CA-18, CA-19, CA-20, CA-21, CA-22. Cubrir ambos avances, destino manipulado, doble clic, teclado y otro pedido. Verificar ausencia de cambios optimistas, confirmación exacta, lectura prioritaria única y conservación ante recarga fallida.
+- [x] 5.1 Rojo — CA-18, CA-19, CA-20, CA-21, CA-22. Cubrir ambos avances, destino manipulado, doble clic, teclado y otro pedido. Verificar ausencia de cambios optimistas, confirmación exacta, lectura prioritaria única y conservación ante recarga fallida.
 - [x] 5.2 Verde — CA-18, CA-19, CA-20, CA-21, CA-22. Integrar CambiarEstadoBarra con bloqueo previo y aplicar solo cambios confirmados sin habilitar escritura antes de reconciliar.
 
 ## 6. Recuperación y concurrencia
@@ -60,3 +60,20 @@ Las regresiones posteriores cubren los casos de listas, tiempos, destino manipul
 ## 8. Integración
 
 - [ ] 8.1 Verificar endpoint, resolvers, cliente GraphQL y sesión reales con costo y consistencia de alias. Coordinar con E Playwright con reset y seed desde creación pública hasta LISTO. Registrar npm test sin Docker, los tres comandos de AGENTS.md en Docker y el recorrido E2E. Documentar validaciones, permisos, errores y evidencia de IA.
+
+## Actualización del 24/12/2026
+
+Validación funcional integral sin Docker acreditada por E
+en PR #236, registro 91398fc, sobre b774ed2:
+304/304 Node y 2025/2025 Vitest, salida 0.
+Validación Docker anterior: PR #231, registro 1fe71a5,
+sobre d7829a6: 304/304 Node y 2016/2016 Vitest.
+
+- 1.1 cerrada: acuerdo actual de C sobre CA-24,
+  costo, profundidad y límites. No acredita
+  coordinación anterior al RED.
+- 4.1 cerrada: cobertura de temporización,
+  exclusión y reconciliación.
+- 5.1 cerrada: cobertura automatizada y verificación
+  manual de Enter y Espacio del 23/12.
+- Permanecen pendientes 3.1, 6.1 y 7.1.

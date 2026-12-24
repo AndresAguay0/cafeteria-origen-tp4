@@ -265,3 +265,34 @@ Ambas tareas siguen abiertas como candidatas a cierre, sujetas a las condiciones
 ## Verificación manual del 22/12/2026
 
 El registro de entorno, evidencia directa, comprobaciones informadas y límites está en [Verificación manual del frontend](verificacion-manual-frontend.md). La evidencia es parcial y no cierra tareas completas.
+
+
+## Actualización del 24/12/2026
+
+Base documental: dev 65d9a15.
+
+La validación integral sin Docker del PR #236,
+registro 91398fc, acredita 304/304 Node y
+2025/2025 Vitest sobre b774ed2, salida 0.
+
+La validación Docker del PR #231, registro 1fe71a5,
+acredita 304/304 Node y 2016/2016 Vitest
+sobre d7829a6, con salida 0 en los tres tramos.
+
+Se cierran cinco tareas:
+
+- frontend-sesion 2.2.
+- frontend-resenas 4.1.
+- frontend-barra 1.1, 4.1 y 5.1.
+
+La revisión de C acredita el acuerdo actual de barra,
+sin atribuir anterioridad al RED.
+
+Continúan pendientes las regresiones identificadas,
+la alineación contractual de CA-12 de barra,
+la recuperación fallida de CA-24, la revisión de
+confidencialidad de probarConexion y las
+validaciones finales de integración y seguridad.
+
+No se ejecutaron nuevamente las baterías integrales.
+Se reutiliza evidencia versionada del equipo.
