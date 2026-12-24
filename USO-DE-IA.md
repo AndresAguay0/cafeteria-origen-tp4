@@ -621,6 +621,14 @@ Valentina informó que [CA-1 a CA-5 de sesión](docs/verificacion-manual-fronten
 
 ## Integrante E — Ailén Villalba
 
+### GraphQL Code Generator
+
+**Herramientas e intervención humana** — Codex asistió en la preparación de las pruebas TDD. ChatGPT ayudó a revisar los fixtures, la configuración y los comandos de validación. E corrigió y verificó manualmente los ciclos rojo y verde. Otro integrante aprobó la excepción de los tres usos de `any` en los helpers de suscripciones del archivo autogenerado y verificó la integración en Docker.
+
+**Resultado registrado** — El RED `cb5358e` tuvo cinco fallos esperados por la ausencia del script de generación. El GREEN `d0e395b` obtuvo 5/5 pruebas para CA-1 a CA-5. Pasaron la generación, la comprobación de sincronización y el typecheck estricto. En una validación posterior, el equipo informó desde Docker con Node 22.24.0 que aprobaron 175/175 en `npm test`, 295/295 en `test:todo`, 116/116 en `test:seguridad` y 37/37 controles críticos del checklist. Esos resultados corresponden a la rama de implementación de Codegen.
+
+**Evidencia** — [Registro archivado de GraphQL Codegen](openspec/changes/archive/2026-12-18-graphql-codegen/tasks.md) e integración por PR #74 (`533e38e`).
+
 ### 2026-12-20 · Aislamiento de base-testing
 
 **Herramienta utilizada** — OpenAI Codex con OpenSpec.
@@ -1258,9 +1266,57 @@ Sesión exportada: [ailen-tdd-usuarios-exclusivos-reservados.md](docs/sesiones/a
 
 Los GREEN focalizados correspondientes finalizaron correctamente. Ambos proyectos TypeScript y las comprobaciones de diferencias también finalizaron correctamente según las ejecuciones registradas. Los centinelas de las corridas finales informaron cero efectos externos.
 
-**Limitaciones** — Las ejecuciones correspondieron a pruebas aisladas con puertos simulados. Durante las etapas previas se registraron vencimientos de ejecución y un lanzamiento de Node aislado involuntario por un filtro histórico; esas corridas no constituyen evidencia aprobada. No se acreditaron Docker, PostgreSQL, Supertest ni la aplicación real de forma operativa. CA-26, la revisión conjunta y la entrega definitiva de las interfaces permanecen pendientes.
+**Limitaciones de esta etapa** — Los resultados aprobados corresponden a pruebas aisladas con puertos simulados. Las corridas previas con vencimientos y el lanzamiento involuntario de Node por un filtro histórico quedaron fuera de la evidencia aprobada. El recorrido operativo de CA-26 se acreditó posteriormente para E y se detalla en la siguiente entrada.
 
 **Evidencia** — [Sesión exportada de Codex](docs/sesiones/ailen-tdd-revocacion-limpieza-cierre-seguridad.md).
+
+---
+
+### 2026-12-23 · Integrante E (Ailén Villalba) · Acreditación operativa de seguridad
+
+**Integración e intervención humana** — El equipo revisó e integró la infraestructura compartida preparada con Codex en el PR #204. Se autorizó una ventana con custodia exclusiva para el recorrido de E. Los PR #208 y #209 corrigieron el contexto de construcción y la URL entregada a Supertest. El supervisor retiró la marca del intento anterior tras el descarte autorizado de su destino privado.
+
+**Resultado operativo** — Sobre `0077dad81e13bef8a4164d5a994c8f6ebafc673e`, en Docker desde WSL2 con PostgreSQL privado, se acreditó CA-26 de `adopcion-reserva-seguridad` mediante el recorrido de E. La admisión y CA-24 del recorrido se confirmaron para la capacidad `sesion-cookies`. El bootstrap y el lanzador terminaron con salida 0 y el supervisor liberó la reserva.
+
+**Alcance y entrega** — El 23/12 se comunicaron a C la disponibilidad de las interfaces y el resultado del recorrido. La recepción y compatibilidad siguen pendientes de confirmación. Falla 30, CSRF TP4 y cookies de C requieren sus propias acreditaciones operativas.
+
+**Evidencia** — PR #210 (`367f2f3`) y [registro operativo del recorrido de E](docs/base-testing.md#validación-operativa-del-recorrido-de-seguridad-de-e).
+
+### 2026-12-23 · Integrante E (Ailén Villalba) · Validación funcional Docker CA-5
+
+**Asistencia y revisión** — Codex participó en el ciclo RED/GREEN de la activación funcional de Docker (`f8f06e3` y `7076565`). El GREEN registró 159 pruebas aisladas aprobadas, además de typecheck, OpenSpec estricto y `git diff --check`.
+
+**Resultado operativo** — En Docker Desktop sobre Ubuntu WSL2 se ejecutaron los tres tramos de CA-5 de `integracion-runners-reserva` sobre `d7829a65a980e6f3ee5722d70145d061fb4f21c7`. El piloto de CA-19 y CA-20 terminó con el registro vacío, el complemento histórico obtuvo 304/304 en Node y Vitest aislado sin red obtuvo 2016/2016 en 114 archivos. Los tres tramos tuvieron salida 0 y el cierre del proyecto histórico conservó su volumen. D utilizó el registro para su cierre funcional.
+
+**Alcance** — Esta ejecución cubrió la selección funcional de Docker. La batería general de seguridad y las selecciones de C conservan sus requisitos de validación.
+
+**Evidencia** — PR #231 (`1fe71a5` es el commit de documentación), [registro de CA-5](docs/base-testing.md#resultado-de-la-validación-funcional-docker--23122026) y [cierre documental de D](docs/cierre-frontend-integrante-d.md).
+
+### 2026-12-24 · Integrante E (Ailén Villalba) · Validación funcional Linux CA-6 a CA-8
+
+**Asistencia y revisión** — Codex asistió en la adaptación del perfil local y en sus regresiones. El RED `05c17d5` registró cuatro fallos esperados de Linux y una regresión de Windows aprobada. El GREEN `d21cceb` obtuvo 199 pruebas aisladas aprobadas, incluidos los cinco casos nuevos. Pasaron el typecheck, OpenSpec estricto y `git diff --check`.
+
+**Resultado operativo** — Sobre `b774ed22867c847ae71c0d3fc7e54301b3f4c6e3`, `npm test` en Ubuntu 24.04 WSL2 con systemd y PostgreSQL 16.16 privado terminó con salida 0. Para CA-6, Node aprobó 304/304 y Vitest 2025/2025 en 115 archivos. El registro quedó vacío y no quedaron ámbitos systemd ni conexiones PostgreSQL pendientes. CA-7 se comprobó con pruebas aisladas de rechazo previo a la conexión o a la carga. CA-8 se respaldó con la recuperación autorizada de la marca retenida tras el fallo anterior de CA-22 y el descarte confirmado de ese destino.
+
+**Alcance** — El registro cubre el perfil funcional local sobre esa revisión. Sigue pendiente acreditar la batería integral de seguridad.
+
+**Evidencia** — PR #236, registro `91398fc`, [acreditación operativa Linux](docs/base-testing.md#acreditación-operativa-de-ca-6-a-ca-8-del-24122026) y [criterios del runner](openspec/changes/integracion-runners-reserva/tasks.md).
+
+### 2026-12-24 · Integrante E (Ailén Villalba) · Integraciones posteriores de seguridad
+
+**Asistencia y revisión** — Codex asistió en los ciclos RED/GREEN de la selección reservada de falla 30, la precarga de conexión, el confinamiento de archivos, la reutilización de fixtures CSRF y la admisión y cierre compartidos. Los PR integrados y los commits permiten rastrear el alcance de cada ciclo.
+
+| Integración | Evidencia y alcance |
+| --- | --- |
+| Falla 30, PR #237 | RED `af49a4c` y GREEN `5020119`. Se integró el cotejo del grafo y del inventario de Node y se verificaron con dobles la admisión y el cierre. |
+| Precarga de conexión TP4, PR #238 | RED `003f831` y GREEN `a15c9ac`. Las pruebas aisladas comprobaron la precarga y la restauración del doble de conexión tras confirmar el cierre. |
+| Confinamiento y grafo de limpieza, PR #240 y #246 | Ciclos `1c86703` → `7150ad8` y `92c2d69` → `8d90a2d`. Se integraron el confinamiento y la conciliación de archivos y el ajuste del grafo aislado de limpieza de pedidos. |
+| Fixtures CSRF, PR #244 | RED `c9101bd` y GREEN `1aee053`. El commit registra CA-66 a CA-70 y la comprobación de cierre selectivo aprobados con dobles. |
+| Admisión y cierre de seguridad TP4, PR #249 | RED `9778438` y GREEN `0c224ae`. El commit registra verificaciones aisladas de Vitest y CSRF, typecheck y OpenSpec estricto. El cierre exige evidencia del fin del trabajo HTTP antes de efectuar la limpieza dependiente. |
+
+**Pendientes operativos** — Falta acreditar el fin del trabajo GraphQL real de falla 30 y confirmar con C los inventarios efectivos y las precondiciones de cada selección. El despacho de seguridad TP4 sigue pendiente de los registros definitivos de C y de completar los casos de imágenes y conexión. Cada ejecución requiere autorización propia y evidencia individual de resultado, limpieza y cierre para la revisión elegida.
+
+**Evidencia** — Commits indicados en la tabla y criterios de [adopción de reserva para seguridad](openspec/changes/adopcion-reserva-seguridad/tasks.md), [falla 30](openspec/changes/verificacion-autorizacion-campos/tasks.md) y [adaptación de seguridad TP4](openspec/changes/adaptacion-tests-tp4-csrf-graphql/tasks.md).
 
 ---
 
