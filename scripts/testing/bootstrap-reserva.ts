@@ -358,7 +358,7 @@ function continuarAdmisionSeguridad(
       if (iniciada || vigencia.aborted || !escucharPrivado) return false;
       iniciada = true;
       try {
-        if (requiereDobleConexion && (!cargarDobleConexionTp4 || !confirmarFinCasos ||
+        if (requiereDobleConexion && (!cargarDobleConexionTp4 || !acreditarRecursos || !abrirCasoHttp || !confirmarFinCasos ||
             participante.seleccionCalificada?.capacidades.length !== 1)) return false;
         await instalarGuarda(participante);
         if (vigencia.aborted || !solicitarEscucha) return false;

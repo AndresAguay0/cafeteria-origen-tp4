@@ -62,6 +62,7 @@ function preparar() {
     const puertos = {
       inventario, modulosAutorizados: modulos, acreditarRecursos, cargarDobleConexionTp4,
       escucharPrivado, confirmarFinCasos,
+      abrirCasoHttp() { throw new Error('La suite simulada no solicita HTTP.'); },
       async acreditarGrafo(alcance: Parameters<NonNullable<PuertosAdmisionSeguridad['acreditarGrafo']>>[0]) {
         traza.push('acreditar grafo');
         return { alcance, modulos, actividadNoReservada: [] };
@@ -127,6 +128,15 @@ it('CA-76: exige el puerto de drenaje antes de permitir la carga', async () => {
   expect(f.cargarDobleConexionTp4).not.toHaveBeenCalled();
   expect(f.escucharPrivado).not.toHaveBeenCalled();
   expect(f.cargarSuite).not.toHaveBeenCalled();
+});
+
+it('CA-75/CA-76: sin ciclo HTTP acreditable rechaza antes de preparar o precargar', async () => {
+  const f = preparar();
+
+  expect(await f.ejecutar({ abrirCasoHttp: undefined })).toEqual({ codigoSalida: 1 });
+  expect(f.traza).toEqual(['acreditar grafo']);
+  expect(f.cargarSuite).not.toHaveBeenCalled();
+  expect(childProcess.spawn).toBe(spawnOriginal);
 });
 
 it('CA-75/CA-76: el doble queda instalado solo en el participante acreditado', async () => {
