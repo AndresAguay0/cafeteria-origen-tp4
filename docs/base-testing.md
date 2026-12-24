@@ -162,6 +162,69 @@ aplica la recuperación autorizada descrita en el diseño de
 `integracion-runners-reserva`. La revisión aislada del runner deja pendiente
 la acreditación de la instancia concreta y la validación del ciclo operativo.
 
+#### Precondiciones para Ubuntu WSL2 con systemd
+
+- Ejecutar Node 22 y PostgreSQL 16 de Ubuntu en la misma distribución WSL2,
+  con systemd como PID 1 y cgroups v2. La custodia prepara una unidad
+  `postgresql@16-<cluster>.service` activa y un namespace de red exclusivo
+  para la instancia y el runner, con `lo` levantada como única interfaz.
+  El supervisor observa el ejecutable del postmaster, su PID e inicio,
+  su cgroup y su directorio de datos en el filesystem nativo. El
+  postmaster debe escuchar en `127.0.0.1` en el puerto declarado y tener
+  deshabilitados los sockets Unix de PostgreSQL (`unix_socket_directories`
+  vacío). Ailén verifica la ausencia de puentes, proxies y reenvíos desde
+  Windows u otros namespaces y restringe el ingreso a los procesos
+  acreditados.
+- Preparar el esquema de `base-testing` en `origen_test`, con el rol
+  `origen_test_app` y el acceso de escritura restringido a los
+  participantes admitidos. Acreditar las reglas efectivas de PostgreSQL,
+  la ausencia de bases de negocio y de escritores ajenos. Entregar por
+  entorno `NODE_ENV=test`, `DB_HOST=127.0.0.1`, el `DB_PORT` explícito,
+  `DB_NAME=origen_test`, `DB_USER=origen_test_app`, `DB_PASSWORD` y
+  `SESSION_SECRET`. La constancia incluye las mismas claves del formato
+  local, con la unidad systemd en `servicio`, la ruta canónica exacta del
+  directorio de datos en `instancia` y dos números adicionales,
+  `uidParticipante` y `gidParticipante`. Corresponden a una cuenta
+  dedicada sin login, distinta de PostgreSQL, de root y de la cuenta
+  que ejecuta Vitest.
+- Usar rutas absolutas y canónicas en el ext4 nativo, fuera del checkout.
+  La constancia indicada en `ORIGEN_RESERVA_LOCAL` pertenece a root y
+  tiene modo `0600`. El valor de `registro` es
+  `/var/lib/origen-testing/reservas`, con propietario root y modo
+  `0700`. Los directorios padre pertenecen a root y excluyen escrituras
+  de grupo u otros usuarios. Ailén custodia ambos artefactos. La misma
+  ruta de registro se usa desde cualquier checkout y tras reiniciar WSL.
+- Iniciar el `npm test` de la revisión aprobada desde el namespace
+  privado mediante la elevación de la cuenta de custodia. Conservar
+  `SUDO_UID` y `SUDO_GID` de esa cuenta sin privilegios. La cuenta debe
+  poder ejecutar Vitest y escribir sus archivos temporales de prueba.
+  La cuenta participante debe poder leer y ejecutar el checkout, Node
+  y sus dependencias, con el grupo primario habilitado para ping local
+  sin capacidades elevadas. Ailén comprueba que ambas cuentas carezcan
+  de vías de delegación mediante systemd, Docker o la interoperabilidad
+  de WSL. El supervisor requiere visibilidad de `/proc` y del árbol
+  cgroup, además de `systemctl`, `systemd-run`, `busctl`, `ip`, `getent`,
+  `setpriv` y `unshare` de Ubuntu.
+
+El supervisor acredita dos ámbitos systemd bajo control exclusivo de root
+antes de abrir la sesión de control. Los procesos de Node ingresan en su ámbito antes de
+cargar las pruebas y bajan a la cuenta participante. Cada ámbito tiene un
+límite de 15 minutos. Vitest conserva su selección y guardas, corre con la
+cuenta de custodia sin privilegios en otra red de loopback y recibe el
+entorno filtrado. Tras cerrar el ámbito histórico, el supervisor verifica
+el catálogo con una sesión de control antes de retirar la marca.
+
+Si queda una marca, Ailén debe autorizar la recuperación existente para
+esa marca y revisión. Debe aportar evidencia de cese de recursos, cierre
+de la sesión, resolución de residuos y ausencia de actividad con visibilidad
+completa, o evidencia de descarte del destino. El reinicio de WSL conserva
+la marca y la decisión de recuperación sigue sujeta a esa evidencia.
+
+**Acreditación operativa pendiente.** Para cerrar CA-6 a CA-8, registrar
+la revisión, el host y destino acreditados, el inventario ejecutado, los
+resultados de Node y Vitest, el cierre de ambos ámbitos y el comportamiento
+de la retención y la recuperación autorizada en Ubuntu WSL2.
+
 ## Docker aislado
 
 Cargá las variables de la columna Compose en una terminal limpia. Usá el

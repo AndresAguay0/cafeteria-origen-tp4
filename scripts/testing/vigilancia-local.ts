@@ -3,9 +3,11 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { IdentidadProceso } from './bootstrap-reserva';
 import { powershellLocal } from './custodia-postgres-local';
+import { identificarProcesoLinux } from './vigilancia-local-linux';
 
 export async function identificarProcesoLocal(pid: number, entorno: NodeJS.ProcessEnv): Promise<IdentidadProceso> {
   if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error('PID del participante inválido.');
+  if (process.platform === 'linux') return identificarProcesoLinux(pid);
   const { stdout } = await promisify(execFile)(powershellLocal(entorno), ['-NoProfile', '-NonInteractive', '-Command',
     `$ErrorActionPreference = 'Stop'; (Get-Process -Id ${pid}).StartTime.ToUniversalTime().Ticks`],
   { windowsHide: true, timeout: 5000 });
