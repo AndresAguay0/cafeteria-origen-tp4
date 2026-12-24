@@ -267,8 +267,11 @@ export async function ejecutarFuncionalLocal(archivos: string[], entorno: NodeJS
     const ejecucion = randomUUID();
     const conectar = () => conectarSesionControl({ destino: perfil.destino, ruta: perfil.ruta, usuario: 'origen_test_app', password },
       crearPuertosPostgresControlLocal(perfil, custodia.inventario));
+    const heredado = { ...entorno };
+    // En Linux el PATH de npm pertenece al supervisor. Los participantes reciben el PATH explícito.
+    if (custodia.sistema === 'linux') delete heredado.PATH;
     const salida = await ejecutarEntrada({
-      recorrido: 'reservado', entorno: explicito, heredado: entorno, seleccion: seleccionPedidos, precargas: ['tsx'],
+      recorrido: 'reservado', entorno: explicito, heredado, seleccion: seleccionPedidos, precargas: ['tsx'],
     }, { entornoReservado: explicito, seleccionReservada: seleccionPedidos, precargasPermitidas: ['tsx'] }, async () => {
       const exito = await ejecutarBateriaFuncionalLocal(archivos, { ejecucion, perfil, ruta: perfil.ruta }, {
         registro,
