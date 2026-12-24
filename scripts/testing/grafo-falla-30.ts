@@ -11,12 +11,6 @@ const fuentes = new Map([
   ['tests/falla-30-recursos.ts', 'b24698ddd30d5df57a69458448d7b0d4f382ec63024ee4759726422d25504bc5'],
 ]);
 export const modulosFalla30 = Object.freeze([
-  'node:child_process',
-  'node:fs',
-  'node:module',
-  'node:worker_threads',
-  'scripts/testing/confinamiento-imagenes-tp4.ts',
-  'scripts/testing/precarga-conexion-tp4.ts',
   '@apollo/server',
   '@apollo/server/express4',
   '@apollo/server/plugin/disabled',
