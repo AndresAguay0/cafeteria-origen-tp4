@@ -1363,3 +1363,21 @@ test('CA-27 y CA-29: descarta la finalización de una mutación tras perder perm
   expect(vista.consultar).toHaveBeenCalledTimes(llamadas);
   expect(vista.sesion.informarError).not.toHaveBeenCalled();
 });
+
+test('CA-12: acepta pedidos con items vacios', async () => {
+  const vista = await abrirBarra('BARISTA', {
+    pendientes: [
+      {
+        ...datosBarra.pendientes[0],
+        items: [],
+      },
+    ],
+    enPreparacion: datosBarra.enPreparacion,
+  });
+
+  expect(
+    vista.dom.getElementById('barra-pendientes')?.textContent
+  ).toContain('Pedido #12');
+
+  expect(buscarAvanceBarra(vista, '12').disabled).toBe(false);
+});
