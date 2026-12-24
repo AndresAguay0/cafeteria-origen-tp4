@@ -6,6 +6,9 @@ import { beforeAll, expect, test, vi } from 'vitest';
 
 const archivo = 'tests/pedidos.test.ts';
 const fuente = resolve(__dirname, '../pedidos.test.ts');
+const rutaAdmision = '../../scripts/testing/admision-seguridad.ts';
+const rutaBootstrap = '../../scripts/testing/bootstrap-reserva.ts';
+const confinamientoTp4 = './confinamiento-imagenes-tp4';
 const marca = '0123456789abcdef0123';
 const muffin = { id: 7, precio: 2500 };
 const omisiones = ['mesa', 'cliente'] as const;
@@ -396,6 +399,9 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
           if (modulo === './ciclo-http-seguridad') return {
             conCicloHttpSeguridad: () => fueraDeContrato('Ciclo HTTP de seguridad no autorizado'),
           };
+          if (nombre === 'admision' && modulo === './registro-falla-30') return new Proxy(Object.create(null), {
+            get: () => fueraDeContrato('Registro de falla 30 fuera de esta prueba'),
+          });
           if (modulo === './vigencia-http-reservada') return {
             vigenciaHttpReservada: {
               getStore: () => undefined,
@@ -528,23 +534,39 @@ let aislamiento: Script;
 let arranque: Script;
 const fuentesAdopcion: Record<string, Script> = {};
 
-function compilar(fuente: string, nombre: string, permitidos: readonly string[], exportaciones = false) {
-  const texto = readFileSync(fuente, 'utf8');
+function verificarImportaciones(texto: string, nombre: string, permitidos: readonly string[], exportaciones: boolean) {
   const ast = ts.createSourceFile(nombre, texto, ts.ScriptTarget.ES2022, true);
+  const tipos = nombre === rutaAdmision ? [confinamientoTp4]
+    : nombre === rutaBootstrap ? ['./cierre-reserva', confinamientoTp4] : [];
+  // El require de la VM sigue rechazando ambas precargas si se alcanza la rama de seguridad.
+  const precargas = nombre === rutaBootstrap ? ['./precarga-conexion-tp4', confinamientoTp4] : [];
+
   function verificar(nodo: ts.Node): void {
     if (ts.isImportDeclaration(nodo)) {
-      if (!ts.isStringLiteral(nodo.moduleSpecifier) || !permitidos.includes(nodo.moduleSpecifier.text)) {
+      const { moduleSpecifier, importClause } = nodo;
+      if (!ts.isStringLiteral(moduleSpecifier) ||
+          !(permitidos.includes(moduleSpecifier.text) || (importClause?.isTypeOnly && tipos.includes(moduleSpecifier.text)))) {
         throw new Error('Importación fuera de la lista cerrada en ' + nombre);
       }
     }
+    if (ts.isCallExpression(nodo) && nodo.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const [modulo] = nodo.arguments;
+      if (nodo.arguments.length !== 1 || !ts.isStringLiteral(modulo) || !precargas.includes(modulo.text)) {
+        throw new Error('Carga de módulos no permitida en ' + nombre);
+      }
+    }
     if (ts.isImportEqualsDeclaration(nodo) ||
-        (ts.isExportDeclaration(nodo) && (!exportaciones || nodo.moduleSpecifier)) ||
-        (ts.isCallExpression(nodo) && nodo.expression.kind === ts.SyntaxKind.ImportKeyword)) {
+        (ts.isExportDeclaration(nodo) && (!exportaciones || nodo.moduleSpecifier))) {
       throw new Error('Carga de módulos no permitida en ' + nombre);
     }
     ts.forEachChild(nodo, verificar);
   }
   verificar(ast);
+}
+
+function compilar(fuente: string, nombre: string, permitidos: readonly string[], exportaciones = false) {
+  const texto = readFileSync(fuente, 'utf8');
+  verificarImportaciones(texto, nombre, permitidos, exportaciones);
   const compilado = ts.transpileModule(texto, {
     fileName: nombre, reportDiagnostics: true,
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
@@ -552,6 +574,19 @@ function compilar(fuente: string, nombre: string, permitidos: readonly string[],
   expect(compilado.diagnostics).toEqual([]);
   return new Script(`(function (require, exports) { ${compilado.outputText}\n})`, { filename: nombre });
 }
+
+test('CA-10: reconoce las aristas de confinamiento sin autorizar su carga en pedidos', () => {
+  const tipo = "import type { ArbolImagenesTp4Acreditado } from './confinamiento-imagenes-tp4';";
+  const precarga = "import('./confinamiento-imagenes-tp4')";
+
+  expect(() => verificarImportaciones(tipo, rutaAdmision, [], true)).not.toThrow();
+  expect(() => verificarImportaciones(precarga, rutaBootstrap, [], true)).not.toThrow();
+  expect(() => verificarImportaciones(tipo.replace('import type', 'import'), rutaAdmision, [], true)).toThrow();
+  expect(() => verificarImportaciones(tipo.replace('confinamiento-imagenes-tp4', 'desconocido'), rutaAdmision, [], true)).toThrow();
+  expect(() => verificarImportaciones(precarga, rutaAdmision, [], true)).toThrow();
+  expect(() => verificarImportaciones('import(modulo)', rutaBootstrap, [], true)).toThrow();
+  expect(() => verificarImportaciones("export * from './confinamiento-imagenes-tp4'", rutaBootstrap, [], true)).toThrow();
+});
 
 beforeAll(async () => {
   // Comprobar la guarda instalada por setupFiles antes de evaluar el archivo.
@@ -569,9 +604,9 @@ beforeAll(async () => {
     'src/testing/arranque.ts', ['./aislamiento'], true);
   for (const [nombre, ruta, importaciones] of [
     ['modelo', '../../src/testing/reserva-exclusiva.ts', ['node:net']],
-    ['admision', '../../scripts/testing/admision-seguridad.ts',
-      ['./bootstrap-reserva', './cierre-reserva', '../../src/tipos', '../../src/testing/reserva-exclusiva']],
-    ['bootstrap', '../../scripts/testing/bootstrap-reserva.ts',
+    ['admision', rutaAdmision,
+      ['./bootstrap-reserva', './cierre-reserva', '../../src/tipos', '../../src/testing/reserva-exclusiva', './registro-falla-30']],
+    ['bootstrap', rutaBootstrap,
       ['../../src/testing/reserva-exclusiva', 'node:path', 'node:util', './ciclo-http-seguridad', './admision-seguridad']],
     ['guarda', '../../src/testing/operaciones-reserva.ts', ['./aislamiento', './reserva-exclusiva']],
     ['proveedor', '../../src/testing/proveedor-conexiones-reservadas.ts', ['node:events', './operaciones-reserva', './aislamiento', 'pg', './vigencia-http-reservada']],
