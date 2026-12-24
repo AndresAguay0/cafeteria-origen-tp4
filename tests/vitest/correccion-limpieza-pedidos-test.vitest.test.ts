@@ -528,8 +528,7 @@ let aislamiento: Script;
 let arranque: Script;
 const fuentesAdopcion: Record<string, Script> = {};
 
-function compilar(fuente: string, nombre: string, permitidos: readonly string[], exportaciones = false) {
-  const texto = readFileSync(fuente, 'utf8');
+function verificarImportaciones(texto: string, nombre: string, permitidos: readonly string[], exportaciones: boolean) {
   const ast = ts.createSourceFile(nombre, texto, ts.ScriptTarget.ES2022, true);
   function verificar(nodo: ts.Node): void {
     if (ts.isImportDeclaration(nodo)) {
@@ -545,6 +544,11 @@ function compilar(fuente: string, nombre: string, permitidos: readonly string[],
     ts.forEachChild(nodo, verificar);
   }
   verificar(ast);
+}
+
+function compilar(fuente: string, nombre: string, permitidos: readonly string[], exportaciones = false) {
+  const texto = readFileSync(fuente, 'utf8');
+  verificarImportaciones(texto, nombre, permitidos, exportaciones);
   const compilado = ts.transpileModule(texto, {
     fileName: nombre, reportDiagnostics: true,
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
@@ -552,6 +556,21 @@ function compilar(fuente: string, nombre: string, permitidos: readonly string[],
   expect(compilado.diagnostics).toEqual([]);
   return new Script(`(function (require, exports) { ${compilado.outputText}\n})`, { filename: nombre });
 }
+
+test('CA-10: reconoce las aristas de confinamiento sin autorizar su carga en pedidos', () => {
+  const admision = '../../scripts/testing/admision-seguridad.ts';
+  const bootstrap = '../../scripts/testing/bootstrap-reserva.ts';
+  const tipo = "import type { ArbolImagenesTp4Acreditado } from './confinamiento-imagenes-tp4';";
+  const precarga = "import('./confinamiento-imagenes-tp4')";
+
+  expect(() => verificarImportaciones(tipo, admision, [], true)).not.toThrow();
+  expect(() => verificarImportaciones(precarga, bootstrap, [], true)).not.toThrow();
+  expect(() => verificarImportaciones(tipo.replace('import type', 'import'), admision, [], true)).toThrow();
+  expect(() => verificarImportaciones(tipo.replace('confinamiento-imagenes-tp4', 'desconocido'), admision, [], true)).toThrow();
+  expect(() => verificarImportaciones(precarga, admision, [], true)).toThrow();
+  expect(() => verificarImportaciones('import(modulo)', bootstrap, [], true)).toThrow();
+  expect(() => verificarImportaciones("export * from './confinamiento-imagenes-tp4'", bootstrap, [], true)).toThrow();
+});
 
 beforeAll(async () => {
   // Comprobar la guarda instalada por setupFiles antes de evaluar el archivo.
