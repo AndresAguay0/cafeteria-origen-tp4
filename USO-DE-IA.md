@@ -468,6 +468,30 @@
 
 ---
 
+### 2026-12-24 · Adaptación TP4 y compatibilidad de falla 30 (Fabricio Maida)
+
+**Herramienta utilizada** — Codex.
+
+**Intervención humana y decisión adoptada** — C acotó el trabajo a sus consumidores y al registro reservado. Codex revisó las interfaces de E y la conservación de los casos históricos antes de conectar los doce registros. La admisión, la composición operativa y el cierre compartido quedaron a cargo de E.
+
+**Resultado y limitaciones** — CA-73 a CA-76 quedaron preparados en la revisión del PR #225. Codex comprobó la compatibilidad de falla 30 por lectura del grafo y las interfaces. Las 39 pruebas corresponden a una ejecución aislada con cargador alternativo. El resultado estático y la ejecución aislada mantienen pendiente la acreditación operativa.
+
+**Evidencia** — [Extracto de Codex](docs/sesiones/2026-12-24-c-verificaciones-posteriores.md) y [resultados y revisiones Git](SEGURIDAD-GRAPHQL.md#63-evidencia-de-c-posterior-al-pr-230).
+
+---
+
+### 2026-12-24 · Revisión focalizada de la migración CSRF (Fabricio Maida)
+
+**Herramienta utilizada** — Codex.
+
+**Intervención humana y decisión adoptada** — C pidió reutilizar la cobertura de D y limitar las nuevas comprobaciones de CA-30 al cambio entre ADMIN y al manejo de cookies y almacenamiento. La revisión identificó la cobertura existente, preservó el frontend productivo bajo responsabilidad de D y dejó la infraestructura compartida bajo responsabilidad de E.
+
+**Resultado y limitaciones** — El PR #253 integra los refuerzos aislados de CA-30. El primer verde, cotejado con la salida original de PowerShell aportada por C, quedó sin RED registrado. La revisión de CA-31 detectó que el transporte acredita una sola sesión y que el drenaje global cierra la admisión, por lo que falta una composición que confirme el fin de cada POST y permita realizar el siguiente. Se evitó implementar un contrato alternativo de admisión o anticipar interfaces de E. CA-31 quedó sin cambios y CA-32 fuera de esa intervención.
+
+**Evidencia** — [Extracto de Codex](docs/sesiones/2026-12-24-c-verificaciones-posteriores.md) y [resultados y revisiones Git](SEGURIDAD-GRAPHQL.md#63-evidencia-de-c-posterior-al-pr-230).
+
+---
+
 ## Integrante D — Valentina Vitale
 
 ### Alcance y fuentes de la intervención
