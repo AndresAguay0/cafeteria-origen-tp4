@@ -401,7 +401,7 @@ describe('Administración por GraphQL', () => {
     assert.equal(res.body.errors, undefined);
     const { comando, salida, error } = res.body.data.probarConexion;
     assert.equal(comando, 'ping -c 3 127.0.0.1');
-    assert.match(salida, /3 packets transmitted, 3 packets received/);
+    assert.match(salida, /\b3 packets transmitted, 3 (?:packets )?received\b/);
     assert.equal(error, null);
   });
 });
