@@ -42,7 +42,7 @@ describe('Reportes', () => {
       mesa: '9',
       cliente: 'Test',
       items: [{ productoId: brasil.id, cantidad: 2 }],
-    });
+    }, 'anónimo');
     const id = Number(pedido.body?.id);
     if (Number.isInteger(id)) pedidosCreados.push(id);
 
