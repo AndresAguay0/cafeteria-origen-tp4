@@ -63,6 +63,7 @@
   let transporte = null;
   let inicialPendiente = false;
   let lecturaValida = false;
+  let pausaPorTasa = false;
   let vista = null;
   let accesoBloqueado = false;
   let paginaActiva = true;
@@ -124,7 +125,7 @@
   function iniciarReloj() {
     detenerReloj();
 
-    if (puedeLeer()) {
+    if (puedeLeer() && !pausaPorTasa) {
       temporizador = setInterval(function () {
         consultarCola();
       }, 10000);
@@ -151,6 +152,7 @@
 
     vista = null;
     lecturaValida = false;
+    pausaPorTasa = false;
     inicialPendiente = false;
     avisoMutacion = '';
 
@@ -406,6 +408,11 @@
 
       lecturaValida = true;
 
+      if (pausaPorTasa) {
+        pausaPorTasa = false;
+        iniciarReloj();
+      }
+
       hora.textContent =
         'Última actualización: ' +
         new Date().toLocaleTimeString('es-AR');
@@ -418,6 +425,7 @@
       if (gestionarRechazoSesion(error)) return;
 
       if (error?.extensions?.code === 'TOO_MANY_REQUESTS') {
+        pausaPorTasa = true;
         detenerReloj();
         mostrarMensaje(error.message);
       } else {
@@ -515,6 +523,7 @@
       const codigo = error?.extensions?.code;
 
       if (codigo === 'TOO_MANY_REQUESTS') {
+        pausaPorTasa = true;
         detenerReloj();
         avisoMutacion = error.message;
       } else if (

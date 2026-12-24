@@ -5,11 +5,12 @@ import app from '../src/app';
 import * as db from '../src/db';
 import { inicializarBase } from '../src/inicializar';
 import type { ProductoConPrecio, Rol } from '../src/tipos';
+import { crearSesionTp4, enviarLoginRest, escribirTp4 } from './transporte-csrf-tp4';
 
 export { app };
 
 /** Agente de supertest (conserva las cookies entre peticiones). */
-export type Agente = ReturnType<typeof request.agent>;
+export type Agente = ReturnType<typeof agente>;
 
 /** Cuerpo JSON de una petición. */
 type Cuerpo = Record<string, unknown>;
@@ -27,10 +28,7 @@ after(async () => {
  * catálogo, los pedidos y el login. Deben quedar en verde ANTES de las
  * correcciones de seguridad y seguir en verde DESPUÉS de ellas.
  *
- * Para que no se rompan al agregar un token anti-CSRF, el helper busca el
- * token si la aplicación ya lo expone y lo manda; si no existe, sigue
- * adelante. Lo mismo con el rate limiting: se hacen pocos intentos fallidos
- * para no chocar con el límite.
+ * Los consumidores eligen el modo de escritura antes de enviar la petición.
  */
 
 /** Prepara la base de datos (crea las tablas y carga los datos iniciales). */
@@ -39,70 +37,30 @@ export async function prepararBase(): Promise<void> {
 }
 
 /** Agente que conserva la cookie de sesión entre peticiones. */
-export function agente(): Agente {
-  return request.agent(app);
+export function agente() {
+  return Object.assign(request.agent(app), { sinCookies: () => request(app) });
 }
 
-/**
- * Devuelve el token anti-CSRF si la aplicación lo expone.
- * Antes de las correcciones devuelve null (no hay token).
- *
- * Se prueban varias rutas posibles porque cada grupo puede llamarle distinto
- * al endpoint (por ejemplo /api/csrf-token o /api/auth/csrf-token).
- */
-export async function tokenCsrf(agenteHttp: Agente): Promise<string | null> {
-  const rutas = ['/api/csrf-token', '/api/auth/csrf-token', '/api/auth/csrf', '/api/csrf'];
-  for (const ruta of rutas) {
-    try {
-      const res = await agenteHttp.get(ruta);
-      if (res.status === 200 && res.body) {
-        if (res.body.token) return res.body.token;
-        if (res.body.csrfToken) return res.body.csrfToken;
-      }
-    } catch (err) {
-      /* esa ruta no existe: la app todavía no expone el token */
-    }
-  }
-  return null;
+export function agenteConSesionExplicita() {
+  return crearSesionTp4(request(app));
 }
 
-/** POST con token anti-CSRF si existe. */
-export async function postConToken(agenteHttp: Agente, url: string, cuerpo?: Cuerpo) {
-  const token = await tokenCsrf(agenteHttp);
-  const payload: Cuerpo = Object.assign({}, cuerpo || {});
-  if (token) payload._csrf = token;
-  return agenteHttp.post(url).send(payload);
+type SesionExplicita = ReturnType<typeof agenteConSesionExplicita>;
+type PostConToken = [Agente, string, Cuerpo | undefined, 'anónimo'] |
+  [SesionExplicita, string, Cuerpo | undefined, 'autenticado'];
+
+export function postConToken(...[http, url, cuerpo, modo]: PostConToken) {
+  if (modo === 'autenticado') return http.escribir('post', url, cuerpo);
+  return escribirTp4(http.sinCookies(), 'post', url, { modo }, cuerpo);
 }
 
-/** PUT con token anti-CSRF si existe. */
-export async function putConToken(agenteHttp: Agente, url: string, cuerpo?: Cuerpo) {
-  const token = await tokenCsrf(agenteHttp);
-  const payload: Cuerpo = Object.assign({}, cuerpo || {});
-  if (token) payload._csrf = token;
-  return agenteHttp.put(url).send(payload);
-}
-
-/** PATCH con token anti-CSRF si existe. */
-export async function patchConToken(agenteHttp: Agente, url: string, cuerpo?: Cuerpo) {
-  const token = await tokenCsrf(agenteHttp);
-  const payload: Cuerpo = Object.assign({}, cuerpo || {});
-  if (token) payload._csrf = token;
-  return agenteHttp.patch(url).send(payload);
-}
-
-/** DELETE con token anti-CSRF si existe. */
-export async function deleteConToken(agenteHttp: Agente, url: string) {
-  const token = await tokenCsrf(agenteHttp);
-  const urlConToken = token ? `${url}?_csrf=${encodeURIComponent(token)}` : url;
-  return agenteHttp.delete(urlConToken);
+export function patchConToken(agenteHttp: Agente, url: string, cuerpo: Cuerpo | undefined, modo: 'anónimo') {
+  return escribirTp4(agenteHttp.sinCookies(), 'patch', url, { modo }, cuerpo);
 }
 
 /** Inicia sesión con un usuario de prueba. */
-export async function login(agenteHttp: Agente, username: string, password: string) {
-  const token = await tokenCsrf(agenteHttp);
-  const cuerpo: Cuerpo = { username, password };
-  if (token) cuerpo._csrf = token;
-  return agenteHttp.post('/api/auth/login').send(cuerpo);
+export async function login(agenteHttp: ReturnType<typeof request.agent>, username: string, password: string) {
+  return enviarLoginRest(agenteHttp, username, password);
 }
 
 /**

@@ -122,6 +122,7 @@ async function ejecutar() {
     // su ciclo de escucha y cierre, y el after de helpers son los originales.
     let escuchas = 0;
     let cerrados = 0;
+    const solicitudes: string[] = [];
     ServidorHttp.prototype.listen = function (this: ServidorHttp, ...argumentos: unknown[]) {
       assert.deepEqual(argumentos, [0, '127.0.0.1']);
       escuchas++;
@@ -143,6 +144,7 @@ async function ejecutar() {
       value(this: { method: string; url: string; _data: Parameters<typeof responderPedido>[1] },
         callback: (error: null, respuesta: object) => void) {
         const ruta = new URL(this.url).pathname;
+        solicitudes.push(`${this.method} ${ruta}`);
         if (this.method === 'GET') {
           assert.equal(ruta, '/api/csrf-token');
           queueMicrotask(() => callback(null, { status: 200, body: { token: 'csrf' } }));
@@ -196,7 +198,9 @@ async function ejecutar() {
     assert.deepEqual(historicos, ['after']);
     assert.deepEqual(cierres, ['peticion', 'peticion', 'preparacion', 'persistencia', 'limpieza']);
     assert.equal(preparado, false);
-    assert.equal(escuchas, 6);
+    assert.deepEqual(solicitudes, Array(3).fill('POST /api/pedidos'),
+      'CA-70: las altas anónimas se envían directamente, sin consultar el token.');
+    assert.equal(escuchas, solicitudes.length);
     assert.equal(cerrados, escuchas);
     process.disconnect?.();
   }
