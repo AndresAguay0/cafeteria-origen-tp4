@@ -108,7 +108,7 @@ export interface Lanzamiento {
 
 export type SalidaBootstrap =
   | { readonly codigoSalida: 0; readonly resultados?: readonly ResultadoCasoSeguridad[] }
-  | { readonly codigoSalida: 1 };
+  | { readonly codigoSalida: 1; readonly resultados?: readonly ResultadoCasoSeguridad[] };
 
 const configuracionDeCarga = /^(?:NODE_OPTIONS|NODE_PATH|DOTENV_.*|TSX_TSCONFIG_PATH)$/i;
 const configuracionDeDestino = /^(?:NODE_ENV|DB_.*|PG.*|DATABASE_URL)$/i;

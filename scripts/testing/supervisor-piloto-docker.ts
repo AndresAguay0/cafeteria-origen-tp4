@@ -1,7 +1,7 @@
 import { entradaCoincide, evidenciaDockerCoincide, identificadorExplicito, type InventarioDocker, type PerfilTesting, type RutaTesting } from '../../src/testing/reserva-exclusiva';
 import type { MarcaPersistente, ControlRecorrido, PuertosDrenaje, ResultadoCierre, SupervisorCierreReserva, RegistroCierreReserva } from './cierre-reserva';
 import { arrancarParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type EntornoExplicito, type IdentidadProceso, type EfectosBootstrap, type SalidaBootstrap, type SolicitudParticipante } from './bootstrap-reserva';
-import { copiarResultadosAprobados, inventarioRecorridoSeguridadE } from './admision-seguridad';
+import { copiarResultadosAprobados, inventarioSeguridadDocker } from './admision-seguridad';
 import type { RegistroReserva } from './reserva-exclusiva';
 import type { SesionControlVerificable } from './sesion-control';
 
@@ -123,7 +123,7 @@ export async function ejecutarPilotoDocker(
   const { ejecucion, perfil, ruta, plazoCierreMs, solicitud: plan } = solicitud;
   const planE = planSeguridadAutorizado && copiarPlanParticipante(planSeguridadAutorizado);
   const inventarioE = planE && opcion === undefined && coincidePlanSeguridadAutorizado(planE, plan)
-    ? inventarioRecorridoSeguridadE(planE.seleccionCalificada) : undefined;
+    ? inventarioSeguridadDocker(planE.seleccionCalificada) : undefined;
   if (planE && !inventarioE) return { admitida: false, etapa: 'perfil' };
   const seleccionAprobada = inventarioE ? undefined : resolverSeleccionPiloto(opcion);
   const rutaSuite = seleccionAprobada?.archivo ?? plan.seleccion[0];

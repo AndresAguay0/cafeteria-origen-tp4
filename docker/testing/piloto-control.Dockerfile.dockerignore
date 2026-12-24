@@ -97,3 +97,9 @@
 !scripts/testing/transporte-http-seguridad.ts
 !src/testing/vigencia-http-reservada.ts
 !tests/usuario-exclusivo.ts
+!scripts/testing/grafo-falla-30.ts
+!scripts/testing/participante-falla-30.ts
+!scripts/testing/registro-falla-30.ts
+!tests/seguridad-graphql.test.ts
+!tests/falla-30.ts
+!tests/falla-30-recursos.ts

@@ -39,7 +39,7 @@ describe('Integración aislada de falla 30', () => {
     const { casosFalla30, observarFalla30 } = await import('../../scripts/testing/registro-falla-30');
     const eventos = casosFalla30.flatMap((caso, indice) => {
       if (caso.tipo === 'subcaso') return [];
-      const evento = { file: resolve(raiz, archivo), name: caso.titulo, nesting: caso.tipo === 'subcaso' ? 2 : 1 };
+      const evento = { file: resolve(raiz, archivo), name: caso.titulo, nesting: 1 };
       return [
         { ...evento, testNumber: caso.numero, type: 'test:start' as const },
         ...casosFalla30.slice(indice + 1, caso.tipo === 'padre' ? indice + 4 : indice + 1).flatMap(hijo => [
@@ -61,7 +61,8 @@ describe('Integración aislada de falla 30', () => {
       evento.type === 'test:pass' && evento.nesting === 2 ? { ...evento, skip: true } : evento))).toBeUndefined();
   });
 
-  it('CA-20/21: una respuesta perdida conserva la admisión cerrada y bloquea la baja hasta el drenaje', async () => {
+  const desenlaces = ['drenaje confirmado', 'revocación'] as const;
+  it.each(desenlaces)('CA-20/21: con la respuesta perdida se condiciona la baja a %s', async desenlace => {
     const limpiar = vi.fn(async () => {});
     const perdida = new AbortController();
     let entregar!: () => void;
@@ -89,10 +90,16 @@ describe('Integración aislada de falla 30', () => {
       .then(caso.limpiarDependencias);
     expect(limpiar).not.toHaveBeenCalled();
     await expect(caso.cliente()).rejects.toThrow('cerrada');
-    perdida.abort();
-    await expect(cierre).rejects.toThrow('drenaje');
+    if (desenlace === 'revocación') {
+      perdida.abort();
+      await expect(cierre).rejects.toThrow('drenaje');
+      expect(limpiar).not.toHaveBeenCalled();
+    }
     entregar();
-    expect(limpiar).not.toHaveBeenCalled();
+    if (desenlace === 'drenaje confirmado') {
+      await cierre;
+      expect(limpiar).toHaveBeenCalledOnce();
+    }
   });
 
   it('CA-24: conserva el motivo de retención y descarta diagnósticos con datos internos', async () => {
