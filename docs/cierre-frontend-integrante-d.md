@@ -296,3 +296,101 @@ validaciones finales de integración y seguridad.
 
 No se ejecutaron nuevamente las baterías integrales.
 Se reutiliza evidencia versionada del equipo.
+
+## Actualización final del integrante D — 24/12/2026
+
+Base documental: dev 4faede3, PR #250.
+
+### Validación aislada actualizada
+
+Valentina ejecutó sobre e280a9b, en Windows:
+
+- Vitest con maxWorkers=4: 2062/2062 pruebas.
+- Archivos de pruebas: 120/120.
+- Duración: 75,08 segundos.
+- Typecheck: aprobado.
+- Codegen check: aprobado.
+- Git diff check: aprobado.
+- Árbol de trabajo limpio y push confirmado.
+
+### Correcciones de infraestructura
+
+Rama: fix/regresiones-infra-testing.
+
+- 2e475c6: actualización del inventario completo de Node
+  por la incorporación de transporte-csrf-tp4.test.ts.
+- d3e6e3d: canonicalización nativa de la ruta temporal
+  del fixture de confinamiento en Windows.
+- c3a56e5: actualización del grafo de Falla 30.
+- e280a9b: reconciliación del grafo con el PR #249,
+  eliminando seis entradas duplicadas tras el merge.
+
+La reconciliación conserva el grafo de dev, sus hashes
+y las restricciones de seguridad. Las dos suites
+focalizadas de Falla 30 aprobaron 11/11 pruebas.
+
+La integración de la rama requiere revisión del equipo,
+incluida la clasificación de la nueva suite Node.
+
+### Evidencias operativas del equipo
+
+El PR #250 consolida las siguientes acreditaciones:
+
+- npm test sin Docker: 304/304 Node y 2025/2025
+  Vitest sobre b774ed2.
+- Docker funcional: 304/304 Node y 2016/2016
+  Vitest sobre d7829a6.
+- Playwright: ambos recorridos aprobados sobre d7148c6.
+- Checklist: 37/37 controles críticos sobre d7148c6,
+  con tres recomendaciones pendientes.
+
+Estas evidencias corresponden a revisiones anteriores.
+No constituyen una nueva ejecución integral sobre e280a9b.
+
+### Estado de las tareas del frontend
+
+95 de 109 tareas cerradas (87,2 %).
+
+Regresiones con evidencia aislada actualizada:
+
+- frontend-resenas: 5.1 y 6.1.
+- frontend-barra: 3.1, 6.1 y 7.1.
+
+Se conserva su estado abierto hasta acreditar las
+condiciones restantes de cierre.
+
+Integraciones finales pendientes:
+
+- frontend-sesion: 7.1.
+- frontend-catalogo: 6.1.
+- frontend-carrito-pedidos: 7.1.
+- frontend-admin: 11.1.
+- frontend-resenas: 7.1.
+- frontend-barra: 8.1.
+
+Salvedades históricas:
+
+- cliente-graphql 1.2: disponibilidad previa de la
+  infraestructura acreditable por Git, sin constancia
+  completa de la coordinación humana previa al RED.
+- frontend-barra 1.2: evidencia técnica disponible,
+  sin acreditación completa de la preparación histórica.
+- frontend-admin 1.1: acuerdos actuales documentados,
+  sin atribuir aprobación retroactiva a CA-31 a CA-35.
+
+### Condiciones restantes
+
+- Revisión e integración del PR de infraestructura.
+- Validación integral sobre la revisión compartida.
+- Acreditación de la batería de seguridad.
+- Confirmación de integración real de las pantallas.
+- Confirmación de los dos recorridos Playwright existentes.
+- Resolución con B y C de la observación sobre
+  confidencialidad de probarConexion.
+- Resolución grupal de las salvedades históricas.
+- Retiro definitivo de REST según el acuerdo grupal.
+
+No se amplía el alcance funcional ni se duplican E2E.
+No se declaran aprobaciones ni ejecuciones inexistentes.
+No se archivan especificaciones con tareas pendientes.
+
