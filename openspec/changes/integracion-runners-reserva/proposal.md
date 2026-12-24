@@ -12,6 +12,9 @@ por la consigna y solicitadas por C.
   con los mecanismos generales de ejecución.
 - Conservar los casos existentes sin omisiones ni duplicaciones.
 - Mantener npm test ejecutable sin depender de Docker.
+- Admitir Linux en el perfil local existente, con Ubuntu WSL2 y systemd
+  como entorno de validación para PostgreSQL 16 privado. Conservar el
+  recorrido Windows y las suites funcionales vigentes, incluida la de ping.
 - Reutilizar los mecanismos de aislamiento y cierre existentes.
 
 ## Impact
