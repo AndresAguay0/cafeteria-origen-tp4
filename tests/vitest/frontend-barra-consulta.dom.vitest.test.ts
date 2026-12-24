@@ -1429,3 +1429,73 @@ test.each(['consulta', 'mutacion'] as const)(
     expect(buscarAvanceBarra(vista, '12').disabled).toBe(false);
   }
 );
+
+test.each(['consulta', 'mutacion'] as const)(
+  'CA-27 y CA-29: cierre confirmado durante %s pendiente',
+  async operacion => {
+    const vista = await abrirBarra('BARISTA');
+
+    let completar!: (datos: unknown) => void;
+
+    vista.consultar.mockImplementationOnce(
+      () => new Promise(resolve => {
+        completar = resolve;
+      })
+    );
+
+    if (operacion === 'consulta') {
+      vista.dom.querySelector<HTMLButtonElement>(
+        '#barra-actualizar'
+      )!.click();
+    } else {
+      buscarAvanceBarra(vista, '12').click();
+    }
+
+    vista.notificar({
+      estado: 'anonima',
+      identidad: null,
+      generacion: 2,
+      motivo: 'cierre',
+      operacion: null,
+    });
+
+    expect(vista.dom.getElementById('barra-cola')?.hidden)
+      .toBe(true);
+
+    expect(vista.dom.getElementById('barra-pendientes')?.textContent)
+      .toBe('');
+
+    expect(vista.dom.getElementById('barra-preparacion')?.textContent)
+      .toBe('');
+
+    expect(vista.cancelarTemporizador).toHaveBeenCalled();
+
+    const intervalos = vista.temporizador.mock.calls.length;
+    const consultas = vista.consultar.mock.calls.length;
+
+    completar(
+      operacion === 'consulta'
+        ? datosBarra
+        : {
+            cambiarEstadoPedido: {
+              id: '12',
+              estado: 'EN_PREPARACION',
+            },
+          }
+    );
+
+    await setImmediate();
+
+    expect(vista.dom.getElementById('barra-cola')?.hidden)
+      .toBe(true);
+
+    expect(vista.dom.getElementById('barra-pendientes')?.textContent)
+      .toBe('');
+
+    expect(vista.dom.getElementById('barra-preparacion')?.textContent)
+      .toBe('');
+
+    expect(vista.temporizador).toHaveBeenCalledTimes(intervalos);
+    expect(vista.consultar).toHaveBeenCalledTimes(consultas);
+  }
+);
