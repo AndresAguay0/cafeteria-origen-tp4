@@ -1363,3 +1363,51 @@ test('CA-27 y CA-29: descarta la finalización de una mutación tras perder perm
   expect(vista.consultar).toHaveBeenCalledTimes(llamadas);
   expect(vista.sesion.informarError).not.toHaveBeenCalled();
 });
+
+test.each(['consulta', 'mutacion'] as const)(
+  'CA-24: mantiene la pausa tras recuperacion manual fallida en %s',
+  async operacion => {
+    const vista = await abrirBarra('BARISTA');
+
+    const actualizar = vista.dom.querySelector<HTMLButtonElement>(
+      '#barra-actualizar'
+    )!;
+
+    vista.consultar.mockRejectedValueOnce(
+      Object.assign(new Error('Demasiadas solicitudes.'), {
+        extensions: { code: 'TOO_MANY_REQUESTS' },
+      })
+    );
+
+    if (operacion === 'consulta') {
+      actualizar.click();
+    } else {
+      buscarAvanceBarra(vista, '12').click();
+    }
+
+    await setImmediate();
+
+    const intervalos = vista.temporizador.mock.calls.length;
+
+    vista.consultar.mockRejectedValueOnce(
+      new Error('Error de conexion')
+    );
+
+    actualizar.click();
+    await setImmediate();
+
+    expect(vista.consultar).toHaveBeenCalledTimes(3);
+    expect(vista.temporizador).toHaveBeenCalledTimes(intervalos);
+    expect(buscarAvanceBarra(vista, '12').disabled).toBe(true);
+    expect(actualizar.disabled).toBe(false);
+
+    vista.consultar.mockResolvedValueOnce(datosBarra);
+
+    actualizar.click();
+    await setImmediate();
+
+    expect(vista.consultar).toHaveBeenCalledTimes(4);
+    expect(vista.temporizador).toHaveBeenCalledTimes(intervalos + 1);
+    expect(buscarAvanceBarra(vista, '12').disabled).toBe(false);
+  }
+);
