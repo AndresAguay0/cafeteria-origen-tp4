@@ -4,6 +4,7 @@ import { posix } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { conCicloHttpSeguridad } from './ciclo-http-seguridad';
 import type { ConfirmacionCierre } from './cierre-reserva';
+import type { ControlArchivosTp4 } from './confinamiento-imagenes-tp4';
 import {
   contratoCubreSeleccion, copiarInventarioAutorizado, copiarResultadosAprobados, esArchivoSeguridad, mismoInventarioSeguridad,
 } from './admision-seguridad';
@@ -250,6 +251,7 @@ interface AcreditacionArranqueSeguridad {
   readonly vigencia: AbortSignal;
   readonly solicitarEscucha?: CanalParticipante['solicitarEscuchaPrivada'];
   readonly acreditarRecursos?: PuertosAdmisionSeguridad['acreditarRecursos'];
+  readonly acreditarArbolImagenesTp4?: PuertosAdmisionSeguridad['acreditarArbolImagenesTp4'];
   readonly cargarDobleConexionTp4?: PuertosAdmisionSeguridad['cargarDobleConexionTp4'];
   readonly escucharPrivado?: PuertosAdmisionSeguridad['escucharPrivado'];
   readonly abrirCasoHttp?: PuertosAdmisionSeguridad['abrirCasoHttp'];
@@ -278,6 +280,7 @@ async function acreditarArranque(
   const modulos = admisionSeguridad && Object.freeze([...admisionSeguridad.modulosAutorizados]);
   const acreditarGrafo = admisionSeguridad?.acreditarGrafo?.bind(admisionSeguridad);
   const acreditarRecursos = admisionSeguridad?.acreditarRecursos?.bind(admisionSeguridad);
+  const acreditarArbolImagenesTp4 = admisionSeguridad?.acreditarArbolImagenesTp4?.bind(admisionSeguridad);
   const cargarDobleConexionTp4 = admisionSeguridad?.cargarDobleConexionTp4?.bind(admisionSeguridad);
   const escucharPrivado = admisionSeguridad?.escucharPrivado?.bind(admisionSeguridad);
   const abrirCasoHttp = admisionSeguridad?.abrirCasoHttp?.bind(admisionSeguridad);
@@ -302,7 +305,7 @@ async function acreditarArranque(
   if (!autorizados || !observadosEnGrafo || !mismoInventarioSeguridad(autorizados, observadosEnGrafo) || desconexion.aborted) return;
 
   return {
-    tipo: 'seguridad', vigencia: desconexion, solicitarEscucha, acreditarRecursos, cargarDobleConexionTp4,
+    tipo: 'seguridad', vigencia: desconexion, solicitarEscucha, acreditarRecursos, acreditarArbolImagenesTp4, cargarDobleConexionTp4,
     escucharPrivado, abrirCasoHttp, confirmarFinCasos,
     evidencia: Object.freeze({
       alcance: Object.freeze({ participante, inventario: autorizados }), modulos, actividadNoReservada: Object.freeze([]),
@@ -325,6 +328,7 @@ export async function acreditarGrafoParticipante(
 
 interface AdmisionSeguridadAcreditada {
   readonly evidencia: EvidenciaGrafoSeguridad;
+  archivosTp4(): ControlArchivosTp4 | undefined;
   habilitarEscuchaPrivada(): Promise<boolean>;
   observarResultados(observar: ObservarResultadosSeguridad): Promise<SalidaBootstrap>;
   cerrar(salida: SalidaBootstrap): Promise<SalidaBootstrap>;
@@ -332,7 +336,8 @@ interface AdmisionSeguridadAcreditada {
 
 function continuarAdmisionSeguridad(
   {
-    evidencia, vigencia, solicitarEscucha, acreditarRecursos, cargarDobleConexionTp4, escucharPrivado, confirmarFinCasos,
+    evidencia, vigencia, solicitarEscucha, acreditarRecursos, acreditarArbolImagenesTp4, cargarDobleConexionTp4,
+    escucharPrivado, abrirCasoHttp, confirmarFinCasos,
   }: AcreditacionArranqueSeguridad,
   efectos: Pick<EfectosBootstrap, 'instalarGuarda'>,
 ): AdmisionSeguridadAcreditada {
@@ -340,12 +345,15 @@ function continuarAdmisionSeguridad(
   const { participante, inventario } = alcance;
   const instalarGuarda = efectos.instalarGuarda.bind(efectos);
   const requiereDobleConexion = inventario.some(caso => caso.capacidad === 'administracion');
-  const requiereRecursos = requiereDobleConexion || inventario.some(caso => caso.capacidad === 'imagenes-ruta');
+  const requiereArbolImagenes = inventario.some(caso => caso.capacidad === 'imagenes-ruta');
+  const requiereRecursos = requiereDobleConexion || requiereArbolImagenes;
   let iniciada = false;
   let cerrarPrecarga: ((fin: ConfirmacionCierre) => ConfirmacionCierre) | undefined;
+  let archivos: ControlArchivosTp4 | undefined;
 
   return Object.freeze({
     evidencia,
+    archivosTp4: () => archivos,
     async habilitarEscuchaPrivada() {
       if (iniciada || vigencia.aborted || !escucharPrivado) return false;
       iniciada = true;
@@ -363,6 +371,14 @@ function continuarAdmisionSeguridad(
           const { precargarSpawnConexionTp4 } = await import('./precarga-conexion-tp4');
           cerrarPrecarga = await precargarSpawnConexionTp4(participante.proceso.pid, vigencia, cargarDobleConexionTp4);
           if (!cerrarPrecarga || vigencia.aborted) return false;
+        }
+        if (requiereArbolImagenes) {
+          if (!acreditarArbolImagenesTp4 || !confirmarFinCasos || !abrirCasoHttp ||
+              participante.seleccionCalificada?.capacidades.length !== 1) return false;
+          const { precargarArchivosTp4 } = await import('./confinamiento-imagenes-tp4');
+          const arbol = await acreditarArbolImagenesTp4(alcance, vigencia);
+          if (!arbol) return false;
+          archivos = precargarArchivosTp4(participante.proceso.pid, vigencia, arbol);
         }
 
         const permiso = await solicitarEscucha(alcance, vigencia);
@@ -391,7 +407,8 @@ function continuarAdmisionSeguridad(
     },
     async cerrar(salida: SalidaBootstrap): Promise<SalidaBootstrap> {
       // La precarga se cierra aunque la suite haya fallado o la escucha haya sido denegada.
-      const requiereConfirmacion = cerrarPrecarga || (salida.codigoSalida === 0 && (acreditarRecursos || confirmarFinCasos));
+      const requiereConfirmacion = archivos || cerrarPrecarga ||
+        (salida.codigoSalida === 0 && (acreditarRecursos || confirmarFinCasos));
       if (!requiereConfirmacion) return vigencia.aborted ? { codigoSalida: 1 } : salida;
 
       let fin: ConfirmacionCierre = 'incierto';
@@ -399,6 +416,7 @@ function continuarAdmisionSeguridad(
         if (!vigencia.aborted) fin = await confirmarFinCasos?.(alcance, vigencia) ?? 'incierto';
       } finally {
         if (cerrarPrecarga) fin = cerrarPrecarga(fin);
+        if (archivos) fin = archivos.cerrar(fin);
       }
       return vigencia.aborted || fin !== 'confirmado' ? { codigoSalida: 1 } : salida;
     },
@@ -434,7 +452,7 @@ export async function arrancarParticipante(
       }
       const salida = await admision.observarResultados(async ({ participante }) =>
         (await conCicloHttpSeguridad(arranque.abrirCasoHttp, arranque.vigencia, () =>
-          efectos.cargarSuite(participante.seleccion))) ?? undefined);
+          efectos.cargarSuite(participante.seleccion), admision.archivosTp4())) ?? undefined);
       return await admision.cerrar(salida);
     }
     const { participante, vigencia } = arranque;

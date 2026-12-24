@@ -84,7 +84,7 @@ La barra SHALL recuperar y validar ambas columnas en una sola operación.
 
 - **GIVEN** una respuesta con lista ausente, nula o mayor de 50, ID inválido o repetido dentro o entre listas, estado ajeno al alias, mesa inválida o líneas incompletas
 - **WHEN** se comprueban ambas colecciones antes de sustituirlas
-- **THEN** se rechaza toda la actualización sin inventar datos, se avisa y se conserva solo la vista previa autorizada con escrituras bloqueadas. Se exige ID decimal textual positivo hasta 2147483647, producto con nombre textual utilizable y cantidad entera positiva. Se propone tratar items vacío como incompleto hasta acordarlo con Alesio.
+- **THEN** se rechaza toda la actualización sin inventar datos, se avisa y se conserva solo la vista previa autorizada con escrituras bloqueadas. Se exige ID decimal textual positivo hasta 2147483647, producto con nombre textual utilizable y cantidad entera positiva. Se admite items como arreglo vacío según el acuerdo con Alesio. Si contiene elementos, cada línea debe cumplir las validaciones indicadas.
 
 ### Requirement: Actualización periódica y manual
 

@@ -1,5 +1,6 @@
 import type { SeleccionCalificada, SolicitudParticipante } from './bootstrap-reserva';
 import type { ConfirmacionCierre } from './cierre-reserva';
+import type { ArbolImagenesTp4Acreditado } from './confinamiento-imagenes-tp4';
 import type { Sesion } from '../../src/tipos';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
 import { archivoFalla30, bloqueFalla30, inventarioFalla30 } from './registro-falla-30';
@@ -60,6 +61,7 @@ export interface PuertosAdmisionSeguridad {
   readonly modulosAutorizados: readonly string[];
   acreditarGrafo?(alcance: AlcanceSeguridad, vigencia: AbortSignal): Promise<EvidenciaGrafoSeguridad | undefined>;
   acreditarRecursos?(alcance: AlcanceSeguridad, vigencia: AbortSignal): Promise<ConfirmacionCierre>;
+  acreditarArbolImagenesTp4?(alcance: AlcanceSeguridad, vigencia: AbortSignal): Promise<ArbolImagenesTp4Acreditado | undefined>;
   cargarDobleConexionTp4?(): Promise<DobleConexionTp4>;
   escucharPrivado(alcance: AlcanceSeguridad): Promise<void>;
   abrirCasoHttp?(username: string): HttpCasoSeguridad;

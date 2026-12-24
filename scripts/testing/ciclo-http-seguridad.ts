@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { vigenciaHttpReservada } from '../../src/testing/vigencia-http-reservada';
 import type { Sesion } from '../../src/tipos';
 import type { HttpCasoSeguridad, PuertosAdmisionSeguridad } from './admision-seguridad';
+import type { ControlArchivosTp4, RespuestaImagenTp4 } from './confinamiento-imagenes-tp4';
 
 interface VinculoHttpCaso {
   ejecutar(caso: () => Promise<void>): Promise<void>;
@@ -21,6 +22,7 @@ type VincularCaso = (
 ) => VinculoHttpCaso;
 
 const vincularCasoActivo = new AsyncLocalStorage<VincularCaso>();
+const archivosCasoActivo = new AsyncLocalStorage<NonNullable<ReturnType<ControlArchivosTp4['vincular']>>>();
 // La identidad del puerto solo se reclama una vez, incluso entre admisiones concurrentes.
 const puertosAsignados = new WeakSet<HttpCasoSeguridad>();
 
@@ -28,6 +30,20 @@ export function vincularHttpCasoSeguridad(
   username: string, sesiones: ReadonlyMap<string, Sesion>, reserva?: ReservaCaso,
 ): VinculoHttpCaso | undefined {
   return vincularCasoActivo.getStore()?.(username, sesiones, reserva);
+}
+
+function exigirArchivosCaso() {
+  const archivos = archivosCasoActivo.getStore();
+  if (!archivos) throw new Error('Falta el árbol acreditado para el caso de imágenes TP4.');
+  return archivos;
+}
+
+export async function observarIntentoImagenTp4<T extends RespuestaImagenTp4>(enviar: () => Promise<T>) {
+  return exigirArchivosCaso().observar(enviar);
+}
+
+export function inventariarImagenesTp4() {
+  return exigirArchivosCaso().inventariar();
 }
 
 export async function confirmarDrenaje(
@@ -56,6 +72,7 @@ export async function conCicloHttpSeguridad<T>(
   abrirCasoHttp: PuertosAdmisionSeguridad['abrirCasoHttp'],
   vigenciaAdmision: AbortSignal,
   cargarSuite: () => Promise<T>,
+  archivos?: ControlArchivosTp4,
 ): Promise<T> {
   const ambito = new AbortController();
   const vigencia = AbortSignal.any([vigenciaAdmision, ambito.signal]);
@@ -100,11 +117,15 @@ export async function conCicloHttpSeguridad<T>(
         alRevocar();
         throw rechazo;
       }
+      const archivosCaso = archivos?.vincular(perdidaCaso);
       perdidaCaso.addEventListener('abort', alRevocar, { once: true });
       casosActivos.add(username);
 
       return {
-        ejecutar(caso) { return vigenciaHttpReservada.run(perdidaCaso, caso); },
+        ejecutar(caso) {
+          return vigenciaHttpReservada.run(perdidaCaso, () =>
+            archivosCaso ? archivosCasoActivo.run(archivosCaso, caso) : caso());
+        },
         comprobarVigencia() {
           if (perdidaCaso.aborted) throw rechazo;
         },
@@ -120,6 +141,7 @@ export async function conCicloHttpSeguridad<T>(
             fallo = true;
             throw new Error('No se pudo confirmar el drenaje HTTP del caso.', { cause: causa });
           }
+          archivosCaso?.limpiar();
           if (!limpiarDependencias) return;
           perdidaCaso.throwIfAborted();
           await limpiar();
