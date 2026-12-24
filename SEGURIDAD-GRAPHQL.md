@@ -373,6 +373,14 @@ Registros: [panel](docs/sesiones/2026-12-23-c-revision-frontend-admin.md) y [bar
 
 El informe deberá actualizarse tras integrar las funcionalidades pendientes y registrar la verificación final sobre una revisión identificada.
 
+### 6.3. Evidencia de C posterior al PR #230
+
+- **Adaptación TP4, PR #225.** La revisión [`ba0234745d746abc2a9b2b3c4f129d9d443bc59a`](https://github.com/AndresAguay0/cafeteria-origen-tp4/commit/ba0234745d746abc2a9b2b3c4f129d9d443bc59a) está disponible en la rama de trabajo del PR. Completa los consumidores CA-73 a CA-76 y consolida el registro de los doce casos reservados. CA-69 HTTP se contempla dentro del recorrido de CA-71. Quedan pendientes la confirmación de esa atribución en el registro operativo y la acreditación por selección.
+- **Validación aislada del PR #225.** El arranque ordinario con `tsx` falló con `uv_os_get_passwd ENOMEM`. Los mismos tres archivos se ejecutaron con un cargador CommonJS en memoria basado en `typescript.transpileModule`: 39/39 pruebas aprobadas y salida 0. El typecheck focalizado pasó. El general quedó condicionado por la ausencia local de `@playwright/test` y sus tipos.
+- **Falla 30.** La revisión estática confirmó que las tres huellas coincidían con el grafo de E y que el consumidor era compatible con sus interfaces de cierre y drenaje. Sigue pendiente observar el fin efectivo del trabajo GraphQL en la selección reservada.
+- **Migración CSRF, PR #253.** El commit [`40c8c4a`](https://github.com/AndresAguay0/cafeteria-origen-tp4/commit/40c8c4a), integrado en [`069215d`](https://github.com/AndresAguay0/cafeteria-origen-tp4/commit/069215d), agrega la regresión que descarta el token pendiente de ADMIN A al detectar el cambio a ADMIN B y refuerza las comprobaciones de ausencia de lectura de cookies y de persistencia del token. Para la ejecución focalizada de [`frontend-admin-imagenes.dom.vitest.test.ts`](tests/vitest/frontend-admin-imagenes.dom.vitest.test.ts) se informó Vitest 5.0.5, 36/36 pruebas aprobadas, salida 0 y 9,71 segundos en total. Fue la primera ejecución verde observada de las nuevas comprobaciones de CA-30, sin RED registrado. Queda pendiente cotejar la salida original.
+- **CA-31 y CA-32.** CA-31 requiere acreditar dos sesiones ADMIN propias e independientes y confirmar el fin del handler y su trabajo asociado en cada POST antes de comprobar el árbol de imágenes. CA-32 sigue pendiente de completar y acreditar la migración de los consumidores.
+
 ## 7. Reflexión final
 
 GraphQL permite que el cliente elija qué relaciones recorrer. Esa flexibilidad amplía el trabajo de revisión. Una operación válida puede resultar demasiado costosa, y una operación barata puede solicitar un dato privado. Validar la estructura, estimar recursos y autorizar cada campo responden a preguntas diferentes. El caso de la mesa muestra por qué un permiso en la raíz resulta insuficiente y cómo la nulabilidad determina qué información pública se conserva.
