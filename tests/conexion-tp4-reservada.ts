@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { EventEmitter, once } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { isDeepStrictEqual } from 'node:util';
@@ -13,15 +14,22 @@ type Respuesta = { readonly status: number; readonly body: unknown };
 
 // E instala esta función antes de cargar la aplicación. Crear el doble no altera
 // el módulo nativo ni instala una precarga en el proceso actual.
-export function crearDobleConexionTp4() {
+export function crearDobleConexionTp4(exigirSeguimiento = false) {
   const llamadas: unknown[][] = [];
   const pendientes = new Set<Promise<void>>();
+  const seguimiento = new AsyncLocalStorage<(trabajo: Promise<void>) => void>();
   let cierres = 0;
   let calibrado = false;
 
   return {
+    atenderConRegistro<T>(registrarTrabajo: (trabajo: Promise<void>) => void, atender: () => Promise<T>) {
+      return seguimiento.run(registrarTrabajo, atender);
+    },
+
     spawn(...argumentos: unknown[]) {
       llamadas.push(argumentos);
+      const registrarTrabajo = seguimiento.getStore();
+      assert.ok(registrarTrabajo || !exigirSeguimiento, 'El proceso simulado requiere seguimiento del handler.');
       const stdout = new PassThrough();
       const stderr = new PassThrough();
       const proceso = Object.assign(new EventEmitter(), { stdout, stderr });
@@ -37,11 +45,19 @@ export function crearDobleConexionTp4() {
         stdout.end(salidaSimulada);
         stderr.end();
       });
+      registrarTrabajo?.(terminar);
       return proceso;
     },
 
     // Entregar las promesas al seguimiento del handler durante su ventana de registro.
     trabajosPendientes() { return [...pendientes]; },
+
+    iniciarCalibracion() {
+      assert.equal(pendientes.size, 0, 'Quedó trabajo pendiente del caso anterior.');
+      llamadas.length = 0;
+      cierres = 0;
+      calibrado = false;
+    },
 
     comprobarCalibracionYReiniciar(respuesta: Respuesta) {
       calibrado = false;

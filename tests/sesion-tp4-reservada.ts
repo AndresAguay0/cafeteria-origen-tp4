@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomInt, randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { describe, test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import type { AlcanceSeguridad } from '../scripts/testing/admision-seguridad';
 import { confirmarDrenaje } from '../scripts/testing/ciclo-http-seguridad';
@@ -10,7 +9,6 @@ import type { CasoTransporteHttp, PuertosTransporteHttpSeguridad } from '../scri
 import type { PuertosOperaciones } from '../src/testing/operaciones-reserva';
 import { vigenciaHttpReservada } from '../src/testing/vigencia-http-reservada';
 import type { Sesion } from '../src/tipos';
-import type { prepararAutenticacionTp4Reservada } from './autenticacion-tp4-reservada';
 import { datosGraphql, enviarGraphql, escribirTp4, tokenCsrf } from './transporte-csrf-tp4';
 
 type Peticion = { req: IncomingMessage; res: ServerResponse };
@@ -254,15 +252,12 @@ function comprobarIdentidadRest(respuesta: Awaited<ReturnType<typeof yoRest>>, s
   assert.ok(isDeepStrictEqual(respuesta.body.usuario, sesion.usuario), 'REST no conservó la identidad sintética.');
 }
 
-export function registrarSesionTp4Reservada(
-  alcance: AlcanceSeguridad, puertos: Puertos, operaciones: Operaciones,
-  autenticacion: Pick<ReturnType<typeof prepararAutenticacionTp4Reservada>, 'registrarCa70' | 'registrarLogoutCa71'>,
-) {
+export function prepararSesionTp4Reservada(alcance: AlcanceSeguridad, puertos: Puertos, operaciones: Operaciones) {
   ambitoActivo(operaciones);
   comprobarSeleccion(alcance, 'tests/seguridad.test.ts', bloqueSesion, 'sesion', ['CA-66', 'CA-67', 'CA-70', 'CA-71']);
   const bloqueoLocal = new AbortController();
-  return describe(bloqueSesion, () => {
-    test('CA-66: lee el token GraphQL sin modificar la sesión', async () => {
+  return {
+    async lecturaCa66() {
       await conRecorrido(puertos, operaciones, bloqueoLocal, 'vigente', cookie => [pasoToken(cookie)], async recorrido => {
         const { cliente, origen, cookie, sesion } = recorrido;
         assert.ok(cookie && sesion);
@@ -271,9 +266,9 @@ export function registrarSesionTp4Reservada(
         });
         assert.ok(token === sesion.csrfToken, 'La consulta devolvió un token ajeno a la sesión.');
       });
-    });
+    },
 
-    test('CA-67: devuelve null y cancela la escritura sin sesión válida', async () => {
+    async ausenciaCa67() {
       const fallos: unknown[] = [];
       for (const estado of ['ausente', 'destruida'] as const) {
         try {
@@ -293,19 +288,16 @@ export function registrarSesionTp4Reservada(
         }
       }
       if (fallos.length) throw new AggregateError(fallos, 'Falló una variante sin sesión válida.');
-    });
-
-    autenticacion.registrarCa70();
-    autenticacion.registrarLogoutCa71();
-  });
+    },
+  };
 }
 
-export function registrarCookiesTp4Reservadas(alcance: AlcanceSeguridad, puertos: Puertos, operaciones: Operaciones) {
+export function prepararCookiesTp4Reservadas(alcance: AlcanceSeguridad, puertos: Puertos, operaciones: Operaciones) {
   ambitoActivo(operaciones);
   comprobarSeleccion(alcance, 'tests/seguridad-sesion-cookies.test.ts', bloqueCookies, 'sesion-cookies', ['CA-1', 'CA-2', 'CA-3']);
   const bloqueoLocal = new AbortController();
-  return describe(bloqueCookies, () => {
-    test('CA-1: reconoce la sesión aunque haya otra cookie mal codificada', async () => {
+  return {
+    async cookieAjenaCa1() {
       await conRecorrido(puertos, operaciones, bloqueoLocal, 'vigente', cookie => [
         ...pasosCookies(`x=%; ${cookie}`), ...pasosCookies(`${cookie}; x=%`),
       ], async recorrido => {
@@ -318,9 +310,9 @@ export function registrarCookiesTp4Reservadas(alcance: AlcanceSeguridad, puertos
           comprobarIdentidadRest(await yoRest(recorrido, cabecera), sesion);
         }
       });
-    });
+    },
 
-    test('CA-2: trata una cookie sid mal codificada como una petición sin sesión', async () => {
+    async sidInvalidaCa2() {
       const cookie = 'sid=%';
       await conRecorrido(puertos, operaciones, bloqueoLocal, 'ausente', () => pasosCookies(cookie), async recorrido => {
         const { cliente, origen } = recorrido;
@@ -329,14 +321,14 @@ export function registrarCookiesTp4Reservadas(alcance: AlcanceSeguridad, puertos
         assert.equal(await tokenCsrf(cliente, cookie, origen), null);
         assert.equal((await yoRest(recorrido, cookie)).status, 401);
       });
-    });
+    },
 
-    test('CA-3: sigue decodificando una cookie bien codificada', async () => {
+    async sidCodificadaCa3() {
       await conRecorrido(puertos, operaciones, bloqueoLocal, 'con espacio', cookie => [{ ruta: '/api/auth/yo', cookie }], async recorrido => {
         const { cookie, sesion } = recorrido;
         assert.ok(cookie && cookie.includes('%20') && sesion, 'La sid debe llevar el espacio codificado.');
         comprobarIdentidadRest(await yoRest(recorrido, cookie), sesion);
       });
-    });
-  });
+    },
+  };
 }

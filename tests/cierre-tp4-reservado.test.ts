@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Sesion } from '../src/tipos';
-import { vencimientoSid } from './autenticacion-tp4-reservada';
+import { esperarRespuestaObservada, vencimientoSid } from './autenticacion-tp4-reservada';
 import { atenderConSeguimiento, comprobarAlmacen, fotografiarAlmacen } from './sesion-tp4-reservada';
 
 test('Regresión TP4: registra el handler antes de invocarlo y conserva su rechazo', async () => {
@@ -13,6 +13,26 @@ test('Regresión TP4: registra el handler antes de invocarlo y conserva su recha
   }, trabajo => registrados.push(trabajo));
   assert.equal(registrados[0], atencion);
   await assert.rejects(atencion, error => error === original);
+});
+
+test('Regresión TP4: la captura espera el handler y conserva ambos errores si falla el envío', async () => {
+  let confirmar!: () => void;
+  const handler = new Promise<void>(resolver => { confirmar = resolver; });
+  let capturada = false;
+  const captura = esperarRespuestaObservada(async () => 201, () => handler).then(respuesta => {
+    capturada = true;
+    return respuesta;
+  });
+  await new Promise<void>(resolver => setImmediate(resolver));
+  assert.equal(capturada, false);
+  confirmar();
+  assert.equal(await captura, 201);
+
+  const original = new Error('Respuesta perdida simulada');
+  const drenaje = new Error('Fin del handler incierto');
+  await assert.rejects(esperarRespuestaObservada(
+    async () => { throw original; }, async () => { throw drenaje; },
+  ), error => error instanceof AggregateError && error.errors[0] === original && error.errors[1] === drenaje);
 });
 
 test('Regresión TP4: exige evidencia válida de vencimiento y aplica la precedencia de Max-Age', () => {

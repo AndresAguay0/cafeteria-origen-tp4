@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { describe, test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import type { AlcanceSeguridad, HttpCasoSeguridad } from '../scripts/testing/admision-seguridad';
-import { confirmarDrenaje } from '../scripts/testing/ciclo-http-seguridad';
+import { confirmarDrenaje, observarIntentoImagenTp4 } from '../scripts/testing/ciclo-http-seguridad';
 import { abrirCasoTransporteHttpSeguridad } from '../scripts/testing/transporte-http-seguridad';
 import type { CasoTransporteHttp, PuertosTransporteHttpSeguridad } from '../scripts/testing/transporte-http-seguridad';
 import type { PuertosOperaciones } from '../src/testing/operaciones-reserva';
@@ -13,6 +12,8 @@ import type { Sesion } from '../src/tipos';
 import { datosGraphql, enviarGraphql, enviarLoginRest, escribirTp4, tokenCsrf } from './transporte-csrf-tp4';
 import { estadoPedidosTp4, PedidoTp4Reservado, precio, type AccesosPedidosTp4 } from './pedidos-tp4-reservados';
 import { comprobarSesionesPrevias, fotografiarAlmacen } from './sesion-tp4-reservada';
+import { calibracionConexionTp4, conexionCa75, conexionCa76, rutaConexionTp4, type crearDobleConexionTp4 } from './conexion-tp4-reservada';
+import { comprobarAltaPngTp4, comprobarRechazoHtmlTp4, imagenCa74, imagenesCa73, rutaImagenesTp4 } from './imagenes-tp4-reservadas';
 
 type Cliente = ReturnType<typeof import('supertest')>;
 type Respuesta = Awaited<ReturnType<Cliente['post']>>;
@@ -118,22 +119,37 @@ export function observarContinuidadAdmin(almacen: ReadonlyMap<string, Sesion>, s
   };
 }
 
+export async function esperarRespuestaObservada<T>(enviar: () => Promise<T>, confirmar: () => Promise<void>) {
+  let respuesta: T;
+  try {
+    respuesta = await enviar();
+  } catch (original) {
+    try { await confirmar(); }
+    catch (drenaje) { throw new AggregateError([original, drenaje], 'Fallaron el envío y la observación del handler.'); }
+    throw original;
+  }
+  await confirmar();
+  return respuesta;
+}
+
 export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, puertos: Puertos, operaciones: Operaciones,
-  accesos: AccesosPedidosTp4) {
+  accesos?: AccesosPedidosTp4, dobleConexion?: ReturnType<typeof crearDobleConexionTp4>) {
   const { participante, inventario } = alcance;
   const seleccion = participante.seleccionCalificada;
-  const pedidos = isDeepStrictEqual(seleccion?.capacidades, ['crear-pedido']);
-  const bloque = pedidos ? 'Seguridad · CSRF' : 'Seguridad · Token CSRF GraphQL reservado';
-  const capacidad = pedidos ? 'crear-pedido' : 'sesion';
+  const capacidad = seleccion?.capacidades[0];
   assert.ok(seleccion?.cambio === 'adaptacion-tests-tp4-csrf-graphql' && seleccion.archivo === 'tests/seguridad.test.ts' &&
-    seleccion.bloque === bloque && isDeepStrictEqual(seleccion.capacidades, [capacidad]) &&
+    seleccion.capacidades.length === 1 &&
+    (capacidad === 'sesion' || capacidad === 'crear-pedido' || capacidad === 'imagenes-ruta' || capacidad === 'administracion') &&
+    (capacidad !== 'sesion' && capacidad !== 'crear-pedido' || accesos) &&
+    (capacidad === 'administracion' ? dobleConexion : !dobleConexion) &&
     ['preparar', 'leer', 'escuchar'].every(capacidad => participante.capacidades.some(autorizada => autorizada === capacidad)) &&
-    (pedidos ? ['CA-72'] : ['CA-70', 'CA-71']).every(criterio => inventario.some(caso => caso.criterio === criterio && caso.tipo === 'caso' &&
-      caso.capacidad === capacidad && caso.archivo === seleccion.archivo && caso.bloque === seleccion.bloque &&
-      caso.cambio === seleccion.cambio)), 'Falta la selección reservada de autenticación TP4.');
+    inventario.length > 0 && inventario.every(caso => caso.tipo === 'caso' && caso.capacidad === capacidad &&
+      caso.archivo === seleccion.archivo && caso.bloque === seleccion.bloque && caso.cambio === seleccion.cambio),
+  'Falta la selección reservada de autenticación TP4.');
   const almacen = puertos.almacenSesiones;
   let pendiente: { username: string; puerto: HttpCasoSeguridad } | undefined;
   let retenida = false;
+  let cierresAdmin = 0;
 
   async function conRecorrido(rol: 'barista' | 'admin' | undefined,
     comprobar: (canal: CanalCaso, autenticado?: Recorrido) => Promise<void>, limpiar = async () => {}) {
@@ -170,6 +186,8 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
     let admisionCerrada = false;
     let aperturaIntentada = false;
     let drenado = false;
+    let listenerCerrado = false;
+    let fixtureTerminada = false;
     let origen: URL | undefined;
     let http: CasoTransporteHttp<Cliente> | undefined;
     let usuario: Usuario | undefined;
@@ -266,7 +284,11 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
               if (paso.login) intentos++;
               const trabajos: Promise<unknown>[] = [];
               const atencion = Promise.resolve().then(async () => {
-                await puertos.atender(peticion, trabajo => { trabajos.push(trabajo); registrarTrabajo(trabajo); });
+                const registrar = (trabajo: Promise<unknown>) => { trabajos.push(trabajo); registrarTrabajo(trabajo); };
+                const atender = () => puertos.atender(peticion, registrar);
+                if (dobleConexion && paso.ruta === rutaConexionTp4) {
+                  await dobleConexion.atenderConRegistro(registrar, atender);
+                } else await atender();
                 await Promise.all(trabajos);
                 observados[indice] = !paso.cuerpo || ('body' in req && isDeepStrictEqual(req.body, paso.cuerpo));
                 if (paso.login) pasos[indice] = { ruta: paso.ruta, login: true };
@@ -334,7 +356,10 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
           fallos.push(new Error('La traza HTTP no coincide con las operaciones aprobadas del caso.'));
         }
         if (http) {
-          try { assert.equal(await http.cerrarListener(), 'confirmado'); }
+          try {
+            assert.equal(await http.cerrarListener(), 'confirmado');
+            listenerCerrado = true;
+          }
           catch (error) {
             fallos.push(new FalloAutenticacion('el cierre del listener', error));
             retener('cierre');
@@ -348,9 +373,12 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
           }
         }
         pasos.length = 0;
-        if (fallos.length) throw new AggregateError(fallos, 'Falló el callback reservado de autenticación.');
+        if (fallos.length) errores.push(new AggregateError(fallos, 'Falló el callback reservado de autenticación.'));
       };
-      if (fixture && rol) await fixture(rol, ejecutar, { uuid });
+      if (fixture && rol) {
+        await fixture(rol, ejecutar, { uuid });
+        fixtureTerminada = true;
+      }
       else await ejecutar();
     } catch (error) {
       errores.push(new FalloAutenticacion('la fixture o su caso', error));
@@ -365,6 +393,7 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
         retener('propiedad-dudosa');
       }
     }
+    if (rol === 'admin' && fixtureTerminada && drenado && listenerCerrado && !retenida) cierresAdmin++;
     if (retenida && !errores.length) errores.push(new Error('El caso dejó la reserva retenida.'));
     if (errores.length) throw new AggregateError(errores, 'Fallaron la autenticación reservada o su cierre.');
   }
@@ -374,6 +403,7 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
   }
 
   async function pedidosAnonimos() {
+    assert.ok(accesos, 'Faltan los accesos reservados para el pedido anónimo.');
     const recursos = new PedidoTp4Reservado(accesos);
     await conRecorrido(undefined, async ({ cliente, origen, esperar }) => {
       const cuerpo = await recursos.preparar();
@@ -403,63 +433,100 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
     'La respuesta REST no coincide con el pedido persistido.');
   }
 
+  function conAdmin(
+    probar: (
+      prepararPost: (ruta: string, cuerpo: Record<string, unknown>) => Promise<() => Promise<Respuesta>>,
+      comprobarContinuidad: () => void,
+    ) => Promise<void>,
+  ) {
+    return conRecorrido('admin', async (_, recorrido) => {
+      assert.ok(recorrido);
+      const { cliente, origen, esperar } = recorrido;
+      const { sid, cookie, sesion } = await loginRest(recorrido);
+      const comprobarContinuidad = observarContinuidadAdmin(almacen, sid, sesion);
+      const identidad = await yoRest(recorrido, cookie);
+      assert.equal(identidad.status, 200);
+      comprobarIdentidadRest(identidad.body.usuario, sesion);
+
+      await probar(async (ruta, cuerpo) => {
+        comprobarContinuidad();
+        const finToken = esperar({ ruta: '/graphql', cuerpo: csrf, cookie });
+        const token = await esperarRespuestaObservada(() => tokenCsrf(cliente, cookie, origen, respuesta => {
+          assert.ok(!Object.hasOwn(respuesta.headers ?? {}, 'set-cookie'), 'La lectura CSRF emitió una cookie.');
+        }), finToken);
+        comprobarContinuidad();
+        assert.ok(token && token === sesion.csrfToken, 'El token no corresponde a la sesión ADMIN.');
+        return async () => {
+          comprobarContinuidad();
+          const finPost = esperar({ ruta, cookie, cuerpo, csrf: token });
+          return esperarRespuestaObservada(() =>
+            cliente.post(ruta).redirects(0).set('Origin', origen).set('Cookie', cookie)
+              .set('X-CSRF-Token', token).send(cuerpo), finPost);
+        };
+      }, comprobarContinuidad);
+    });
+  }
+
   return {
-    registrarPedidosCa72() {
-      assert.ok(pedidos && vigenciaHttpReservada.getStore(), 'Falta la selección admitida de creación de pedidos.');
-      return describe(bloque, () => test('CA-72: rechaza el alta sin token y confirma el pedido con token propio', async () => {
-        const recursos = new PedidoTp4Reservado(accesos);
-        await conRecorrido('admin', async (canal, recorrido) => {
-          assert.ok(recorrido);
-          const { cliente, origen, esperar } = canal;
-          const cuerpo = await recursos.preparar();
-          const { sid, cookie, sesion } = await loginRest(recorrido);
-          const comprobarContinuidad = observarContinuidadAdmin(almacen, sid, sesion);
-          const identidad = await yoRest(recorrido, cookie);
-          assert.equal(identidad.status, 200);
-          comprobarIdentidadRest(identidad.body.usuario, sesion);
-          esperar({ ruta: '/graphql', cuerpo: csrf, cookie });
-          const token = await tokenCsrf(cliente, cookie, origen);
-          comprobarContinuidad();
-          assert.ok(token && token === sesion.csrfToken, 'El token no corresponde a la sesión ADMIN.');
-          const previa = await estadoPedidosTp4(accesos.persistencia);
-          const ruta = '/api/pedidos';
-          const solicitud = () => cliente.post(ruta).redirects(0).set('Origin', origen).set('Cookie', cookie).send(cuerpo);
-
-          const capturarNegativa = recursos.intentar();
-          const finNegativa = esperar({ ruta, cuerpo, cookie });
-          const negativa = await solicitud();
-          capturarNegativa(negativa.body);
-          await finNegativa();
-          comprobarContinuidad();
-          assert.equal(negativa.status, 403);
-          assert.deepEqual(negativa.body, { error: 'Token anti-CSRF inválido o faltante.' });
-          assert.ok(isDeepStrictEqual(await estadoPedidosTp4(accesos.persistencia), previa), 'El rechazo CSRF modificó pedidos o ítems.');
-
-          const capturarPositiva = recursos.intentar();
-          comprobarContinuidad();
-          const finPositiva = esperar({ ruta, cuerpo, cookie, csrf: token });
-          const positiva = await solicitud().set('X-CSRF-Token', token);
-          capturarPositiva(positiva.body);
-          await finPositiva();
-          comprobarContinuidad();
-          assert.equal(positiva.status, 201);
-          const id = await recursos.comprobar('abierto');
-          comprobarRespuestaPedido(positiva.body, id, cuerpo, 'abierto');
-          const posterior = await estadoPedidosTp4(accesos.persistencia);
-          const anteriores = new Set(previa.map(fila => `${fila.tabla}:${fila.id}`));
-          const conservadas = posterior.filter(fila => anteriores.has(`${fila.tabla}:${fila.id}`));
-          assert.ok(posterior.length === previa.length + 2 && isDeepStrictEqual(conservadas, previa),
-            'La escritura debe agregar solo el pedido y su ítem.');
-        }, () => recursos.limpiar());
-      }));
+    confirmarFinAdmin() {
+      return (capacidad === 'imagenes-ruta' || capacidad === 'administracion') &&
+        cierresAdmin === 2 && !pendiente && !retenida && !operaciones.sesion.perdida.aborted &&
+        (!dobleConexion || dobleConexion.trabajosPendientes().length === 0);
     },
 
-    registrarCa70() {
-      return test('CA-70: envía directamente las operaciones de sesión y los pedidos anónimos', async () => {
-        await this.comprobarLoginRestCa70();
-        await this.comprobarSesionGraphqlCa70();
-        await pedidosAnonimos();
-      });
+    async pedidosCa72() {
+      assert.ok(capacidad === 'crear-pedido' && accesos, 'Falta la selección admitida de creación de pedidos.');
+      const recursos = new PedidoTp4Reservado(accesos);
+      await conRecorrido('admin', async (canal, recorrido) => {
+        assert.ok(recorrido);
+        const { cliente, origen, esperar } = canal;
+        const cuerpo = await recursos.preparar();
+        const { sid, cookie, sesion } = await loginRest(recorrido);
+        const comprobarContinuidad = observarContinuidadAdmin(almacen, sid, sesion);
+        const identidad = await yoRest(recorrido, cookie);
+        assert.equal(identidad.status, 200);
+        comprobarIdentidadRest(identidad.body.usuario, sesion);
+        esperar({ ruta: '/graphql', cuerpo: csrf, cookie });
+        const token = await tokenCsrf(cliente, cookie, origen);
+        comprobarContinuidad();
+        assert.ok(token && token === sesion.csrfToken, 'El token no corresponde a la sesión ADMIN.');
+        const previa = await estadoPedidosTp4(accesos.persistencia);
+        const ruta = '/api/pedidos';
+        const solicitud = () => cliente.post(ruta).redirects(0).set('Origin', origen).set('Cookie', cookie).send(cuerpo);
+
+        const capturarNegativa = recursos.intentar();
+        const finNegativa = esperar({ ruta, cuerpo, cookie });
+        const negativa = await solicitud();
+        capturarNegativa(negativa.body);
+        await finNegativa();
+        comprobarContinuidad();
+        assert.equal(negativa.status, 403);
+        assert.deepEqual(negativa.body, { error: 'Token anti-CSRF inválido o faltante.' });
+        assert.ok(isDeepStrictEqual(await estadoPedidosTp4(accesos.persistencia), previa), 'El rechazo CSRF modificó pedidos o ítems.');
+
+        const capturarPositiva = recursos.intentar();
+        comprobarContinuidad();
+        const finPositiva = esperar({ ruta, cuerpo, cookie, csrf: token });
+        const positiva = await solicitud().set('X-CSRF-Token', token);
+        capturarPositiva(positiva.body);
+        await finPositiva();
+        comprobarContinuidad();
+        assert.equal(positiva.status, 201);
+        const id = await recursos.comprobar('abierto');
+        comprobarRespuestaPedido(positiva.body, id, cuerpo, 'abierto');
+        const posterior = await estadoPedidosTp4(accesos.persistencia);
+        const anteriores = new Set(previa.map(fila => `${fila.tabla}:${fila.id}`));
+        const conservadas = posterior.filter(fila => anteriores.has(`${fila.tabla}:${fila.id}`));
+        assert.ok(posterior.length === previa.length + 2 && isDeepStrictEqual(conservadas, previa),
+          'La escritura debe agregar solo el pedido y su ítem.');
+      }, () => recursos.limpiar());
+    },
+
+    async sesionCa70() {
+      assert.equal(capacidad, 'sesion');
+      await this.comprobarLoginRestCa70();
+      await this.comprobarSesionGraphqlCa70();
+      await pedidosAnonimos();
     },
     abrirCasoHttp(username: string): HttpCasoSeguridad {
       assert.ok(pendiente && pendiente.username === username && !retenida, 'Puerto HTTP ajeno a la fixture inscrita.');
@@ -503,39 +570,78 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
       });
     },
 
-    registrarLogoutCa71() {
-      const ambito = vigenciaHttpReservada.getStore();
-      assert.ok(ambito && !ambito.aborted && !operaciones.sesion.perdida.aborted,
-        'El registro de logout requiere el ámbito admitido.');
-      return test('CA-71: el logout invalida la sesión en el servidor', async () => {
-        await conBarista(async recorrido => {
-          const { cliente, origen } = recorrido;
-          const { sid, cookie, sesion } = await loginRest(recorrido);
-          const actual = await yoRest(recorrido, cookie);
-          assert.equal(actual.status, 200);
-          comprobarIdentidadRest(actual.body.usuario, sesion);
-          const token = sesion.csrfToken;
-          const estado = structuredClone(sesion);
-          recorrido.esperar({ ruta: '/graphql', cuerpo: csrf, cookie },
-            { ruta: '/api/auth/logout', cuerpo: {}, cookie, csrf: token });
-          let lecturas = 0;
-          const salida = await escribirTp4(cliente, 'post', '/api/auth/logout', {
-            modo: 'autenticado', origen, cookie: () => cookie,
-            observar(respuesta) {
-              if (++lecturas !== 1) return;
-              assert.ok(isDeepStrictEqual(datosGraphql(respuesta), { csrfToken: token }) &&
-                !Object.hasOwn(respuesta.headers ?? {}, 'set-cookie') && almacen.get(sid) === sesion &&
-                isDeepStrictEqual(sesion, estado), 'La consulta CSRF debe conservar el token y la sesión originales.');
-            },
-          }, {});
-          assert.equal(salida.status, 200);
-          assert.deepEqual(salida.body, { mensaje: 'Sesión cerrada.' });
-          comprobarVencimiento(salida);
-          recorrido.ausente(sid);
-          assert.equal((await yoRest(recorrido, cookie)).status, 401);
-          recorrido.esperar({ ruta: '/graphql', cuerpo: csrf, cookie });
-          assert.equal(await tokenCsrf(cliente, cookie, origen), null);
-        });
+    async logoutCa71() {
+      assert.equal(capacidad, 'sesion');
+      await conBarista(async recorrido => {
+        const { cliente, origen } = recorrido;
+        const { sid, cookie, sesion } = await loginRest(recorrido);
+        const actual = await yoRest(recorrido, cookie);
+        assert.equal(actual.status, 200);
+        comprobarIdentidadRest(actual.body.usuario, sesion);
+        const token = sesion.csrfToken;
+        const estado = structuredClone(sesion);
+        const finLogout = recorrido.esperar({ ruta: '/graphql', cuerpo: csrf, cookie },
+          { ruta: '/api/auth/logout', cuerpo: {}, cookie, csrf: token });
+        let lecturas = 0;
+        const salida = await escribirTp4(cliente, 'post', '/api/auth/logout', {
+          modo: 'autenticado', origen, cookie: () => cookie,
+          observar(respuesta) {
+            if (++lecturas !== 1) return;
+            assert.ok(isDeepStrictEqual(datosGraphql(respuesta), { csrfToken: token }) &&
+              !Object.hasOwn(respuesta.headers ?? {}, 'set-cookie') && almacen.get(sid) === sesion &&
+              isDeepStrictEqual(sesion, estado), 'La consulta CSRF debe conservar el token y la sesión originales.');
+          },
+        }, {});
+        await finLogout();
+        assert.equal(salida.status, 200);
+        assert.deepEqual(salida.body, { mensaje: 'Sesión cerrada.' });
+        comprobarVencimiento(salida);
+        recorrido.ausente(sid);
+        assert.equal((await yoRest(recorrido, cookie)).status, 401);
+        recorrido.esperar({ ruta: '/graphql', cuerpo: csrf, cookie });
+        assert.equal(await tokenCsrf(cliente, cookie, origen), null);
+      });
+    },
+
+    imagenesCa73() {
+      assert.equal(capacidad, 'imagenes-ruta');
+      return conAdmin(async (prepararPost, comprobarContinuidad) => {
+        const fallos: unknown[] = [];
+        for (const imagen of imagenesCa73) {
+          let intento: Awaited<ReturnType<typeof observarIntentoImagenTp4<Respuesta>>>;
+          try {
+            intento = await observarIntentoImagenTp4(await prepararPost(rutaImagenesTp4, imagen));
+            comprobarContinuidad();
+          } catch (error) {
+            fallos.push(error);
+            break;
+          }
+          try { comprobarRechazoHtmlTp4(intento.respuesta, intento.evidencia); }
+          catch (error) { fallos.push(error); }
+        }
+        if (fallos.length) throw new AggregateError(fallos, 'Falló el rechazo de una variante HTML.');
+      });
+    },
+
+    imagenCa74() {
+      assert.equal(capacidad, 'imagenes-ruta');
+      return conAdmin(async (prepararPost, comprobarContinuidad) => {
+        const { respuesta, url, evidencia } = await observarIntentoImagenTp4(await prepararPost(rutaImagenesTp4, imagenCa74));
+        comprobarContinuidad();
+        comprobarAltaPngTp4(respuesta, url, evidencia);
+      });
+    },
+
+    conexionTp4(criterio: 'CA-75' | 'CA-76') {
+      assert.ok(capacidad === 'administracion' && dobleConexion, 'Falta el doble precargado de conexión TP4.');
+      return conAdmin(async (prepararPost, comprobarContinuidad) => {
+        dobleConexion.iniciarCalibracion();
+        const calibrar = await prepararPost(rutaConexionTp4, calibracionConexionTp4);
+        dobleConexion.comprobarCalibracionYReiniciar(await calibrar());
+        comprobarContinuidad();
+        const rechazar = await prepararPost(rutaConexionTp4, criterio === 'CA-75' ? conexionCa75 : conexionCa76);
+        dobleConexion.comprobarRechazo(criterio, await rechazar());
+        comprobarContinuidad();
       });
     },
   };
