@@ -159,8 +159,7 @@ incluye los cinco históricos de pedidos. La delegación también usa el
 registro para impedir que otra ejecución admita el destino mientras se
 ejecutan los casos históricos. Si queda una marca retenida, se
 aplica la recuperación autorizada descrita en el diseño de
-`integracion-runners-reserva`. La revisión aislada del runner deja pendiente
-la acreditación de la instancia concreta y la validación del ciclo operativo.
+`integracion-runners-reserva`.
 
 #### Precondiciones para Ubuntu WSL2 con systemd
 
@@ -220,10 +219,26 @@ de la sesión, resolución de residuos y ausencia de actividad con visibilidad
 completa, o evidencia de descarte del destino. El reinicio de WSL conserva
 la marca y la decisión de recuperación sigue sujeta a esa evidencia.
 
-**Acreditación operativa pendiente.** Para cerrar CA-6 a CA-8, registrar
-la revisión, el host y destino acreditados, el inventario ejecutado, los
-resultados de Node y Vitest, el cierre de ambos ámbitos y el comportamiento
-de la retención y la recuperación autorizada en Ubuntu WSL2.
+#### Acreditación operativa de CA-6 a CA-8 del 24/12/2026
+
+- La revisión `b774ed22867c847ae71c0d3fc7e54301b3f4c6e3` se ejecutó en
+  Ubuntu 24.04 WSL2 con systemd, cgroups v2, Node 22.24.0 y PostgreSQL
+  16.16 privado. El registro operativo es
+  `origen-npm-test-20261224T032954Z.log`.
+- **CA-6.** `npm test` sin Docker terminó con código de salida 0. Node
+  aprobó 304/304 pruebas y Vitest aprobó 2025/2025 en 115 archivos. Al
+  cierre, el registro de reservas quedó vacío, con cero ámbitos systemd
+  pendientes y cero conexiones PostgreSQL pendientes.
+- **CA-7.** Las pruebas aisladas del runner respaldan el rechazo de
+  evidencia insuficiente antes de abrir una conexión o cargar la suite
+  afectada.
+- **CA-8.** El fallo previo de CA-22 dejó una marca retenida. La
+  recuperación se autorizó y se ejecutó mediante el supervisor, con
+  descarte confirmado del destino de esa ejecución.
+- El PR #234 corrigió el `PATH` del supervisor y del participante. El
+  PR #235 adaptó la aserción de ping de CA-22 a Ubuntu. El ping se
+  ejecutó dentro del namespace privado sin capacidades elevadas, con
+  el ejecutable original del host.
 
 ## Docker aislado
 
@@ -430,7 +445,10 @@ y compatibilidad de las interfaces entregadas.
 - Revisión d7148c6: Playwright, ambos recorridos existentes aprobados, salida 0 y sin marca de bloqueo pendiente.
 - Revisión d7148c6: checklist de seguridad, 37/37 controles críticos aprobados, 3 recomendaciones pendientes y salida 0.
 
-La acreditación de npm test completo sin Docker en un entorno compatible y las baterías integrales en Docker permanecen pendientes.
+Al cierre de esas validaciones locales, las baterías integrales en Docker
+seguían pendientes. La acreditación posterior de `npm test` completo sin
+Docker quedó registrada el
+[24/12/2026](#acreditación-operativa-de-ca-6-a-ca-8-del-24122026).
 
 Resultado de la validación funcional Docker — 23/12/2026
 Revisión: d7829a65a980e6f3ee5722d70145d061fb4f21c7.
