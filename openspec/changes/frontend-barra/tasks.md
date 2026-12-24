@@ -77,3 +77,30 @@ sobre d7829a6: 304/304 Node y 2016/2016 Vitest.
 - 5.1 cerrada: cobertura automatizada y verificación
   manual de Enter y Espacio del 23/12.
 - Permanecen pendientes 3.1, 6.1 y 7.1.
+
+## Acreditacion de regresiones del 24/12/2026
+
+Revision integrada: fd80828.
+
+Validacion local sin Docker:
+- Barra: 70/70.
+- Sesion y cierre: 19/19.
+- Formulario de resenas: 80/80.
+- Consulta de resenas: 24/24.
+- Total: 193/193.
+- TypeScript y git diff --check aprobados.
+
+Evidencia por tarea:
+
+- 3.1: PR #241 y #242. Especificacion a35643b,
+  RED 320be9f y GREEN d4678a8. Se admiten pedidos
+  con items vacios sin eliminar las validaciones restantes.
+- 6.1: PR #239. RED 6ad1a68 y GREEN a0ba7e8.
+  La pausa por tasa se mantiene ante una recuperacion
+  manual fallida, tanto en consulta como en mutacion.
+- 7.1: PR #243, commit 094b756. Regresiones de
+  cierre confirmado durante consulta y mutacion pendientes.
+  No se requiere modificar la implementacion.
+
+Pendiente: validacion integral de npm test sobre la
+revision compartida actual y acreditacion de integracion 8.1.
