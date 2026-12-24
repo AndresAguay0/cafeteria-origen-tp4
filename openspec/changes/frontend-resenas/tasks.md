@@ -79,3 +79,34 @@ sobre d7829a6: 304/304 Node y 2016/2016 Vitest.
   verificado el 23/12 y validación integral posterior.
   Se conserva la distinción entre RED históricos
   y regresiones con verde inicial autorizado.
+
+## Acreditacion de regresiones del 24/12/2026
+
+Revision integrada: fd80828.
+Validacion focalizada: 193/193 Vitest.
+TypeScript y git diff --check aprobados.
+
+- 5.1: PR #245, commit aa0f7f3. CA-20 verifica
+  el cierre incierto seguido de yo nulo mediante
+  el modulo real de sesion y un transporte simulado.
+  El borrador y la advertencia anterior no se recuperan
+  al iniciar sesion nuevamente.
+- 6.1: CA-23 acredita exclusion de publicaciones,
+  cambio de generacion, misma y distinta cuenta,
+  descarte de respuestas antiguas y recuperacion
+  automatica de controles.
+  Se verifica en app.js que finally libera el bloqueo
+  exclusivamente cuando publicacionResena === envio.
+
+Limites del contrato:
+CA-8 permite publicar a los cuatro roles autenticados.
+La perdida de autorizacion se verifica mediante los
+estados de sesion anonima, verificando y no verificada.
+No existe un rol autenticado restringido para publicar.
+La exclusion de transporte impide publicaciones
+simultaneas; la titularidad del bloqueo se acredita
+mediante revision estatica y pruebas de exclusion.
+
+No se introducen permisos ni estados artificiales.
+Pendiente: validacion integral sobre la revision
+compartida actual y acreditacion de integracion 7.1.
