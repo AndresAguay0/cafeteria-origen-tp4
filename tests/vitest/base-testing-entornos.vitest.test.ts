@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { matchesGlob, resolve } from 'node:path';
 import { Client, Pool } from 'pg';
 import { expect, it, vi } from 'vitest';
@@ -73,23 +73,48 @@ it('CA-14: guard bloquea consultas y conexiones antes y después de restaurar mo
   }
 });
 
-it.each(['test', 'test:todo'])('CA-14: el agregador de %s conserva DB_* para Node y las elimina para Vitest', nombre => {
-  const suite = nombre === 'test' ? 'test:node' : 'test:node:todo';
-  expect(scripts[nombre]).toContain('scripts/test-aggregate.ts ' + suite);
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
-    !/^(DB_|PG|TEST_|SESSION_SECRET|VITEST|npm_execpath$)/i.test(k)));
-  const hijo = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/test-aggregate.ts', suite], {
-    env: {
-      ...env, NODE_ENV: 'development', DB_CA14: 'sintetica', DB_HOST: 'invalido.invalid',
-      DB_NAME: 'sintetica', DB_USER: 'sintetico', DB_PORT: '0', DB_PASSWORD: generar(),
-      CA14_HIJO: '1', CA14_SUITE: suite, npm_execpath: resolve('tests/vitest/fixtures/base-testing-npm.mjs'),
-    },
-    encoding: 'utf8', timeout: 30000, windowsHide: true,
-  });
-  expect(hijo.error).toBeUndefined();
-  expect(hijo.status, hijo.stderr).toBe(0);
-  expect(hijo.stdout).toContain('CA14_NODE_OK');
-  expect(hijo.stdout).toContain('CA-14: guard bloquea');
+it.each([
+  ['test', 'test:funcional-local', 'test'],
+  ['test:todo', 'test:node:todo', 'development'],
+])('CA-14: el agregador de %s conserva DB_* para Node y las elimina para Vitest', (nombre, suite, modo) => {
+  const [ejecutable, ...argumentos] = scripts[nombre].trim().split(/\s+/);
+  expect([ejecutable, ...argumentos]).toEqual(['node', '--import', 'tsx', 'scripts/test-aggregate.ts', suite]);
+  const prefijoTemporal = resolve(realpathSync('.'), '.origen-ca14-');
+  const temporal = mkdtempSync(prefijoTemporal);
+  try {
+    mkdirSync(resolve(temporal, 'scripts/testing'), { recursive: true });
+    for (const archivo of ['package.json', 'scripts/test-aggregate.ts', 'scripts/testing/seleccion-funcional.ts', 'scripts/testing/inventario-funcional-aprobado.json']) {
+      copyFileSync(archivo, resolve(temporal, archivo));
+    }
+    // Sustituir la reserva local y delegar un hijo sintético con el lanzador real del agregador.
+    writeFileSync(resolve(temporal, 'scripts/testing/runner-funcional-local.ts'), `
+      export async function ejecutarFuncionalLocal(
+        _archivos: string[], entorno: NodeJS.ProcessEnv,
+        lanzar: (argumentos: string[]) => Promise<{ success: boolean }>,
+      ) {
+        if (!entorno.npm_execpath) throw new Error('Falta el lanzador sintético');
+        return (await lanzar([entorno.npm_execpath, 'node-local'])).success;
+      }
+    `);
+    const { SystemRoot, TEMP, TMP, PATH, USERPROFILE } = process.env;
+    const hijo = spawnSync(process.execPath, argumentos, {
+      cwd: temporal,
+      env: {
+        SystemRoot, TEMP, TMP, PATH, USERPROFILE, NODE_ENV: modo, DB_CA14: 'sintetica', DB_HOST: 'invalido.invalid',
+        ORIGEN_RESERVA_LOCAL: 'constancia-del-doble', CA14_HIJO: '1',
+        npm_execpath: resolve('tests/vitest/fixtures/base-testing-npm.mjs'),
+      },
+      encoding: 'utf8', timeout: 30000, windowsHide: true,
+    });
+    expect(hijo.error).toBeUndefined();
+    expect(hijo.status, hijo.stdout + hijo.stderr).toBe(0);
+    expect(hijo.stdout).toContain('CA14_NODE_OK');
+    expect(hijo.stdout).toContain('CA-14: guard bloquea');
+  } finally {
+    if (realpathSync(temporal) === temporal && temporal.startsWith(prefijoTemporal)) {
+      rmSync(temporal, { recursive: true, force: true });
+    }
+  }
 }, 35000);
 
 const integraciones = ['privileges', 'reset-seed'].map(nombre =>

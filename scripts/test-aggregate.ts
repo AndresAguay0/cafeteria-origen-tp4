@@ -1,64 +1,6 @@
-import { readFileSync } from 'node:fs';
-
-function seleccionFuncionalCompleta(): string[] | undefined {
-  try {
-    const paquete = JSON.parse(
-      readFileSync('package.json', 'utf8'),
-    ) as { scripts?: Record<string, unknown> };
-
-    const inventario: unknown = JSON.parse(
-      readFileSync(
-        'scripts/testing/inventario-funcional-aprobado.json',
-        'utf8',
-      ),
-    );
-
-    if (
-      !Array.isArray(inventario) ||
-      inventario.length === 0 ||
-      !inventario.every(
-        (archivo: unknown) => typeof archivo === 'string',
-      )
-    ) {
-      return undefined;
-    }
-
-    const comando = paquete.scripts?.['test:node'];
-
-    if (typeof comando !== 'string') return undefined;
-
-    const prefijo = [
-      'node',
-      '--import',
-      'tsx',
-      '--test',
-      '--test-concurrency=1',
-    ];
-
-    const tokens = comando.trim().split(/\s+/);
-
-    if (!prefijo.every(
-      (valor, indice) => tokens[indice] === valor,
-    )) {
-      return undefined;
-    }
-
-    const seleccion = tokens.slice(prefijo.length);
-    const aprobados = new Set<string>(inventario);
-
-    return (
-      aprobados.size === inventario.length &&
-      seleccion.length === aprobados.size &&
-      new Set(seleccion).size === seleccion.length &&
-      seleccion.every(archivo => aprobados.has(archivo)) &&
-      aprobados.has('tests/pedidos.test.ts')
-    ) ? seleccion : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 import { spawn } from 'node:child_process';
+import { readlinkSync } from 'node:fs';
+import { argumentosHistoricos, seleccionFuncionalCompleta } from './testing/seleccion-funcional';
 
 interface ChildResult {
   success: boolean;
@@ -83,6 +25,10 @@ function environmentWithoutDatabase(environment: NodeJS.ProcessEnv): NodeJS.Proc
 
 async function main(): Promise<void> {
   const nodeScript = process.argv[2];
+  if (nodeScript === 'test:node:docker') {
+    process.exitCode = (await ejecutarHistoricoDocker(process.env)).success ? 0 : 1;
+    return;
+  }
   if (nodeScript !== 'test:funcional-local' && nodeScript !== 'test:node' && nodeScript !== 'test:node:todo') {
     console.error('Uso: npm test o npm run test:todo.');
     process.exitCode = 1;
@@ -103,10 +49,28 @@ async function main(): Promise<void> {
   const vitestEnvironment = environmentWithoutDatabase(inheritedEnvironment);
   const results = await Promise.all([
     ejecutarNode(npmCli, nodeScript, inheritedEnvironment),
-    runNpmScriptWithCli(npmCli, 'test:vitest', vitestEnvironment),
+    ejecutarVitest(npmCli, nodeScript, vitestEnvironment),
   ]);
 
   process.exitCode = results.every((result) => result.success) ? 0 : 1;
+}
+
+async function ejecutarHistoricoDocker(entorno: NodeJS.ProcessEnv): Promise<ChildResult> {
+  const archivos = seleccionFuncionalCompleta();
+  if (!archivos || process.argv.length !== 3 || entorno.DB_HOST !== 'db-test' || entorno.DB_PORT !== '5432' ||
+      entorno.ORIGEN_RESERVA_LOCAL || entorno.NODE_TEST_CONTEXT || entorno.NODE_OPTIONS) {
+    console.error('El complemento histórico requiere la selección aprobada y el entorno exclusivo de app-test.');
+    return { success: false };
+  }
+  try {
+    const { validarEntornoTesting } = await import('../src/testing/arranque');
+    validarEntornoTesting(entorno);
+  } catch {
+    console.error('El entorno de testing del complemento histórico no es válido.');
+    return { success: false };
+  }
+  return lanzar(argumentosHistoricos(archivos, ['--test-reporter=./scripts/testing/reporte-historico-docker.ts']),
+    'Node histórico Docker', entorno);
 }
 
 async function ejecutarNode(npmCli: string, script: string, entorno: NodeJS.ProcessEnv): Promise<ChildResult> {
@@ -140,11 +104,32 @@ function runNpmScriptWithCli(
   return lanzar([npmCli, 'run', script], script, environment);
 }
 
-function lanzar(argumentos: string[], script: string, environment: NodeJS.ProcessEnv): Promise<ChildResult> {
+function ejecutarVitest(npmCli: string, entrada: string, entorno: NodeJS.ProcessEnv): Promise<ChildResult> {
+  if (entrada !== 'test:funcional-local' || process.platform !== 'linux' || process.geteuid?.() !== 0 ||
+      readlinkSync('/proc/self/ns/net') === readlinkSync('/proc/1/ns/net')) {
+    return runNpmScriptWithCli(npmCli, 'test:vitest', entorno);
+  }
+  const { SUDO_UID: uid, SUDO_GID: gid } = entorno;
+  if (!/^[1-9]\d{0,8}$/.test(uid ?? '') || !/^[1-9]\d{0,8}$/.test(gid ?? '')) {
+    console.error('Vitest local Linux requiere la cuenta sin privilegios de la custodia.');
+    return Promise.resolve({ success: false });
+  }
+  const argumentos = [
+    '--net', '--', '/bin/sh', '-c',
+    '/usr/sbin/ip link set dev lo up && exec "$@"',
+    'origen-vitest', '/usr/bin/setpriv', `--reuid=${uid}`, `--regid=${gid}`, '--clear-groups',
+    '--inh-caps=-all', '--ambient-caps=-all', '--bounding-set=-all', '--no-new-privs',
+    process.execPath, npmCli, 'run', 'test:vitest',
+  ];
+  const { HOME, XDG_CONFIG_HOME, XDG_STATE_HOME, XDG_CACHE_HOME, ...explicito } = entorno;
+  return lanzar(argumentos, 'test:vitest', explicito, '/usr/bin/unshare');
+}
+
+function lanzar(argumentos: string[], script: string, environment: NodeJS.ProcessEnv, programa = process.execPath): Promise<ChildResult> {
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn(process.execPath, argumentos, {
+      child = spawn(programa, argumentos, {
         cwd: process.cwd(),
         env: environment,
         shell: false,

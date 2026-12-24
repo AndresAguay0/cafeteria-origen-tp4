@@ -89,3 +89,71 @@ evidencia de cierre de recursos y sesión, resolución de residuos y ausencia
 de actividad con visibilidad completa, o descarte confirmado del destino.
 El supervisor retira la marca solo tras verificar la autorización y la
 evidencia correspondientes.
+
+### Adaptación del perfil local para Linux
+
+Seleccionar el adaptador por el sistema operativo del runtime de Node.
+En Ubuntu WSL2, Node y PostgreSQL se ejecutan dentro de la misma distribución
+con systemd. El camino Windows conserva PowerShell y su supervisión actual.
+Ambos entregan evidencia al mismo inventario local y reutilizan la admisión,
+el canal de acreditación, la sesión de control, el registro y el supervisor.
+
+- Contrastar la constancia vigente de Ailén con la unidad activa de systemd,
+  la identidad del proceso de PostgreSQL 16 (PID y tiempo de inicio) y el
+  directorio de datos canónico. Verificar que ese proceso sirve el endpoint
+  `127.0.0.1` y el puerto explícito acreditados, con escucha solo en loopback.
+  Acreditar el esquema preparado y la restricción efectiva de escritores,
+  incluyendo sockets Unix y posibles reenvíos desde Windows. Mantener las
+  comprobaciones de base, usuario y privilegios efectivos por conexión.
+- Mantener la constancia y el registro en rutas absolutas y canónicas del
+  sistema de archivos nativo de Linux, fuera del checkout y bajo custodia de
+  Ailén, con propietario y permisos verificados. Las claves quedan fuera de
+  esos artefactos. Las invocaciones desde cualquier checkout o alias usan el
+  mismo registro por instancia y base, incluso después de reiniciar WSL.
+- Acreditar antes del arranque un ámbito de procesos controlado por systemd
+  mediante cgroups para el tramo reservado y para la delegación histórica
+  autorizada. El observador debe poder identificar procesos por PID e inicio,
+  contener a los descendientes durante todo el recorrido e informar pérdida
+  de cobertura. El cierre del hijo directo o un listado puntual vacío no
+  acredita el cierre del ámbito. Los participantes no reciben control del
+  ámbito ni acceso de escritura al registro.
+- Usar la evidencia Linux en el supervisor existente. Durante la reserva,
+  bloquear trabajo nuevo y confirmar el cierre de procesos y descendientes,
+  listeners, pools, clientes y backends con visibilidad completa antes de
+  liberar el bloqueo, confirmar el cierre de la sesión de control y retirar
+  atómicamente la revisión propia. La delegación histórica conserva su marca
+  mientras se ejecuta y exige cierre confirmado para retirarla. Ante pérdida
+  de garantías o cierre incierto se aplican la retención y la recuperación
+  autorizada definidas para el perfil local.
+
+## Validación funcional completa en Docker
+
+- Reutilizar `docker-compose.reserva-piloto.yml` y la entrada
+  `--pedidos-ca19-ca20` para la selección reservada existente en
+  `NODE_ENV=test`. Exigir la constancia vigente para esa selección, la
+  acreditación efectiva del daemon y del proyecto, y el registro privado
+  del host. Conservar el aprovisionamiento descartable, la comprobación
+  del destino y rol efectivos, el cierre supervisado y la recuperación
+  autorizada de `reserva-exclusiva-testing`.
+- Tras confirmar el cierre reservado, delegar el complemento de
+  `scripts/testing/inventario-funcional-aprobado.json` en una ejecución
+  efímera de `app-test` del `docker-compose.test.yml` existente, con
+  `NODE_ENV=test` explícito. Usar un proyecto y volumen de testing propios
+  para la validación, distintos de los del piloto y desarrollo, con el
+  esquema preparado, la base `origen_test` y el rol `origen_test_app`
+  verificados según la decisión 56 y `base-testing`. Acreditar el acceso
+  restringido y la ausencia de escritores ajenos. Mantener el servicio
+  HTTP persistente detenido y ejecutar sin publicar puertos. Conservar
+  la selección Node serial y excluir solo el grupo `Pedidos reservados`.
+  Las invocaciones hijas de la regresión de limpieza forman parte de esa
+  prueba y conservan sus filtros y aserciones.
+- Ejecutar `test:vitest` con sus guardas en un contenedor separado, sin
+  credenciales, acceso al daemon ni red hacia PostgreSQL. Proveer los
+  archivos versionados que leen las pruebas, incluidos el manifiesto del
+  piloto, sus Dockerfiles y sus `.dockerignore`, ausentes en la imagen
+  habitual. Usar artefactos de la misma revisión en los tres tramos.
+- Acordar con D la aceptación del resultado conjunto como evidencia
+  funcional en Docker. Registrar revisión, entorno, selecciones,
+  resultados y cierre. La autorización del piloto de pedidos cubre solo
+  CA-19 y CA-20. La delegación histórica y su destino requieren aprobación
+  y acreditación propias. Se conserva la entrada local de `npm test`.

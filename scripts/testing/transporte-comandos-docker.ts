@@ -7,6 +7,7 @@ import type { TransporteComandosDocker } from './inspeccion-docker-host';
 import type { PerfilTesting } from '../../src/testing/reserva-exclusiva';
 import { formatosInspeccionDocker } from './inspeccion-docker-host';
 import type { ResultadoCierre } from './cierre-reserva';
+import { inventarioFalla30 } from './registro-falla-30';
 
 export interface ConfiguracionTransporteDocker {
   readonly contexto: string;
@@ -211,6 +212,9 @@ export async function crearProyectoComposePiloto(configuracion: {
   readonly autorizacionSeguridadE?: import('./admision-seguridad').AutorizacionRecorridoSeguridadE;
 }) {
   const { contexto, daemonId, proyecto, checkout } = configuracion;
+  if (inventarioFalla30(configuracion.autorizacionSeguridadE?.seleccion)) {
+    throw new Error('La ejecución operativa de falla 30 todavía está deshabilitada.');
+  }
   if (!identificador(contexto) || !identificador(daemonId) ||
     !/^piloto-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(proyecto) ||
     !checkout.startsWith('/') || !identificador(checkout) || posix.normalize(checkout) !== checkout) throw fallo();
@@ -244,6 +248,7 @@ export async function crearProyectoComposePiloto(configuracion: {
           '.dockerignore', 'docker-compose.reserva-piloto.yml', 'docker/testing', 'docker/initdb/01-esquema.sql',
           'package.json', 'package-lock.json', 'tsconfig.json', 'src', 'scripts/testing', 'tests/integration/catalogo-variedades.integration.test.ts',
           'tests/adopcion-reserva-pedidos.ts', 'tests/helpers.ts', 'tests/pedidos.test.ts', 'tests/usuario-exclusivo.ts',
+          'tests/seguridad-graphql.test.ts', 'tests/falla-30.ts', 'tests/falla-30-recursos.ts',
         ])) throw new Error('El checkout no corresponde a la revisión aprobada del recorrido de E.');
   }
 

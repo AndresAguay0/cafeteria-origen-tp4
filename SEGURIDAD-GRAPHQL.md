@@ -335,7 +335,7 @@ AUTH-13, AUTH-15 y CFG-05 siguen pendientes fuera del alcance del PR. En una eje
 
 ## 6. Estado de implementación y verificaciones pendientes
 
-Estado documental en `aff96f5`. Las cifras de tareas corresponden a las casillas de OpenSpec.
+Estado documental actualizado al 23/12/2026 sobre `dbee999f1d0e4a2369d60b219b1a4c6d9c9a8da9`. La tabla conserva evidencia histórica; las cifras actuales de tareas corresponden a las casillas de OpenSpec.
 
 En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-consulta`, `autorizacion-rol` y `sesion`. Entre los commits de producción están `cefedcb` (límites), `414b757` y `d2737d2` (roles) y `4dd7de8` (sesión). OpenSpec archivó primero `limite-body-graphql` (12/12 tareas) y luego `introspeccion-produccion` (14/14). La especificación consolidada incorpora CA-18 a CA-24 y CA-25 a CA-28, respectivamente.
 
@@ -344,7 +344,7 @@ En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-con
 | 25 | Introspección según entorno | Procesos aislados | 25/25, PR #101 | Archivado, CA-25 a CA-28 consolidados | Confirmar entorno del despliegue |
 | 26 | Alias y contador por IP | Reglas y login compartido | Incluidos en 160/160 | Sin bloqueo identificado | Revalidar junto con sesión |
 | 27 | Máximo 6 | Fronteras y fragmentos | 16/16 en S08 | Sin bloqueo identificado | Repetir con consultas finales |
-| 28 | Costo máximo 1000 y cuatro listados con límite SQL | Listados, orden y compatibilidad HTTP | 26/26 de límites con cambios locales | DataLoader pendiente | Medir consultas del grafo y repetir la integración |
+| 28 | Costo máximo 1000 y cuatro listados con límite SQL | Listados, orden y compatibilidad HTTP | 26/26 de límites con cambios locales | DataLoader archivado; medición integral pendiente | Medir consultas del grafo y repetir la integración |
 | 29 | Lotes HTTP desactivados | Contador de mutaciones | CA-16 incluido en 25/25 | Sin bloqueo identificado | Conservar la regresión |
 | 30 | Permisos en ambos campos | Helpers, lectura y creación parcial | 20/20 en S09, PR #102 de spec | Decisión 56 | Verificar los diez escenarios de creación en la base dedicada |
 | 31 | Mensajes fijos y trazas desactivadas | Cuatro clases de sugerencia y errores | Incluidos en 25/25 | Sin bloqueo identificado | Mantener cobertura en desarrollo |
@@ -354,7 +354,22 @@ En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-con
 
 **Aislamiento.** La [decisión 56](decisiones.md) exige base PostgreSQL exclusiva y rol dedicado sin privilegios sobre desarrollo o producción. Hay que verificar la identidad efectiva antes de reset o seed. El [pool](src/db.ts) toma sus parámetros de configuración. El [Compose](docker-compose.yml) y el nombre del entorno por sí solos no acreditan aislamiento.
 
-Según el informe de C, consultas anteriores de solo lectura confirmaron que el pool apuntaba a la base de desarrollo mediante un rol con permisos efectivos de escritura y eliminación. No se acreditaron base y rol exclusivos. En ese intento no hubo nuevos tests, ejecución de baterías ni escrituras. El [plan de verificacion-autorizacion-campos](openspec/changes/verificacion-autorizacion-campos/tasks.md) registra 0/22 tareas. La preparación corresponde al integrante E en [base-testing, tarea 1.4](openspec/changes/base-testing/tasks.md) (0/32 del cambio). También sigue activa [limpieza-pedidos-test](openspec/changes/limpieza-pedidos-test/tasks.md) (14/14). Limpiar residuos de pruebas es complementario al aislamiento.
+El diagnóstico histórico de C detectó acceso a desarrollo sin aislamiento acreditado. Desde entonces E integró infraestructura dedicada y reserva compartida. [base-testing](openspec/changes/base-testing/tasks.md) registra 34/36 tareas y [limpieza-pedidos-test](openspec/changes/limpieza-pedidos-test/tasks.md) 16/16; esto no acredita las selecciones de C. [La evidencia de E](docs/base-testing.md) distingue su recorrido reservado de seguridad y las validaciones locales de las baterías integrales aún pendientes.
+
+### 6.1. Actualización de C — 23/12/2026
+
+- Compatibilidad de entorno: PR #158, archivado por #159. Evidencia histórica: seguridad 207/207, test:todo Node 523/523 y Vitest 549/549, funcional 857/857, checklist 37/37. No se repitieron en esta actualización.
+- [Autorización por campo](openspec/changes/verificacion-autorizacion-campos/tasks.md): PR #220 integra consumidores de diez escenarios, doce registros de admisión. 0/22 tareas; falta composición, drenaje y acreditación con E.
+- [Migración CSRF](openspec/changes/migracion-csrf-token-graphql/tasks.md): PR #160 añade Query.csrfToken; RED de seis casos y GREEN posterior, seguridad histórica 213/213. 7/18 tareas; GET REST aún transitorio, integración CA-30–32 pendiente.
+- [Adaptación TP4](openspec/changes/adaptacion-tests-tp4-csrf-graphql/tasks.md): 0/23 tareas. Draft PR separado, commit `bf2a5f662e780e864e4ae94898ecdcedbdf43361`, no integrado en esta base. 36 casos aislados preparados, ocho registros reservados y cuatro cuerpos parciales. Correcciones estáticas de continuidad ADMIN, calibración de un solo uso, preservación de sesiones ajenas e identidad de archivo. Pendientes composición, confinamiento, precarga, drenaje y acreditación con E. No se ejecutaron estos casos.
+
+### 6.2. Revisión estática del frontend administrativo y barra
+
+Sobre el ZIP de la revisión indicada, C revisó las operaciones administrativas y su compatibilidad con límites de costo 1000, profundidad 6 y aliases 5. El transporte CSRF y las restricciones de archivos son compatibles estáticamente; la acreditación integral sigue pendiente. El renderizado mediante texto evita interpretar las salidas como HTML, pero `src/services/conexion.service.ts:48–66` devuelve stdout y stderr. La confidencialidad de esas salidas queda por acreditar conforme a la decisión 21 de [frontend-admin](openspec/changes/frontend-admin/design.md). No se demuestra una fuga efectiva.
+
+Para barra, la lectura conjunta cuesta 802, profundidad 4, dos aliases y limit 50 por estado. C considera favorable la política CA-24 de pausa por TOO_MANY_REQUESTS, sin reenvío automático de mutaciones, con recuperación manual y reactivación solo después de lectura válida. `src/public/js/barra.js:632–637` inicia el reloj antes de confirmar esa lectura; un fallo de red o interno puede dejarlo activo. La línea 208 rechaza ítems vacíos pese al contrato documentado por A. Son observaciones para D, no correcciones implementadas por C. No se acredita recepción ni cierre de tareas de D.
+
+Registros: [panel](docs/sesiones/2026-12-23-c-revision-frontend-admin.md) y [barra](docs/sesiones/2026-12-23-c-revision-frontend-barra.md). Esta actualización es documental: no ejecuta suites, servidores ni operaciones persistentes.
 
 El informe deberá actualizarse tras integrar las funcionalidades pendientes y registrar la verificación final sobre una revisión identificada.
 

@@ -22,7 +22,7 @@ Cada criterio exige al menos una prueba cuyo nombre cite su CA-N. Mantener regre
 
 ## 4. Publicación y actualización
 
-- [ ] 4.1 Rojo — CA-11, CA-12, CA-13, CA-14, CA-15. Verificar variables, ausencia de REST y envío por URL, dependencias faltantes, doble clic, Enter, manejador directo y edición pendiente. Simular confirmación y recarga fallida con recuperación manual.
+- [x] 4.1 Rojo — CA-11, CA-12, CA-13, CA-14, CA-15. Verificar variables, ausencia de REST y envío por URL, dependencias faltantes, doble clic, Enter, manejador directo y edición pendiente. Simular confirmación y recarga fallida con recuperación manual.
 - [x] 4.2 Verde — CA-11, CA-12, CA-13, CA-14, CA-15. Retirar el POST heredado y habilitar exclusivamente la mutación autenticada con bloqueo lógico y visual. Separar confirmación, limpieza del envío y actualización pública.
 
 ## 5. Errores y borradores
@@ -66,3 +66,47 @@ El [balance del 23/12](../../../docs/cierre-frontend-integrante-d.md#balance-del
 - Se conservaron las protecciones del extractor GraphQL.
 - Persisten los controles recomendados AUTH-13, AUTH-15 y CFG-05, fuera del alcance de frontend-resenas.
 - Playwright específico de esta integración pendiente de coordinación con la integrante E.
+
+## Actualización del 24/12/2026
+
+Validación funcional integral sin Docker acreditada por E
+en PR #236, registro 91398fc, sobre b774ed2:
+304/304 Node y 2025/2025 Vitest, salida 0.
+Validación Docker anterior: PR #231, registro 1fe71a5,
+sobre d7829a6: 304/304 Node y 2016/2016 Vitest.
+
+- 4.1 cerrada: cobertura automatizada, Enter nativo
+  verificado el 23/12 y validación integral posterior.
+  Se conserva la distinción entre RED históricos
+  y regresiones con verde inicial autorizado.
+
+## Acreditacion de regresiones del 24/12/2026
+
+Revision integrada: fd80828.
+Validacion focalizada: 193/193 Vitest.
+TypeScript y git diff --check aprobados.
+
+- 5.1: PR #245, commit aa0f7f3. CA-20 verifica
+  el cierre incierto seguido de yo nulo mediante
+  el modulo real de sesion y un transporte simulado.
+  El borrador y la advertencia anterior no se recuperan
+  al iniciar sesion nuevamente.
+- 6.1: CA-23 acredita exclusion de publicaciones,
+  cambio de generacion, misma y distinta cuenta,
+  descarte de respuestas antiguas y recuperacion
+  automatica de controles.
+  Se verifica en app.js que finally libera el bloqueo
+  exclusivamente cuando publicacionResena === envio.
+
+Limites del contrato:
+CA-8 permite publicar a los cuatro roles autenticados.
+La perdida de autorizacion se verifica mediante los
+estados de sesion anonima, verificando y no verificada.
+No existe un rol autenticado restringido para publicar.
+La exclusion de transporte impide publicaciones
+simultaneas; la titularidad del bloqueo se acredita
+mediante revision estatica y pruebas de exclusion.
+
+No se introducen permisos ni estados artificiales.
+Pendiente: validacion integral sobre la revision
+compartida actual y acreditacion de integracion 7.1.

@@ -93,7 +93,7 @@ El equipo ejecutó el checklist sobre el clon de la rama, sin usar el comando Do
 
 ### Regresiones finales de reseñas y barra
 
-La rama `test/frontend-regresiones-finales` registró en el commit `5f7e05d` ocho casos nuevos de las pruebas de frontend-resenas CA-13, CA-19 y CA-23, y frontend-barra CA-13, CA-15, CA-21 y CA-24. El equipo autorizó expresamente los verdes iniciales, según confirmó Valentina. Las ocho pruebas pasaron en su primera ejecución. Vitest aprobó 175/175 pruebas en cuatro archivos. Typecheck y `git diff --check` aprobaron. No hubo rojo funcional ni cambios productivos. Quedan pendientes la verificación en Playwright de Enter en reseñas y teclado nativo en barra, y `npm test` integral para esta revisión.
+La rama `test/frontend-regresiones-finales` registró en el commit `5f7e05d` ocho casos nuevos de las pruebas de frontend-resenas CA-13, CA-19 y CA-23, y frontend-barra CA-13, CA-15, CA-21 y CA-24. El equipo autorizó expresamente los verdes iniciales, según confirmó Valentina. Las ocho pruebas pasaron en su primera ejecución. Vitest aprobó 175/175 pruebas en cuatro archivos. Typecheck y `git diff --check` aprobaron. No hubo rojo funcional ni cambios productivos. En ese corte quedaban pendientes Enter en reseñas, teclado nativo en barra y `npm test` integral para esta revisión.
 
 **Integración de cobertura final — PR #192.** El PR `test/cobertura-final-resenas-barra` se integró mediante `5bd27ac` (cambio de pruebas `40ba9be`). En Node v24.16.0, la ejecución focalizada inicial quedó en 177/178 y la final en 178/178 pruebas de cuatro archivos; typecheck y `git diff --check` aprobaron. Se añadieron tres casos: reseñas CA-20 (primer login con borrador anónimo y cierre incierto confirmado por `yo: null`); barra CA-16 (turno automático durante mutación y reconciliación pendiente); barra CA-27/CA-29 (finalización de mutación obsoleta tras perder permisos). El fallo inicial de CA-16 fue del doble: configuraba la promesa de reconciliación después de resolver la mutación. Se corrigió el orden y se conservó la aserción de exclusión. No hubo defecto productivo ni fase roja legítima.
 
@@ -105,13 +105,13 @@ Las autorizaciones de verdes iniciales documentadas para #184 (`b25c289`) y #186
 
 | Tarea abierta | Evidencia y condición restante |
 |---|---|
-| Reseñas 4.1 | Clic, manejador directo y bloqueo cubiertos. Falta Enter nativo durante el envío. |
+| Reseñas 4.1 | Clic, manejador directo y bloqueo cubiertos. Valentina verificó Enter nativo durante el envío el 23/12. Candidata a cierre tras la validación integral. |
 | Reseñas 5.1 | CA-16 a CA-20 incluyen rechazo parcial, coincidencia pública y primer login. El caso de #192 notifica cierre después de simular incertidumbre. No observa la consulta real de `yo` ni comprueba al reingresar que desaparecieron las ediciones y el aviso protegidos. |
 | Reseñas 6.1 | CA-23 cubre reautenticación, rechazo obsoleto y bloqueos por verificación o cierre. CA-13 impide dos publicaciones simultáneas. Aclarar con el equipo cómo acreditar el bloqueo ajeno y la restricción de permisos, dado que CA-8 admite los cuatro roles autenticados. |
 | Barra 3.1, 4.1 y 6.1 | Candidatas tras validación agregada. CA-6 a CA-12 cubren límites, alias y duplicados. CA-13 a CA-17 cubren reloj, actualización manual, colisiones y reconciliación. CA-23 a CA-26 cubren respuestas parciales, confirmaciones inválidas, tasa, recuperación y propiedad del bloqueo. |
-| Barra 5.1 y 7.1 | Falta teclado nativo en 5.1. En 7.1 hay retirada de datos, almacenamiento, abandono y expiración con lectura pendiente, cambios de generación y pérdida de permisos durante una mutación. Falta acreditar el cierre explícito confirmado con operación pendiente. |
+| Barra 5.1 y 7.1 | El 23/12 Valentina verificó Enter y Espacio en 5.1, candidata a cierre tras la validación integral. En 7.1 hay retirada de datos, almacenamiento, abandono y expiración con lectura pendiente, cambios de generación y pérdida de permisos durante una mutación. Falta acreditar el cierre explícito confirmado con operación pendiente. |
 
-La [verificación manual](verificacion-manual-frontend.md) aporta `yo: null` a sesión 2.2 y catálogo inicial y filtro EXPRESO/Colombia a catálogo 6.1. Falta observar identidad, generaciones y retirada de datos en navegador. El carrito local, la lectura de reseñas y el acceso anónimo al panel fueron informados por Valentina. El PR #164 aporta compra y seguimiento públicos y avance de barra. Siguen pendientes los registros integrales de catálogo 6.1, carrito, sesión y reseñas 7.1, barra 8.1 y administración 11.1, incluida la matriz real de roles.
+La [verificación manual](verificacion-manual-frontend.md) aporta `yo: null` a sesión 2.2 y catálogo inicial y filtro EXPRESO/Colombia a catálogo 6.1. El 23/12 Valentina confirmó también la identidad, los cambios de generación y la retirada de datos privados en el navegador. El carrito local, la lectura de reseñas y el acceso anónimo al panel fueron informados por Valentina. El PR #164 aporta compra y seguimiento públicos y avance de barra. Siguen pendientes los registros integrales de catálogo 6.1, carrito, sesión y reseñas 7.1, barra 8.1 y administración 11.1, incluida la matriz real de roles.
 
 Los acuerdos de A, B y E se detallan abajo. Sigue pendiente acreditar con C la recuperación por tasa en barra 1.1 y completar los acuerdos de sesión y administración 1.1. En cliente 6.7, `eec4727` acredita la conexión del panel, pero falta constancia de coordinación con CA-30 de la migración CSRF. Cliente y barra 1.2 mantienen sus requisitos de anterioridad.
 
@@ -240,13 +240,157 @@ La causa de los seis fallos queda sin determinar. Windows, la ubicación en OneD
 
 ## Pendientes y conclusión
 
-- **Preparación e integración.** El 23/12 se cerró administración 1.2. Siguen pendientes cliente 1.2, barra 1.2 y los acuerdos de sesión, administración y barra 1.1. Quedan por acreditar la verificación manual de sesión en navegador, los recorridos con API real y Playwright por roles de administración 11.1 y el `npm test` integral posterior a las últimas regresiones.
-- **Regresiones finales.** El commit `5f7e05d` añade ocho casos que pasaron inicialmente con autorización grupal expresa. Vitest quedó en 175/175 en cuatro archivos, con typecheck y `git diff --check` aprobados. No hubo fallo funcional ni cambio productivo. Enter y teclado nativo requieren Playwright. `npm test` integral sigue pendiente.
-- **Barra.** El PR #184 incorporó cobertura de validación de listas, confirmaciones, errores y almacenamiento. Las comprobaciones de teclado nativo quedan para Playwright.
+- **Preparación e integración.** El 23/12 se cerró administración 1.2. Siguen pendientes cliente 1.2, barra 1.2 y los acuerdos de sesión, administración y barra 1.1. Quedan por acreditar los recorridos con API real y Playwright por roles de administración 11.1 y el `npm test` integral posterior a las últimas regresiones.
+- **Regresiones finales.** El commit `5f7e05d` añade ocho casos que pasaron inicialmente con autorización grupal expresa. Vitest quedó en 175/175 en cuatro archivos, con typecheck y `git diff --check` aprobados. No hubo fallo funcional ni cambio productivo. Valentina comprobó el teclado nativo en Opera el 23/12. `npm test` integral sigue pendiente.
+- **Barra.** El PR #184 incorporó cobertura de validación de listas, confirmaciones, errores y almacenamiento. La comprobación manual de CA-21 complementa esa cobertura.
 - **Cierre común.** El retiro definitivo de REST corresponde al integrante que finalice último sus tareas de implementación e integración, según el acuerdo grupal. El PR #185 está integrado en `dev` mediante `e9e9886`. El PR #182 estaba abierto y validado en la última consulta confirmada. No se verificó después su estado y este informe no asume que se haya mergeado. Ninguna especificación se archiva en este cierre documental.
 
 La evidencia permite seguir las siete funcionalidades desde sus escenarios hasta los cambios de interfaz y las pruebas registradas. El alcance acreditado termina en las revisiones y entornos identificados. El cierre integral depende de las verificaciones pendientes de cada pantalla y de la integración grupal.
 
+## Verificación manual de sesión del 23/12/2026
+
+**Frontend-sesion 2.2 queda abierta como candidata a cierre.** Valentina Vitale [confirmó manualmente CA-1 a CA-5](verificacion-manual-frontend.md#sesión-del-23122026) en Opera basado en Chromium sobre Windows. Comprobó la consulta inicial, los estados, las generaciones y la cancelación de suscripciones, la continuidad pública anónima, la identidad y los controles autorizados, y el uso del usuario cuando faltaba un nombre visible. También confirmó la retirada inmediata de información privada durante la verificación, la protección ante rechazos e identidades inválidas y la recuperación de la sesión.
+
+El frontend real de `5663e8b` recibió respuestas GraphQL simuladas en memoria. Falta acreditar `npm test` integral con una base aislada antes de cerrar la tarea.
+
+## Verificación manual del teclado del 23/12/2026
+
+Valentina Vitale comprobó el teclado nativo en Opera basado en Chromium sobre Windows con el frontend de `5663e8b` y GraphQL simulado en memoria. El [registro manual](verificacion-manual-frontend.md#teclado-nativo-del-23122026) distingue los datos informados por Valentina de la captura de finalización de barra.
+
+- **frontend-resenas 4.1, CA-12 y CA-13.** Enter conservó el salto de línea en el área de texto y activó una sola publicación desde el botón. Se bloquearon la edición y los reenvíos. Valentina confirmó las variantes sin JavaScript de aplicación y sin cliente GraphQL.
+- **frontend-barra 5.1, CA-21.** Enter y Espacio activaron el avance en ejecuciones independientes. El pedido #12 pasó a `EN_PREPARACION` sin operaciones adicionales ni avances encolados.
+
+Ambas tareas siguen abiertas como candidatas a cierre, sujetas a las condiciones restantes. La comprobación complementa Vitest y deja pendiente acreditar `npm test` integral y Playwright con API real.
+
 ## Verificación manual del 22/12/2026
 
 El registro de entorno, evidencia directa, comprobaciones informadas y límites está en [Verificación manual del frontend](verificacion-manual-frontend.md). La evidencia es parcial y no cierra tareas completas.
+
+
+## Actualización del 24/12/2026
+
+Base documental: dev 65d9a15.
+
+La validación integral sin Docker del PR #236,
+registro 91398fc, acredita 304/304 Node y
+2025/2025 Vitest sobre b774ed2, salida 0.
+
+La validación Docker del PR #231, registro 1fe71a5,
+acredita 304/304 Node y 2016/2016 Vitest
+sobre d7829a6, con salida 0 en los tres tramos.
+
+Se cierran cinco tareas:
+
+- frontend-sesion 2.2.
+- frontend-resenas 4.1.
+- frontend-barra 1.1, 4.1 y 5.1.
+
+La revisión de C acredita el acuerdo actual de barra,
+sin atribuir anterioridad al RED.
+
+Continúan pendientes las regresiones identificadas,
+la alineación contractual de CA-12 de barra,
+la recuperación fallida de CA-24, la revisión de
+confidencialidad de probarConexion y las
+validaciones finales de integración y seguridad.
+
+No se ejecutaron nuevamente las baterías integrales.
+Se reutiliza evidencia versionada del equipo.
+
+## Actualización final del integrante D — 24/12/2026
+
+Base documental: dev 4faede3, PR #250.
+
+### Validación aislada actualizada
+
+Valentina ejecutó sobre e280a9b, en Windows:
+
+- Vitest con maxWorkers=4: 2062/2062 pruebas.
+- Archivos de pruebas: 120/120.
+- Duración: 75,08 segundos.
+- Typecheck: aprobado.
+- Codegen check: aprobado.
+- Git diff check: aprobado.
+- Árbol de trabajo limpio y push confirmado.
+
+### Correcciones de infraestructura
+
+Rama: fix/regresiones-infra-testing.
+
+- 2e475c6: actualización del inventario completo de Node
+  por la incorporación de transporte-csrf-tp4.test.ts.
+- d3e6e3d: canonicalización nativa de la ruta temporal
+  del fixture de confinamiento en Windows.
+- c3a56e5: actualización del grafo de Falla 30.
+- e280a9b: reconciliación del grafo con el PR #249,
+  eliminando seis entradas duplicadas tras el merge.
+
+La reconciliación conserva el grafo de dev, sus hashes
+y las restricciones de seguridad. Las dos suites
+focalizadas de Falla 30 aprobaron 11/11 pruebas.
+
+La integración de la rama requiere revisión del equipo,
+incluida la clasificación de la nueva suite Node.
+
+### Evidencias operativas del equipo
+
+El PR #250 consolida las siguientes acreditaciones:
+
+- npm test sin Docker: 304/304 Node y 2025/2025
+  Vitest sobre b774ed2.
+- Docker funcional: 304/304 Node y 2016/2016
+  Vitest sobre d7829a6.
+- Playwright: ambos recorridos aprobados sobre d7148c6.
+- Checklist: 37/37 controles críticos sobre d7148c6,
+  con tres recomendaciones pendientes.
+
+Estas evidencias corresponden a revisiones anteriores.
+No constituyen una nueva ejecución integral sobre e280a9b.
+
+### Estado de las tareas del frontend
+
+95 de 109 tareas cerradas (87,2 %).
+
+Regresiones con evidencia aislada actualizada:
+
+- frontend-resenas: 5.1 y 6.1.
+- frontend-barra: 3.1, 6.1 y 7.1.
+
+Se conserva su estado abierto hasta acreditar las
+condiciones restantes de cierre.
+
+Integraciones finales pendientes:
+
+- frontend-sesion: 7.1.
+- frontend-catalogo: 6.1.
+- frontend-carrito-pedidos: 7.1.
+- frontend-admin: 11.1.
+- frontend-resenas: 7.1.
+- frontend-barra: 8.1.
+
+Salvedades históricas:
+
+- cliente-graphql 1.2: disponibilidad previa de la
+  infraestructura acreditable por Git, sin constancia
+  completa de la coordinación humana previa al RED.
+- frontend-barra 1.2: evidencia técnica disponible,
+  sin acreditación completa de la preparación histórica.
+- frontend-admin 1.1: acuerdos actuales documentados,
+  sin atribuir aprobación retroactiva a CA-31 a CA-35.
+
+### Condiciones restantes
+
+- Revisión e integración del PR de infraestructura.
+- Validación integral sobre la revisión compartida.
+- Acreditación de la batería de seguridad.
+- Confirmación de integración real de las pantallas.
+- Confirmación de los dos recorridos Playwright existentes.
+- Resolución con B y C de la observación sobre
+  confidencialidad de probarConexion.
+- Resolución grupal de las salvedades históricas.
+- Retiro definitivo de REST según el acuerdo grupal.
+
+No se amplía el alcance funcional ni se duplican E2E.
+No se declaran aprobaciones ni ejecuciones inexistentes.
+No se archivan especificaciones con tareas pendientes.
+

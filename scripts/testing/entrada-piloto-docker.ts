@@ -16,10 +16,12 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { SesionControlVerificable } from './sesion-control';
 import { coincideParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type IdentidadProceso } from './bootstrap-reserva';
 import {
-  archivoRecorridoSeguridadE, capacidadesRecorridoSeguridadE, copiarResultadosAprobados, inventarioRecorridoSeguridadE,
-  leerAutorizacionRecorridoSeguridadE, type AutorizacionRecorridoSeguridadE,
+  archivoRecorridoSeguridadE, capacidadesRecorridoSeguridadE, copiarResultadosAprobados, copiarResultadosSeguridad,
+  inventarioSeguridadDocker,
+  leerAutorizacionRecorridoSeguridadE, leerConstanciaFalla30, type AutorizacionRecorridoSeguridadE,
 } from './admision-seguridad';
 import type { MarcaPersistente } from './cierre-reserva';
+import { archivoFalla30, inventarioFalla30, leerRetencionFalla30 } from './registro-falla-30';
 import { setTimeout as esperar } from 'node:timers/promises';
 import {
   ejecutarPilotoDocker, seleccionPilotoDocker, seleccionPedidosDocker, resolverSeleccionPiloto, opcionPedidosDocker,
@@ -33,8 +35,10 @@ type ControlPiloto = Pick<PuertosSupervisorPilotoDocker, 'conectarControl' | 'pa
   Pick<PuertosPreflightPilotoDocker, 'abrirSonda'>;
 
 const opcionSeguridadE = '--seguridad-e';
+const opcionFalla30 = '--falla-30';
 const seleccionPilotoE = Object.freeze({ archivo: archivoRecorridoSeguridadE, caso: 'Recorrido controlado de seguridad de E' });
-type SeleccionEntradaPiloto = ReturnType<typeof resolverSeleccionPiloto> | typeof seleccionPilotoE;
+const seleccionPilotoFalla30 = Object.freeze({ archivo: archivoFalla30, caso: 'Verificación de autorización de campos' });
+type SeleccionEntradaPiloto = ReturnType<typeof resolverSeleccionPiloto> | typeof seleccionPilotoE | typeof seleccionPilotoFalla30;
 
 export async function conectarCanalControlPiloto(proceso: Pick<ChildProcessWithoutNullStreams, 'stdin' | 'stdout' | 'stderr'> & {
   once(evento: 'error', listener: (error: Error) => void): void;
@@ -195,10 +199,19 @@ planSeguridadAutorizado?: SolicitudPilotoDocker['solicitud']): Promise<
               const estado = await pedir('estado');
               if (estado.terminado === true) {
                 if (estado.exitoso === true && (!seguridad || estado.completado === true)) {
-                  const inventarioE = seguridad && inventarioRecorridoSeguridadE(asignada.seleccionCalificada);
+                  const inventarioE = seguridad && inventarioSeguridadDocker(asignada.seleccionCalificada);
                   if (!inventarioE) return;
                   const resultados = copiarResultadosAprobados(inventarioE, Array.isArray(estado.resultados) ? estado.resultados : undefined);
                   if (resultados) return resultados;
+                }
+                const inventarioFalla = seguridad && inventarioFalla30(asignada.seleccionCalificada);
+                if (inventarioFalla) {
+                  const retencion = leerRetencionFalla30(estado.retencion);
+                  const resultados = copiarResultadosSeguridad(inventarioFalla,
+                    Array.isArray(estado.resultadosSinCierre) ? estado.resultadosSinCierre : undefined);
+                  const error = retencion ? 'Cierre de falla 30 retenido (' + retencion + ').'
+                    : 'Falla 30 terminó sin cierre acreditado.';
+                  throw Object.assign(new Error(error), { retencion, resultados });
                 }
                 if (seguridad) throw new Error('No se confirmó la finalización del participante reservado de seguridad.');
                 throw new Error(pedidos
@@ -350,15 +363,17 @@ export async function ejecutarEntradaPilotoDocker(
   opcion?: string,
   autorizacionSeguridadE?: AutorizacionRecorridoSeguridadE,
 ): Promise<ResultadoPilotoDocker> {
-  const esE = opcion === opcionSeguridadE;
-  const autorizacionE = esE && leerAutorizacionRecorridoSeguridadE(
+  const esFalla30 = opcion === opcionFalla30;
+  const esSeguridad = opcion === opcionSeguridadE || esFalla30;
+  const leerConstancia = esFalla30 ? leerConstanciaFalla30 : leerAutorizacionRecorridoSeguridadE;
+  const autorizacionE = esSeguridad && leerConstancia(
     autorizacionSeguridadE?.seleccion, autorizacionSeguridadE?.vigenteHasta,
   );
-  if (esE ? !autorizacionE : autorizacionSeguridadE !== undefined) {
+  if (esSeguridad ? !autorizacionE : autorizacionSeguridadE !== undefined) {
     throw new Error('La constancia no corresponde a la selección solicitada.');
   }
-  const seleccionAnterior = esE ? undefined : resolverSeleccionPiloto(opcion);
-  const seleccion = seleccionAnterior ?? seleccionPilotoE;
+  const seleccionAnterior = esSeguridad ? undefined : resolverSeleccionPiloto(opcion);
+  const seleccion = seleccionAnterior ?? (esFalla30 ? seleccionPilotoFalla30 : seleccionPilotoE);
   const { checkout, directorioProyecto, directorioRegistro } = rutas;
   const archivo = await lstat(resolve(checkout, seleccion.archivo)).catch(() => undefined);
   if (!archivo?.isFile()) throw new Error('Falta el caso de integración acordado.');
@@ -378,7 +393,7 @@ export async function ejecutarEntradaPilotoDocker(
   const { control: idControl, contenedor, red, volumen } = creado.recursos;
   const planE = autorizacionE ? copiarPlanParticipante({
     ejecucion: proyecto, modo: 'test', destino: { instancia: JSON.stringify([rutas.daemonId, volumen]), base: 'origen_test' },
-    seleccion: [seleccionPilotoE.archivo], capacidades: capacidadesRecorridoSeguridadE, seleccionCalificada: autorizacionE.seleccion,
+    seleccion: [seleccion.archivo], capacidades: capacidadesRecorridoSeguridadE, seleccionCalificada: autorizacionE.seleccion,
   }) : undefined;
   const { solicitud, inspeccion } =
     await puertos.conectarProyecto(proyecto, { recursos: creado.recursos, passwordTesting: creado.passwordTesting }, seleccion).catch(() => {
@@ -503,7 +518,8 @@ export async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: st
           solicitud: {
             ejecucion: proyecto, destino, modo: 'test',
             seleccion: [seleccion.archivo],
-            capacidades: seleccion.archivo === archivoRecorridoSeguridadE ? capacidadesRecorridoSeguridadE : capacidadesSeleccionPiloto(seleccion),
+            capacidades: seleccion.archivo === archivoRecorridoSeguridadE || seleccion.archivo === archivoFalla30
+              ? capacidadesRecorridoSeguridadE : capacidadesSeleccionPiloto(seleccion),
             ...(autorizacionE && { seleccionCalificada: autorizacionE.seleccion }),
           },
         },

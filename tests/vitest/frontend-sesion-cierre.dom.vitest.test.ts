@@ -303,3 +303,74 @@ for (const mismaCuenta of [true, false]) {
     v.publicoIntacto();
   });
 }
+
+test('CA-20: reseñas elimina borrador y advertencia tras cierre incierto confirmado por yo nulo', async () => {
+  const v = await abrir('index');
+
+  const feedback = v.elemento('resena-feedback');
+  const puntaje = v.elemento('resena-calificacion') as HTMLSelectElement;
+  const formulario = v.elemento('form-resena');
+
+  const boton = formulario.querySelector<HTMLButtonElement>(
+    'button[type="submit"]'
+  )!;
+
+  const mensajeInicial = feedback.textContent;
+
+  v.texto().value = 'Opinion privada pendiente';
+  puntaje.value = '3';
+
+  v.consultar.mockRejectedValueOnce(
+    new Error('Fallo de red')
+  );
+
+  formulario.dispatchEvent(new Event('submit', {
+    bubbles: true,
+    cancelable: true,
+  }));
+
+  await setImmediate();
+
+  expect(v.consultar.mock.calls[0][0])
+    .toMatch(/mutation\s+PublicarResena\b/);
+
+  const advertencia = feedback.textContent!;
+
+  expect(advertencia.trim()).not.toBe('');
+  expect(advertencia).not.toBe(mensajeInicial);
+  expect(v.texto().value).toBe('Opinion privada pendiente');
+
+  v.simularCierre(new Error('Fallo de red'));
+  await v.salir();
+
+  expect(v.actual().estado).toBe('no-verificada');
+  expect(boton.disabled).toBe(true);
+  expect(v.texto().value).toBe('');
+
+  v.consultar.mockResolvedValueOnce({ yo: null });
+
+  await v.sesion.verificar();
+  await setImmediate();
+
+  expect(v.actual().estado).toBe('anonima');
+  expect(v.texto().value).toBe('');
+  expect(puntaje.value).toBe('5');
+  expect(feedback.textContent).not.toContain(advertencia);
+
+  v.consultar.mockResolvedValueOnce({ login: cuenta });
+
+  await v.sesion.iniciar(cuenta.usuario, randomUUID());
+  await setImmediate();
+
+  expect(v.actual().estado).toBe('autenticada');
+  expect(v.texto().value).toBe('');
+  expect(puntaje.value).toBe('5');
+  expect(feedback.textContent).not.toContain(advertencia);
+  expect(boton.disabled).toBe(false);
+
+  expect(v.consultar.mock.calls.filter(([documento]) =>
+    /mutation\s+PublicarResena\b/.test(documento)
+  )).toHaveLength(1);
+
+  v.publicoIntacto();
+});

@@ -3,6 +3,7 @@ import { lstat, readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { entradaCoincide, evidenciaLocalCoincide, identificadorExplicito, type InventarioLocal, type PerfilTesting } from '../../src/testing/reserva-exclusiva';
+import { observarHostLinux, registroLocalLinux, rutaCustodiaLinux } from './custodia-postgres-linux';
 
 type PerfilLocal = Extract<PerfilTesting, { tipo: 'local' }>;
 
@@ -127,6 +128,7 @@ async function rutaPrivada(entrada: string, directorio: boolean): Promise<string
 }
 
 export async function abrirCustodiaLocal(entorno: NodeJS.ProcessEnv) {
+  if (process.platform === 'linux') return abrirCustodiaLinux(entorno);
   const archivo = await rutaPrivada(entorno.ORIGEN_RESERVA_LOCAL ?? '', false);
   const texto = await readFile(archivo, 'utf8');
   const constancia = leerConstanciaLocal(JSON.parse(texto), Date.now());
@@ -147,11 +149,53 @@ export async function abrirCustodiaLocal(entorno: NodeJS.ProcessEnv) {
   }
   const inicial = await observar();
   const acreditada = acreditarHostLocal(constancia, inicial, Date.now());
-  return { ...acreditada, registro,
+  return { ...acreditada, registro, sistema: 'win32' as const,
     vigenteAhora: () => Date.parse(constancia.vigenteHasta) > Date.now(),
     async verificar() {
       const actual = await observar();
       if (actual.pid !== inicial.pid || actual.inicio !== inicial.inicio) throw new Error('Cambió el proceso del servicio local.');
+      acreditarHostLocal(constancia, actual, Date.now());
+    },
+  };
+}
+
+async function abrirCustodiaLinux(entorno: NodeJS.ProcessEnv) {
+  const archivo = entorno.ORIGEN_RESERVA_LOCAL ?? '';
+  const identidadArchivo = await rutaCustodiaLinux(archivo, false);
+  const texto = await readFile(archivo, 'utf8');
+  const entrada: unknown = JSON.parse(texto);
+  if (!objeto(entrada) || typeof entrada.uidParticipante !== 'number' || typeof entrada.gidParticipante !== 'number' ||
+      ![entrada.uidParticipante, entrada.gidParticipante].every(id => Number.isSafeInteger(id) && id >= 1000 && id < 65534) ||
+      !/^[1-9]\d{0,8}$/.test(entorno.SUDO_UID ?? '') || !/^[1-9]\d{0,8}$/.test(entorno.SUDO_GID ?? '') ||
+      Number(entorno.SUDO_UID) === entrada.uidParticipante) {
+    throw new Error('Falta acreditar la cuenta de ejecución local Linux.');
+  }
+  const { uidParticipante: uid, gidParticipante: gid, ...datos } = entrada;
+  const participante = { uid, gid };
+  const constancia = leerConstanciaLocal(datos, Date.now());
+  const registro = constancia.registro;
+  if (registro !== registroLocalLinux) throw new Error('El destino requiere el registro canónico de custodia Linux.');
+  const identidadRegistro = await rutaCustodiaLinux(registro, true);
+
+  async function observar() {
+    const [archivoActual, registroActual, contenido] = await Promise.all([
+      rutaCustodiaLinux(archivo, false), rutaCustodiaLinux(registro, true), readFile(archivo, 'utf8'),
+    ]);
+    if (contenido !== texto || archivoActual.ino !== identidadArchivo.ino || archivoActual.dev !== identidadArchivo.dev ||
+        registroActual.ino !== identidadRegistro.ino || registroActual.dev !== identidadRegistro.dev) {
+      throw new Error('Cambió la custodia local Linux.');
+    }
+    return observarHostLinux(constancia, participante);
+  }
+
+  const inicial = await observar();
+  const acreditada = acreditarHostLocal(constancia, inicial, Date.now());
+  return { ...acreditada, sistema: 'linux' as const, participante, registro,
+    vigenteAhora: () => Date.parse(constancia.vigenteHasta) > Date.now(),
+    async verificar() {
+      if (Date.parse(constancia.vigenteHasta) <= Date.now()) throw new Error('Venció la constancia local Linux.');
+      const actual = await observar();
+      if (actual.pid !== inicial.pid || actual.inicio !== inicial.inicio) throw new Error('Cambió PostgreSQL local Linux.');
       acreditarHostLocal(constancia, actual, Date.now());
     },
   };

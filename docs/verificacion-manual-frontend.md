@@ -1,6 +1,8 @@
 ﻿# Verificación manual del frontend
 
-**Responsable:** Valentina Vitale  
+## Verificación del 22/12/2026
+
+**Responsable:** Valentina Vitale
 **Fecha:** 22/12/2026  
 **Alcance:** observaciones manuales en entorno local de desarrollo.
 
@@ -55,7 +57,7 @@ Valentina informó como satisfactorios, sin compartir payloads, respuestas ni ca
 
 Estas comunicaciones se registran como reporte de la usuaria, no como evidencia directa ni como cierre de los CA correspondientes.
 
-## Límites y pendientes
+## Límites y pendientes del 22/12/2026
 
 - Las observaciones corresponden al entorno de desarrollo.
 - No se confirmó ningún pedido ni se publicó ninguna reseña.
@@ -64,3 +66,40 @@ Estas comunicaciones se registran como reporte de la usuaria, no como evidencia 
 - La estabilidad literal del documento GraphQL entre cambios de filtros no se acredita con una única solicitud observada.
 - La reserva exclusiva de testing continúa pendiente de habilitación por E.
 - No se cierran tareas completas con esta evidencia parcial.
+
+## Teclado nativo del 23/12/2026
+
+Valentina Vitale usó Opera basado en Chromium en Windows, sin versión exacta informada. El servidor temporal en `127.0.0.1:49173` sirvió el frontend real de `5663e8b` con respuestas GraphQL simuladas en memoria e identidades ficticias CLIENTE y BARISTA. No se usaron PostgreSQL, Docker ni un backend real.
+
+### Contadores y procedencia
+
+| Pantalla y momento | Fuente informada | Mutaciones | Pendientes | Lecturas | Rechazos | Envíos convencionales |
+|---|---|---:|---:|---:|---:|---:|
+| Reseñas durante la espera | Valentina | 1 | 1 | 3 | 0 | 0 |
+| Reseñas tras liberar | Valentina | 1 | 0 | 4 | 0 | 0 |
+| Barra al finalizar | Captura de finalización descrita por Valentina | 1 | 0 | 6 | 0 | 0 |
+
+El registro de barra corresponde a una captura de finalización. No se informó a qué tecla corresponde ni se aportaron contadores separados para ambas ejecuciones.
+
+### Comprobaciones confirmadas por Valentina
+
+- **Reseñas, CA-12 y CA-13.** Enter dentro del área de texto conservó el salto de línea. Con el foco en «Publicar reseña», Enter inició la publicación. Durante la espera se bloquearon la edición y los envíos repetidos. Al liberar la respuesta apareció la confirmación, se limpió el borrador y se actualizó el listado. Valentina confirmó verbalmente que las variantes sin JavaScript de la aplicación y sin cliente GraphQL funcionaron satisfactoriamente.
+- **Barra, CA-21.** Valentina confirmó que activó el avance con Enter y con Espacio en ejecuciones independientes. Durante la espera se mantuvo la exclusión, sin operaciones adicionales ni avances encolados. El pedido #12 pasó de `PENDIENTE` a `EN_PREPARACION`. Apareció la confirmación y los controles volvieron a estar disponibles.
+
+Estas verificaciones complementan Vitest. No sustituyen `npm test` integral ni los recorridos Playwright con API real. `frontend-resenas 4.1` y `frontend-barra 5.1` quedan abiertas como candidatas a cierre, sujetas a la validación integral y las demás condiciones pendientes.
+
+## Sesión del 23/12/2026
+
+Valentina Vitale realizó las verificaciones manuales de `frontend-sesion 2.2` en Opera basado en Chromium sobre Windows. El servidor temporal en `127.0.0.1:49173` sirvió el frontend real de `5663e8b` con respuestas GraphQL simuladas en memoria, sin PostgreSQL, Docker ni backend real.
+
+Valentina informó resultados satisfactorios para los cinco criterios.
+
+| Criterio | Observación manual confirmada por Valentina |
+|---|---|
+| CA-1 | Comprobó la consulta inicial, las notificaciones de estado y generación, las suscripciones y el cese de notificaciones al cancelar una suscripción. |
+| CA-2 | La sesión anónima permitió seguir usando las funciones públicas. |
+| CA-3 | La interfaz mostró la identidad autenticada y habilitó los controles autorizados. |
+| CA-4 | La interfaz mostró el nombre de usuario cuando el nombre era nulo, estaba vacío o contenía solo espacios. |
+| CA-5 | La interfaz retiró de inmediato la información privada durante la verificación y mantuvo la protección ante el rechazo y las identidades inválidas. Una nueva verificación con identidad válida permitió recuperar la sesión. |
+
+La evidencia procede de la confirmación manual de Valentina. La simulación permite comprobar la respuesta del frontend sin acreditar la recuperación de sesión contra el backend real. La tarea 2.2 queda abierta como candidata a cierre hasta acreditar `npm test` integral con una base aislada.

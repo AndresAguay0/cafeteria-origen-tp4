@@ -159,8 +159,86 @@ incluye los cinco históricos de pedidos. La delegación también usa el
 registro para impedir que otra ejecución admita el destino mientras se
 ejecutan los casos históricos. Si queda una marca retenida, se
 aplica la recuperación autorizada descrita en el diseño de
-`integracion-runners-reserva`. La revisión aislada del runner deja pendiente
-la acreditación de la instancia concreta y la validación del ciclo operativo.
+`integracion-runners-reserva`.
+
+#### Precondiciones para Ubuntu WSL2 con systemd
+
+- Ejecutar Node 22 y PostgreSQL 16 de Ubuntu en la misma distribución WSL2,
+  con systemd como PID 1 y cgroups v2. La custodia prepara una unidad
+  `postgresql@16-<cluster>.service` activa y un namespace de red exclusivo
+  para la instancia y el runner, con `lo` levantada como única interfaz.
+  El supervisor observa el ejecutable del postmaster, su PID e inicio,
+  su cgroup y su directorio de datos en el filesystem nativo. El
+  postmaster debe escuchar en `127.0.0.1` en el puerto declarado y tener
+  deshabilitados los sockets Unix de PostgreSQL (`unix_socket_directories`
+  vacío). Ailén verifica la ausencia de puentes, proxies y reenvíos desde
+  Windows u otros namespaces y restringe el ingreso a los procesos
+  acreditados.
+- Preparar el esquema de `base-testing` en `origen_test`, con el rol
+  `origen_test_app` y el acceso de escritura restringido a los
+  participantes admitidos. Acreditar las reglas efectivas de PostgreSQL,
+  la ausencia de bases de negocio y de escritores ajenos. Entregar por
+  entorno `NODE_ENV=test`, `DB_HOST=127.0.0.1`, el `DB_PORT` explícito,
+  `DB_NAME=origen_test`, `DB_USER=origen_test_app`, `DB_PASSWORD` y
+  `SESSION_SECRET`. La constancia incluye las mismas claves del formato
+  local, con la unidad systemd en `servicio`, la ruta canónica exacta del
+  directorio de datos en `instancia` y dos números adicionales,
+  `uidParticipante` y `gidParticipante`. Corresponden a una cuenta
+  dedicada sin login, distinta de PostgreSQL, de root y de la cuenta
+  que ejecuta Vitest.
+- Usar rutas absolutas y canónicas en el ext4 nativo, fuera del checkout.
+  La constancia indicada en `ORIGEN_RESERVA_LOCAL` pertenece a root y
+  tiene modo `0600`. El valor de `registro` es
+  `/var/lib/origen-testing/reservas`, con propietario root y modo
+  `0700`. Los directorios padre pertenecen a root y excluyen escrituras
+  de grupo u otros usuarios. Ailén custodia ambos artefactos. La misma
+  ruta de registro se usa desde cualquier checkout y tras reiniciar WSL.
+- Iniciar el `npm test` de la revisión aprobada desde el namespace
+  privado mediante la elevación de la cuenta de custodia. Conservar
+  `SUDO_UID` y `SUDO_GID` de esa cuenta sin privilegios. La cuenta debe
+  poder ejecutar Vitest y escribir sus archivos temporales de prueba.
+  La cuenta participante debe poder leer y ejecutar el checkout, Node
+  y sus dependencias, con el grupo primario habilitado para ping local
+  sin capacidades elevadas. Ailén comprueba que ambas cuentas carezcan
+  de vías de delegación mediante systemd, Docker o la interoperabilidad
+  de WSL. El supervisor requiere visibilidad de `/proc` y del árbol
+  cgroup, además de `systemctl`, `systemd-run`, `busctl`, `ip`, `getent`,
+  `setpriv` y `unshare` de Ubuntu.
+
+El supervisor acredita dos ámbitos systemd bajo control exclusivo de root
+antes de abrir la sesión de control. Los procesos de Node ingresan en su ámbito antes de
+cargar las pruebas y bajan a la cuenta participante. Cada ámbito tiene un
+límite de 15 minutos. Vitest conserva su selección y guardas, corre con la
+cuenta de custodia sin privilegios en otra red de loopback y recibe el
+entorno filtrado. Tras cerrar el ámbito histórico, el supervisor verifica
+el catálogo con una sesión de control antes de retirar la marca.
+
+Si queda una marca, Ailén debe autorizar la recuperación existente para
+esa marca y revisión. Debe aportar evidencia de cese de recursos, cierre
+de la sesión, resolución de residuos y ausencia de actividad con visibilidad
+completa, o evidencia de descarte del destino. El reinicio de WSL conserva
+la marca y la decisión de recuperación sigue sujeta a esa evidencia.
+
+#### Acreditación operativa de CA-6 a CA-8 del 24/12/2026
+
+- La revisión `b774ed22867c847ae71c0d3fc7e54301b3f4c6e3` se ejecutó en
+  Ubuntu 24.04 WSL2 con systemd, cgroups v2, Node 22.24.0 y PostgreSQL
+  16.16 privado. El registro operativo es
+  `origen-npm-test-20261224T032954Z.log`.
+- **CA-6.** `npm test` sin Docker terminó con código de salida 0. Node
+  aprobó 304/304 pruebas y Vitest aprobó 2025/2025 en 115 archivos. Al
+  cierre, el registro de reservas quedó vacío, con cero ámbitos systemd
+  pendientes y cero conexiones PostgreSQL pendientes.
+- **CA-7.** Las pruebas aisladas del runner respaldan el rechazo de
+  evidencia insuficiente antes de abrir una conexión o cargar la suite
+  afectada.
+- **CA-8.** El fallo previo de CA-22 dejó una marca retenida. La
+  recuperación se autorizó y se ejecutó mediante el supervisor, con
+  descarte confirmado del destino de esa ejecución.
+- El PR #234 corrigió el `PATH` del supervisor y del participante. El
+  PR #235 adaptó la aserción de ping de CA-22 a Ubuntu. El ping se
+  ejecutó dentro del namespace privado sin capacidades elevadas, con
+  el ejecutable original del host.
 
 ## Docker aislado
 
@@ -243,6 +321,70 @@ La confirmación de cierre cubre listeners, pools, procesos y backends de Postgr
 
 Esta acreditación corresponde exclusivamente a la selección autorizada de CA-19 y CA-20. No habilita automáticamente otros consumidores, la falla 30 ni las ejecuciones generales contra PostgreSQL.
 
+### Validación funcional completa en Docker (CA-5 de integracion-runners-reserva)
+
+Antes de ejecutar los tres tramos, acordá con D la aceptación del resultado
+conjunto y acreditá por separado los dos destinos Docker. Usá un checkout
+limpio de la misma revisión para el piloto, la imagen de `app-test` y Vitest.
+Registrá el SHA, el daemon y contexto autorizados, las referencias a las
+autorizaciones, el proyecto, el volumen y la identidad de la imagen.
+
+1. Ejecutá el [piloto reservado de pedidos](#piloto-reservado-de-pedidos-en-ubuntu-wsl-2)
+   con su constancia vigente, el registro privado del host y
+   `--pedidos-ca19-ca20`. El participante exige CA-19 y CA-20, con los
+   subcasos sin mesa y sin cliente. Continuá tras la salida 0 y el cierre
+   supervisado, incluido el descarte confirmado del proyecto del piloto.
+   Ante retención, conservá el registro y aplicá la recuperación autorizada
+   del piloto.
+
+2. Para el histórico, usá un proyecto y un volumen de testing propios y
+   distintos de los del piloto y de desarrollo. En WSL, asigná a
+   `proyecto` el nombre de ese proyecto acreditado y cargá las variables
+   de Compose mediante el canal autorizado. Verificá acceso restringido,
+   ausencia de escritores ajenos, esquema preparado y ausencia de
+   puertos publicados. Mantené `app-test` persistente detenido. Prepará
+   únicamente la base y construí la imagen de la revisión acordada.
+
+   ```bash
+   docker compose -p "$proyecto" -f docker-compose.test.yml stop app-test
+   docker compose -p "$proyecto" -f docker-compose.test.yml up -d --wait db-test
+   docker compose -p "$proyecto" -f docker-compose.test.yml build app-test
+   imagen=$(docker image inspect --format '{{.Id}}' "${proyecto}-app-test")
+   ```
+
+   Contrastá la red y el volumen efectivos con la acreditación. En un
+   único contenedor efímero, el control de solo lectura verifica la
+   identidad y los privilegios de `origen_test` y `origen_test_app` antes
+   de iniciar Node.
+
+   ```bash
+   docker compose -p "$proyecto" -f docker-compose.test.yml run --rm --no-deps \
+     -e NODE_ENV=test -e TEST_BASE_TESTING_RESET_SEED=0 app-test \
+     sh -ec 'npm run test:db && npm run test:node:docker'
+   ```
+
+   El complemento se ejecuta en serie, excluye el grupo `Pedidos reservados`
+   y exige los cinco casos históricos de pedidos. La regresión de limpieza
+   conserva sus procesos hijos. Registrá la salida y confirmá que el
+   contenedor efímero se retiró. Cerrá el proyecto propio con
+   `docker compose -p "$proyecto" -f docker-compose.test.yml down`, que
+   conserva el volumen.
+
+3. Ejecutá la selección habitual de Vitest una vez sobre el ID de imagen
+   registrado. El contenedor carece de red, montajes y credenciales de
+   PostgreSQL o Docker. La imagen incluye los archivos versionados que
+   las pruebas leen y conserva las guardas de Vitest.
+
+   ```bash
+   docker run --rm --network none --no-healthcheck -e NODE_ENV=test "$imagen" npm run test:vitest
+   ```
+
+Registrá los casos, los códigos de salida y el cierre de los tres tramos.
+Una selección incompleta o duplicada, un fallo o un cierre incierto impide
+acreditar el resultado conjunto. El registro del 23/12/2026 acredita los
+tres tramos de CA-5 sobre la revisión `d7829a6`.
+[Resultado de la validación funcional Docker](#resultado-de-la-validación-funcional-docker--23122026).
+
 ### Validación operativa del recorrido de seguridad de E
 Fecha: 23/12/2026.
 Revisión integrada: 0077dad81e13bef8a4164d5a994c8f6ebafc673e (PR #209).
@@ -293,3 +435,43 @@ no forman parte de esta acreditación.
 
 Queda pendiente confirmar con C la recepción
 y compatibilidad de las interfaces entregadas.
+
+### Validaciones locales de integración — 23/12/2026
+
+- Entorno: Windows, Node 22 y PostgreSQL 16 privado de testing.
+- Revisión c17237c: Vitest, 2005/2005 pruebas aprobadas.
+- Node Test Runner: 301 pruebas aprobadas y 3 fallidas.
+- CA-22 de administración: incompatibilidad del comando ping con Windows.
+- CA-1 y CA-3 de limpieza de pedidos: corrección integrada mediante PR #224, con 108 regresiones aisladas aprobadas en ese corte.
+- Revisión d7148c6: Playwright, ambos recorridos existentes aprobados, salida 0 y sin marca de bloqueo pendiente.
+- Revisión d7148c6: checklist de seguridad, 37/37 controles críticos aprobados, 3 recomendaciones pendientes y salida 0.
+
+Las validaciones funcionales posteriores se registraron por perfil. La
+corrida Docker `d7829a6` cubrió el piloto de pedidos, el complemento
+histórico de Node y Vitest aislado. La corrida Linux `b774ed2` acreditó
+`npm test` sin Docker. La batería integral de seguridad y las selecciones
+operativas de falla 30, CSRF TP4 y cookies de C siguen pendientes de sus
+propias precondiciones y autorizaciones.
+[CA-5 en Docker](#resultado-de-la-validación-funcional-docker--23122026) ·
+[CA-6 a CA-8 en Linux](#acreditación-operativa-de-ca-6-a-ca-8-del-24122026).
+
+### Resultado de la validación funcional Docker — 23/12/2026
+
+Revisión: d7829a65a980e6f3ee5722d70145d061fb4f21c7.
+Referencias: PR #227, #228 y #229.
+Perfil: Docker Desktop, Ubuntu WSL2.
+Contexto: default.
+Daemon: b1914c76-4e08-457c-8a2c-c85d04e7fbe1.
+Proyecto histórico: origen-testing-ca5-20261223233848.
+Volumen: origen-testing-ca5-20261223233848_datos_test.
+Imagen: sha256:ee8ff1564d757dde9ee7efce7fd2d2958c235960cc5bab43745b53f27497bfca.
+
+Resultados:
+Piloto CA-19 y CA-20: salida 0 y registro vacío.
+Node histórico: 304/304 aprobados, sin omisiones ni fallos.
+Vitest aislado sin red: 2016/2016 aprobados en 114 archivos.
+Cierre del proyecto histórico confirmado, conservando el volumen.
+
+Los tres tramos finalizaron con código de salida 0. El PR #231 integró
+el registro de CA-5 de `integracion-runners-reserva`. El alcance de esta
+corrida fue la selección funcional Docker descrita arriba.

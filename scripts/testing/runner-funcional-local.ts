@@ -8,22 +8,26 @@ import { crearAlmacenMarcasDisco } from './almacen-marcas-disco';
 import { crearSupervisorCierre, type IdentidadBackend, type MarcaPersistente, type RegistroCierreReserva, type PuertosDrenaje } from './cierre-reserva';
 import { abrirCustodiaLocal, objeto } from './custodia-postgres-local';
 import { crearRegistroPersistente } from './registro-persistente';
-import { ejecutarConReserva, type PuertosReserva, type SolicitudReserva } from './reserva-exclusiva';
+import { acreditarSesionReserva, ejecutarConReserva, type PuertosReserva, type SolicitudReserva } from './reserva-exclusiva';
+import { argumentosHistoricos } from './seleccion-funcional';
 import { conectarSesionControl, type SesionControlVerificable } from './sesion-control';
 import { capacidadesSeleccionPiloto, seleccionPedidosDocker } from './supervisor-piloto-docker';
 import { crearPuertosPostgresControlLocal } from './transporte-postgres-sesion-control';
 import { identificarProcesoLocal, vigilarArbolLocal } from './vigilancia-local';
+import { abrirAmbitoLinux } from './vigilancia-local-linux';
 
 const seleccionPedidos = [seleccionPedidosDocker.archivo];
 const propositos = ['vigencia', 'escuchar', 'preparacion', 'peticion', 'persistencia', 'limpieza'];
 type Custodia = Awaited<ReturnType<typeof abrirCustodiaLocal>>;
 type LanzarHistorico = (argumentos: string[]) => Promise<{ success: boolean }>;
+type AmbitoLinux = Awaited<ReturnType<typeof abrirAmbitoLinux>>;
 
 interface EjecucionLocal {
   readonly proceso: IdentidadProceso;
   readonly fin: Promise<boolean>;
   readonly backends: readonly IdentidadBackend[];
   readonly drenaje: Omit<PuertosDrenaje, 'inspeccionarCatalogo' | 'sesion'>;
+  verificarCustodia?(): Promise<void>;
   cerrar(): Promise<void>;
 }
 
@@ -57,12 +61,19 @@ export async function ejecutarBateriaFuncionalLocal(
             !await control.sinOtrosBackends?.()) throw new Error('No se acreditó la sesión ni el ámbito exclusivo de pedidos.');
         const proceso = recorrido = await puertos.iniciarPedidos(marca, control);
         const exitoso = await proceso.fin;
-        const cierre = await crearSupervisorCierre(puertos.registro).drenar({
+        const cierre = await crearSupervisorCierre({
+          ...puertos.registro,
+          async retirarSiCoincide(actual, cancelacion) {
+            await proceso.verificarCustodia?.();
+            return puertos.registro.retirarSiCoincide(actual, cancelacion);
+          },
+        }).drenar({
           marca, hijo: proceso.proceso, descendientes: [], backends: proceso.backends,
         }, 22000, {
           ...proceso.drenaje,
           supervisorPerdido: AbortSignal.any([proceso.drenaje.supervisorPerdido, control.perdida]),
           async inspeccionarCatalogo() {
+            await proceso.verificarCustodia?.();
             const vacio = await control.sinOtrosBackends?.();
             return { activos: [], visibilidad: vacio ? 'completa' : 'parcial', actividad: exitoso && vacio ? 'ninguna' : 'desconocida' };
           },
@@ -91,23 +102,23 @@ export async function ejecutarBateriaFuncionalLocal(
     }
   }
   if (!liberada) return false;
-  return puertos.historico(['--import', 'tsx', '--test', '--test-concurrency=1',
-    '--test-skip-pattern=^Pedidos reservados$', ...archivos]);
+  return puertos.historico(argumentosHistoricos(archivos));
 }
 
 async function iniciarPedidos(
   marca: MarcaPersistente, sesion: SesionControlVerificable, custodia: Custodia, entorno: NodeJS.ProcessEnv,
-  registro: RegistroCierreReserva,
+  registro: RegistroCierreReserva, linux?: AmbitoLinux,
 ): Promise<EjecucionLocal> {
   await custodia.verificar();
   sesion.perdida.throwIfAborted();
-  const grupo = await vigilarArbolLocal(entorno);
+  const grupo = linux ?? await vigilarArbolLocal(entorno);
   let proceso: ChildProcess;
   try {
     grupo.perdida.throwIfAborted();
     sesion.perdida.throwIfAborted();
     proceso = fork(join(__dirname, 'participante-pedidos-local.ts'), [], {
       execArgv: ['--import', 'tsx'], env: entorno, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+      ...linux?.opcionesFork,
     });
   } catch (error) {
     await grupo.confirmar();
@@ -131,8 +142,15 @@ async function iniciarPedidos(
   });
   const perdida = AbortSignal.any([perdido.signal, sesion.perdida, grupo.perdida]);
   const interrumpir = () => { if (proceso.connected) proceso.disconnect(); };
-  perdida.addEventListener('abort', interrumpir, { once: true });
-  if (perdida.aborted) interrumpir();
+  const revocar = () => {
+    interrumpir();
+    if (linux && !terminado) {
+      proceso.kill('SIGKILL');
+      void linux.confirmar(true);
+    }
+  };
+  perdida.addEventListener('abort', revocar, { once: true });
+  if (perdida.aborted) revocar();
   let observacion: Promise<void> | undefined;
   const vigilancia = setInterval(() => {
     observacion ??= custodia.verificar().catch(() => perdido.abort()).finally(() => { observacion = undefined; });
@@ -149,7 +167,7 @@ async function iniciarPedidos(
   }
   try {
     if (!proceso.pid || !proceso.connected) throw new Error('No se pudo lanzar el participante local.');
-    const identidad = await identificarProcesoLocal(proceso.pid, entorno);
+    const identidad = linux ? await linux.admitir(proceso) : await identificarProcesoLocal(proceso.pid, entorno);
     const solicitud: SolicitudParticipante = {
       ejecucion: marca.ejecucion, destino: marca.destino, modo: 'test', proceso: identidad,
       seleccion: seleccionPedidos, capacidades: capacidadesSeleccionPiloto(seleccionPedidosDocker),
@@ -159,6 +177,7 @@ async function iniciarPedidos(
       turno = turno.then(async () => {
         if (!objeto(peticion) || peticion.id !== ++ultimo || typeof peticion.proposito !== 'string' ||
             !proceso.connected || perdida.aborted || completado || !custodia.vigenteAhora()) throw new Error('Canal local revocado.');
+        await linux?.verificar();
         const vigente = await registro.leer(marca.destino);
         const propia = vigente?.ejecucion === marca.ejecucion && vigente.revision === marca.revision;
         const observados = propia ? await sesion.backendsParticipante?.(`origen-reserva-${marca.ejecucion}`) : undefined;
@@ -181,6 +200,7 @@ async function iniciarPedidos(
     const resultado = Promise.race([fin, esperar(90000, false, { ref: false, signal: plazo.signal })]).finally(() => plazo.abort());
     return {
       proceso: identidad, fin: resultado, cerrar, backends,
+      verificarCustodia: linux ? () => custodia.verificar() : undefined,
       drenaje: {
         supervisorPerdido: perdida,
         reloj: { programar(ms, vencer) { const reloj = setTimeout(vencer, ms); return () => clearTimeout(reloj); } },
@@ -207,8 +227,10 @@ export async function ejecutarFuncionalLocal(archivos: string[], entorno: NodeJS
   const reservado: NodeJS.ProcessEnv = {
     NODE_ENV: 'test', DB_HOST: perfil.ruta.host, DB_PORT: String(perfil.ruta.puerto),
     DB_NAME: 'origen_test', DB_USER: 'origen_test_app', DB_PASSWORD: entorno.DB_PASSWORD,
-    SESSION_SECRET: entorno.SESSION_SECRET, SystemRoot: entorno.SystemRoot,
-    TEMP: entorno.TEMP, TMP: entorno.TMP, USERPROFILE: entorno.USERPROFILE, PATH: entorno.PATH,
+    SESSION_SECRET: entorno.SESSION_SECRET,
+    ...(custodia.sistema === 'linux' ? { PATH: '/usr/bin:/bin' } : {
+      SystemRoot: entorno.SystemRoot, TEMP: entorno.TEMP, TMP: entorno.TMP, USERPROFILE: entorno.USERPROFILE, PATH: entorno.PATH,
+    }),
   };
   const explicito = Object.fromEntries(Object.entries(reservado).filter(([, valor]) => valor !== undefined));
   const password = explicito.DB_PASSWORD;
@@ -216,36 +238,118 @@ export async function ejecutarFuncionalLocal(archivos: string[], entorno: NodeJS
       ['NODE_ENV', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER'].some(clave => entorno[clave] !== explicito[clave]) ||
       process.execArgv.join(' ') !== '--import tsx') return false;
 
-  const registro = crearRegistroPersistente(crearAlmacenMarcasDisco(custodia.registro), randomUUID);
-  const ejecucion = randomUUID();
-  const salida = await ejecutarEntrada({
-    recorrido: 'reservado', entorno: explicito, heredado: entorno, seleccion: seleccionPedidos, precargas: ['tsx'],
-  }, { entornoReservado: explicito, seleccionReservada: seleccionPedidos, precargasPermitidas: ['tsx'] }, async () => {
-    const exito = await ejecutarBateriaFuncionalLocal(archivos, { ejecucion, perfil, ruta: perfil.ruta }, {
-      registro,
-      async inventarioLocal() { await custodia.verificar(); return custodia.inventario; },
-      conectarControl: () => conectarSesionControl({ destino: perfil.destino, ruta: perfil.ruta, usuario: 'origen_test_app', password },
-        crearPuertosPostgresControlLocal(perfil, custodia.inventario)),
-      iniciarPedidos: (marca, sesion) => iniciarPedidos(marca, sesion, custodia, explicito, registro),
-      async historico(argumentos) {
-        // La fase delegada usa la misma barrera de admisión para excluir otras corridas en el destino.
-        const delegacion = randomUUID();
-        await custodia.verificar();
-        if (!await registro.intentarCrear(perfil.destino, delegacion)) return false;
-        const grupo = await vigilarArbolLocal(entorno);
-        let resultado: { success: boolean };
-        try { resultado = await lanzar(argumentos); }
-        finally { if (!await grupo.confirmar()) throw new Error('No se confirmó el cierre de la delegación histórica.'); }
-        if (!resultado.success || grupo.perdida.aborted || !await registro.retirarPropia(perfil.destino, delegacion)) {
-          console.error('La delegación histórica falló o su marca quedó sin liberar.');
-          return false;
-        }
-        return true;
-      },
-      diagnosticar: mensaje => console.error(mensaje),
+  const ambitos: AmbitoLinux[] = [];
+  async function preparar(tramo: 'reservado' | 'historico') {
+    if (custodia.sistema !== 'linux') return undefined;
+    const ambito = await abrirAmbitoLinux(tramo, custodia.participante);
+    let cierre: Promise<boolean> | undefined;
+    const supervisado = { ...ambito, confirmar: (forzar = false) => {
+      if (forzar && cierre) return ambito.confirmar(true);
+      return cierre ??= ambito.confirmar(forzar);
+    } };
+    ambitos.push(supervisado);
+    return supervisado;
+  }
+  try {
+    const pedidosLinux = await preparar('reservado');
+    const historicoLinux = await preparar('historico');
+    return await ejecutar(password, pedidosLinux, historicoLinux);
+  } catch (error) {
+    if (custodia.sistema !== 'linux') throw error;
+    console.error('Falló la acreditación, ejecución o supervisión local Linux.');
+    return false;
+  } finally {
+    await Promise.all(ambitos.map(ambito => ambito.confirmar()));
+  }
+
+  async function ejecutar(password: string, pedidosLinux?: AmbitoLinux, historicoLinux?: AmbitoLinux) {
+    const registro = crearRegistroPersistente(crearAlmacenMarcasDisco(custodia.registro), randomUUID);
+    const ejecucion = randomUUID();
+    const conectar = () => conectarSesionControl({ destino: perfil.destino, ruta: perfil.ruta, usuario: 'origen_test_app', password },
+      crearPuertosPostgresControlLocal(perfil, custodia.inventario));
+    const heredado = { ...entorno };
+    // En Linux el PATH de npm pertenece al supervisor. Los participantes reciben el PATH explícito.
+    if (custodia.sistema === 'linux') delete heredado.PATH;
+    const salida = await ejecutarEntrada({
+      recorrido: 'reservado', entorno: explicito, heredado, seleccion: seleccionPedidos, precargas: ['tsx'],
+    }, { entornoReservado: explicito, seleccionReservada: seleccionPedidos, precargasPermitidas: ['tsx'] }, async () => {
+      const exito = await ejecutarBateriaFuncionalLocal(archivos, { ejecucion, perfil, ruta: perfil.ruta }, {
+        registro,
+        async inventarioLocal() {
+          await custodia.verificar();
+          await Promise.all([pedidosLinux?.verificar(), historicoLinux?.verificar()]);
+          return custodia.inventario;
+        },
+        async conectarControl() {
+          if (pedidosLinux && historicoLinux) {
+            await custodia.verificar();
+            await Promise.all([pedidosLinux.verificar(), historicoLinux.verificar()]);
+          }
+          return conectar();
+        },
+        iniciarPedidos: (marca, sesion) => iniciarPedidos(marca, sesion, custodia, explicito, registro, pedidosLinux),
+        async historico(argumentos) {
+          // La fase delegada usa la misma barrera de admisión para excluir otras corridas en el destino.
+          const delegacion = randomUUID();
+          await custodia.verificar();
+          await historicoLinux?.verificar();
+          if (!await registro.intentarCrear(perfil.destino, delegacion)) return false;
+          if (historicoLinux) {
+            const marca = await registro.leer(perfil.destino);
+            if (!marca || marca.ejecucion !== delegacion) return false;
+            const revision = marca.revision;
+            const perdida = new AbortController();
+            async function verificar() {
+              await custodia.verificar();
+              const actual = await registro.leer(perfil.destino);
+              if (actual?.revision !== revision || actual.ejecucion !== delegacion) throw new Error('Cambió la marca histórica.');
+            }
+            let observacion: Promise<void> | undefined;
+            const reloj = setInterval(() => {
+              observacion ??= verificar().catch(() => perdida.abort()).finally(() => { observacion = undefined; });
+            }, 1500);
+            let exito = false;
+            try {
+              await verificar();
+              perdida.signal.throwIfAborted();
+              exito = await historicoLinux.ejecutar(argumentos, explicito, perdida.signal);
+            } finally {
+              clearInterval(reloj);
+              await observacion;
+              const cierre = await historicoLinux.confirmar();
+              exito = exito && cierre && !perdida.signal.aborted;
+            }
+            if (!exito) return false;
+            await verificar();
+            const control = await conectar();
+            const cancelacion = AbortSignal.any([historicoLinux.perdida, perdida.signal, control.perdida]);
+            try {
+              if (await acreditarSesionReserva(control, perfil.destino) || !await control.sinOtrosBackends?.()) {
+                throw new Error('No se confirmó la ausencia de backends del tramo histórico.');
+              }
+              cancelacion.throwIfAborted();
+              await control.liberarBloqueo();
+            } finally {
+              await control.cerrar();
+            }
+            await verificar();
+            return registro.retirarSiCoincide(marca, cancelacion);
+          }
+          const grupo = await vigilarArbolLocal(entorno);
+          let resultado: { success: boolean };
+          try { resultado = await lanzar(argumentos); }
+          finally { if (!await grupo.confirmar()) throw new Error('No se confirmó el cierre de la delegación histórica.'); }
+          if (!resultado.success || grupo.perdida.aborted || !await registro.retirarPropia(perfil.destino, delegacion)) {
+            console.error('La delegación histórica falló o su marca quedó sin liberar.');
+            return false;
+          }
+          return true;
+        },
+        diagnosticar: mensaje => console.error(mensaje),
+      });
+      return exito ? { codigoSalida: 0 } : { codigoSalida: 1 };
     });
-    return exito ? { codigoSalida: 0 } : { codigoSalida: 1 };
-  });
-  if (salida.codigoSalida !== 0) console.error('La activación funcional local no se completó.');
-  return salida.codigoSalida === 0;
+    if (salida.codigoSalida !== 0) console.error('La activación funcional local no se completó.');
+    return salida.codigoSalida === 0;
+  }
 }

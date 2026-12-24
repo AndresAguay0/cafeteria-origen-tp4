@@ -1363,3 +1363,139 @@ test('CA-27 y CA-29: descarta la finalización de una mutación tras perder perm
   expect(vista.consultar).toHaveBeenCalledTimes(llamadas);
   expect(vista.sesion.informarError).not.toHaveBeenCalled();
 });
+
+test('CA-12: acepta pedidos con items vacios', async () => {
+  const vista = await abrirBarra('BARISTA', {
+    pendientes: [
+      {
+        ...datosBarra.pendientes[0],
+        items: [],
+      },
+    ],
+    enPreparacion: datosBarra.enPreparacion,
+  });
+
+  expect(
+    vista.dom.getElementById('barra-pendientes')?.textContent
+  ).toContain('Pedido #12');
+
+  expect(buscarAvanceBarra(vista, '12').disabled).toBe(false);
+});
+
+test.each(['consulta', 'mutacion'] as const)(
+  'CA-24: mantiene la pausa tras recuperacion manual fallida en %s',
+  async operacion => {
+    const vista = await abrirBarra('BARISTA');
+
+    const actualizar = vista.dom.querySelector<HTMLButtonElement>(
+      '#barra-actualizar'
+    )!;
+
+    vista.consultar.mockRejectedValueOnce(
+      Object.assign(new Error('Demasiadas solicitudes.'), {
+        extensions: { code: 'TOO_MANY_REQUESTS' },
+      })
+    );
+
+    if (operacion === 'consulta') {
+      actualizar.click();
+    } else {
+      buscarAvanceBarra(vista, '12').click();
+    }
+
+    await setImmediate();
+
+    const intervalos = vista.temporizador.mock.calls.length;
+
+    vista.consultar.mockRejectedValueOnce(
+      new Error('Error de conexion')
+    );
+
+    actualizar.click();
+    await setImmediate();
+
+    expect(vista.consultar).toHaveBeenCalledTimes(3);
+    expect(vista.temporizador).toHaveBeenCalledTimes(intervalos);
+    expect(buscarAvanceBarra(vista, '12').disabled).toBe(true);
+    expect(actualizar.disabled).toBe(false);
+
+    vista.consultar.mockResolvedValueOnce(datosBarra);
+
+    actualizar.click();
+    await setImmediate();
+
+    expect(vista.consultar).toHaveBeenCalledTimes(4);
+    expect(vista.temporizador).toHaveBeenCalledTimes(intervalos + 1);
+    expect(buscarAvanceBarra(vista, '12').disabled).toBe(false);
+  }
+);
+
+test.each(['consulta', 'mutacion'] as const)(
+  'CA-27 y CA-29: cierre confirmado durante %s pendiente',
+  async operacion => {
+    const vista = await abrirBarra('BARISTA');
+
+    let completar!: (datos: unknown) => void;
+
+    vista.consultar.mockImplementationOnce(
+      () => new Promise(resolve => {
+        completar = resolve;
+      })
+    );
+
+    if (operacion === 'consulta') {
+      vista.dom.querySelector<HTMLButtonElement>(
+        '#barra-actualizar'
+      )!.click();
+    } else {
+      buscarAvanceBarra(vista, '12').click();
+    }
+
+    vista.notificar({
+      estado: 'anonima',
+      identidad: null,
+      generacion: 2,
+      motivo: 'cierre',
+      operacion: null,
+    });
+
+    expect(vista.dom.getElementById('barra-cola')?.hidden)
+      .toBe(true);
+
+    expect(vista.dom.getElementById('barra-pendientes')?.textContent)
+      .toBe('');
+
+    expect(vista.dom.getElementById('barra-preparacion')?.textContent)
+      .toBe('');
+
+    expect(vista.cancelarTemporizador).toHaveBeenCalled();
+
+    const intervalos = vista.temporizador.mock.calls.length;
+    const consultas = vista.consultar.mock.calls.length;
+
+    completar(
+      operacion === 'consulta'
+        ? datosBarra
+        : {
+            cambiarEstadoPedido: {
+              id: '12',
+              estado: 'EN_PREPARACION',
+            },
+          }
+    );
+
+    await setImmediate();
+
+    expect(vista.dom.getElementById('barra-cola')?.hidden)
+      .toBe(true);
+
+    expect(vista.dom.getElementById('barra-pendientes')?.textContent)
+      .toBe('');
+
+    expect(vista.dom.getElementById('barra-preparacion')?.textContent)
+      .toBe('');
+
+    expect(vista.temporizador).toHaveBeenCalledTimes(intervalos);
+    expect(vista.consultar).toHaveBeenCalledTimes(consultas);
+  }
+);

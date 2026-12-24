@@ -50,3 +50,11 @@ No vale un rojo por un error de carga, de tipos o de conexión a la base.
 | CA-1 | 1.3 | 2.1 |
 | CA-2 | 1.4 | 2.2 |
 | CA-3 | 1.5 | Desde 1.5; se mantiene con 2.1 y 2.2 |
+
+## Ajuste de delegación para la reserva exclusiva
+
+- [x] Registrar el RED aislado de CA-1, CA-3 y CA-11 en el punto de delegación y comprobar que CA-2 conserva el recorrido completo de reportes.
+- [x] Corregir la delegación histórica de pedidos y verificar GREEN con los cinco casos históricos, las aserciones de limpieza y propiedad y la cobertura reservada completa de CA-19 y CA-20, incluidos sus subcasos.
+
+- RED (`7db00b4`). CA-1 y CA-3 fallaron por el hook reservado sin acreditación. CA-11 detectó que el padre aceptaba un hijo con cuatro casos históricos en verde. CA-2 pasó.
+- GREEN aislado. Pasaron 108 regresiones de delegación, recorrido funcional local, participante reservado Node y limpieza reservada, además de `npm run typecheck` y `git diff --check`. La validación operativa queda fuera de esta ejecución.
