@@ -50,11 +50,17 @@ export interface HttpCasoSeguridad {
   limpiarDependencias(): Promise<void>;
 }
 
+export interface DobleConexionTp4 {
+  spawn(...argumentos: unknown[]): unknown;
+  trabajosPendientes(): readonly Promise<void>[];
+}
+
 export interface PuertosAdmisionSeguridad {
   readonly inventario: readonly CasoSeguridad[];
   readonly modulosAutorizados: readonly string[];
   acreditarGrafo?(alcance: AlcanceSeguridad, vigencia: AbortSignal): Promise<EvidenciaGrafoSeguridad | undefined>;
   acreditarRecursos?(alcance: AlcanceSeguridad, vigencia: AbortSignal): Promise<ConfirmacionCierre>;
+  cargarDobleConexionTp4?(): Promise<DobleConexionTp4>;
   escucharPrivado(alcance: AlcanceSeguridad): Promise<void>;
   abrirCasoHttp?(username: string): HttpCasoSeguridad;
   confirmarFinCasos?(alcance: AlcanceSeguridad, vigencia: AbortSignal): Promise<ConfirmacionCierre>;
