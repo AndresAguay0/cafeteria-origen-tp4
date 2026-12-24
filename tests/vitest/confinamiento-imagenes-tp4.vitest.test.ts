@@ -3,6 +3,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { Sesion } from '../../src/tipos';
 import type { CasoSeguridad, PuertosAdmisionSeguridad } from '../../scripts/testing/admision-seguridad';
 import { arrancarParticipante, type EntradaParticipante } from '../../scripts/testing/bootstrap-reserva';
 import * as ciclo from '../../scripts/testing/ciclo-http-seguridad';
@@ -54,7 +55,7 @@ function preparar() {
     },
   };
   const control = new AbortController();
-  const sesiones = new Map();
+  const sesiones = new Map<string, Sesion>();
   const retenerBarrera = vi.fn();
   const acreditarArbolImagenesTp4 = vi.fn(async () => ({ raizCanonica: raiz, retenerBarrera }));
   const escucharPrivado = vi.fn(async () => {
@@ -64,6 +65,7 @@ function preparar() {
   const cerrarAdmision = vi.fn();
   const confirmarFinTrabajoAsociado = vi.fn<() => Promise<'confirmado' | 'incierto'>>(async () => 'confirmado');
   const confirmarFinCasos = vi.fn<() => Promise<'confirmado' | 'incierto'>>(async () => 'confirmado');
+  const limpiarDependencias = vi.fn(async () => {});
 
   function ejecutar(caso = async () => {}, habilitarArbol = true) {
     const admisionSeguridad = {
@@ -76,7 +78,7 @@ function preparar() {
       abrirCasoHttp: () => ({
         almacenSesiones: sesiones, cerrarAdmision, confirmarFinTrabajoAsociado,
         async confirmarFinSolicitudes() { return 'confirmado' as const; },
-        async limpiarDependencias() {},
+        limpiarDependencias,
       }),
     };
     return arrancarParticipante(entrada, {
@@ -104,7 +106,7 @@ function preparar() {
   }
   return {
     raiz, destino, externo, ejecutar, escucharPrivado, retenerBarrera, acreditarArbolImagenesTp4, confirmarFinCasos,
-    confirmarFinTrabajoAsociado, anterior,
+    confirmarFinTrabajoAsociado, limpiarDependencias, anterior,
   };
 }
 
@@ -203,4 +205,45 @@ it.each(['drenaje', 'identidad', 'cierre'] as const)('CA-74: conserva la barrera
   expect(f.retenerBarrera).toHaveBeenCalled();
   expect(fs.writeFileSync).not.toBe(originales.writeFileSync);
   if (motivo !== 'cierre') expect(fs.readFileSync(f.destino)).toEqual(motivo === 'identidad' ? Buffer.from('ajeno') : subir);
+});
+
+it('CA-74: concilia un alta exclusiva sin URL y permite verificar la restauración después del drenaje', async () => {
+  const f = preparar();
+  const perdida = new Error('Respuesta simulada perdida.');
+  const restaurado = vi.fn();
+  let anterior: ReturnType<typeof ciclo.inventariarImagenesTp4>;
+  f.limpiarDependencias.mockImplementationOnce(async () => {
+    expect(ciclo.inventariarImagenesTp4()).toEqual(anterior);
+    restaurado();
+  });
+  const salida = await f.ejecutar(async () => {
+    anterior = ciclo.inventariarImagenesTp4();
+    await expect(ciclo.observarIntentoImagenTp4(async () => {
+      fs.writeFileSync(f.destino, subir, { flag: 'wx' });
+      throw perdida;
+    })).rejects.toBe(perdida);
+    expect(fs.existsSync(f.destino)).toBe(true);
+  });
+  expect(restaurado).toHaveBeenCalled();
+  expect(salida.codigoSalida).toBe(0);
+  expect(f.retenerBarrera).not.toHaveBeenCalled();
+});
+
+it('CA-74: la colisión en la creación exclusiva nunca sobrescribe ni habilita la baja del archivo ajeno', async () => {
+  const f = preparar();
+  const verificado = vi.fn();
+  const salida = await f.ejecutar(async () => {
+    const { evidencia } = await ciclo.observarIntentoImagenTp4(async () => {
+      originales.writeFileSync(f.destino, 'ajeno', { flag: 'wx' });
+      expect(() => fs.writeFileSync(f.destino, subir, { flag: 'wx' })).toThrow();
+      return { status: 500, body: {} };
+    });
+    expect(evidencia.escriturasInternas).toBe(1);
+    expect(evidencia.creacionesDelIntento).toEqual([]);
+    verificado();
+  });
+  expect(verificado).toHaveBeenCalled();
+  expect(salida.codigoSalida).toBe(1);
+  expect(f.retenerBarrera).toHaveBeenCalledWith('escritura-incierta');
+  expect(fs.readFileSync(f.destino, 'utf8')).toBe('ajeno');
 });
