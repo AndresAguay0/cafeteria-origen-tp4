@@ -10,16 +10,23 @@
 - [ ] 2.1 Escribir pruebas aisladas RED para CA-1 a CA-4, reutilizando los dobles disponibles.
 - [ ] 2.2 Integrar los mecanismos existentes y verificar GREEN sin modificar las suites específicas de C.
 - [x] 2.3 Verificar CA-5 con dobles aislados de selección, resultados y cierre, reutilizando las entradas existentes.
-- [ ] 2.4 Escribir pruebas RED aisladas para CA-6 a CA-8 con dobles de evidencia del host, supervisión, registro y conexión. Cubrir selección y orden, rechazo previo a conexión e imports, pérdida de cobertura, retención y recuperación. Verificar por regresión que Windows conserva su recorrido.
-- [ ] 2.5 Adaptar la observación y supervisión del perfil local a Linux y verificar GREEN de CA-6 a CA-8 sobre la reserva y el runner existentes.
+- [x] 2.4 Escribir pruebas RED aisladas para CA-6 a CA-8 con dobles de evidencia del host, supervisión, registro y conexión. Cubrir selección y orden, rechazo previo a conexión e imports, pérdida de cobertura, retención y recuperación. Verificar por regresión que Windows conserva su recorrido.
+- [x] 2.5 Adaptar la observación y supervisión del perfil local a Linux y verificar GREEN de CA-6 a CA-8 sobre la reserva y el runner existentes.
 
 ## 3. Validación
 
-- [ ] 3.1 Verificar typecheck y regresiones aisladas.
+- [x] 3.1 Verificar typecheck y regresiones aisladas.
 - [ ] 3.2 Validar las baterías completas en los entornos autorizados, una vez satisfechas sus precondiciones.
   - Para CA-5, acreditar ambos destinos Docker y la disponibilidad de los archivos que requiere Vitest. Registrar los tres resultados y cierres sobre la misma revisión.
   - Para CA-6 a CA-8, acreditar el PostgreSQL 16 privado en Ubuntu WSL2 con systemd antes de la validación operativa. Registrar el resultado y cierre de `npm test` sin Docker sobre el inventario aprobado.
 - [ ] 3.3 Registrar resultados, limitaciones e integrar mediante PR revisado.
+
+### Verificación aislada de CA-6 a CA-8
+
+- RED en `05c17d5` con cuatro fallos esperados de Linux y una regresión de Windows aprobada.
+- GREEN con los cinco casos nuevos aprobados y 199 casos aprobados en 16 archivos de la selección de regresión.
+- Typecheck, OpenSpec strict y `git diff --check` satisfactorios.
+- La acreditación real y el cierre operativo de Ubuntu WSL2 siguen pendientes. Las precondiciones están documentadas en `docs/base-testing.md`.
 
 ## Avance parcial de CA-1
 

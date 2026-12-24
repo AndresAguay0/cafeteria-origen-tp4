@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { readlinkSync } from 'node:fs';
 import { argumentosHistoricos, seleccionFuncionalCompleta } from './testing/seleccion-funcional';
 
 interface ChildResult {
@@ -48,7 +49,7 @@ async function main(): Promise<void> {
   const vitestEnvironment = environmentWithoutDatabase(inheritedEnvironment);
   const results = await Promise.all([
     ejecutarNode(npmCli, nodeScript, inheritedEnvironment),
-    runNpmScriptWithCli(npmCli, 'test:vitest', vitestEnvironment),
+    ejecutarVitest(npmCli, nodeScript, vitestEnvironment),
   ]);
 
   process.exitCode = results.every((result) => result.success) ? 0 : 1;
@@ -103,11 +104,32 @@ function runNpmScriptWithCli(
   return lanzar([npmCli, 'run', script], script, environment);
 }
 
-function lanzar(argumentos: string[], script: string, environment: NodeJS.ProcessEnv): Promise<ChildResult> {
+function ejecutarVitest(npmCli: string, entrada: string, entorno: NodeJS.ProcessEnv): Promise<ChildResult> {
+  if (entrada !== 'test:funcional-local' || process.platform !== 'linux' || process.geteuid?.() !== 0 ||
+      readlinkSync('/proc/self/ns/net') === readlinkSync('/proc/1/ns/net')) {
+    return runNpmScriptWithCli(npmCli, 'test:vitest', entorno);
+  }
+  const { SUDO_UID: uid, SUDO_GID: gid } = entorno;
+  if (!/^[1-9]\d{0,8}$/.test(uid ?? '') || !/^[1-9]\d{0,8}$/.test(gid ?? '')) {
+    console.error('Vitest local Linux requiere la cuenta sin privilegios de la custodia.');
+    return Promise.resolve({ success: false });
+  }
+  const argumentos = [
+    '--net', '--', '/bin/sh', '-c',
+    '/usr/sbin/ip link set dev lo up && exec "$@"',
+    'origen-vitest', '/usr/bin/setpriv', `--reuid=${uid}`, `--regid=${gid}`, '--clear-groups',
+    '--inh-caps=-all', '--ambient-caps=-all', '--bounding-set=-all', '--no-new-privs',
+    process.execPath, npmCli, 'run', 'test:vitest',
+  ];
+  const { HOME, XDG_CONFIG_HOME, XDG_STATE_HOME, XDG_CACHE_HOME, ...explicito } = entorno;
+  return lanzar(argumentos, 'test:vitest', explicito, '/usr/bin/unshare');
+}
+
+function lanzar(argumentos: string[], script: string, environment: NodeJS.ProcessEnv, programa = process.execPath): Promise<ChildResult> {
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn(process.execPath, argumentos, {
+      child = spawn(programa, argumentos, {
         cwd: process.cwd(),
         env: environment,
         shell: false,

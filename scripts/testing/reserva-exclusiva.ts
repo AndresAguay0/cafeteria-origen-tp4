@@ -51,7 +51,7 @@ async function acreditarPerfil(solicitud: SolicitudReserva, puertos: PuertosRese
     : evidenciaDockerCoincide(perfil, await puertos.inventarioDocker(ruta));
 }
 
-async function comprobarSesion(
+export async function acreditarSesionReserva(
   sesion: SesionControl,
   destino: DestinoCanonico,
 ): Promise<'control' | 'bloqueo' | undefined> {
@@ -90,7 +90,7 @@ export async function ejecutarConReserva(
     return { admitida: false, etapa };
   }
 
-  const rechazo = await comprobarSesion(sesion, destino);
+  const rechazo = await acreditarSesionReserva(sesion, destino);
   if (rechazo !== undefined) {
     try {
       await sesion.cerrar();
