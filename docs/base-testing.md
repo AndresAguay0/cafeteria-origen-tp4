@@ -381,8 +381,9 @@ autorizaciones, el proyecto, el volumen y la identidad de la imagen.
 
 Registrá los casos, los códigos de salida y el cierre de los tres tramos.
 Una selección incompleta o duplicada, un fallo o un cierre incierto impide
-acreditar el resultado conjunto. La acreditación operativa de CA-5 está
-pendiente.
+acreditar el resultado conjunto. El registro del 23/12/2026 acredita los
+tres tramos de CA-5 sobre la revisión `d7829a6`.
+[Resultado de la validación funcional Docker](#resultado-de-la-validación-funcional-docker--23122026).
 
 ### Validación operativa del recorrido de seguridad de E
 Fecha: 23/12/2026.
@@ -441,16 +442,21 @@ y compatibilidad de las interfaces entregadas.
 - Revisión c17237c: Vitest, 2005/2005 pruebas aprobadas.
 - Node Test Runner: 301 pruebas aprobadas y 3 fallidas.
 - CA-22 de administración: incompatibilidad del comando ping con Windows.
-- CA-1 y CA-3 de limpieza de pedidos: corrección integrada mediante PR #224, con 108 regresiones aisladas aprobadas y validación operativa pendiente.
+- CA-1 y CA-3 de limpieza de pedidos: corrección integrada mediante PR #224, con 108 regresiones aisladas aprobadas en ese corte.
 - Revisión d7148c6: Playwright, ambos recorridos existentes aprobados, salida 0 y sin marca de bloqueo pendiente.
 - Revisión d7148c6: checklist de seguridad, 37/37 controles críticos aprobados, 3 recomendaciones pendientes y salida 0.
 
-Al cierre de esas validaciones locales, las baterías integrales en Docker
-seguían pendientes. La acreditación posterior de `npm test` completo sin
-Docker quedó registrada el
-[24/12/2026](#acreditación-operativa-de-ca-6-a-ca-8-del-24122026).
+Las validaciones funcionales posteriores se registraron por perfil. La
+corrida Docker `d7829a6` cubrió el piloto de pedidos, el complemento
+histórico de Node y Vitest aislado. La corrida Linux `b774ed2` acreditó
+`npm test` sin Docker. La batería integral de seguridad y las selecciones
+operativas de falla 30, CSRF TP4 y cookies de C siguen pendientes de sus
+propias precondiciones y autorizaciones.
+[CA-5 en Docker](#resultado-de-la-validación-funcional-docker--23122026) ·
+[CA-6 a CA-8 en Linux](#acreditación-operativa-de-ca-6-a-ca-8-del-24122026).
 
-Resultado de la validación funcional Docker — 23/12/2026
+### Resultado de la validación funcional Docker — 23/12/2026
+
 Revisión: d7829a65a980e6f3ee5722d70145d061fb4f21c7.
 Referencias: PR #227, #228 y #229.
 Perfil: Docker Desktop, Ubuntu WSL2.
@@ -466,6 +472,6 @@ Node histórico: 304/304 aprobados, sin omisiones ni fallos.
 Vitest aislado sin red: 2016/2016 aprobados en 114 archivos.
 Cierre del proyecto histórico confirmado, conservando el volumen.
 
-Los tres tramos finalizaron con código de salida 0.
-La evidencia corresponde a CA-5 de integracion-runners-reserva.
-No acredita la batería general de seguridad ni npm test sin Docker.
+Los tres tramos finalizaron con código de salida 0. El PR #231 integró
+el registro de CA-5 de `integracion-runners-reserva`. El alcance de esta
+corrida fue la selección funcional Docker descrita arriba.

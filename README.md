@@ -82,11 +82,18 @@ El agregador de pruebas ejecuta Vitest con `NODE_ENV=test` y excluye las variabl
 
 Las suites que realizan escrituras sobre PostgreSQL requieren un entorno de testing autorizado y las garantías de aislamiento correspondientes.
 
-Las ejecuciones integrales afectadas por las correcciones de limpieza de pedidos y la reserva exclusiva permanecen pendientes hasta acreditar dichas condiciones.
+#### Acreditaciones funcionales registradas
+
+| Perfil y revisión | Alcance y resultado |
+|---|---|
+| Docker Desktop en Ubuntu WSL2, `d7829a6` (23/12/2026) | CA-5 de `integracion-runners-reserva`. Piloto reservado de pedidos CA-19 y CA-20, complemento histórico de Node (304/304) y Vitest aislado sin red (2016/2016 en 114 archivos). Los tres tramos terminaron con salida 0 y sus cierres quedaron registrados. |
+| Ubuntu WSL2 con systemd y PostgreSQL privado, `b774ed2` (24/12/2026) | CA-6 a CA-8 de `integracion-runners-reserva`. `npm test` sin Docker terminó con salida 0 (304/304 Node y 2025/2025 Vitest en 115 archivos) y cierre confirmado. CA-7 se comprobó con pruebas aisladas y CA-8 con una recuperación autorizada tras una retención real. |
+
+Las acreditaciones corresponden a esas revisiones y selecciones. La validación integral de la batería de seguridad y las ejecuciones operativas de falla 30, CSRF TP4 y cookies de C siguen pendientes de sus respectivas precondiciones y autorizaciones.
 
 Consultar:
 
-- [PostgreSQL aislado para testing](docs/base-testing.md).
+- [PostgreSQL aislado para testing y evidencia de las validaciones](docs/base-testing.md).
 - [Pruebas E2E con Playwright](docs/playwright-e2e.md).
 
 No ejecutar pruebas con escrituras sobre bases de desarrollo o producción.
@@ -218,6 +225,8 @@ El endpoint GraphQL está disponible en `/graphql`.
 El esquema está definido en [schema.graphql](src/graphql/schema.graphql).
 Las peticiones POST utilizan `Content-Type: application/json`.
 
+El esquema y los inputs de producto omiten `stock` porque el TP4 carece de esa columna. En `productos`, `pedidos`, `resenas` y `Mesa.pedidos`, `limit` tiene un valor predeterminado de 50 y un máximo de 100.
+
 #### Consultas públicas
 
 ```graphql
@@ -285,7 +294,7 @@ mutation CambiarContrasena($nueva: String!) {
 }
 ```
 
-La sesión se mantiene mediante cookies. El cambio de contraseña requiere una sesión válida y cierra las sesiones del usuario.
+La sesión se mantiene mediante cookies. Según la decisión 29, cualquier rol con sesión válida puede usar `cambiarMiContrasena` para cambiar su propia contraseña. En REST, la operación estaba en el router de administración. Al confirmar el cambio se cierran todas las sesiones del usuario, incluida la actual.
 
 #### Gestión de pedidos
 
@@ -311,6 +320,14 @@ mutation CambiarEstado($id: ID!, $estado: EstadoPedido!) {
 ```
 
 La creación de pedidos es pública. El listado requiere rol `BARISTA`, `MOZO` o `ADMIN`. El cambio de estado requiere rol `BARISTA` o `ADMIN`.
+
+| Estado en GraphQL | Valor en PostgreSQL |
+|---|---|
+| `PENDIENTE` | `abierto` |
+| `EN_PREPARACION` | `preparando` |
+| `LISTO` | `listo` |
+| `ENTREGADO` | `entregado` |
+| `CANCELADO` | `cancelado` |
 
 #### Gestión de reseñas
 
@@ -412,6 +429,7 @@ Todos los reportes requieren rol `ADMIN` y admiten filtros opcionales de fechas.
 #### Probar conexión con el proveedor
 
 La mutación `probarConexion` requiere rol `ADMIN` y valida el host mediante una lista blanca.
+La decisión 8 reemplaza el retorno `Boolean!` previsto en la consigna por `ResultadoPing`, con `comando`, `salida` y `error`. Así el panel puede seguir mostrando la salida del comando.
 
 Ejemplo ejecutado con la aplicación en Docker:
 
