@@ -207,7 +207,6 @@
 
         if (
           !Array.isArray(pedido.items) ||
-          pedido.items.length === 0 ||
           !pedido.items.every(item =>
             item &&
             Number.isInteger(item.cantidad) &&
