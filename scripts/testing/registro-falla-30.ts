@@ -1,7 +1,9 @@
-import { resolve } from 'node:path';
 import type { PuertosOperaciones } from '../../src/testing/operaciones-reserva';
 import type { CasoSeguridad, ResultadoCasoSeguridad } from './admision-seguridad';
 import type { SeleccionCalificada } from './bootstrap-reserva';
+import { observarRegistroSeguridad, type EventoSeguridadNode } from './registro-seguridad-node';
+
+export type { EventoSeguridadNode as EventoFalla30 } from './registro-seguridad-node';
 
 export const archivoFalla30 = 'tests/seguridad-graphql.test.ts';
 export const bloqueFalla30 = 'Seguridad · Falla 30 en crearPedido';
@@ -31,68 +33,22 @@ export const casosFalla30 = Object.freeze([
   ...personal('CA-29', 'CA-29: permite Mesa.pedidos al personal', 6),
 ]);
 
+const registro = {
+  archivo: archivoFalla30, bloque: bloqueFalla30,
+  casos: casosFalla30.map(({ titulo, numero, ...caso }) => ({ titulo, numero, caso: Object.freeze(caso) })),
+};
+
 export function inventarioFalla30(seleccion?: SeleccionCalificada): readonly CasoSeguridad[] | undefined {
   if (seleccion?.archivo !== archivoFalla30 || seleccion.bloque !== bloqueFalla30 ||
       seleccion.cambio !== cambio || seleccion.capacidades.length !== 1 || seleccion.capacidades[0] !== capacidad) return;
-  return Object.freeze(casosFalla30.map(({ titulo: _, numero: __, ...registro }) => Object.freeze(registro)));
-}
-
-export interface EventoFalla30 {
-  readonly type: 'test:start' | 'test:pass' | 'test:fail';
-  readonly file?: string;
-  readonly name: string;
-  readonly nesting: number;
-  readonly testNumber?: number;
-  readonly suite?: boolean;
-  readonly skip?: boolean | string;
-  readonly todo?: boolean | string;
-}
-
-type RegistroEvento = { titulo: string; nivel: number; numero: number; caso?: CasoFisico; fin: boolean };
-
-function secuencia(): RegistroEvento[] {
-  const suite = { titulo: bloqueFalla30, nivel: 0, numero: 1 };
-  const registros: RegistroEvento[] = [{ ...suite, fin: false }];
-  let padre: CasoFisico | undefined;
-  for (const caso of casosFalla30) {
-    if (caso.tipo !== 'subcaso' && padre) {
-      registros.push({ titulo: padre.titulo, nivel: 1, numero: padre.numero, caso: padre, fin: true });
-      padre = undefined;
-    }
-    const entrada = { titulo: caso.titulo, nivel: caso.tipo === 'subcaso' ? 2 : 1, numero: caso.numero, caso };
-    registros.push({ ...entrada, fin: false });
-    if (caso.tipo === 'padre') padre = caso;
-    else registros.push({ ...entrada, fin: true });
-  }
-  if (padre) registros.push({ titulo: padre.titulo, nivel: 1, numero: padre.numero, caso: padre, fin: true });
-  registros.push({ ...suite, fin: true });
-  return registros;
+  return Object.freeze(registro.casos.map(({ caso }) => caso));
 }
 
 export function observarFalla30(
-  raiz: string, eventos: readonly EventoFalla30[],
+  raiz: string, eventos: readonly EventoSeguridadNode[],
   registrar?: (resultados: readonly ResultadoCasoSeguridad[]) => void,
 ): ResultadoCasoSeguridad[] | undefined {
-  const esperados = secuencia();
-  if (eventos.length !== esperados.length) return;
-  const resultados: ResultadoCasoSeguridad[] = [];
-  const archivo = resolve(raiz, archivoFalla30);
-  let falloDelBloque = false;
-  for (const [indice, evento] of eventos.entries()) {
-    const esperado = esperados[indice];
-    if (!evento.file || resolve(evento.file) !== archivo || evento.name !== esperado.titulo ||
-        evento.nesting !== esperado.nivel || evento.skip || evento.todo ||
-        (evento.type !== 'test:start') !== esperado.fin) return;
-    if (!esperado.fin) continue;
-    if (evento.testNumber !== esperado.numero || Boolean(evento.suite) !== (esperado.nivel === 0)) return;
-    if (esperado.caso) {
-      const { titulo: _, numero: __, ...caso } = esperado.caso;
-      resultados.push({ caso, resultado: evento.type === 'test:pass' ? 'aprobado' : 'fallido' });
-    } else falloDelBloque = evento.type === 'test:fail';
-  }
-  registrar?.(resultados);
-  if (falloDelBloque && resultados.every(r => r.resultado === 'aprobado')) return;
-  return resultados;
+  return observarRegistroSeguridad(raiz, registro, eventos, registrar);
 }
 
 type MotivoRetencion = Parameters<PuertosOperaciones['retenerBarrera']>[0];

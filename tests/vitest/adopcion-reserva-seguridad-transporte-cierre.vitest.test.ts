@@ -121,6 +121,33 @@ it.each(modos)('CA-19/CA-20/CA-23/CA-25: conecta %s a HTTP privado y observa el 
   }
 });
 
+it('CA-20/CA-24: una petición cuyo handler falla deja incierto el trabajo y bloquea la limpieza', async () => {
+  let atender: ((peticion: undefined) => Promise<void>) | undefined;
+  const limpiar = vi.fn(async () => {});
+  const caso = await abrirCasoTransporteHttpSeguridad<undefined, () => Promise<void>>(
+    { tipo: 'anonimo' }, new AbortController().signal, {
+      almacenSesiones: sesiones,
+      async escuchar(_direccion, entrada) {
+        atender = entrada;
+        return { origen: new URL('http://127.0.0.1:15430'), async cerrar() { return 'confirmado'; } };
+      },
+      crearCliente: () => () => atender!(undefined),
+      async atender() { throw new Error('Se perdió el fin del handler simulado.'); },
+    }, limpiar,
+  );
+  if (!caso) throw new Error('Falta el transporte simulado.');
+
+  await expect(caso.cliente()).rejects.toThrow('Se perdió el fin');
+  await expect(conCicloHttpSeguridad(() => caso, new AbortController().signal, async () => {
+    const vinculo = vincularHttpCasoSeguridad(username, sesiones, { alRevocar() {} });
+    if (!vinculo) throw new Error('Falta el vínculo simulado.');
+    try { await vinculo.ejecutar(() => vinculo.drenar(true)); }
+    finally { vinculo.terminar(); }
+  })).rejects.toThrow('No se pudo confirmar el drenaje');
+  expect(limpiar).not.toHaveBeenCalled();
+  expect(await caso.cerrarListener()).toBe('confirmado');
+});
+
 function prepararAdmision(capacidad: 'imagenes-ruta' | 'sesion-cookies') {
   const imagenes = capacidad === 'imagenes-ruta';
   const seleccion = {
