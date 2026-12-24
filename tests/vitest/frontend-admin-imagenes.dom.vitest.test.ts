@@ -41,6 +41,21 @@ async function abrirPanel(
     leer('admin.html'),
     'text/html'
   );
+  const leerCookie = vi.fn(() => 'sid=sesion-simulada');
+  const guardarEnNavegador = vi.fn();
+  Object.defineProperty(dom, 'cookie', {
+    get: leerCookie,
+    set: guardarEnNavegador,
+  });
+
+  function almacenamientoSimulado() {
+    return new Proxy({ setItem: guardarEnNavegador }, {
+      set(_, clave, valor) {
+        guardarEnNavegador(clave, valor);
+        return true;
+      },
+    });
+  }
 
   const aviso: Aviso = {
     estado,
@@ -141,6 +156,8 @@ async function abrirPanel(
     document: dom,
     location,
     URLSearchParams,
+    localStorage: almacenamientoSimulado(),
+    sessionStorage: almacenamientoSimulado(),
     consultar,
     subirImagen,
     fetch,
@@ -234,6 +251,8 @@ async function abrirPanel(
 
   return {
     dom,
+    leerCookie,
+    guardarEnNavegador,
     consultar,
     fetch,
     sesion,
@@ -893,6 +912,9 @@ test('CA-37: integra el panel con el transporte real de imágenes', async () => 
   expect(
     vista.elemento('#upload-feedback').textContent
   ).toContain('/uploads/');
+
+  expect(vista.leerCookie, 'CA-30: lectura de cookies').not.toHaveBeenCalled();
+  expect(vista.guardarEnNavegador, 'CA-30: escritura en el navegador').not.toHaveBeenCalled();
 });
 
 test('CA-37: el transporte real omite el POST de imágenes si el token es nulo', async () => {
@@ -922,4 +944,32 @@ test('CA-37: el transporte real omite el POST de imágenes si el token es nulo',
 
   expect(vista.subirImagen)
     .not.toHaveBeenCalled();
+});
+
+test('CA-30: descarta el token pendiente de ADMIN A al cambiar a ADMIN B', async () => {
+  const vista = await prepararArchivo('foto.png', 1, true);
+  let responder!: (respuesta: Response) => void;
+  vista.fetch.mockReturnValueOnce(new Promise<Response>(resolve => {
+    responder = resolve;
+  }));
+
+  vista.completarLectura();
+  await setImmediate();
+
+  expect(vista.operaciones()).toContain('ObtenerCsrfToken');
+  expect(vista.fetch).toHaveBeenCalledTimes(1);
+  expect(vista.fetch.mock.calls[0][0]).toBe('/graphql');
+
+  const adminB = { ...admin, id: '8', usuario: 'sol', nombre: 'Sofía' };
+  vista.avisarSesion({ identidad: adminB, generacion: 2, motivo: 'inicio' });
+  expect(vista.elemento('#vista-panel').hidden).toBe(false);
+  expect(vista.elemento('#admin-user').textContent).toContain(adminB.nombre);
+
+  const respuesta = Response.json({ data: { csrfToken: 'token-admin-a' } });
+  responder(respuesta);
+  await setImmediate();
+
+  expect(respuesta.bodyUsed).toBe(true);
+  expect(vista.subirImagen).not.toHaveBeenCalled();
+  expect(vista.fetch).toHaveBeenCalledTimes(1);
 });
