@@ -123,16 +123,22 @@ export async function abrirCasoTransporteHttpSeguridad<Peticion, Cliente>(
   async function atender(peticion: Peticion): Promise<void> {
     if (!admisionAbierta || vigencia.aborted) throw new Error('La admisión HTTP del caso está cerrada.');
     let registroAbierto = true;
+    let trabajoRegistrado = false;
     // Registrar la solicitud antes de entrar al handler, incluso si este retorna enseguida.
     const solicitud = vigenciaHttpReservada.run(vigencia, () => Promise.resolve().then(async () => {
       try {
         vigencia.throwIfAborted();
         await puertos.atender(peticion, trabajo => {
           if (!registroAbierto) trabajoIncierto = true;
+          trabajoRegistrado = true;
           const observado = trabajo.then(() => undefined, () => { trabajoIncierto = true; });
           trabajos.add(observado);
           void observado.then(() => trabajos.delete(observado));
         });
+      } catch (error) {
+        // Una respuesta perdida puede dejar trabajo observable por separado.
+        if (!trabajoRegistrado) trabajoIncierto = true;
+        throw error;
       } finally {
         registroAbierto = false;
       }
