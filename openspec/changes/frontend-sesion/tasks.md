@@ -14,7 +14,7 @@ Cada prueba cita su CA-N. Mantener las regresiones correctas del TP4 aunque pase
 
 - [x] 2.1 Rojo — CA-1, CA-2, CA-3, CA-4, CA-5. Probar suscripciones y cancelación, consulta única, null, nombre opcional, campos ausentes, tipos inválidos, roles desconocidos y datos privados visibles al fallar.
   - Vitest registró 32 fallos por ausencia de sesión (62b6e06), dos regresiones de consulta duplicada y datos obsoletos (947719b) y tres de convivencia temporal con REST (233e298).
-- [ ] 2.2 Verde — CA-1, CA-2, CA-3, CA-4, CA-5. Integrar sesion.js, validar la identidad y notificar estados y generación con retirada de datos privados y verificación manual.
+- [x] 2.2 Verde — CA-1, CA-2, CA-3, CA-4, CA-5. Integrar sesion.js, validar la identidad y notificar estados y generación con retirada de datos privados y verificación manual.
   - Pasaron los 37 casos de sesión en jsdom, incluidos los cinco de regresión, y los 117 casos de Vitest en total. TypeScript pasó sin errores. Quedan pendientes la comprobación manual en navegador y la ejecución de `npm test` con una base aislada antes de marcar tareas.
 
 ## 3. Inicio y credenciales
@@ -66,3 +66,14 @@ El [cierre de cola-barra](../archive/2026-12-20-cola-barra/tasks.md) registrado 
 ## 7. Integración
 
 - [ ] 7.1 Verificar con B y E la implementación de consultar, endpoint, resolvers y sesión real entre páginas. Coordinar Playwright sin duplicarlo. Registrar npm test sin Docker y los tres comandos de AGENTS.md en Docker. Documentar validaciones, permisos y errores en el PR y conservar evidencia según la consigna.
+
+## Actualización del 24/12/2026
+
+Validación funcional integral sin Docker acreditada por E
+en PR #236, registro 91398fc, sobre b774ed2:
+304/304 Node y 2025/2025 Vitest, salida 0.
+Validación Docker anterior: PR #231, registro 1fe71a5,
+sobre d7829a6: 304/304 Node y 2016/2016 Vitest.
+
+- 2.2 cerrada: verificación manual de CA-1 a CA-5
+  del 23/12 y validación integral posterior.
