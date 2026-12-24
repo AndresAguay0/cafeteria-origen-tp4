@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import type { AlcanceSeguridad, CasoSeguridad } from '../../scripts/testing/admision-seguridad';
 import type { SolicitudParticipante } from '../../scripts/testing/bootstrap-reserva';
 import { ejecutarHijoPiloto } from '../../scripts/testing/control-piloto-docker';
+import { archivoFalla30, bloqueFalla30, inventarioFalla30 } from '../../scripts/testing/registro-falla-30';
 
 const { leerProceso } = vi.hoisted(() => ({ leerProceso: vi.fn() }));
 vi.mock('node:fs/promises', async importar => ({
@@ -95,4 +96,53 @@ it('CA-24/CA-25: el hijo IPC ejecuta el recorrido local autorizado de E y confir
   expect(ipc.send).toHaveBeenLastCalledWith({
     id: 4, proposito: 'completado', resultados: [{ caso, resultado: 'aprobado' }],
   }, expect.any(Function));
+});
+
+it('CA-16/CA-24: el hijo niega un inventario incompleto y avisa la retención al control sin completar', async () => {
+  const proceso = { pid: 777, inicio: '9876' };
+  const seleccionCalificada = {
+    archivo: archivoFalla30, bloque: bloqueFalla30, cambio: 'verificacion-autorizacion-campos',
+    capacidades: ['autorizacion'], revision: 'a'.repeat(40), perfil: 'docker-privado',
+  };
+  const planAutorizado = {
+    ejecucion: 'falla-30-aislada', modo: 'test', destino: { instancia: 'privada', base: 'origen_test' },
+    seleccion: [archivoFalla30], capacidades: ['leer', 'preparar', 'escuchar'], seleccionCalificada,
+  } as const;
+  const solicitud = { ...planAutorizado, proceso };
+  const inventario = inventarioFalla30(seleccionCalificada);
+  if (!inventario) throw new Error('Falta el inventario aprobado.');
+  leerProceso.mockResolvedValue(`777 (node) S ${'0 '.repeat(18)}9876 0`);
+  const ipc = Object.assign(new EventEmitter(), {
+    pid: proceso.pid,
+    env: { NODE_ENV: 'test', DB_NAME: 'origen_test', DB_PASSWORD: 'simulada' },
+    send: vi.fn((mensaje: { id: number; proposito: string }, confirmar: (error: Error | null) => void) => {
+      queueMicrotask(() => {
+        confirmar(null);
+        if (mensaje.proposito !== 'retener') ipc.emit('message', { id: mensaje.id, autorizado: true });
+      });
+    }),
+  });
+  const desenlace = ejecutarHijoPiloto(ipc, {
+    planAutorizado,
+    async ejecutar(_, canal, __, instalacion) {
+      expect((await canal.solicitar(solicitud)).aceptada).toBe(true);
+      const incompleto = { participante: solicitud, inventario: inventario.slice(1) };
+      expect(await canal.solicitarEscuchaPrivada?.(incompleto, canal.desconexion)).toEqual({ autorizada: false });
+      expect(ipc.send).toHaveBeenCalledOnce();
+      expect(await canal.solicitarEscuchaPrivada?.({ participante: solicitud, inventario }, canal.desconexion))
+        .toMatchObject({ autorizada: true });
+      instalacion.puertos.retenerBarrera('propiedad-dudosa');
+      expect(canal.desconexion.aborted).toBe(true);
+      return { codigoSalida: 0, resultados: inventario.map(caso => ({ caso, resultado: 'aprobado' })) };
+    },
+  });
+  ipc.emit('message', { tipo: 'ejecutar', solicitud, inventario: {
+    destino: solicitud.destino, ruta: { host: 'db-test', puerto: 5432 }, proyecto: solicitud.ejecucion,
+  } });
+  await expect(desenlace).rejects.toThrow('canal del control');
+  expect(ipc.send.mock.calls.map(([mensaje]) => mensaje)).toEqual([
+    { id: 1, proposito: 'acreditar' },
+    { id: 2, proposito: 'escuchar' },
+    { id: 3, proposito: 'retener', motivo: 'propiedad-dudosa' },
+  ]);
 });

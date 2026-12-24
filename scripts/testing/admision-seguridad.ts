@@ -2,6 +2,7 @@ import type { SeleccionCalificada, SolicitudParticipante } from './bootstrap-res
 import type { ConfirmacionCierre } from './cierre-reserva';
 import type { Sesion } from '../../src/tipos';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
+import { archivoFalla30, bloqueFalla30, inventarioFalla30 } from './registro-falla-30';
 
 type IdentidadCriterio = Pick<SeleccionCalificada, 'cambio' | 'archivo' | 'bloque'> & {
   readonly capacidad: string;
@@ -95,6 +96,23 @@ export function inventarioRecorridoSeguridadE(seleccion?: SeleccionCalificada): 
   return Object.freeze([Object.freeze({ archivo, cambio, bloque, capacidad: 'sesion-cookies', criterio: 'CA-24', tipo: 'caso' as const })]);
 }
 
+export function inventarioSeguridadDocker(seleccion?: SeleccionCalificada): readonly CasoSeguridad[] | undefined {
+  return inventarioFalla30(seleccion) ?? inventarioRecorridoSeguridadE(seleccion);
+}
+
+export function leerConstanciaFalla30(seleccion: unknown, vigenteHasta: unknown): AutorizacionRecorridoSeguridadE | undefined {
+  if (typeof vigenteHasta !== 'string' || !(Date.parse(vigenteHasta) > Date.now()) ||
+      !seleccion || typeof seleccion !== 'object' || Array.isArray(seleccion) || Object.keys(seleccion).length !== 6) return;
+  const { cambio, archivo, bloque, capacidades, revision, perfil } = seleccion as Partial<SeleccionCalificada>;
+  if (cambio !== 'verificacion-autorizacion-campos' || archivo !== archivoFalla30 || bloque !== bloqueFalla30 ||
+      typeof revision !== 'string' || !/^[a-f0-9]{40}$/.test(revision) || !identificadorExplicito(perfil) ||
+      !Array.isArray(capacidades) || capacidades.length !== 1 || capacidades[0] !== 'autorizacion') return;
+  return Object.freeze({
+    seleccion: Object.freeze({ cambio, archivo, bloque, revision, perfil, capacidades: Object.freeze(['autorizacion']) }),
+    vigenteHasta,
+  });
+}
+
 const contratos = new Map<string, ContratoSeguridad>([
   [archivoRecorridoSeguridadE, { cambio: 'adopcion-reserva-seguridad', criterios: { 'sesion-cookies': ['CA-24'] } }],
   ['tests/seguridad-graphql.test.ts', {
@@ -182,14 +200,22 @@ export function mismoInventarioSeguridad(esperado: readonly CasoSeguridad[], obs
 export function copiarResultadosAprobados(
   inventario: readonly CasoSeguridad[], observados: readonly ResultadoCasoSeguridad[] | undefined,
 ): readonly ResultadoCasoSeguridad[] | undefined {
+  const copia = copiarResultadosSeguridad(inventario, observados);
+  if (copia?.every(observado => observado.resultado === 'aprobado')) return copia;
+}
+
+export function copiarResultadosSeguridad(
+  inventario: readonly CasoSeguridad[], observados: readonly ResultadoCasoSeguridad[] | undefined,
+): readonly ResultadoCasoSeguridad[] | undefined {
   if (!Array.isArray(observados) || inventario.length !== observados.length) return;
   const pendientes = [...inventario];
   const resultados: ResultadoCasoSeguridad[] = [];
   for (const observado of observados) {
-    if (observado?.resultado !== 'aprobado') return;
+    const resultado = observado?.resultado;
+    if (resultado !== 'aprobado' && resultado !== 'fallido' && resultado !== 'skip' && resultado !== 'todo') return;
     const caso = retirarCaso(pendientes, observado.caso);
     if (!caso) return;
-    resultados.push(Object.freeze({ caso, resultado: 'aprobado' }));
+    resultados.push(Object.freeze({ caso, resultado }));
   }
   return pendientes.length === 0 ? Object.freeze(resultados) : undefined;
 }
