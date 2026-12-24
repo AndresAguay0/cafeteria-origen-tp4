@@ -104,6 +104,7 @@
     "tests/seguridad.test.ts",
     "tests/servidor-graphql.test.ts",
     "tests/sesion-expiracion.test.ts",
-    "tests/sesion.test.ts"
+    "tests/sesion.test.ts",
+    "tests/transporte-csrf-tp4.test.ts"
   ]
 }
