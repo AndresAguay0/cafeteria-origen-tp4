@@ -22,7 +22,7 @@ afterEach(() => {
 
 function preparar() {
   const anterior = process.env.UPLOADS_DIR;
-  const espacio = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), 'tp4-imagenes-')));
+  const espacio = fs.realpathSync.native(fs.mkdtempSync(join(tmpdir(), 'tp4-imagenes-')));
   const raiz = join(espacio, 'caso', 'uploads');
   const externo = join(espacio, 'pwned-imagenes.png');
   const destino = join(raiz, nombre);
