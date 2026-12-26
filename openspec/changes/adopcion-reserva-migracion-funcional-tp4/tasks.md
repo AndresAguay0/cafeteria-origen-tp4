@@ -1,10 +1,10 @@
 ## 1. Revisión y aprobación
 
-- [ ] 1.1 Revisar y aprobar proposal, design, spec y tasks antes de implementar la adopción.
+- [x] 1.1 Revisar y aprobar proposal, design, spec y tasks antes de implementar la adopción.
 - [ ] 1.2 Acordar la interfaz de usuarios exclusivos, sesiones y conexiones reservadas.
-- [ ] 1.3 Acordar la selección Node, delegación, modo efectivo y compatibilidad con el runner global.
+- [x] 1.3 Acordar la selección Node, delegación, modo efectivo y compatibilidad con el runner global.
 - [ ] 1.4 Coordinar con C los contratos de sesión, CSRF, hooks y ventanas exclusivas.
-- [ ] 1.5 Integrar la especificación aprobada en dev.
+- [x] 1.5 Integrar la especificación aprobada en dev.
 
 ## 2. Acreditación y preparación
 
