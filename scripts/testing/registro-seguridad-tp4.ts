@@ -2,6 +2,25 @@ import type { CasoSeguridad } from './admision-seguridad';
 import type { SeleccionCalificada } from './bootstrap-reserva';
 
 export const cambioTp4 = 'adaptacion-tests-tp4-csrf-graphql';
+export const cambioCa31 = 'migracion-csrf-token-graphql';
+export const archivoCa31 = 'tests/reservados/seguridad-csrf-ca31.test.ts';
+export const bloqueCa31 = 'Seguridad · Migración CSRF reservada';
+
+export function registroSeguridadCa31(seleccion?: SeleccionCalificada) {
+  if (seleccion?.cambio !== cambioCa31 || seleccion.archivo !== archivoCa31 ||
+      seleccion.bloque !== bloqueCa31 || !Array.isArray(seleccion.capacidades) ||
+      seleccion.capacidades.length !== 1 || seleccion.capacidades[0] !== 'imagenes-ruta') return;
+  const caso = { cambio: cambioCa31, archivo: archivoCa31, bloque: bloqueCa31,
+    capacidad: 'imagenes-ruta', criterio: 'CA-31', tipo: 'caso' } satisfies CasoSeguridad;
+  return { archivo: archivoCa31, bloque: bloqueCa31, rol: 'ADMIN' as const, casos: [
+    { caso, titulo: 'CA-31: rechaza el token CSRF de otra sesión ADMIN y acepta el propio', numero: 1 },
+  ] };
+}
+
+export function inventarioSeguridadCa31(seleccion?: SeleccionCalificada) {
+  return registroSeguridadCa31(seleccion)?.casos.map(({ caso }) => caso);
+}
+
 const seguridad = 'tests/seguridad.test.ts';
 const cookies = 'tests/seguridad-sesion-cookies.test.ts';
 

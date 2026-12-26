@@ -1,7 +1,7 @@
 {
   "fuentes": {
     "package-lock.json": "7f2040ef8e423b5cb795da845866a0125391e6149b39e2127476c80597414c31",
-    "scripts/testing/admision-seguridad.ts": "f082871ff4d0998d2f9fcfa8f6032798537a0a3166ae0d4fc4e7bfe49327dbee",
+    "scripts/testing/admision-seguridad.ts": "f2e012941a0ae731c6c359f7d9f4acdef1c1f18c124efa621b09f1630fe371a6",
     "scripts/testing/bootstrap-reserva.ts": "f250f765d4a00882dd809b1f641229dd79db3665b22c8ef42ec03308c08dee4c",
     "scripts/testing/ciclo-http-seguridad.ts": "e881185361361f1666d40eb60abafabbf914829f093799b1b63fdd625fdc0420",
     "scripts/testing/confinamiento-imagenes-tp4.ts": "ff8b8ae703de69eb00930bc3f1cc96ab4925d286e79d715b1f515206336b8338",
@@ -10,7 +10,7 @@
     "scripts/testing/precarga-conexion-tp4.ts": "235959bbd56948ca6ca3dd97809d25f4fad76ffab26dccd899613d1a208bc347",
     "scripts/testing/registro-falla-30.ts": "66eb7c1ca7a1b648ac0cce9b2f7ff93477e5c9c76a18aa9c2e4462dc06b9cf63",
     "scripts/testing/registro-seguridad-node.ts": "f2116cea0c95af9163e77a76ac250c7f5ff8bbe02fb3da07ac5e156538ee7d74",
-    "scripts/testing/registro-seguridad-tp4.ts": "eba9c72be0389f5df92f2ba14d67f484112d50c3793b3d59d8d31b154e6970d5",
+    "scripts/testing/registro-seguridad-tp4.ts": "37d3a7f0a9fef1c476233cc0b95fd4b1f267b4c2363d0a91777749113521c835",
     "scripts/testing/transporte-http-seguridad.ts": "911cde9df8beca4599fc6a8de3b754b8c2cf49e698e2ca9c382026c6a8c6203c",
     "scripts/testing/transporte-postgres-reservado.ts": "1c9f0a884bd52cf0038d7949bb7144fd10325282ce207cbd200b1ed508ea768f",
     "src/app.ts": "6c2984d90c5b1951727e31986182f58da159b35def75edf7b2d9fa9f86f885d5",
@@ -63,7 +63,7 @@
     "src/testing/proveedor-conexiones-reservadas.ts": "8742d0d7d0adf91bc35078ad02f63203471c3c7dc87a6962edbd0e3fe965a061",
     "src/testing/reserva-exclusiva.ts": "a6df159ef70e95efcb77a6ee9597111432270ccb86c6bb5aeafb30813c578673",
     "src/testing/vigencia-http-reservada.ts": "440c0b6466ee0beb2fd305a5c1fe2b55ab85d742a43b6ddaee92f8fd942ac7e9",
-    "tests/autenticacion-tp4-reservada.ts": "8b1932691d8538299aa72ec66f75a65e6abbebdceb951786e0750576d5d13139",
+    "tests/autenticacion-tp4-reservada.ts": "99989ab572937d0a77e48dce04aaeee8bd3d5114759174919ee29cc568d05911",
     "tests/conexion-tp4-reservada.ts": "9ad42f94f945e38bd89865d1159df8e9819cffb5ac54e70cd2f90206b5f08c38",
     "tests/imagenes-tp4-reservadas.ts": "633ba881e4d82869d64a2f68f715e4118b96e03b0ce10457b88d636fb94b98ab",
     "tests/pedidos-tp4-reservados.ts": "f5704a0a3550e22ed0d0d38a6292f453fd37e64ddbcaf0d0c6581f8f61bde4f3",

@@ -33,6 +33,8 @@
 ## Delta de infraestructura para CA-31 de la migración CSRF
 
 - [x] Registrar el inventario de CA-31 confirmado por Fabricio, incluida la jerarquía y la ausencia de subcasos y hooks de Node. Registrar el grafo previsto como provisional.
-- [ ] Aprobar e integrar el delta antes del TDD. E debe acreditar las dependencias transitivas, las huellas del grafo efectivo y los recursos del perfil autorizado antes de habilitar la admisión operativa. C conserva el consumidor y sus aserciones.
-- [ ] Cubrir CA-27 a CA-30 con puertos simulados conforme a CA-25. Verificar admisión exacta y rechazo previo a efectos, conservación del inventario CA-73/74, dos sesiones propias y rechazo de duplicados o propiedad dudosa, conciliación de respuesta perdida tras el drenaje, espera de trabajo tardío antes de observar el árbol o enviar el segundo POST, y cierre positivo o retención sin bajas dependientes ante incertidumbre.
+- [x] Aprobar e integrar el delta antes del TDD. E debe acreditar las dependencias transitivas, las huellas del grafo efectivo y los recursos del perfil autorizado antes de habilitar la admisión operativa. C conserva el consumidor y sus aserciones.
+- [x] Cubrir CA-27 a CA-30 con puertos simulados conforme a CA-25. Verificar admisión exacta y rechazo previo a efectos, conservación del inventario CA-73/74, dos sesiones propias y rechazo de duplicados o propiedad dudosa, conciliación de respuesta perdida tras el drenaje, espera de trabajo tardío antes de observar el árbol o enviar el segundo POST, y cierre positivo o retención sin bajas dependientes ante incertidumbre.
 - [ ] Implementar únicamente la admisión y el ciclo reservado de CA-27 a CA-30. Reutilizar la fixture, el transporte, la observación de archivos y el cierre supervisado vigentes. Acreditar el recorrido por selección conforme a CA-26 una vez autorizada la ejecución.
+
+La aprobación está integrada por el PR #264. La composición y las pruebas aisladas de E están registradas en [la entrega para C](../../../docs/sesiones/ailen-infra-reserva-seguridad-ca31.md). La acreditación operativa permanece pendiente del consumidor integrado y de la revisión de su grafo y perfil.
