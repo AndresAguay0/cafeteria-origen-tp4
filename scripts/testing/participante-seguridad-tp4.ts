@@ -25,7 +25,10 @@ export type RecursosSeguridadTp4 = Required<Pick<PuertosAdmisionSeguridad, 'acre
   Pick<PuertosAdmisionSeguridad, 'acreditarArbolImagenesTp4'>;
 
 export async function cargarPrototipoApolloTp4(): Promise<Parameters<ReturnType<typeof observarHttpTp4>['observarApollo']>[0]> {
-  return (await import('@apollo/server')).ApolloServer.prototype;
+  // src/graphql/servidor.ts se carga como CommonJS bajo tsx. Su Apollo usa la
+  // exportación «require», mientras que import() selecciona otro prototipo.
+  const { ApolloServer }: typeof import('@apollo/server') = require('@apollo/server');
+  return ApolloServer.prototype;
 }
 
 const puertosReales = {
