@@ -6,7 +6,7 @@ El diseño archivado de `catalogo-productos` excluyó esta consulta. El SDL ya d
 
 ## Objetivos y alcance
 
-Resolver los cinco criterios en el registro actual de consultas y conservar la representación del catálogo para orígenes válidos. Se mantienen el adaptador de productos, las validaciones de escritura, los permisos de otras operaciones y los contratos de PostgreSQL, REST y GraphQL.
+Resolver los cinco criterios en el registro actual de consultas y conservar la representación del catálogo para orígenes válidos. Se mantienen el adaptador de productos, las validaciones de escritura, los permisos de otras operaciones y los contratos de PostgreSQL y GraphQL.
 
 ## Decisiones
 
@@ -14,7 +14,7 @@ Resolver los cinco criterios en el registro actual de consultas y conservar la r
 
 En `crearResolversQuery` de `src/graphql/resolvers/query.ts`, tipar la respuesta con el tipo GraphQL `Variedad` generado y comprobar su compatibilidad con `QueryResolvers`, sin `any`. Llamar una vez por resolución a `catalogo.variedades()` sin argumentos. El servicio devuelve `Promise<string[]>` mediante `SELECT DISTINCT variedad FROM productos WHERE variedad IS NOT NULL ORDER BY variedad`.
 
-Transformar cada nombre en un objeto con el nombre original y la nota de `src/catalogo.ts` (decisión 20), como hace `productoAGraphQL` para variedades válidas. El mapeo conserva el orden y produce `[]` si el servicio no devuelve nombres. No repetir SQL, deduplicar, reordenar, limitar ni consultar por fila. Derivar las opciones de `productos` excluiría inactivos y aplicaría el límite del listado. Enumerar las claves de las notas incluiría orígenes ausentes. `GET /api/productos/variedades` conserva su objeto con la propiedad `variedades` de tipo `string[]`.
+Transformar cada nombre en un objeto con el nombre original y la nota de `src/catalogo.ts` (decisión 20), como hace `productoAGraphQL` para variedades válidas. El mapeo conserva el orden y produce `[]` si el servicio no devuelve nombres. No repetir SQL, deduplicar, reordenar, limitar ni consultar por fila. Derivar las opciones de `productos` excluiría inactivos y aplicaría el límite del listado. Enumerar las claves de las notas incluiría orígenes ausentes. Durante la transición, `GET /api/productos/variedades` devuelve un objeto con la propiedad `variedades` de tipo `string[]`. Su comprobación queda fuera de la tarea 4.1 conforme a la consigna de migración. Mientras la ruta siga vigente, conserva su comportamiento y el retiro de la comprobación no autoriza modificarlo.
 
 ### Acceso y panel (CA-3 y CA-4)
 
