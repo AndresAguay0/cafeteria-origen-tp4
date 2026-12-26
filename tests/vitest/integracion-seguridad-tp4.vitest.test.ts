@@ -7,6 +7,7 @@ import { copiarInventarioAutorizado, inventarioSeguridadDocker } from '../../scr
 import type { EntradaParticipante } from '../../scripts/testing/bootstrap-reserva';
 import { ejecutarHijoPiloto } from '../../scripts/testing/control-piloto-docker';
 import { observarHttpTp4 } from '../../scripts/testing/http-seguridad-tp4';
+import * as admisionSeguridad from '../../scripts/testing/admision-seguridad';
 import { ejecutarParticipanteSeguridadTp4 } from '../../scripts/testing/participante-seguridad-tp4';
 import { archivoFalla30, bloqueFalla30 } from '../../scripts/testing/registro-falla-30';
 import { registroSeguridadTp4 } from '../../scripts/testing/registro-seguridad-tp4';
@@ -143,6 +144,18 @@ describe('Integración reservada TP4', () => {
     const seleccion = { ...comunes, bloque, archivo, capacidades: [capacidad] };
     const casos = [...criterios, 'CA-69'].map(criterio => ({ cambio, archivo, bloque, capacidad, criterio, tipo: 'caso' as const }));
     expect(copiarInventarioAutorizado(seleccion, casos)).toBeUndefined();
+  });
+
+  it('CA-16/CA-23: la constancia operativa de TP4 autoriza solo el archivo, bloque y capacidad propios', () => {
+    expect(admisionSeguridad).toHaveProperty('leerConstanciaSeguridadTp4');
+    const leer = Reflect.get(admisionSeguridad, 'leerConstanciaSeguridadTp4') as
+      (seleccion: unknown, vigencia: unknown) => unknown;
+    const vigencia = '2099-01-01';
+    const seleccion = seleccionDe(selecciones[4]);
+    expect(leer(seleccion, vigencia)).toEqual({ seleccion, vigenteHasta: vigencia });
+    expect(leer({ ...seleccion, capacidades: ['sesion'] }, vigencia)).toBeUndefined();
+    expect(leer({ ...seleccion, bloque: selecciones[0][1] }, vigencia)).toBeUndefined();
+    expect(leer(seleccion, '2000-01-01')).toBeUndefined();
   });
 
   it.each(selecciones)('CA-15/CA-18/CA-23: acredita y despacha %s con sus recursos', async (...datos) => {
