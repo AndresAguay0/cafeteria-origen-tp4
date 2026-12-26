@@ -399,10 +399,11 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
           if (modulo === './ciclo-http-seguridad') return {
             conCicloHttpSeguridad: () => fueraDeContrato('Ciclo HTTP de seguridad no autorizado'),
           };
-          if (nombre === 'admision' && modulo === './registro-falla-30') return new Proxy(Object.create(null), {
-            get: () => fueraDeContrato('Registro de falla 30 fuera de esta prueba'),
+          if (nombre === 'admision' && ['./registro-falla-30', './registro-seguridad-tp4'].includes(modulo)) return new Proxy(Object.create(null), {
+            get: () => fueraDeContrato('Registro de seguridad fuera de esta prueba'),
           });
           if (modulo === './vigencia-http-reservada') return {
+            conCausaRetencionTp4: (_causa: unknown, retener: () => void) => retener(),
             vigenciaHttpReservada: {
               getStore: () => undefined,
               run: () => fueraDeContrato('Ambito HTTP no autorizado'),
@@ -605,10 +606,10 @@ beforeAll(async () => {
   for (const [nombre, ruta, importaciones] of [
     ['modelo', '../../src/testing/reserva-exclusiva.ts', ['node:net']],
     ['admision', rutaAdmision,
-      ['./bootstrap-reserva', './cierre-reserva', '../../src/tipos', '../../src/testing/reserva-exclusiva', './registro-falla-30']],
+      ['./bootstrap-reserva', './cierre-reserva', '../../src/tipos', '../../src/testing/reserva-exclusiva', './registro-falla-30', './registro-seguridad-tp4']],
     ['bootstrap', rutaBootstrap,
       ['../../src/testing/reserva-exclusiva', 'node:path', 'node:util', './ciclo-http-seguridad', './admision-seguridad']],
-    ['guarda', '../../src/testing/operaciones-reserva.ts', ['./aislamiento', './reserva-exclusiva']],
+    ['guarda', '../../src/testing/operaciones-reserva.ts', ['./aislamiento', './reserva-exclusiva', './vigencia-http-reservada']],
     ['proveedor', '../../src/testing/proveedor-conexiones-reservadas.ts', ['node:events', './operaciones-reserva', './aislamiento', 'pg', './vigencia-http-reservada']],
     ['adopcion', '../adopcion-reserva-pedidos.ts', ['../scripts/testing/bootstrap-reserva', '../src/testing/proveedor-conexiones-reservadas']],
   ] as const) fuentesAdopcion[nombre] = compilar(resolve(__dirname, ruta), ruta, importaciones, true);
