@@ -8,6 +8,7 @@ import type { EntradaParticipante } from '../../scripts/testing/bootstrap-reserv
 import { ejecutarHijoPiloto } from '../../scripts/testing/control-piloto-docker';
 import { observarHttpTp4 } from '../../scripts/testing/http-seguridad-tp4';
 import { ejecutarParticipanteSeguridadTp4 } from '../../scripts/testing/participante-seguridad-tp4';
+import { archivoFalla30, bloqueFalla30 } from '../../scripts/testing/registro-falla-30';
 import { registroSeguridadTp4 } from '../../scripts/testing/registro-seguridad-tp4';
 import { ejecutarRunnerSeguridad } from '../../scripts/testing/runner-seguridad';
 
@@ -249,20 +250,32 @@ describe('Integración reservada TP4', () => {
     expect(retener).not.toHaveBeenCalled();
   });
 
-  it.each(['completa', 'rechazada', 'sin cierre', 'duplicada', 'incompleta'])('CA-1/CA-2/CA-4: batería %s', async estado => {
+  it.each(['completa', 'rechazada', 'sin cierre', 'duplicada', 'incompleta', 'falla 30 rechazada', 'resultado parcial de falla 30'])(
+    'CA-1/CA-2/CA-4 y CA-17: batería %s', async estado => {
     const elegidas = selecciones.map(datos => ({ seleccion: seleccionDe(datos), vigenteHasta: '2099-01-01' }));
-    if (estado === 'duplicada') elegidas[4] = elegidas[0];
+    const falla30 = { ...comunes, cambio: 'verificacion-autorizacion-campos', capacidades: ['autorizacion'],
+      archivo: archivoFalla30, bloque: bloqueFalla30 };
+    elegidas.push({ seleccion: falla30, vigenteHasta: '2099-01-01' });
+    if (estado === 'duplicada') elegidas[4] = elegidas[5];
     if (estado === 'incompleta') elegidas.pop();
     const reservado = vi.fn(async ({ seleccion }: typeof elegidas[number]) => ({
-      codigoSalida: estado === 'rechazada' ? 1 as const : 0 as const,
+      codigoSalida: estado === 'rechazada' || estado === 'falla 30 rechazada' && seleccion.cambio === falla30.cambio
+        ? 1 as const : 0 as const,
       cierre: estado === 'sin cierre' ? 'retenida' as const : 'liberada' as const,
-      resultados: inventarioSeguridadDocker(seleccion)?.map(caso => ({ caso, resultado: 'aprobado' as const })),
+      resultados: inventarioSeguridadDocker(seleccion)?.filter(caso => !(estado === 'resultado parcial de falla 30' &&
+        caso.cambio === falla30.cambio && caso.criterio === 'CA-29' && caso.tipo === 'subcaso' && caso.rol === 'ADMIN'))
+        .map(caso => ({ caso, resultado: 'aprobado' as const })),
     }));
-    const historico = vi.fn(async () => ({ codigoSalida: 0 as const, cierre: 'confirmado' as const }));
+    const historico = vi.fn(async (argumentos: readonly string[]) => {
+      expect(argumentos.filter(archivo => archivo === archivoFalla30)).toEqual([archivoFalla30]);
+      return { codigoSalida: 0 as const, cierre: 'confirmado' as const };
+    });
     await expect(ejecutarRunnerSeguridad({ revision: comunes.revision, autorizaciones: elegidas,
       acreditarHistorico: async () => true, ejecutarReservado: reservado, ejecutarHistorico: historico,
     })).resolves.toBe(estado === 'completa');
     expect(historico).toHaveBeenCalledTimes(estado === 'completa' ? 1 : 0);
-    if (estado === 'completa') expect(reservado.mock.calls.map(([autorizacion]) => autorizacion)).toEqual(elegidas);
+    const despachos = estado === 'completa' || estado === 'falla 30 rechazada' || estado === 'resultado parcial de falla 30' ? elegidas
+      : estado === 'rechazada' || estado === 'sin cierre' ? elegidas.slice(0, 1) : [];
+    expect(reservado.mock.calls.map(([autorizacion]) => autorizacion)).toEqual(despachos);
   });
 });

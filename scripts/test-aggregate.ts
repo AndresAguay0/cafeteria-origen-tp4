@@ -28,7 +28,7 @@ async function main(): Promise<void> {
   if (nodeScript === 'test:seguridad') {
     const { coincideEntradaSeguridad, ejecutarRunnerSeguridad } = await import('./testing/runner-seguridad');
     const completa = coincideEntradaSeguridad(process.argv.slice(3)) && await ejecutarRunnerSeguridad();
-    if (!completa) console.error('La batería de seguridad requiere acreditar las cinco selecciones TP4 y su complemento histórico.');
+    if (!completa) console.error('La batería de seguridad requiere acreditar las cinco selecciones TP4, falla 30 y el complemento histórico.');
     process.exitCode = completa ? 0 : 1;
     return;
   }

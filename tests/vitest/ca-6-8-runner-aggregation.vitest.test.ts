@@ -99,7 +99,7 @@ function baseEnvironment(overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   return { ...env, ...overrides };
 }
 
-function createFixtureProject(): FixtureProject {
+function createFixtureProject(autorizarSeguridad = false): FixtureProject {
   const projectRoot = resolve(process.cwd());
   const selections = readApprovedSelections(projectRoot);
   const workspace = mkdtempSync(join(projectRoot, 'node_modules', '.cache', 'origen-ca68-'));
@@ -119,6 +119,37 @@ function createFixtureProject(): FixtureProject {
       return (await lanzar(['--import', 'tsx', '--test', '--test-concurrency=1', ...archivos])).success;
     }
   `);
+  if (autorizarSeguridad) {
+    const testing = (nombre: string) => JSON.stringify(join(projectRoot, 'scripts', 'testing', nombre));
+    // Usar el runner real con autorizaciones y resultados sintéticos. Solo el
+    // complemento de archivos de marcador se delega al proceso Node.
+    writeFileSync(join(workspace, 'scripts', 'testing', 'runner-seguridad.ts'), `
+      import { spawnSync } from 'node:child_process';
+      import { ejecutarRunnerSeguridad as ejecutar } from ${testing('runner-seguridad.ts')};
+      import { inventarioSeguridadDocker } from ${testing('admision-seguridad.ts')};
+      import { casosFalla30 } from ${testing('registro-falla-30.ts')};
+      import { cambioTp4, registrosTp4 } from ${testing('registro-seguridad-tp4.ts')};
+      export { coincideEntradaSeguridad } from ${testing('runner-seguridad.ts')};
+
+      export async function ejecutarRunnerSeguridad() {
+        const revision = '1'.repeat(40);
+        const autorizaciones = [...registrosTp4.map(registro => ({ cambio: cambioTp4, ...registro })), casosFalla30[0]]
+          .map(({ cambio, archivo, bloque, capacidad }) => ({ vigenteHasta: '2099-01-01',
+            seleccion: { cambio, archivo, bloque, capacidades: [capacidad], revision, perfil: 'doble' } }));
+        return ejecutar({ revision, autorizaciones, acreditarHistorico: async () => true,
+          async ejecutarReservado({ seleccion }) {
+            return { codigoSalida: 0, cierre: 'liberada',
+              resultados: inventarioSeguridadDocker(seleccion)?.map(caso => ({ caso, resultado: 'aprobado' })) };
+          },
+          async ejecutarHistorico(argumentos) {
+            const child = spawnSync(process.execPath, argumentos, { stdio: 'inherit', shell: false });
+            return child.status === 0 && !child.signal && !child.error
+              ? { codigoSalida: 0, cierre: 'confirmado' } : { codigoSalida: 1, cierre: 'incierto' };
+          },
+        });
+      }
+    `);
+  }
   writeFileSync(
     join(workspace, 'vitest.config.ts'),
     readFileSync(join(projectRoot, 'vitest.config.ts'), 'utf8')
@@ -306,12 +337,22 @@ describe('CA-7: los comandos de uso diario preservan su selección', () => {
   }, 70_000);
 
   it('test:seguridad ejecuta la batería de seguridad aprobada sin suites ajenas', () => {
-    const fixture = createFixtureProject();
+    const fixture = createFixtureProject(true);
     const result = fixture.run('test:seguridad');
 
     expectNormalProcess(result);
     expect(result.status, result.output).toBe(0);
     expectExactMarkers(fixture, fixture.selections.security.map(fixtureName));
+  }, 70_000);
+
+  it('CA-2: test:seguridad rechaza la batería sin admisión y no ejecuta el complemento histórico', () => {
+    const fixture = createFixtureProject();
+    const result = fixture.run('test:seguridad');
+
+    expectNormalProcess(result);
+    expect(result.status, result.output).toBe(1);
+    expect(result.output).toContain('La batería de seguridad requiere acreditar');
+    expectExactMarkers(fixture, []);
   }, 70_000);
 
   it('check:security mantiene ejecución y resultado satisfactorios', () => {
