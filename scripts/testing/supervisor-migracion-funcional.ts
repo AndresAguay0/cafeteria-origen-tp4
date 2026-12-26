@@ -1,8 +1,9 @@
 import type { IdentidadProceso } from './bootstrap-reserva';
-import type { IdentidadBackend, MarcaPersistente, PuertosDrenaje, RegistroCierreReserva } from './cierre-reserva';
-import type { PuertosReserva, SolicitudReserva } from './reserva-exclusiva';
+import { crearSupervisorCierre, type IdentidadBackend, type MarcaPersistente, type PuertosDrenaje, type RegistroCierreReserva } from './cierre-reserva';
+import { ejecutarConReserva, type PuertosReserva, type SolicitudReserva } from './reserva-exclusiva';
 import type { SesionControlVerificable } from './sesion-control';
-import type { ResultadoMigracion } from '../../tests/migracion-funcional-recorrido';
+import { resultadosMigracionCompletos, type ResultadoMigracion } from '../../tests/migracion-funcional-recorrido';
+import { archivoMigracionFuncional } from '../../tests/adopcion-reserva-migracion-funcional-tp4';
 
 export const ambitoMigracionFuncional = 'migracion-tests-funcionales-tp4';
 
@@ -23,7 +24,55 @@ export interface PuertosSupervisionMigracion {
 }
 
 export async function supervisarMigracionFuncional(
-  _archivos: readonly string[], _solicitud: SolicitudReserva, _puertos: PuertosSupervisionMigracion,
+  archivos: readonly string[], solicitud: SolicitudReserva, puertos: PuertosSupervisionMigracion,
 ) {
-  return false;
+  const { perfil, ejecucion } = solicitud;
+  if (archivos.length !== 1 || archivos[0] !== archivoMigracionFuncional || perfil.tipo !== 'local' ||
+      perfil.ambito !== ambitoMigracionFuncional) return false;
+  let control: SesionControlVerificable | undefined;
+  let participante: EjecucionMigracionLocal | undefined;
+  let liberada = false;
+  try {
+    const resultado = await ejecutarConReserva(solicitud, {
+      registro: puertos.registro,
+      inventarioLocal: perfil => puertos.inventarioLocal(perfil),
+      async inventarioDocker() { throw new Error('La selección funcional requiere custodia local.'); },
+      async conectarControl() { return control = await puertos.conectarControl(); },
+      async ejecutarSuite() {
+        const sesion = control;
+        const marca = await puertos.registro.leer(perfil.destino);
+        if (!marca || marca.ejecucion !== ejecucion || !sesion || sesion.perdida.aborted ||
+            !await sesion.sinOtrosBackends?.()) throw new Error('No se acreditó la exclusividad local de la migración.');
+        const hijo = participante = await puertos.iniciar(marca, sesion);
+        const resultados = await hijo.fin;
+        const exitoso = resultados !== undefined && resultadosMigracionCompletos(resultados);
+        const cierre = await crearSupervisorCierre({
+          ...puertos.registro,
+          async retirarSiCoincide(actual, signal) {
+            await hijo.verificarCustodia();
+            return puertos.registro.retirarSiCoincide(actual, signal);
+          },
+        }).drenar({ marca, hijo: hijo.proceso, descendientes: [], backends: hijo.backends }, 22000, {
+          ...hijo.drenaje,
+          supervisorPerdido: AbortSignal.any([hijo.drenaje.supervisorPerdido, sesion.perdida]),
+          async inspeccionarCatalogo() {
+            await hijo.verificarCustodia();
+            const vacio = await sesion.sinOtrosBackends?.();
+            return { activos: [], visibilidad: vacio ? 'completa' : 'parcial', actividad: exitoso && vacio ? 'ninguna' : 'desconocida' };
+          },
+          sesion: {
+            bloqueoPerdido: sesion.perdida,
+            async liberarBloqueo() { await sesion.liberarBloqueo(); return 'confirmado'; },
+            async cerrar() { await sesion.cerrar(); return 'confirmado'; },
+          },
+        });
+        liberada = cierre.estado === 'liberada';
+      },
+    });
+    return resultado.admitida && liberada;
+  } catch {
+    return false;
+  } finally {
+    if (!liberada) await Promise.allSettled([participante?.cerrar(), control?.cerrar()]);
+  }
 }

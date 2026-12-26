@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { expect, it, vi } from 'vitest';
 import { archivoMigracionFuncional } from '../adopcion-reserva-migracion-funcional-tp4';
 import { titulosMigracion } from '../migracion-funcional-recorrido';
@@ -72,3 +74,58 @@ it('CA-AM-1 y CA-AM-9: no concede la selección a la constancia de pedidos', asy
   expect(await supervisarMigracionFuncional(['tests/pedidos.test.ts'], f.solicitud, f.puerto)).toBe(false);
   expect(f.puerto.inventarioLocal).not.toHaveBeenCalled();
 });
+
+it('CA-AM-9: Node registra y observa los siete títulos en serie con puertos simulados', async () => {
+  const programa = `
+    const assert = require('node:assert/strict');
+    const { Module, registerHooks } = require('node:module');
+    const { readFileSync } = require('node:fs');
+    const ts = require('typescript');
+    require.extensions['.ts'] = (modulo, archivo) => {
+      const { outputText } = ts.transpileModule(readFileSync(archivo, 'utf8'), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+      });
+      modulo._compile(outputText, archivo);
+    };
+    registerHooks({ load(url, contexto, siguiente) {
+      return url.endsWith('.ts') ? { format: 'commonjs', shortCircuit: true } : siguiente(url, contexto);
+    } });
+    const { ejecutarRegistroMigracion } = require('./scripts/testing/participante-migracion-funcional.ts');
+    const titulos = ${JSON.stringify(titulosMigracion)};
+    const ruta = require.resolve('./tests/migracion-tests-funcionales-tp4.preparacion.ts');
+    const simulado = new Module(ruta);
+    const ejecutados = [];
+    simulado.exports = { casosMigracion: Object.fromEntries(titulos.map(titulo => [titulo, async () => {
+      assert.equal(titulos[ejecutados.length], titulo);
+      ejecutados.push(titulo);
+    }])) };
+    require.cache[ruta] = simulado;
+    const sesiones = new Map();
+    const confirmar = async () => 'confirmado';
+    const prohibido = () => assert.fail('efecto ajeno al registro aislado');
+    let abiertos = 0;
+    const puertos = {
+      sesiones, vigencia: new AbortController().signal, verificar: async () => {},
+      persistencia: { query: prohibido }, limpieza: { connect: prohibido }, retener: prohibido, conUsuario: prohibido,
+      abrirHttp: async () => {
+        assert.equal(abiertos++, 0);
+        return { almacenSesiones: sesiones, cliente: prohibido, cerrarAdmision() {},
+          confirmarFinSolicitudes: confirmar, confirmarFinTrabajoAsociado: confirmar, limpiarDependencias: async () => {},
+          cerrarListener: async () => { abiertos--; return 'confirmado'; },
+        };
+      },
+    };
+    const observados = [];
+    ejecutarRegistroMigracion(puertos, resultado => observados.push(resultado)).then(resultado => {
+      assert.deepEqual(ejecutados, titulos);
+      assert.deepEqual(observados.map(caso => caso.nombre), titulos);
+      assert.equal(resultado.length, 7);
+      assert.equal(abiertos, 0);
+      console.log('7 títulos registrados en serie');
+    }).catch(error => { console.error(error, observados); process.exitCode = 1; });
+  `;
+  const resultado = await promisify(execFile)(process.execPath, ['--eval', programa], {
+    timeout: 7500, env: { ...process.env, NODE_ENV: 'test' },
+  });
+  expect(resultado.stdout.trim()).toBe('7 títulos registrados en serie');
+}, 9000);
