@@ -4,13 +4,22 @@ const { resolve } = require('node:path') as typeof import('node:path');
 const { tap } = require('node:test/reporters') as typeof import('node:test/reporters');
 
 async function* verificarCasos(eventos: AsyncGenerator<TestEvent, void>): AsyncGenerator<TestEvent, void> {
-  const aprobadosPorArchivo = new Map(process.argv.slice(1).map(archivo => [resolve(archivo), 0]));
-  const pedidos = resolve('tests/pedidos.test.ts');
-  let integro = true;
+  const seleccion = process.argv.slice(1).map(archivo => resolve(archivo));
+  const aprobadosPorArchivo = new Map(seleccion.map(archivo => [archivo, 0]));
+  const seguridad = seleccion[0] === resolve('tests/seguridad.test.ts');
+  const inventario: readonly string[] = seguridad ? require('./inventario-seguridad-aprobado.json') : [];
+  const exclusiones: Readonly<Record<string, readonly string[]>> = seguridad ? require('./exclusiones-seguridad-aprobadas.json') : {};
+  const omisiones = new Set(Object.entries(exclusiones).flatMap(([archivo, titulos]) =>
+    titulos.map(titulo => JSON.stringify([resolve(archivo), titulo]))));
+  const [archivoConConteoFijo, cantidad] = seguridad
+    ? [resolve('tests/seguridad-graphql.test.ts'), 25] : [resolve('tests/pedidos.test.ts'), 5];
+  let integro = !seguridad || seleccion.length === inventario.length &&
+    inventario.every((archivo, indice) => seleccion[indice] === resolve(archivo));
   for await (const evento of eventos) {
     if (evento.type === 'test:pass') {
-      const { details, file, skip, todo } = evento.data;
-      if (skip || todo) integro = false;
+      const { details, file, name, skip, todo } = evento.data;
+      const trasladado = file && omisiones.has(JSON.stringify([resolve(file), name]));
+      if (todo || (skip ? !trasladado : trasladado)) integro = false;
       if (details.type !== 'suite' && file && !skip && !todo) {
         const archivo = resolve(file);
         const aprobados = aprobadosPorArchivo.get(archivo);
@@ -19,7 +28,8 @@ async function* verificarCasos(eventos: AsyncGenerator<TestEvent, void>): AsyncG
     }
     yield evento;
   }
-  if (!integro || aprobadosPorArchivo.get(pedidos) !== 5 || [...aprobadosPorArchivo.values()].includes(0)) {
+  if (!integro || aprobadosPorArchivo.get(archivoConConteoFijo) !== cantidad ||
+      [...aprobadosPorArchivo.values()].includes(0)) {
     console.error('El complemento histórico quedó incompleto o incluyó casos omitidos.');
     process.exitCode = 1;
   }

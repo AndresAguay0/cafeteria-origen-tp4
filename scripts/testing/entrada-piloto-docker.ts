@@ -3,6 +3,8 @@ import { lstat, open, realpath, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { release } from 'node:os';
+import { isDeepStrictEqual } from 'node:util';
+import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
 import { getuid, platform } from 'node:process';
 import { crearAlmacenMarcasDisco } from './almacen-marcas-disco';
 import { crearSupervisorCierre } from './cierre-reserva';
@@ -16,13 +18,15 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { SesionControlVerificable } from './sesion-control';
 import { coincideParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type IdentidadProceso } from './bootstrap-reserva';
 import {
-  archivoRecorridoSeguridadE, capacidadesRecorridoSeguridadE, copiarResultadosAprobados, copiarResultadosSeguridad,
+  archivoRecorridoSeguridadE, capacidadesPilotoSeguridad, copiarResultadosAprobados, copiarResultadosSeguridad,
   inventarioSeguridadDocker,
-  leerAutorizacionRecorridoSeguridadE, leerConstanciaFalla30, type AutorizacionRecorridoSeguridadE, type ResultadoCasoSeguridad,
+  leerAutorizacionRecorridoSeguridadE, leerConstanciaFalla30, leerConstanciaSeguridadTp4,
+  type AutorizacionRecorridoSeguridadE, type ResultadoCasoSeguridad,
 } from './admision-seguridad';
 import type { MarcaPersistente } from './cierre-reserva';
 import { archivoFalla30, inventarioFalla30, leerRetencionFalla30 } from './registro-falla-30';
 import { setTimeout as esperar } from 'node:timers/promises';
+import { esHistoricoSeguridad, leerConstanciaHistoricoSeguridad } from './runner-seguridad';
 import {
   ejecutarPilotoDocker, seleccionPilotoDocker, seleccionPedidosDocker, resolverSeleccionPiloto, opcionPedidosDocker,
   capacidadesSeleccionPiloto, coincideSeleccionPiloto,
@@ -36,16 +40,22 @@ type ControlPiloto = Pick<PuertosSupervisorPilotoDocker, 'conectarControl' | 'pa
 
 const opcionSeguridadE = '--seguridad-e';
 const opcionFalla30 = '--falla-30';
+export const opcionTp4 = '--seguridad-tp4';
+export const opcionFalla30Bateria = '--seguridad-falla-30';
+export const opcionHistoricoSeguridad = '--seguridad-historico';
 const seleccionPilotoE = Object.freeze({ archivo: archivoRecorridoSeguridadE, caso: 'Recorrido controlado de seguridad de E' });
 const seleccionPilotoFalla30 = Object.freeze({ archivo: archivoFalla30, caso: 'Verificación de autorización de campos' });
-type SeleccionEntradaPiloto = ReturnType<typeof resolverSeleccionPiloto> | typeof seleccionPilotoE | typeof seleccionPilotoFalla30;
+type SeleccionEntradaPiloto = { readonly archivo: string; readonly caso: string };
+type AcreditarHistorico = (revalidar: () => Promise<boolean>) => Promise<boolean>;
 
-class Falla30SinCierre extends Error {
+export class SeguridadSinCierre extends Error {
   constructor(
     readonly retencion?: ReturnType<typeof leerRetencionFalla30>,
     readonly resultados?: readonly ResultadoCasoSeguridad[],
+    descripcion = 'La selección de seguridad',
   ) {
-    super(retencion ? 'Cierre de falla 30 retenido (' + retencion + ').' : 'Falla 30 terminó sin cierre acreditado.');
+    super(retencion && descripcion === 'Falla 30'
+      ? 'Cierre de falla 30 retenido (' + retencion + ').' : descripcion + ' terminó sin cierre acreditado.');
   }
 }
 
@@ -53,7 +63,7 @@ export async function conectarCanalControlPiloto(proceso: Pick<ChildProcessWitho
   once(evento: 'error', listener: (error: Error) => void): void;
   once(evento: 'close', listener: (codigo: number | null, senal: NodeJS.Signals | null) => void): void;
   unref?(): void;
-}, confirmarCierre?: () => Promise<boolean>, comprobarAutoridad?: () => Promise<void>,
+}, confirmarCierre?: () => Promise<boolean>, comprobarAutoridad?: (peticion: string) => Promise<void>,
 comprobarMarca?: (marca: MarcaPersistente) => Promise<boolean>,
 planSeguridadAutorizado?: SolicitudPilotoDocker['solicitud']): Promise<
   ControlPiloto & { cerrarCanal(): Promise<void>; resolverDbTest(): Promise<readonly string[]> }
@@ -92,7 +102,7 @@ planSeguridadAutorizado?: SolicitudPilotoDocker['solicitud']): Promise<
       if (perder.signal.aborted || finalizando) throw fallo();
       if (tipo !== 'cerrar' && tipo !== 'salir') {
         try {
-          await comprobarAutoridad?.();
+          await comprobarAutoridad?.(tipo);
           if (marcaConCustodia && await comprobarMarca?.(marcaConCustodia) !== true) throw fallo();
         } catch { perder.abort(); proceso.stdin.destroy(); throw fallo(); }
       }
@@ -170,6 +180,7 @@ planSeguridadAutorizado?: SolicitudPilotoDocker['solicitud']): Promise<
       const seguridad = coincidePlanSeguridadAutorizado(planSeguridad, solicitud);
       if (!seguridad && !pedidos && !coincideSeleccionPiloto(seleccionPilotoDocker, seleccion, capacidades, seleccionCalificada)) throw fallo();
       const plan = copiarPlanParticipante(solicitud);
+      const historico = seguridad && esHistoricoSeguridad(plan.seleccionCalificada);
       if (seguridad && (marca.ejecucion !== plan.ejecucion || marca.destino.instancia !== plan.destino.instancia ||
           marca.destino.base !== plan.destino.base)) throw fallo();
       if (comprobarMarca && !await comprobarMarca(marca)) throw fallo();
@@ -203,7 +214,7 @@ planSeguridadAutorizado?: SolicitudPilotoDocker['solicitud']): Promise<
           async cargarSuite(seleccion) {
             if (vigencia.aborted || seleccion.length !== 1 || seleccion[0] !== asignada.seleccion[0] ||
                 (await pedir('ejecutar')).iniciado !== true) throw fallo();
-            const plazo = AbortSignal.any([vigencia, AbortSignal.timeout(60_000)]);
+            const plazo = AbortSignal.any([vigencia, AbortSignal.timeout(historico ? 600_000 : 60_000)]);
             while (!plazo.aborted) {
               const estado = await pedir('estado');
               if (estado.terminado === true) {
@@ -215,11 +226,12 @@ planSeguridadAutorizado?: SolicitudPilotoDocker['solicitud']): Promise<
                   const resultados = copiarResultadosAprobados(inventarioE, Array.isArray(estado.resultados) ? estado.resultados : undefined);
                   if (resultados) return resultados;
                 }
-                if (inventarioFalla) {
+                const inventarioEstricto = seguridad && inventarioSeguridadDocker(asignada.seleccionCalificada);
+                if (inventarioEstricto) {
                   const retencion = leerRetencionFalla30(estado.retencion);
                   const observados = estado.resultadosSinCierre ?? (estado.completado === true ? estado.resultados : undefined);
-                  const resultados = copiarResultadosSeguridad(inventarioFalla, Array.isArray(observados) ? observados : undefined);
-                  throw new Falla30SinCierre(retencion, resultados);
+                  const resultados = copiarResultadosSeguridad(inventarioEstricto, Array.isArray(observados) ? observados : undefined);
+                  throw new SeguridadSinCierre(retencion, resultados, inventarioFalla ? 'Falla 30' : undefined);
                 }
                 if (seguridad) throw new Error('No se confirmó la finalización del participante reservado de seguridad.');
                 throw new Error(pedidos
@@ -370,18 +382,23 @@ export async function ejecutarEntradaPilotoDocker(
   puertos: PuertosEntradaPilotoDocker,
   opcion?: string,
   autorizacionSeguridadE?: AutorizacionRecorridoSeguridadE,
+  acreditarHistorico?: AcreditarHistorico,
 ): Promise<ResultadoPilotoDocker> {
-  const esFalla30 = opcion === opcionFalla30;
-  const esSeguridad = opcion === opcionSeguridadE || esFalla30;
-  const leerConstancia = esFalla30 ? leerConstanciaFalla30 : leerAutorizacionRecorridoSeguridadE;
+  const esFalla30 = opcion === opcionFalla30 || opcion === opcionFalla30Bateria;
+  const historico = opcion === opcionHistoricoSeguridad;
+  const autoridadOperativa = historico || opcion === opcionTp4 || opcion === opcionFalla30Bateria;
+  const esSeguridad = opcion === opcionSeguridadE || esFalla30 || autoridadOperativa;
+  const leerConstancia = esFalla30 ? leerConstanciaFalla30 : historico ? leerConstanciaHistoricoSeguridad :
+    opcion === opcionTp4 ? leerConstanciaSeguridadTp4 : leerAutorizacionRecorridoSeguridadE;
   const autorizacionE = esSeguridad && leerConstancia(
     autorizacionSeguridadE?.seleccion, autorizacionSeguridadE?.vigenteHasta,
   );
-  if (esSeguridad ? !autorizacionE : autorizacionSeguridadE !== undefined) {
+  if ((esSeguridad ? !autorizacionE : autorizacionSeguridadE !== undefined) || historico !== !!acreditarHistorico) {
     throw new Error('La constancia no corresponde a la selección solicitada.');
   }
   const seleccionAnterior = esSeguridad ? undefined : resolverSeleccionPiloto(opcion);
-  const seleccion = seleccionAnterior ?? (esFalla30 ? seleccionPilotoFalla30 : seleccionPilotoE);
+  const seleccion = seleccionAnterior ?? (esFalla30 ? seleccionPilotoFalla30 : autorizacionE && autoridadOperativa
+    ? { archivo: autorizacionE.seleccion.archivo, caso: autorizacionE.seleccion.bloque } : seleccionPilotoE);
   const { checkout, directorioProyecto, directorioRegistro } = rutas;
   const archivo = await lstat(resolve(checkout, seleccion.archivo)).catch(() => undefined);
   if (!archivo?.isFile()) throw new Error('Falta el caso de integración acordado.');
@@ -397,11 +414,12 @@ export async function ejecutarEntradaPilotoDocker(
   const creado = await crearProyectoComposePiloto({
     proyecto, checkout, contexto: rutas.contexto, daemonId: rutas.daemonId,
     ...(autorizacionE && { autorizacionSeguridadE: autorizacionE }),
+    ...(autoridadOperativa && { autoridadOperativa }),
   });
   const { control: idControl, contenedor, red, volumen } = creado.recursos;
   const planE = autorizacionE ? copiarPlanParticipante({
     ejecucion: proyecto, modo: 'test', destino: { instancia: JSON.stringify([rutas.daemonId, volumen]), base: 'origen_test' },
-    seleccion: [seleccion.archivo], capacidades: capacidadesRecorridoSeguridadE, seleccionCalificada: autorizacionE.seleccion,
+    seleccion: [seleccion.archivo], capacidades: capacidadesPilotoSeguridad(autorizacionE.seleccion), seleccionCalificada: autorizacionE.seleccion,
   }) : undefined;
   const { solicitud, inspeccion } =
     await puertos.conectarProyecto(proyecto, { recursos: creado.recursos, passwordTesting: creado.passwordTesting }, seleccion).catch(() => {
@@ -419,8 +437,21 @@ export async function ejecutarEntradaPilotoDocker(
   }
 
   await exigirAutoridad();
+  let inventarioHistorico: InventarioDocker | undefined;
   const canal = await conectarCanalControlPiloto(
-    await creado.iniciarControl(), creado.confirmarControlCerrado, exigirAutoridad,
+    await creado.iniciarControl(), creado.confirmarControlCerrado, async peticion => {
+      await exigirAutoridad();
+      if (inventarioHistorico && (peticion === 'abrir' || peticion === 'ejecutar' || peticion === 'vigilar')) {
+        const { direccionPostgres } = inventarioHistorico;
+        // El control contrasta el DNS efectivo al ejecutar y vigilar.
+        const actual = await inspeccionarDockerHost(solicitud.perfil, idControl, {
+          ...inspeccion, resolverDbTest: async () => direccionPostgres ? [direccionPostgres] : [],
+        });
+        if (!isDeepStrictEqual(actual, inventarioHistorico)) {
+          throw new Error('La frontera del complemento histórico cambió.');
+        }
+      }
+    },
     async marca => {
       const actual = await registro.leer(marca.destino);
       return actual?.ejecucion === marca.ejecucion && actual.revision === marca.revision &&
@@ -429,24 +460,44 @@ export async function ejecutarEntradaPilotoDocker(
     planE,
   );
   let resultado: ResultadoPilotoDocker;
+  let historicoCancelado = false;
+  const inspeccionar: PuertosSupervisorPilotoDocker['inspeccionar'] = perfil => inspeccionarDockerHost(perfil, idControl, {
+    ...inspeccion, resolverDbTest: canal.resolverDbTest,
+  });
+  const preflight: PuertosSupervisorPilotoDocker['preflight'] = (perfil, ejecucion, inventario) =>
+    crearPreflightPilotoDocker(directorioRegistro, {
+      observarCustodia: crearCustodiaRegistroHostLinux({
+        directorio: directorioRegistro, checkout, directorioProyecto, inventario,
+      }, inspeccion.docker),
+      abrirSonda: canal.abrirSonda,
+    })(perfil, ejecucion, inventario);
   try {
     resultado = await ejecutarPilotoDocker(solicitud, {
-      inspeccionar: perfil => inspeccionarDockerHost(perfil, idControl, {
-        ...inspeccion, resolverDbTest: canal.resolverDbTest,
-      }),
-      preflight: (perfil, ejecucion, inventario) => crearPreflightPilotoDocker(directorioRegistro, {
-        observarCustodia: crearCustodiaRegistroHostLinux({
-          directorio: directorioRegistro, checkout, directorioProyecto, inventario,
-        }, inspeccion.docker),
-        abrirSonda: canal.abrirSonda,
-      })(perfil, ejecucion, inventario),
+      inspeccionar,
+      async preflight(perfil, ejecucion, inventario) {
+        const evidencia = await preflight(perfil, ejecucion, inventario);
+        if (!acreditarHistorico) return evidencia;
+        inventarioHistorico = inventario;
+        if (!await acreditarHistorico(async () => {
+          try {
+            await exigirAutoridad();
+            const actual = await inspeccionar(perfil);
+            return isDeepStrictEqual(actual, inventario) &&
+              isDeepStrictEqual(await preflight(perfil, ejecucion, actual), evidencia);
+          } catch { return false; }
+        })) {
+          historicoCancelado = true;
+          throw new Error('La delegación histórica no fue admitida.');
+        }
+        return evidencia;
+      },
       registro,
       cierre: crearSupervisorCierre(registro),
       conectarControl: canal.conectarControl,
       participante: canal.participante,
       recorrido: canal.recorrido,
       drenaje: canal.drenaje,
-    }, planE ? undefined : opcion, planE);
+    }, planE ? undefined : opcion, planE, ...(autoridadOperativa ? [true as const] : []));
   } catch (error: unknown) {
     await canal.cerrarCanal().catch(() => undefined);
     throw error;
@@ -457,7 +508,9 @@ export async function ejecutarEntradaPilotoDocker(
       throw new Error('El cierre del contenedor de control no pudo confirmarse.');
     }
   } catch (error: unknown) {
-    if (esFalla30) throw new Falla30SinCierre(undefined, resultado.bootstrap?.resultados);
+    if (esSeguridad && !historico) {
+      throw new SeguridadSinCierre(undefined, resultado.bootstrap?.resultados, esFalla30 ? 'Falla 30' : undefined);
+    }
     throw error;
   }
   if (resultado.admitida && resultado.bootstrap?.codigoSalida === 0 && resultado.cierre?.estado === 'liberada') {
@@ -465,11 +518,16 @@ export async function ejecutarEntradaPilotoDocker(
     if (await creado.descartarPropio(resultado.cierre).catch(() => 'incierto') !== 'confirmado') {
       throw new Error('El descarte del proyecto piloto no pudo confirmarse.');
     }
+  } else if (historicoCancelado) {
+    await exigirAutoridad();
+    if (await creado.descartarSinParticipante() !== 'confirmado') {
+      throw new Error('El descarte del complemento sin ejecución no pudo confirmarse.');
+    }
   }
   return resultado;
 }
 
-export async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: string, opcion?: string): Promise<ResultadoPilotoDocker> {
+export async function abrirDocumentoCustodiaPiloto(autoridad: string, directorioRegistro: string) {
   const fallo = () => new Error('Falta acreditar la custodia del contexto Docker Desktop del piloto.');
   if (platform !== 'linux' || !/microsoft.*wsl2/i.test(release()) ||
     getuid?.() === 0 || !isAbsolute(autoridad) || !isAbsolute(directorioRegistro)) throw fallo();
@@ -486,8 +544,17 @@ export async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: st
       return await archivo.readFile('utf8');
     } finally { await archivo.close(); }
   }
+  return { checkout, directorioProyecto, leerAutoridad };
+}
 
+export async function ejecutarDesdeWsl(
+  autoridad: string, directorioRegistro: string, opcion?: string, acreditarHistorico?: AcreditarHistorico,
+  documentoEsperado?: string,
+): Promise<ResultadoPilotoDocker> {
+  const fallo = () => new Error('Falta acreditar la custodia del contexto Docker Desktop del piloto.');
+  const { checkout, directorioProyecto, leerAutoridad } = await abrirDocumentoCustodiaPiloto(autoridad, directorioRegistro);
   const documento = await leerAutoridad();
+  if (documentoEsperado !== undefined && documento !== documentoEsperado) throw fallo();
   const aprobado: unknown = JSON.parse(documento);
   if (!objeto(aprobado) || typeof aprobado.contexto !== 'string' || typeof aprobado.daemonId !== 'string' ||
       typeof aprobado.endpoint !== 'string' || !aprobado.endpoint.startsWith('unix:///') ||
@@ -500,8 +567,10 @@ export async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: st
       !Array.isArray(aprobado.custodios) || aprobado.custodios.length === 0 ||
       !aprobado.custodios.every(nombre => typeof nombre === 'string' && nombre.trim().length > 0)) throw fallo();
   const { contexto, daemonId, endpoint, vigenteHasta, uidSocket, gidSocket } = aprobado;
-  const leerConstancia = opcion === opcionFalla30 ? leerConstanciaFalla30
-    : opcion === opcionSeguridadE ? leerAutorizacionRecorridoSeguridadE : undefined;
+  const leerConstancia = opcion === opcionFalla30 || opcion === opcionFalla30Bateria ? leerConstanciaFalla30
+    : opcion === opcionSeguridadE ? leerAutorizacionRecorridoSeguridadE
+    : opcion === opcionTp4 ? leerConstanciaSeguridadTp4
+    : opcion === opcionHistoricoSeguridad ? leerConstanciaHistoricoSeguridad : undefined;
   const autorizacionSeguridad = leerConstancia?.(aprobado.seleccion, vigenteHasta);
   if (leerConstancia && !autorizacionSeguridad) throw fallo();
   const dockerAutoridad = crearTransporteComandosDocker({ contexto, daemonId });
@@ -532,8 +601,8 @@ export async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: st
           solicitud: {
             ejecucion: proyecto, destino, modo: 'test',
             seleccion: [seleccion.archivo],
-            capacidades: seleccion.archivo === archivoRecorridoSeguridadE || seleccion.archivo === archivoFalla30
-              ? capacidadesRecorridoSeguridadE : capacidadesSeleccionPiloto(seleccion),
+            capacidades: autorizacionSeguridad ? capacidadesPilotoSeguridad(autorizacionSeguridad.seleccion)
+              : capacidadesSeleccionPiloto(resolverSeleccionPiloto(opcion)),
             ...(autorizacionSeguridad && { seleccionCalificada: autorizacionSeguridad.seleccion }),
           },
         },
@@ -566,7 +635,7 @@ export async function ejecutarDesdeWsl(autoridad: string, directorioRegistro: st
         },
       };
     },
-  }, opcion, autorizacionSeguridad);
+  }, opcion, autorizacionSeguridad, acreditarHistorico);
 }
 
 export async function ejecutarCliPiloto(argumentos: readonly string[]): Promise<0 | 1> {
@@ -593,7 +662,7 @@ export async function ejecutarCliPiloto(argumentos: readonly string[]): Promise<
     console.error('El piloto no pudo completar la reserva. Revisar la etapa:', resultado.etapa ?? 'desconocida');
     return 1;
   } catch (error: unknown) {
-    if (opcion === opcionFalla30 && error instanceof Falla30SinCierre) {
+    if (opcion === opcionFalla30 && error instanceof SeguridadSinCierre) {
       console.error(JSON.stringify({
         admitida: false, codigoSalida: 1, etapa: 'cierre',
         mensaje: error.message, retencion: error.retencion, resultadosSinCierre: error.resultados,

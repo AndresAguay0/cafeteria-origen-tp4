@@ -123,6 +123,22 @@ export function leerConstanciaFalla30(seleccion: unknown, vigenteHasta: unknown)
   });
 }
 
+export function leerConstanciaSeguridadTp4(seleccion: unknown, vigenteHasta: unknown): AutorizacionRecorridoSeguridadE | undefined {
+  if (typeof vigenteHasta !== 'string' || !(Date.parse(vigenteHasta) > Date.now()) ||
+      !seleccion || typeof seleccion !== 'object' || Array.isArray(seleccion) || Object.keys(seleccion).length !== 6) return;
+  const candidata = seleccion as SeleccionCalificada;
+  if (typeof candidata.revision !== 'string' || !/^[a-f0-9]{40}$/.test(candidata.revision) ||
+      !identificadorExplicito(candidata.perfil) || !inventarioSeguridadTp4(candidata)) return;
+  return Object.freeze({
+    seleccion: Object.freeze({ ...candidata, capacidades: Object.freeze([...candidata.capacidades]) }), vigenteHasta,
+  });
+}
+
+export function capacidadesPilotoSeguridad(seleccion: SeleccionCalificada) {
+  return inventarioSeguridadTp4(seleccion)?.[0].capacidad === 'sesion-cookies'
+    ? ['escuchar'] as const : capacidadesRecorridoSeguridadE;
+}
+
 const contratos = new Map<string, ContratoSeguridad>([
   [archivoRecorridoSeguridadE, { cambio: 'adopcion-reserva-seguridad', criterios: { 'sesion-cookies': ['CA-24'] } }],
   ['tests/seguridad-graphql.test.ts', {

@@ -1,7 +1,7 @@
 {
   "fuentes": {
     "package-lock.json": "7f2040ef8e423b5cb795da845866a0125391e6149b39e2127476c80597414c31",
-    "scripts/testing/admision-seguridad.ts": "f75b30e426d55800ac3f63521b3d8b80bbf688b5fef035eacf77ca36f61657db",
+    "scripts/testing/admision-seguridad.ts": "f082871ff4d0998d2f9fcfa8f6032798537a0a3166ae0d4fc4e7bfe49327dbee",
     "scripts/testing/bootstrap-reserva.ts": "f250f765d4a00882dd809b1f641229dd79db3665b22c8ef42ec03308c08dee4c",
     "scripts/testing/ciclo-http-seguridad.ts": "e881185361361f1666d40eb60abafabbf914829f093799b1b63fdd625fdc0420",
     "scripts/testing/confinamiento-imagenes-tp4.ts": "ff8b8ae703de69eb00930bc3f1cc96ab4925d286e79d715b1f515206336b8338",

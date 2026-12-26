@@ -216,9 +216,10 @@ export async function crearProyectoComposePiloto(configuracion: {
   readonly proyecto: string;
   readonly checkout: string;
   readonly autorizacionSeguridadE?: import('./admision-seguridad').AutorizacionRecorridoSeguridadE;
+  readonly autoridadOperativa?: boolean;
 }) {
   const { contexto, daemonId, proyecto, checkout } = configuracion;
-  if (inventarioFalla30(configuracion.autorizacionSeguridadE?.seleccion)) {
+  if (!configuracion.autoridadOperativa && inventarioFalla30(configuracion.autorizacionSeguridadE?.seleccion)) {
     throw new BloqueoOperativoFalla30();
   }
   if (!identificador(contexto) || !identificador(daemonId) ||
@@ -255,6 +256,7 @@ export async function crearProyectoComposePiloto(configuracion: {
           'package.json', 'package-lock.json', 'tsconfig.json', 'src', 'scripts/testing', 'tests/integration/catalogo-variedades.integration.test.ts',
           'tests/adopcion-reserva-pedidos.ts', 'tests/helpers.ts', 'tests/pedidos.test.ts', 'tests/usuario-exclusivo.ts',
           'tests/seguridad-graphql.test.ts', 'tests/falla-30.ts', 'tests/falla-30-recursos.ts',
+          ...(configuracion.autoridadOperativa ? ['tests', 'scripts/test-aggregate.ts'] : []),
         ])) throw new Error('El checkout no corresponde a la revisión aprobada del recorrido de E.');
   }
 
@@ -312,6 +314,16 @@ export async function crearProyectoComposePiloto(configuracion: {
   if (![contenedor, control, red].every(id => /^[a-f0-9]{64}$/.test(id)) ||
     contenedor === control || !coincide(observados)) throw fallo();
 
+  let controlCerrado = false;
+  async function descartar() {
+    try {
+      await comprobarDaemon();
+      if (!coincide(await listar())) return 'incierto' as const;
+      await ejecutar([...compose, 'down', '--volumes'], 60_000);
+      await comprobarDaemon();
+      return await proyectoAusente() ? 'confirmado' as const : 'incierto' as const;
+    } catch { return 'incierto' as const; }
+  }
   return {
     recursos: Object.freeze({ contenedor, control, red, volumen }),
     passwordTesting: entornoCompose.PILOTO_DB_PASSWORD,
@@ -347,19 +359,17 @@ export async function crearProyectoComposePiloto(configuracion: {
       const observado: unknown = JSON.parse(await ejecutar([
         'container', 'inspect', '--format', formatosInspeccionDocker.contenedor, control,
       ]));
-      return typeof observado === 'object' && observado !== null &&
+      controlCerrado = typeof observado === 'object' && observado !== null &&
         'Id' in observado && observado.Id === control && 'Proyecto' in observado && observado.Proyecto === proyecto &&
         'Running' in observado && observado.Running === false;
+      return controlCerrado;
     },
     async descartarPropio(cierre: ResultadoCierre): Promise<'confirmado' | 'incierto'> {
       if (cierre.estado !== 'liberada') return 'incierto';
-      try {
-        await comprobarDaemon();
-        if (!coincide(await listar())) return 'incierto';
-        await ejecutar([...compose, 'down', '--volumes'], 60_000);
-        await comprobarDaemon();
-        return await proyectoAusente() ? 'confirmado' : 'incierto';
-      } catch { return 'incierto'; }
+      return descartar();
+    },
+    async descartarSinParticipante() {
+      return controlCerrado ? descartar() : 'incierto' as const;
     },
   };
 }
