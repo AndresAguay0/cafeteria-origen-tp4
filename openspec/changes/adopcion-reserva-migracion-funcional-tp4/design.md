@@ -131,6 +131,15 @@ en serie y con `NODE_ENV=test` desde el arranque del hijo. Se usará
 el perfil local privado existente y su supervisión de reserva. La
 selección queda inicialmente fuera de las baterías generales y de Vitest.
 
+La entrada `npm run test:migracion-funcional-reservada` exige una
+constancia local exclusiva con `ambito` igual a
+`migracion-tests-funcionales-tp4`. La custodia, el registro, el bloqueo
+y el cierre se supervisan con los mecanismos locales existentes.
+El participante remite por el canal activo un resultado por título.
+El supervisor exige los siete resultados en orden y confirma el cierre
+de los recursos antes de retirar la marca. La constancia de pedidos
+CA-19 y CA-20 conserva su ámbito propio.
+
 No se incorporará el archivo al patrón tests/*.test.ts mientras
 no exista una entrada compatible y segura.
 
