@@ -56,3 +56,24 @@ it('CA-30: concilia un alta sin respuesta y rechaza duplicados o residuos', () =
   expect(() => control.comprobarBaja()).toThrow();
   expect([...almacen.keys()]).toEqual(['A', 'B']);
 });
+
+it('CA-29: espera el trabajo asociado antes de entregar la respuesta y retiene si el fin es incierto', async () => {
+  let terminar!: () => void;
+  const trabajo = new Promise<void>(resolver => { terminar = resolver; });
+  const retener = vi.fn();
+  const observarArbol = vi.fn();
+  const enviar = vi.fn(async () => 'respuesta');
+  const pendiente = autenticacion.esperarPeticionCa31(enviar, () => trabajo, retener).then(observarArbol);
+  await Promise.resolve();
+  expect(observarArbol).not.toHaveBeenCalled();
+  expect(retener).not.toHaveBeenCalled();
+  terminar();
+  await pendiente;
+  expect(observarArbol).toHaveBeenCalledWith('respuesta');
+
+  const original = new Error('respuesta perdida');
+  const drenaje = new Error('trabajo incierto');
+  await expect(autenticacion.esperarPeticionCa31(async () => { throw original; },
+    async () => { throw drenaje; }, retener)).rejects.toMatchObject({ errors: [original, drenaje] });
+  expect(retener).toHaveBeenCalledOnce();
+});
