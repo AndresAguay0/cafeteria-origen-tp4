@@ -263,6 +263,18 @@ describe('Integración reservada TP4', () => {
     expect(retener).not.toHaveBeenCalled();
   });
 
+  it('CA-20: clasifica el cierre prematuro sin transmitir datos de la petición', async () => {
+    const retener = vi.fn();
+    const http = observarHttpTp4('sesion', new AbortController().signal, retener);
+    const req = { method: 'POST', url: '/graphql', headers: { cookie: 'dato-privado' } } as unknown as IncomingMessage;
+    const res = new EventEmitter() as unknown as ServerResponse;
+    await expect(http.atender({ req, res }, () => { res.emit('close'); },
+      trabajo => { void trabajo.catch(() => {}); })).rejects.toThrow();
+    expect(retener).toHaveBeenCalledExactlyOnceWith({
+      origen: 'observador-http', etapa: 'peticion', categoria: 'respuesta-incompleta',
+    });
+  });
+
   it.each(['close', 'aborted'] as const)(
     'CA-20/CA-24: falla 30 conserva la observación de Apollo tras %s mientras siguen la transacción y el loader',
     async evento => {
