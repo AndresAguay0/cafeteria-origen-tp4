@@ -7,7 +7,10 @@ import { confirmarDrenaje } from '../scripts/testing/ciclo-http-seguridad';
 import { abrirCasoTransporteHttpSeguridad } from '../scripts/testing/transporte-http-seguridad';
 import type { CasoTransporteHttp, PuertosTransporteHttpSeguridad } from '../scripts/testing/transporte-http-seguridad';
 import type { PuertosOperaciones } from '../src/testing/operaciones-reserva';
-import { vigenciaHttpReservada } from '../src/testing/vigencia-http-reservada';
+import {
+  anotarFalloReservaTp4, conCausaRetencionTp4, conVarianteDiagnosticoTp4, vigenciaHttpReservada,
+  type CausaRetencionTp4,
+} from '../src/testing/vigencia-http-reservada';
 import type { Sesion } from '../src/tipos';
 import { datosGraphql, enviarGraphql, escribirTp4, tokenCsrf } from './transporte-csrf-tp4';
 
@@ -89,7 +92,11 @@ export function atenderConSeguimiento(atender: () => Promise<void>, registrarTra
   return atencion;
 }
 
-async function conRecorrido(
+function conRecorrido(...args: Parameters<typeof ejecutarRecorrido>) {
+  return conVarianteDiagnosticoTp4(args[3], () => ejecutarRecorrido(...args));
+}
+
+async function ejecutarRecorrido(
   puertos: Puertos, operaciones: Operaciones, bloqueoLocal: AbortController, estado: EstadoSesion,
   planificar: (cookie?: string) => readonly Paso[], comprobar: (recorrido: Recorrido) => Promise<void>,
 ) {
@@ -112,9 +119,9 @@ async function conRecorrido(
   let identidadPropia: Sesion['usuario'] | undefined;
   let inicial: Sesion | undefined;
 
-  function retener(motivo: Motivo) {
+  function retener(motivo: Motivo, etapa: CausaRetencionTp4['etapa'], categoria: CausaRetencionTp4['categoria']) {
     bloqueoLocal.abort();
-    try { operaciones.retenerBarrera(motivo); }
+    try { conCausaRetencionTp4({ origen: 'consumidor', etapa, categoria }, () => operaciones.retenerBarrera(motivo)); }
     catch (error) { errores.push(new FalloRecorrido('la retención', error)); }
     try { operaciones.sesion.invalidar('actividad'); }
     catch (error) { errores.push(new FalloRecorrido('la revocación', error)); }
@@ -191,6 +198,8 @@ async function conRecorrido(
     await comprobar({ cliente: http.cliente, origen: origen.origin, cookie, sesion: inicial });
   } catch (error) {
     errores.push(new FalloRecorrido('el caso HTTP', error));
+    if (http) anotarFalloReservaTp4({ origen: 'consumidor', etapa: 'peticion',
+      categoria: error instanceof assert.AssertionError ? 'asercion' : 'operacion-fallida' });
   }
 
   if (http) {
@@ -202,7 +211,7 @@ async function conRecorrido(
       drenado = true;
     } catch (error) {
       errores.push(new FalloRecorrido('el drenaje', error));
-      retener('limpieza-pendiente');
+      retener('limpieza-pendiente', 'drenaje', vigencia.aborted ? 'reserva-perdida' : 'no-confirmado');
     }
     if (drenado) {
       try {
@@ -220,16 +229,17 @@ async function conRecorrido(
       try { await http.limpiarDependencias(); }
       catch (error) {
         errores.push(new FalloRecorrido('la limpieza', error));
-        retener(vigencia.aborted ? 'limpieza-pendiente' : 'propiedad-dudosa');
+        retener(vigencia.aborted ? 'limpieza-pendiente' : 'propiedad-dudosa', 'limpieza',
+          vigencia.aborted ? 'reserva-perdida' : 'propiedad-dudosa');
       }
     }
     try { assert.equal(await http.cerrarListener(), 'confirmado'); }
     catch (error) {
       errores.push(new FalloRecorrido('el cierre del listener', error));
-      retener('cierre');
+      retener('cierre', 'cierre', 'no-confirmado');
     }
   } else if (aperturaIntentada || (sid !== undefined && propia && almacen.has(sid))) {
-    retener('limpieza-pendiente');
+    retener('limpieza-pendiente', 'apertura', vigencia.aborted ? 'reserva-perdida' : 'no-confirmado');
   }
 
   if (errores.length) throw new AggregateError(errores, 'El recorrido reservado TP4 quedó incompleto.');

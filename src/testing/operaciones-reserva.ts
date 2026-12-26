@@ -1,6 +1,7 @@
 import { verificarPrivilegiosTesting, type ClienteTesting } from './aislamiento';
 import type { DestinoCanonico, RutaTesting } from './reserva-exclusiva';
 import { identificadorExplicito } from './reserva-exclusiva';
+import { conCausaRetencionTp4, type CausaRetencionTp4 } from './vigencia-http-reservada';
 
 export type PropositoOperacion = 'preparacion' | 'peticion' | 'persistencia' | 'limpieza' | 'commit' | 'reset' | 'seed';
 export type MotivoPerdida = 'canal' | 'bloqueo' | 'destino' | 'privilegios' | 'frontera' | 'actividad';
@@ -184,10 +185,12 @@ export function crearGuardaOperaciones(
     return !invalidada;
   }
 
-  function retener(motivo: MotivoRetencion): void {
+  function retener(motivo: MotivoRetencion, etapa: CausaRetencionTp4['etapa'] = 'limpieza'): void {
     if (barreraRetenida) return;
     try {
-      puertos.retenerBarrera(motivo);
+      conCausaRetencionTp4({ origen: 'proveedor', etapa: motivo === 'cierre' ? 'cierre' : etapa,
+        categoria: motivo === 'cierre' || motivo === 'limpieza-pendiente' ? 'no-confirmado' : motivo },
+      () => puertos.retenerBarrera(motivo));
       barreraRetenida = true;
     } catch (error) {
       fallosCierre.push({ etapa: 'cierre', error });
@@ -281,7 +284,8 @@ export function crearGuardaOperaciones(
         fallosEscritura.push({ etapa: 'escritura-incierta', error: causa });
         vigente(true);
         invalidar('actividad');
-        retener('escritura-incierta');
+        const { proposito } = operacion;
+        retener('escritura-incierta', proposito === 'preparacion' || proposito === 'limpieza' ? proposito : 'peticion');
         return { estado: 'incierta' };
       }
       if (reversion) pendientesDeReversion.delete(cliente);

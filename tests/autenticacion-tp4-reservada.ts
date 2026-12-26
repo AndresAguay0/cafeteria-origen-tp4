@@ -7,7 +7,10 @@ import { confirmarDrenaje, observarIntentoImagenTp4 } from '../scripts/testing/c
 import { abrirCasoTransporteHttpSeguridad } from '../scripts/testing/transporte-http-seguridad';
 import type { CasoTransporteHttp, PuertosTransporteHttpSeguridad } from '../scripts/testing/transporte-http-seguridad';
 import type { PuertosOperaciones } from '../src/testing/operaciones-reserva';
-import { vigenciaHttpReservada } from '../src/testing/vigencia-http-reservada';
+import {
+  anotarFalloReservaTp4, conCausaRetencionTp4, conVarianteDiagnosticoTp4, vigenciaHttpReservada,
+  type CausaRetencionTp4,
+} from '../src/testing/vigencia-http-reservada';
 import type { Sesion } from '../src/tipos';
 import { datosGraphql, enviarGraphql, enviarLoginRest, escribirTp4, tokenCsrf } from './transporte-csrf-tp4';
 import { estadoPedidosTp4, PedidoTp4Reservado, precio, type AccesosPedidosTp4 } from './pedidos-tp4-reservados';
@@ -193,10 +196,10 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
     let usuario: Usuario | undefined;
     let vigencia = perdida;
 
-    function retener(motivo: Motivo) {
+    function retener(motivo: Motivo, etapa: CausaRetencionTp4['etapa'], categoria: CausaRetencionTp4['categoria']) {
       if (retenida) return;
       retenida = true;
-      try { operaciones.retenerBarrera(motivo); }
+      try { conCausaRetencionTp4({ origen: 'consumidor', etapa, categoria }, () => operaciones.retenerBarrera(motivo)); }
       catch (error) { errores.push(new FalloAutenticacion('la retención', error)); }
       try { operaciones.sesion.invalidar('actividad'); }
       catch (error) { errores.push(new FalloAutenticacion('la revocación', error)); }
@@ -244,7 +247,8 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
           verificarPropiedad(false);
           await limpiar();
         } catch (error) {
-          retener(error instanceof PropiedadDudosa ? 'propiedad-dudosa' : 'limpieza-pendiente');
+          retener(error instanceof PropiedadDudosa ? 'propiedad-dudosa' : 'limpieza-pendiente', 'limpieza',
+            error instanceof PropiedadDudosa ? 'propiedad-dudosa' : 'operacion-fallida');
           throw error;
         }
         // La fixture retira las sesiones y el usuario tras completar este puerto.
@@ -338,6 +342,9 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
           });
         } catch (error) {
           fallos.push(new FalloAutenticacion('el escenario HTTP', error));
+          anotarFalloReservaTp4({ origen: 'consumidor', etapa: http ? 'peticion' : 'apertura',
+            categoria: error instanceof assert.AssertionError ? 'asercion'
+              : error instanceof PropiedadDudosa ? 'propiedad-dudosa' : 'operacion-fallida' });
           // Drenar antes de revocar, salvo que la reserva ya se haya perdido.
           if (error instanceof PropiedadDudosa) fallos.push(error);
         }
@@ -347,10 +354,11 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
           await confirmarDrenaje(vigencia, puerto.confirmarFinSolicitudes, puerto.confirmarFinTrabajoAsociado);
           drenado = true;
           verificarPropiedad(false);
-          if (fallos.some(error => error instanceof PropiedadDudosa)) retener('propiedad-dudosa');
+          if (fallos.some(error => error instanceof PropiedadDudosa)) retener('propiedad-dudosa', 'limpieza', 'propiedad-dudosa');
         } catch (error) {
           fallos.push(new FalloAutenticacion('el drenaje o la conciliación', error));
-          retener(error instanceof PropiedadDudosa ? 'propiedad-dudosa' : 'limpieza-pendiente');
+          retener(error instanceof PropiedadDudosa ? 'propiedad-dudosa' : 'limpieza-pendiente', drenado ? 'limpieza' : 'drenaje',
+            error instanceof PropiedadDudosa ? 'propiedad-dudosa' : vigencia.aborted ? 'reserva-perdida' : 'no-confirmado');
         }
         if (drenado && (observados.length !== pasos.length || !observados.every(Boolean))) {
           fallos.push(new Error('La traza HTTP no coincide con las operaciones aprobadas del caso.'));
@@ -362,14 +370,15 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
           }
           catch (error) {
             fallos.push(new FalloAutenticacion('el cierre del listener', error));
-            retener('cierre');
+            if (retenida) anotarFalloReservaTp4({ origen: 'consumidor', etapa: 'cierre', categoria: 'no-confirmado' });
+            retener('cierre', 'cierre', 'no-confirmado');
           }
         }
         if (!rol && drenado && !retenida) {
           try { await puerto.limpiarDependencias(); }
           catch (error) {
             fallos.push(new FalloAutenticacion('la limpieza de pedidos', error));
-            retener('limpieza-pendiente');
+            retener('limpieza-pendiente', 'limpieza', 'operacion-fallida');
           }
         }
         pasos.length = 0;
@@ -385,12 +394,12 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
     } finally {
       pendiente = undefined;
     }
-    if (!retenida && perdida.aborted) retener('limpieza-pendiente');
+    if (!retenida && perdida.aborted) retener('limpieza-pendiente', 'limpieza', 'reserva-perdida');
     if (!retenida) {
       try { verificarPropiedad(true); }
       catch (error) {
         errores.push(new FalloAutenticacion('la verificación posterior a la fixture', error));
-        retener('propiedad-dudosa');
+        retener('propiedad-dudosa', 'limpieza', 'propiedad-dudosa');
       }
     }
     if (rol === 'admin' && fixtureTerminada && drenado && listenerCerrado && !retenida) cierresAdmin++;
@@ -524,9 +533,9 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
 
     async sesionCa70() {
       assert.equal(capacidad, 'sesion');
-      await this.comprobarLoginRestCa70();
-      await this.comprobarSesionGraphqlCa70();
-      await pedidosAnonimos();
+      await conVarianteDiagnosticoTp4('login-rest', () => this.comprobarLoginRestCa70());
+      await conVarianteDiagnosticoTp4('sesion-graphql', () => this.comprobarSesionGraphqlCa70());
+      await conVarianteDiagnosticoTp4('pedidos-anonimos', pedidosAnonimos);
     },
     abrirCasoHttp(username: string): HttpCasoSeguridad {
       assert.ok(pendiente && pendiente.username === username && !retenida, 'Puerto HTTP ajeno a la fixture inscrita.');

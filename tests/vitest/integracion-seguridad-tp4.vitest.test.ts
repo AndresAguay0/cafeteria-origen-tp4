@@ -12,6 +12,8 @@ import { ejecutarParticipanteSeguridadTp4 } from '../../scripts/testing/particip
 import { archivoFalla30, bloqueFalla30 } from '../../scripts/testing/registro-falla-30';
 import { registroSeguridadTp4 } from '../../scripts/testing/registro-seguridad-tp4';
 import { ejecutarRunnerSeguridad } from '../../scripts/testing/runner-seguridad';
+import { anotarFalloReservaTp4, conCasoDiagnosticoTp4, conCausaRetencionTp4, conVarianteDiagnosticoTp4 }
+  from '../../src/testing/vigencia-http-reservada';
 
 const precarga = vi.hoisted(() => ({ spawn: vi.fn(), archivos: vi.fn() }));
 vi.mock('../../scripts/testing/precarga-conexion-tp4', () => ({ precargarSpawnConexionTp4: precarga.spawn }));
@@ -273,6 +275,50 @@ describe('Integración reservada TP4', () => {
     expect(retener).toHaveBeenCalledExactlyOnceWith({
       origen: 'observador-http', etapa: 'peticion', categoria: 'respuesta-incompleta',
     });
+  });
+
+  it('CA-20/CA-22/CA-26: el hijo conserva origen y variante y comunica el cierre posterior tras revocar', async () => {
+    const seleccion = seleccionDe(selecciones[0]);
+    const planAutorizado = { destino: { instancia: 'simulada', base: 'origen_test' }, ejecucion: 'simulada',
+      modo: 'test', seleccion: [seleccion.archivo], capacidades: ['leer', 'preparar', 'escuchar'],
+      seleccionCalificada: seleccion } as const;
+    const solicitud = { ...planAutorizado, proceso: { pid: 777, inicio: '9876' } };
+    const ipc = Object.assign(new EventEmitter(), {
+      pid: 777, env: { NODE_ENV: 'test', DB_NAME: 'origen_test', DB_PASSWORD: 'simulada' },
+      send: vi.fn((mensaje: { id: number; proposito: string }, confirmar: (error: Error | null) => void) => {
+        confirmar(null);
+        if (mensaje.proposito === 'acreditar') queueMicrotask(() => ipc.emit('message', { id: mensaje.id, autorizado: true }));
+      }),
+    });
+    const inicial = { origen: 'consumidor', etapa: 'peticion', categoria: 'asercion' } as const;
+    const drenaje = { origen: 'consumidor', etapa: 'drenaje', categoria: 'no-confirmado' } as const;
+    const cierre = { origen: 'participante', etapa: 'cierre', categoria: 'no-confirmado' } as const;
+    const corrida = ejecutarHijoPiloto(ipc, {
+      planAutorizado,
+      async ejecutar(entrada, canal, _inventario, { puertos }) {
+        expect((await canal.solicitar(entrada.solicitud)).aceptada).toBe(true);
+        conCasoDiagnosticoTp4('CA-67', () => conVarianteDiagnosticoTp4('destruida', () => {
+          const clasificacion = { ...inicial, cabeceras: 'dato-privado' };
+          anotarFalloReservaTp4(clasificacion);
+          conCausaRetencionTp4(drenaje, () => puertos.retenerBarrera('limpieza-pendiente'));
+          expect(canal.desconexion.aborted).toBe(true);
+          conCausaRetencionTp4(cierre, () => puertos.retenerBarrera('cierre'));
+        }));
+        return { codigoSalida: 1 };
+      },
+    });
+    ipc.emit('message', { tipo: 'ejecutar', solicitud, inventario: {
+      destino: solicitud.destino, proyecto: solicitud.ejecucion, ruta: { host: 'db-test', puerto: 5432 },
+    } });
+    await expect(corrida).rejects.toThrow();
+    const identidad = { criterio: 'CA-67', variante: 'destruida' };
+    expect(ipc.send.mock.calls.map(([mensaje]) => mensaje)).toEqual([
+      { id: 1, proposito: 'acreditar' },
+      { id: 2, proposito: 'retener', motivo: 'limpieza-pendiente', diagnostico: {
+        primeraRetencion: { ...drenaje, ...identidad }, falloInicial: { ...inicial, ...identidad }, posteriores: [],
+      } },
+      { id: 3, proposito: 'diagnostico-retencion', posteriores: [{ ...cierre, ...identidad }] },
+    ]);
   });
 
   it.each(['close', 'aborted'] as const)(

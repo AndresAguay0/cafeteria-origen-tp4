@@ -5,6 +5,7 @@ import { isAbsolute, resolve } from 'node:path';
 import { release } from 'node:os';
 import { isDeepStrictEqual } from 'node:util';
 import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
+import { copiarDiagnosticoRetencionTp4, type DiagnosticoRetencionTp4 } from '../../src/testing/vigencia-http-reservada';
 import { getuid, platform } from 'node:process';
 import { crearAlmacenMarcasDisco } from './almacen-marcas-disco';
 import { crearSupervisorCierre } from './cierre-reserva';
@@ -25,6 +26,7 @@ import {
 } from './admision-seguridad';
 import type { MarcaPersistente } from './cierre-reserva';
 import { archivoFalla30, inventarioFalla30, leerRetencionFalla30 } from './registro-falla-30';
+import { inventarioSeguridadTp4 } from './registro-seguridad-tp4';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { esHistoricoSeguridad, leerConstanciaHistoricoSeguridad } from './runner-seguridad';
 import {
@@ -53,6 +55,7 @@ export class SeguridadSinCierre extends Error {
     readonly retencion?: ReturnType<typeof leerRetencionFalla30>,
     readonly resultados?: readonly ResultadoCasoSeguridad[],
     descripcion = 'La selección de seguridad',
+    readonly diagnostico?: DiagnosticoRetencionTp4,
   ) {
     super(retencion && descripcion === 'Falla 30'
       ? 'Cierre de falla 30 retenido (' + retencion + ').' : descripcion + ' terminó sin cierre acreditado.');
@@ -231,7 +234,9 @@ planSeguridadAutorizado?: SolicitudPilotoDocker['solicitud']): Promise<
                   const retencion = leerRetencionFalla30(estado.retencion);
                   const observados = estado.resultadosSinCierre ?? (estado.completado === true ? estado.resultados : undefined);
                   const resultados = copiarResultadosSeguridad(inventarioEstricto, Array.isArray(observados) ? observados : undefined);
-                  throw new SeguridadSinCierre(retencion, resultados, inventarioFalla ? 'Falla 30' : undefined);
+                  const tp4 = inventarioSeguridadTp4(asignada.seleccionCalificada);
+                  const diagnostico = retencion && tp4 && copiarDiagnosticoRetencionTp4(estado.diagnostico, tp4.map(caso => caso.criterio));
+                  throw new SeguridadSinCierre(retencion, resultados, inventarioFalla ? 'Falla 30' : undefined, diagnostico);
                 }
                 if (seguridad) throw new Error('No se confirmó la finalización del participante reservado de seguridad.');
                 throw new Error(pedidos
@@ -665,7 +670,7 @@ export async function ejecutarCliPiloto(argumentos: readonly string[]): Promise<
     if (opcion === opcionFalla30 && error instanceof SeguridadSinCierre) {
       console.error(JSON.stringify({
         admitida: false, codigoSalida: 1, etapa: 'cierre',
-        mensaje: error.message, retencion: error.retencion, resultadosSinCierre: error.resultados,
+        mensaje: error.message, retencion: error.retencion, resultadosSinCierre: error.resultados, diagnostico: error.diagnostico,
       }));
     } else if (opcion === opcionFalla30 && error instanceof BloqueoOperativoFalla30) {
       console.error(error.message);

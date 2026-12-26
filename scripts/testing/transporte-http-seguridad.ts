@@ -1,7 +1,7 @@
 import type { IncomingMessage, RequestListener, Server, ServerResponse } from 'node:http';
 import type supertest from 'supertest';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
-import { vigenciaHttpReservada } from '../../src/testing/vigencia-http-reservada';
+import { diagnosticoReservaTp4, vigenciaHttpReservada } from '../../src/testing/vigencia-http-reservada';
 import type { Sesion } from '../../src/tipos';
 import type { HttpCasoSeguridad } from './admision-seguridad';
 import type { ConfirmacionCierre } from './cierre-reserva';
@@ -153,7 +153,9 @@ export async function abrirCasoTransporteHttpSeguridad<Peticion, Cliente>(
     finally { solicitudes.delete(solicitud); }
   }
 
-  const listener = await puertos.escuchar({ host: '127.0.0.1', puerto: 0 }, atender);
+  const diagnostico = diagnosticoReservaTp4.getStore();
+  const listener = await puertos.escuchar({ host: '127.0.0.1', puerto: 0 },
+    diagnostico ? peticion => diagnosticoReservaTp4.run(diagnostico, atender, peticion) : atender);
   function cerrarAdmision(): void {
     admisionAbierta = false;
   }

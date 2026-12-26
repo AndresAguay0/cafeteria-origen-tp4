@@ -2,12 +2,13 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import { setImmediate } from 'node:timers/promises';
 import type { ApolloServer, BaseContext } from '@apollo/server';
+import type { CausaRetencionTp4 } from '../../src/testing/vigencia-http-reservada';
 
 type Peticion = { req: IncomingMessage & { body?: unknown }; res: ServerResponse };
 type Apollo = ApolloServer<BaseContext>;
 const login = 'mutation LoginTp4($usuario: String!, $contrasena: String!) { login(usuario: $usuario, contrasena: $contrasena) { id usuario rol } }';
 
-export function observarHttpTp4(capacidad: string, vigencia: AbortSignal, retener: () => void) {
+export function observarHttpTp4(capacidad: string, vigencia: AbortSignal, retener: (causa: CausaRetencionTp4) => void) {
   const ambito = new AsyncLocalStorage<{ peticion: Peticion; ruta?: string; activa: boolean; operaciones: Promise<unknown>[] }>();
   const pendientes = new Set<Peticion>();
   const operacionesPendientes = new Set<Promise<unknown>>();
@@ -55,6 +56,7 @@ export function observarHttpTp4(capacidad: string, vigencia: AbortSignal, retene
       vigencia.throwIfAborted();
       const { req, res } = peticion;
       const actual = { peticion, ruta: req.url, activa: true, operaciones: [] as Promise<unknown>[] };
+      let categoria: CausaRetencionTp4['categoria'] = 'operacion-fallida';
       pendientes.add(peticion);
       try {
         const respuesta = new Promise<void>((resolver, rechazar) => {
@@ -67,7 +69,12 @@ export function observarHttpTp4(capacidad: string, vigencia: AbortSignal, retene
             quitar();
             resolver();
           };
-          const perder = () => { actual.activa = false; quitar(); rechazar(new Error('No se acreditó el fin del handler TP4.')); };
+          const perder = () => {
+            categoria = vigencia.aborted ? 'reserva-perdida' : 'respuesta-incompleta';
+            actual.activa = false;
+            quitar();
+            rechazar(new Error('No se acreditó el fin del handler TP4.'));
+          };
           function quitar() {
             res.off('finish', fin).off('close', perder).off('error', perder);
             if (falla30) req.off('aborted', perder).off('error', perder);
@@ -89,17 +96,22 @@ export function observarHttpTp4(capacidad: string, vigencia: AbortSignal, retene
           registrarTrabajo(trabajoApollo);
         }
         const trabajo = respuesta.then(async () => {
-          if (actual.ruta === '/graphql' && actual.operaciones.length !== 1) throw new Error('Falta observar la operación GraphQL TP4.');
+          if (actual.ruta === '/graphql' && actual.operaciones.length !== 1) {
+            categoria = 'apollo-no-observado';
+            throw new Error('Falta observar la operación GraphQL TP4.');
+          }
+          if (actual.operaciones.length) categoria = 'apollo-fallido';
           await Promise.all(actual.operaciones);
           // Las rutas REST revisadas esperan sus operaciones antes de responder.
           // Se deja concluir la continuación que escribió la respuesta.
           await setImmediate();
+          if (vigencia.aborted) categoria = 'reserva-perdida';
           vigencia.throwIfAborted();
         });
         registrarTrabajo(trabajo);
         await trabajo;
       } catch (error) {
-        retener();
+        retener({ origen: 'observador-http', etapa: 'peticion', categoria });
         throw error;
       } finally {
         actual.activa = false;
