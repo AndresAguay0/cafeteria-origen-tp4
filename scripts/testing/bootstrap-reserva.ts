@@ -348,6 +348,7 @@ function continuarAdmisionSeguridad(
   const requiereArbolImagenes = inventario.some(caso => caso.capacidad === 'imagenes-ruta');
   const requiereRecursos = requiereDobleConexion || requiereArbolImagenes;
   let iniciada = false;
+  let escuchaHabilitada = false;
   let cerrarPrecarga: ((fin: ConfirmacionCierre) => ConfirmacionCierre) | undefined;
   let archivos: ControlArchivosTp4 | undefined;
 
@@ -389,6 +390,7 @@ function continuarAdmisionSeguridad(
 
         if (vigencia.aborted) return false;
         await escucharPrivado(alcance);
+        escuchaHabilitada = true;
         return !vigencia.aborted;
       } catch {
         return false;
@@ -408,6 +410,7 @@ function continuarAdmisionSeguridad(
     async cerrar(salida: SalidaBootstrap): Promise<SalidaBootstrap> {
       // La precarga se cierra aunque la suite haya fallado o la escucha haya sido denegada.
       const requiereConfirmacion = archivos || cerrarPrecarga ||
+        (escuchaHabilitada && participante.seleccionCalificada?.cambio === 'adaptacion-tests-tp4-csrf-graphql' && confirmarFinCasos) ||
         (salida.codigoSalida === 0 && (acreditarRecursos || confirmarFinCasos));
       if (!requiereConfirmacion) return vigencia.aborted ? { codigoSalida: 1 } : salida;
 

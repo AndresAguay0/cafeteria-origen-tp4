@@ -25,6 +25,13 @@ function environmentWithoutDatabase(environment: NodeJS.ProcessEnv): NodeJS.Proc
 
 async function main(): Promise<void> {
   const nodeScript = process.argv[2];
+  if (nodeScript === 'test:seguridad') {
+    const { coincideEntradaSeguridad, ejecutarRunnerSeguridad } = await import('./testing/runner-seguridad');
+    const completa = coincideEntradaSeguridad(process.argv.slice(3)) && await ejecutarRunnerSeguridad();
+    if (!completa) console.error('La batería de seguridad requiere acreditar las cinco selecciones TP4, falla 30 y el complemento histórico.');
+    process.exitCode = completa ? 0 : 1;
+    return;
+  }
   if (nodeScript === 'test:node:docker') {
     process.exitCode = (await ejecutarHistoricoDocker(process.env)).success ? 0 : 1;
     return;

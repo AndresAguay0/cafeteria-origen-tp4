@@ -1,0 +1,38 @@
+import { createHash } from 'node:crypto';
+import type { SeleccionCalificada } from './bootstrap-reserva';
+import { registroSeguridadTp4 } from './registro-seguridad-tp4';
+
+// El manifiesto fija las fuentes y sus dependencias de ejecución revisadas.
+// Los dos puntos de entrada se fijan completos, incluida su bifurcación histórica.
+const manifiesto = require('./grafo-seguridad-tp4.json') as {
+  readonly fuentes: Readonly<Record<string, string>>;
+  readonly compartidos: readonly string[];
+  readonly persistentes: readonly string[];
+  readonly recursos: Readonly<Record<string, readonly string[]>>;
+};
+
+export function modulosSeguridadTp4(seleccion: SeleccionCalificada): readonly string[] | undefined {
+  const registro = registroSeguridadTp4(seleccion);
+  if (!registro) return;
+  const capacidad = registro.casos[0].caso.capacidad;
+  return [registro.archivo, ...manifiesto.compartidos,
+    ...(capacidad === 'sesion-cookies' ? [] : manifiesto.persistentes), ...(manifiesto.recursos[capacidad] ?? [])].sort();
+}
+
+export async function acreditarGrafoTp4(
+  seleccion: SeleccionCalificada, leer: (ruta: string) => Promise<string>, vigencia: AbortSignal,
+) {
+  const modulos = modulosSeguridadTp4(seleccion);
+  if (!modulos) return;
+  try {
+    for (const ruta of modulos) {
+      if (!Object.hasOwn(manifiesto.fuentes, ruta)) continue;
+      vigencia.throwIfAborted();
+      const fuente = (await leer(ruta)).replace(/\r\n/g, '\n');
+      if (createHash('sha256').update(fuente).digest('hex') !== manifiesto.fuentes[ruta]) return;
+    }
+    if (!vigencia.aborted) return Object.freeze(modulos);
+  } catch {
+    return;
+  }
+}

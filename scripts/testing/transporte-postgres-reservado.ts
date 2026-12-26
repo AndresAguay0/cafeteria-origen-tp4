@@ -2,7 +2,7 @@ import { isIP } from 'node:net';
 import { entradaCoincide, evidenciaLocalCoincide, type InventarioDocker, type InventarioLocal, type PerfilTesting } from '../../src/testing/reserva-exclusiva';
 import type { InstalacionProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
 import type { EstadoPrivilegiosTesting } from '../../src/testing/aislamiento';
-import type { PoolClient, QueryResultRow } from 'pg';
+import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import type { RechazoSqlConfirmado } from '../../src/testing/operaciones-reserva';
 
 const esperaProtocoloMs = 5000;
@@ -100,9 +100,10 @@ async function conPoolAcreditado(
   aplicacion?: string,
 ): Promise<void> {
   const { contexto, puertos } = instalacion;
-  const { Pool: PoolPg } = await import('pg');
-  let transporte: InstanceType<typeof PoolPg> | undefined;
-  function obtenerTransporte() {
+  let transporte: Pool | undefined;
+  async function obtenerTransporte() {
+    const { Pool: PoolPg } = await import('pg');
+    puertos.sesion.perdida.throwIfAborted();
     if (!transporte) {
       transporte = new PoolPg({
         host: direccion, port: puerto, database: contexto.destino.base, user: contexto.usuario,
@@ -118,7 +119,9 @@ async function conPoolAcreditado(
     await ejecutar({
       ...instalacion,
       async adquirir() {
-        const cliente = await obtenerTransporte().connect();
+        const transporte = await obtenerTransporte();
+        puertos.sesion.perdida.throwIfAborted();
+        const cliente = await transporte.connect();
         return {
           async identificar() {
             const resultado = await cliente.query<{ ip: string; puerto: number; base: string }>(

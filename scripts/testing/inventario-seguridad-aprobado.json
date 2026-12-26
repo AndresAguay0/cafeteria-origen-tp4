@@ -1,0 +1,22 @@
+[
+  "tests/seguridad.test.ts",
+  "tests/seguridad-login.test.ts",
+  "tests/seguridad-fuerza-bruta.test.ts",
+  "tests/seguridad-graphql.test.ts",
+  "tests/seguridad-sesion-graphql.test.ts",
+  "tests/seguridad-sesion-limite.test.ts",
+  "tests/seguridad-resenas-graphql.test.ts",
+  "tests/seguridad-administracion-graphql.test.ts",
+  "tests/seguridad-resenas-rest.test.ts",
+  "tests/seguridad-limites-consulta.test.ts",
+  "tests/seguridad-sesion-cookies.test.ts",
+  "tests/seguridad-reportes-graphql.test.ts",
+  "tests/seguridad-reportes-rest.test.ts",
+  "tests/seguridad-administracion-usuarios.test.ts",
+  "tests/seguridad-administracion-productos.test.ts",
+  "tests/seguridad-csrf-admin-productos.test.ts",
+  "tests/seguridad-csrf-token-graphql.test.ts",
+  "tests/seguridad-login-tiempo.test.ts",
+  "tests/seguridad-imagenes-ruta.test.ts",
+  "tests/seguridad-probar-conexion.test.ts"
+]

@@ -1,0 +1,281 @@
+import { EventEmitter } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { resolve } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { copiarInventarioAutorizado, inventarioSeguridadDocker } from '../../scripts/testing/admision-seguridad';
+import type { EntradaParticipante } from '../../scripts/testing/bootstrap-reserva';
+import { ejecutarHijoPiloto } from '../../scripts/testing/control-piloto-docker';
+import { observarHttpTp4 } from '../../scripts/testing/http-seguridad-tp4';
+import { ejecutarParticipanteSeguridadTp4 } from '../../scripts/testing/participante-seguridad-tp4';
+import { archivoFalla30, bloqueFalla30 } from '../../scripts/testing/registro-falla-30';
+import { registroSeguridadTp4 } from '../../scripts/testing/registro-seguridad-tp4';
+import { ejecutarRunnerSeguridad } from '../../scripts/testing/runner-seguridad';
+
+const precarga = vi.hoisted(() => ({ spawn: vi.fn(), archivos: vi.fn() }));
+vi.mock('../../scripts/testing/precarga-conexion-tp4', () => ({ precargarSpawnConexionTp4: precarga.spawn }));
+vi.mock('../../scripts/testing/confinamiento-imagenes-tp4', () => ({ precargarArchivosTp4: precarga.archivos }));
+vi.mock('node:fs/promises', async importar => {
+  const fs = await importar<typeof import('node:fs/promises')>();
+  return { ...fs, readFile: (ruta: string, encoding: BufferEncoding) => ruta === '/proc/777/stat'
+    ? Promise.resolve(`777 (node) S ${'0 '.repeat(18)}9876 0`) : fs.readFile(ruta, encoding) };
+});
+
+const cambio = 'adaptacion-tests-tp4-csrf-graphql';
+const comunes = { cambio, revision: '1'.repeat(40), perfil: 'perfil-acreditado' };
+const selecciones = [
+  ['sesion', 'Seguridad · Token CSRF GraphQL reservado', ['CA-66', 'CA-67', 'CA-70', 'CA-71']],
+  ['crear-pedido', 'Seguridad · CSRF', ['CA-72']],
+  ['imagenes-ruta', 'Seguridad · Validación de entrada', ['CA-73', 'CA-74']],
+  ['administracion', 'Seguridad · Inyección de comandos', ['CA-75', 'CA-76']],
+  ['sesion-cookies', 'Seguridad · Cookies mal codificadas', ['CA-1', 'CA-2', 'CA-3']],
+] as const;
+
+function seleccionDe([capacidad, bloque]: readonly [string, string, readonly string[]]) {
+  const archivo = capacidad === 'sesion-cookies' ? 'tests/seguridad-sesion-cookies.test.ts' : 'tests/seguridad.test.ts';
+  return { ...comunes, capacidades: [capacidad], bloque, archivo };
+}
+
+function simularParticipante(seleccion: ReturnType<typeof seleccionDe>, alteracion = '') {
+  const traza: string[] = [];
+  const registro = registroSeguridadTp4(seleccion)!;
+  const entrada: EntradaParticipante = {
+    entorno: { NODE_ENV: 'test', DB_NAME: 'origen_test' },
+    solicitud: { proceso: { pid: process.pid, inicio: '123' }, destino: { instancia: 'simulada', base: 'origen_test' },
+      ejecucion: 'simulada', modo: 'test', seleccion: [seleccion.archivo], seleccionCalificada: seleccion,
+      capacidades: seleccion.capacidades[0] === 'sesion-cookies' ? ['escuchar'] : ['leer', 'preparar', 'escuchar'] },
+  };
+  const desconexion = new AbortController().signal;
+  const pool = { end: vi.fn(async () => { traza.push('cerrar pool'); }) } as unknown as
+    Awaited<ReturnType<NonNullable<Parameters<typeof ejecutarParticipanteSeguridadTp4>[4]>['cargarPoolApp']>>;
+  const referido = {
+    alcance: undefined as Parameters<ReturnType<typeof import('../../tests/registro-tp4-reservado').prepararRegistroTp4Reservado>['confirmarFinCasosAdmin']>[0] | undefined,
+    accesos: false,
+  };
+  const base = {
+    contexto: { ejecucion: 'simulada', participante: String(process.pid), destino: entrada.solicitud.destino,
+      ruta: { host: 'simulado', puerto: 5432 }, usuario: 'origen_test_app', capacidades: [] },
+    acreditarParticipante: vi.fn(async () => true),
+    adquirir: vi.fn(async () => { throw new Error('Conexión prohibida en la prueba aislada.'); }),
+    puertos: { sesion: { perdida: desconexion, invalidar: vi.fn(), comprobar: vi.fn(async () => 'vigente' as const) },
+      retenerBarrera: vi.fn(), diagnosticar: vi.fn() },
+  };
+  const restaurarPrecarga = vi.fn((fin: 'confirmado' | 'incierto') => { traza.push('cerrar precarga'); return fin; });
+  precarga.spawn.mockImplementationOnce(async (_, __, cargar) => { await cargar(); return restaurarPrecarga; });
+  precarga.archivos.mockReturnValueOnce({ cerrar: restaurarPrecarga });
+  const resultado = () => ejecutarParticipanteSeguridadTp4(entrada, {
+    desconexion,
+    async solicitar(participante) { traza.push('IPC admisión'); return { aceptada: true, participante }; },
+    async solicitarEscuchaPrivada(alcance) { traza.push('IPC escucha'); return { autorizada: true, alcance }; },
+  }, base, {
+    async acreditarRecursos() { traza.push('recursos'); return 'confirmado'; },
+    async acreditarArbolImagenesTp4() { traza.push('árbol'); return { raizCanonica: 'simulada', retenerBarrera: vi.fn() }; },
+  }, {
+    async leer(ruta) {
+      if (ruta === seleccion.archivo) traza.push('grafo');
+      const fuente = await readFile(ruta, 'utf8');
+      return ruta === seleccion.archivo && alteracion === 'grafo' ? fuente + '\n// cambio' : fuente;
+    },
+    precargado: ruta => ruta === 'src/app.ts' && alteracion === 'precarga',
+    async cargarProveedor() {
+      return { instalarProveedorReservado: () => { traza.push('guarda'); }, crearPoolReservado: () => pool,
+        fijarProveedorReservado: vi.fn(), obtenerAccesoFixtureUsuario: vi.fn() };
+    },
+    async cargarRegistro() {
+      traza.push('registro');
+      return {
+        tomarRegistroTp4Reservado: vi.fn(),
+        registroNodeTp4Reservado: () => alteracion === 'inventario' ? { ...registro, casos: registro.casos.slice(1) } : registro,
+        prepararRegistroTp4Reservado: () => ({
+          abrirCasoHttp: vi.fn(() => { throw new Error('HTTP real prohibido.'); }),
+          async cargarDobleConexionTp4() { traza.push('doble C'); return { spawn: vi.fn(), trabajosPendientes: () => [] }; },
+          async confirmarFinCasosAdmin(alcance) {
+            traza.push('fin C');
+            return alcance === referido.alcance && alteracion !== 'cierre' ? 'confirmado' : 'incierto';
+          },
+          async conRegistro(alcance, _, __, accesos, cargarSuite) {
+            referido.alcance = alcance;
+            referido.accesos = !!accesos;
+            return cargarSuite();
+          },
+        }),
+      };
+    },
+    async cargarApollo() { return { executeHTTPGraphQLRequest: vi.fn() }; },
+    async cargarPoolApp() { return pool; },
+    async cargarAplicacion() { traza.push('app doble'); return { app: vi.fn(), sesiones: new Map() }; },
+    crearServidor: vi.fn(() => { throw new Error('Socket prohibido en la prueba aislada.'); }),
+    async ejecutarRegistro(raiz, archivo) {
+      traza.push('Node doble');
+      const file = resolve(raiz, archivo);
+      const suite = { file, name: registro.bloque, nesting: 0, suite: true, testNumber: 1 };
+      return [{ ...suite, type: 'test:start' }, ...registro.casos.flatMap(({ titulo, numero }) => {
+        const caso = { file, name: titulo, nesting: 1, testNumber: numero };
+        return [{ ...caso, type: 'test:start' as const }, { ...caso, type: 'test:pass' as const }];
+      }), { ...suite, type: 'test:pass' }];
+    },
+  });
+  return { resultado, traza, base, referido };
+}
+
+describe('Integración reservada TP4', () => {
+  it.each(selecciones)('CA-18: IPC reconoce el inventario exacto de %s', (capacidad, bloque, criterios) => {
+    const archivo = capacidad === 'sesion-cookies' ? 'tests/seguridad-sesion-cookies.test.ts' : 'tests/seguridad.test.ts';
+    const seleccion = { ...comunes, archivo, bloque, capacidades: [capacidad] };
+    expect(inventarioSeguridadDocker(seleccion)).toEqual(criterios.map(criterio => ({
+      cambio, archivo, bloque, capacidad, criterio, tipo: 'caso',
+    })));
+    expect(inventarioSeguridadDocker({ ...seleccion, bloque: 'bloque ajeno' })).toBeUndefined();
+    expect(inventarioSeguridadDocker({ ...seleccion, capacidades: [capacidad, capacidad] })).toBeUndefined();
+  });
+
+  it('CA-18: títulos, jerarquía y orden coinciden con los doce registros entregados por C', async () => {
+    const { registroNodeTp4Reservado } = await import('../registro-tp4-reservado');
+    for (const datos of selecciones) {
+      const seleccion = seleccionDe(datos);
+      expect(registroNodeTp4Reservado(seleccion)).toEqual(registroSeguridadTp4(seleccion));
+    }
+  });
+
+  it('CA-18/CA-69: el POST de logout se acredita dentro de CA-71 sin un caso adicional', () => {
+    const [capacidad, bloque, criterios] = selecciones[0];
+    const archivo = 'tests/seguridad.test.ts';
+    const seleccion = { ...comunes, bloque, archivo, capacidades: [capacidad] };
+    const casos = [...criterios, 'CA-69'].map(criterio => ({ cambio, archivo, bloque, capacidad, criterio, tipo: 'caso' as const }));
+    expect(copiarInventarioAutorizado(seleccion, casos)).toBeUndefined();
+  });
+
+  it.each(selecciones)('CA-15/CA-18/CA-23: acredita y despacha %s con sus recursos', async (...datos) => {
+    precarga.spawn.mockReset();
+    precarga.archivos.mockReset();
+    const seleccion = seleccionDe(datos);
+    const f = simularParticipante(seleccion);
+    const salida = await f.resultado();
+    expect(salida.codigoSalida).toBe(0);
+    expect(salida.resultados?.map(({ caso }) => caso.criterio)).toEqual(datos[2]);
+    expect(f.traza.slice(0, 5)).toEqual(['IPC admisión', 'grafo', 'guarda', 'recursos', 'registro']);
+    expect(f.traza.indexOf('IPC escucha')).toBeLessThan(f.traza.indexOf('app doble'));
+    expect(f.referido.accesos).toBe(datos[0] === 'sesion' || datos[0] === 'crear-pedido');
+    if (datos[0] === 'sesion') expect(salida.resultados?.at(-1)?.evidencias).toEqual(['CA-69']);
+    if (datos[0] === 'administracion' || datos[0] === 'imagenes-ruta') {
+      expect(f.traza.indexOf(datos[0] === 'administracion' ? 'doble C' : 'árbol')).toBeLessThan(f.traza.indexOf('app doble'));
+      expect(f.traza.indexOf('fin C')).toBeLessThan(f.traza.indexOf('cerrar precarga'));
+    }
+    expect(f.base.adquirir).not.toHaveBeenCalled();
+  });
+
+  it.each(['grafo', 'precarga', 'inventario'])('CA-16/CA-18: rechaza %s antes de la escucha y de la suite', async alteracion => {
+    const f = simularParticipante(seleccionDe(selecciones[0]), alteracion);
+    await expect(f.resultado()).resolves.toEqual({ codigoSalida: 1 });
+    expect(f.traza).not.toContain('IPC escucha');
+    expect(f.traza).not.toContain('Node doble');
+  });
+
+  it('CA-20/CA-24: el cierre incierto de C retiene la selección de imágenes', async () => {
+    precarga.archivos.mockReset();
+    const f = simularParticipante(seleccionDe(selecciones[2]), 'cierre');
+    expect((await f.resultado()).codigoSalida).toBe(1);
+    expect(f.base.puertos.retenerBarrera).toHaveBeenCalledWith('cierre');
+  });
+
+  it.each([true, false])('CA-16/CA-24: IPC requiere el inventario completo antes de confirmar cierre (%s)', async completo => {
+    const seleccion = seleccionDe(selecciones[0]);
+    const esperado = inventarioSeguridadDocker(seleccion)!;
+    const planAutorizado = { destino: { instancia: 'simulada', base: 'origen_test' }, ejecucion: 'simulada', modo: 'test',
+      seleccion: [seleccion.archivo], capacidades: ['leer', 'preparar', 'escuchar'], seleccionCalificada: seleccion } as const;
+    const solicitud = { ...planAutorizado, proceso: { pid: 777, inicio: '9876' } };
+    const ipc = Object.assign(new EventEmitter(), {
+      pid: 777, env: { NODE_ENV: 'test', DB_NAME: 'origen_test', DB_PASSWORD: 'simulada' },
+      send: vi.fn((mensaje: { id: number; proposito: string }, confirmar: (error: Error | null) => void) => {
+        confirmar(null);
+        queueMicrotask(() => ipc.emit('message', { id: mensaje.id, autorizado: true }));
+      }),
+    });
+    const corrida = ejecutarHijoPiloto(ipc, {
+      planAutorizado,
+      async ejecutar(entrada, canal) {
+        const inventario = completo ? esperado : esperado.slice(1);
+        expect((await canal.solicitar(entrada.solicitud)).aceptada).toBe(true);
+        const permiso = await canal.solicitarEscuchaPrivada?.({ participante: entrada.solicitud, inventario }, canal.desconexion);
+        expect(permiso?.autorizada).toBe(completo);
+        return { codigoSalida: 0, resultados: inventario.map(caso => ({ caso, resultado: 'aprobado' })) };
+      },
+    });
+    ipc.emit('message', { tipo: 'ejecutar', solicitud, inventario: {
+      destino: solicitud.destino, proyecto: solicitud.ejecucion, ruta: { host: 'db-test', puerto: 5432 },
+    } });
+    if (completo) await expect(corrida).resolves.toBeUndefined();
+    else await expect(corrida).rejects.toThrow();
+    expect(ipc.send.mock.calls.map(([mensaje]) => mensaje.proposito)).toEqual(completo
+      ? ['acreditar', 'escuchar', 'completado'] : ['acreditar']);
+  });
+
+  it('CA-20/CA-21: un socket perdido no acredita el trabajo GraphQL ni habilita SQL tardío', async () => {
+    const retener = vi.fn();
+    const http = observarHttpTp4('sesion', new AbortController().signal, retener);
+    const req = { method: 'POST', url: '/graphql', body: { operationName: 'ObtenerCsrfToken' } } as unknown as IncomingMessage;
+    const res = new EventEmitter() as unknown as ServerResponse;
+    const registrar = vi.fn((trabajo: Promise<unknown>) => { void trabajo.catch(() => {}); });
+    const atencion = http.atender({ req, res }, () => {
+      expect(http.permitePeticionSql()).toBe(false);
+      res.emit('close');
+    }, registrar);
+    await expect(atencion).rejects.toThrow('fin del handler');
+    expect(registrar).toHaveBeenCalledOnce();
+    expect(retener).toHaveBeenCalledOnce();
+  });
+
+  it('CA-20: GraphQL espera a Apollo aunque ya haya salido la respuesta HTTP', async () => {
+    const retener = vi.fn();
+    const http = observarHttpTp4('sesion-cookies', new AbortController().signal, retener);
+    let terminar!: () => void;
+    const resolver = vi.fn(() => new Promise<void>(resolve => { terminar = resolve; }));
+    const apollo = { executeHTTPGraphQLRequest: resolver } as unknown as Parameters<typeof http.observarApollo>[0];
+    const restaurar = http.observarApollo(apollo);
+    const req = { method: 'POST', url: '/graphql' } as unknown as IncomingMessage;
+    const res = new EventEmitter() as unknown as ServerResponse;
+    const fin = vi.fn();
+    const atencion = http.atender({ req, res }, () => {
+      req.url = '/';
+      Reflect.apply(apollo.executeHTTPGraphQLRequest, apollo, []);
+      res.emit('finish');
+    }, vi.fn()).then(fin);
+    await Promise.resolve();
+    expect(fin).not.toHaveBeenCalled();
+    expect(restaurar()).toBe(false);
+    terminar();
+    await atencion;
+    expect(fin).toHaveBeenCalledOnce();
+    expect(restaurar()).toBe(true);
+    expect(retener).not.toHaveBeenCalled();
+  });
+
+  it.each(['completa', 'rechazada', 'sin cierre', 'duplicada', 'incompleta', 'falla 30 rechazada', 'resultado parcial de falla 30'])(
+    'CA-1/CA-2/CA-4 y CA-17: batería %s', async estado => {
+    const elegidas = selecciones.map(datos => ({ seleccion: seleccionDe(datos), vigenteHasta: '2099-01-01' }));
+    const falla30 = { ...comunes, cambio: 'verificacion-autorizacion-campos', capacidades: ['autorizacion'],
+      archivo: archivoFalla30, bloque: bloqueFalla30 };
+    elegidas.push({ seleccion: falla30, vigenteHasta: '2099-01-01' });
+    if (estado === 'duplicada') elegidas[4] = elegidas[5];
+    if (estado === 'incompleta') elegidas.pop();
+    const reservado = vi.fn(async ({ seleccion }: typeof elegidas[number]) => ({
+      codigoSalida: estado === 'rechazada' || estado === 'falla 30 rechazada' && seleccion.cambio === falla30.cambio
+        ? 1 as const : 0 as const,
+      cierre: estado === 'sin cierre' ? 'retenida' as const : 'liberada' as const,
+      resultados: inventarioSeguridadDocker(seleccion)?.filter(caso => !(estado === 'resultado parcial de falla 30' &&
+        caso.cambio === falla30.cambio && caso.criterio === 'CA-29' && caso.tipo === 'subcaso' && caso.rol === 'ADMIN'))
+        .map(caso => ({ caso, resultado: 'aprobado' as const })),
+    }));
+    const historico = vi.fn(async (argumentos: readonly string[]) => {
+      expect(argumentos.filter(archivo => archivo === archivoFalla30)).toEqual([archivoFalla30]);
+      return { codigoSalida: 0 as const, cierre: 'confirmado' as const };
+    });
+    await expect(ejecutarRunnerSeguridad({ revision: comunes.revision, autorizaciones: elegidas,
+      acreditarHistorico: async () => true, ejecutarReservado: reservado, ejecutarHistorico: historico,
+    })).resolves.toBe(estado === 'completa');
+    expect(historico).toHaveBeenCalledTimes(estado === 'completa' ? 1 : 0);
+    const despachos = estado === 'completa' || estado === 'falla 30 rechazada' || estado === 'resultado parcial de falla 30' ? elegidas
+      : estado === 'rechazada' || estado === 'sin cierre' ? elegidas.slice(0, 1) : [];
+    expect(reservado.mock.calls.map(([autorizacion]) => autorizacion)).toEqual(despachos);
+  });
+});
