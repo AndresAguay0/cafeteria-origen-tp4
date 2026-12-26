@@ -106,3 +106,36 @@ La adopción SHALL distinguir evidencia de infraestructura obtenida con puertos 
 - **AND** la acreditación de E puede completarse antes de que C implemente sus casos, habilita la entrega de las interfaces y tiene alcance limitado a los mecanismos evaluados
 - **AND** la validación posterior de consumidores requiere su propia autorización y evidencia por selección
 - **AND** un fallo contractual, una ejecución inválida por infraestructura y un resultado sin cierre acreditado quedan identificados en la evidencia, sin extender la autorización a otra selección.
+
+### Requirement: Recorrido reservado del CA-31 de migración CSRF
+
+La infraestructura SHALL acreditar este recorrido de manera independiente y aplicar CA-19 a CA-26 a sus sesiones, peticiones, archivos y cierre.
+
+#### Scenario: CA-27 Admisión exacta del recorrido de migración CSRF
+
+- **GIVEN** una solicitud para `migracion-csrf-token-graphql`, capacidad `sesion`, CA-31
+- **WHEN** se valida antes de cargar la suite
+- **THEN** se admite únicamente con autorización propia vigente y coincidencia exacta del inventario aprobado, incluidos archivo, bloque, título, jerarquía aplicable, hooks, grafo y recursos acreditados
+- **AND** se rechaza antes de cualquier efecto de la suite un inventario pendiente, ajeno, parcial, ampliado o duplicado, y las autorizaciones de CA-73 y CA-74 conservan su alcance.
+
+#### Scenario: CA-28 Dos sesiones propias de una fixture ADMIN
+
+- **GIVEN** una única fixture ADMIN exclusiva y el almacén efectivo compartido con la aplicación
+- **WHEN** el recorrido observa dos logins secuenciales sin cookie previa
+- **THEN** acredita dos sesiones simultáneamente vigentes con `sid` distintas, propiedad por `id`, `username` y rol, y tokens propios distintos obtenidos por GraphQL
+- **AND** atribuye como máximo una sesión nueva a cada login; si se pierde una respuesta, solo concilia tras el drenaje con evidencia inequívoca
+- **AND** ante propiedad dudosa impide las bajas afectadas y retiene la barrera.
+
+#### Scenario: CA-29 Drenaje por POST y observación de imágenes
+
+- **GIVEN** el mismo recorrido HTTP y un árbol propio acreditado
+- **WHEN** se observa cada POST de CA-31
+- **THEN** se registra el estado previo y solo se acredita el estado posterior después del fin confirmado del handler y de su trabajo asociado, antes de iniciar el siguiente POST
+- **AND** el drenaje por petición conserva abierta la admisión; una confirmación incierta impide el siguiente envío y la limpieza dependiente, conserva el fallo original cuando exista y retiene la barrera.
+
+#### Scenario: CA-30 Cierre supervisado del recorrido con dos sesiones
+
+- **GIVEN** el recorrido completado o fallido con recursos registrados
+- **WHEN** se cierra la admisión y se comprueba el drenaje global y la propiedad
+- **THEN** el cierre positivo exige acreditar la restauración del árbol, el retiro de ambas sesiones propias que se hayan creado antes de la baja de la fixture, la preservación de recursos ajenos y el cierre del listener y de los recursos supervisados conforme a CA-24
+- **AND** ante pérdida de vigencia, residuo o incertidumbre se contienen los recursos propios, se impiden las bajas afectadas y se conserva la barrera.
