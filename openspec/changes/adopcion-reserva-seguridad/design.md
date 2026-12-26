@@ -71,6 +71,24 @@ Para los casos autenticados, C conserva un único agente Supertest y la misma se
 
 ### Sesiones, drenaje y cierre
 
+#### Recorrido reservado de CA-31 de la migración CSRF
+
+Fabricio confirmó la selección independiente de `migracion-csrf-token-graphql`, capacidad `imagenes-ruta`, para CA-31 con rol ADMIN. El archivo es `tests/reservados/seguridad-csrf-ca31.test.ts`. El bloque `Seguridad · Migración CSRF reservada` es un `describe` de nivel 0 número 1. Contiene un solo caso directo de nivel 1 número 1 con el título literal `CA-31: rechaza el token CSRF de otra sesión ADMIN y acepta el propio`. El registro carece de subcasos y hooks de Node. La selección `imagenes-ruta` de `adaptacion-tests-tp4-csrf-graphql` conserva su inventario CA-73 y CA-74 y su confirmación de cierre.
+
+Grafo provisional:
+
+- `tests/reservados/seguridad-csrf-ca31.test.ts`
+- `tests/imagenes-csrf-ca31.ts`
+- `tests/imagenes-tp4-reservadas.ts`
+- `tests/transporte-csrf-tp4.ts`
+- Composición reservada de E y utilidades nativas necesarias.
+
+La admisión operativa permanece bloqueada hasta acreditar las dependencias transitivas y las huellas efectivas del grafo para la revisión y los recursos del perfil autorizado. C conserva el consumidor y sus aserciones. E asume la composición, la admisión y la acreditación.
+
+Mantener un solo pendiente, una fixture ADMIN con UUID propio, un listener y un árbol acreditado. Dos logins secuenciales sin cookie previa producen dos sesiones simultáneamente vigentes. Correlacionar como máximo un alta con cada login observado, comprobando `sid` nueva, identidad por `id`, `username` y rol en el mismo almacén efectivo y tokens distintos leídos por GraphQL. Ante pérdida de respuesta, conciliar tras el drenaje solo con atribución inequívoca al login observado. Una entrada extra o discordante, una `sid` duplicada o un cambio ajeno dejan la propiedad incierta. La fixture existente retira las sesiones acreditadas antes de la baja del usuario.
+
+Ambos POST usan la cookie B, el mismo origen y el mismo PNG. Solo cambia `X-CSRF-Token`, primero el de A y luego el de B. Envolver cada envío observado por `observarIntentoImagenTp4` con la confirmación del handler y su trabajo asociado mediante `esperar` y `esperarRespuestaObservada`. Tras el primer POST, confirmar el drenaje sin cerrar la admisión y observar el árbol antes del segundo envío. Si el fin resulta incierto, detener el recorrido, preservar el fallo original e impedir bajas dependientes. Al finalizar, cerrar la admisión, drenar globalmente y comprobar la propiedad antes de limpiar el archivo propio, retirar ambas sesiones y dar de baja la fixture. El supervisor confirma un único caso cerrado con el árbol restaurado, el listener cerrado y los recursos ajenos preservados. Cualquier incertidumbre conserva la barrera conforme al ciclo vigente.
+
 Mantener `conUsuarioExclusivo(rol, caso, opciones?: Readonly<{ uuid: string }>): Promise<void>` y `{ id, username, password }` en el callback. El UUID externo canónico se conserva íntegro en `fx_<uuid>` y correlaciona recursos. La propiedad exige evidencia adicional de id, username y hash de la creación para la baja del usuario. Las operaciones del fixture pasan por el acceso del proveedor asociado al pool fijado. Preparación, petición, persistencia y limpieza conservan sus propósitos y sus guardas por conexión y despacho. No se permite el fallback al pool histórico en una selección reservada.
 
 La aplicación real y la fixture comparten proceso y la misma instancia de `src/middleware/sesion.ts`. REST y el contexto GraphQL leen ese módulo. El participante debe poder acreditar la identidad del mapa y observar que una sesión creada por el servidor se retira desde ese mismo mapa, incluso si se pierde la respuesta de login. La coincidencia por id y username permite retirar esas sesiones sin depender de la recepción de la cookie. Identidades discordantes impiden bajas inseguras. Conservar entradas ajenas y revalidar el proveedor y la propiedad antes de la baja parametrizada y de la comprobación posterior de ausencia.
