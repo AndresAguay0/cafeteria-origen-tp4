@@ -13,7 +13,7 @@ import {
 } from './bootstrap-reserva';
 import {
   capacidadesRecorridoSeguridadE, copiarResultadosAprobados, copiarResultadosSeguridad, inventarioSeguridadDocker, mismoInventarioSeguridad,
-  leerAutorizacionRecorridoSeguridadE, type AlcanceSeguridad, type ResultadoCasoSeguridad,
+  leerAutorizacionRecorridoSeguridadE, leerConstanciaFalla30, type AlcanceSeguridad, type ResultadoCasoSeguridad,
 } from './admision-seguridad';
 import { inventarioFalla30, leerRetencionFalla30 } from './registro-falla-30';
 import {
@@ -263,9 +263,12 @@ export async function servirControlPiloto(
   const password: string = passwordExplicita;
   let planSeguridad = planSeguridadAutorizado && copiarPlanParticipante(planSeguridadAutorizado);
   const constancia: unknown = entorno.PILOTO_AUTORIZACION_E ? JSON.parse(entorno.PILOTO_AUTORIZACION_E) : undefined;
-  const autorizacionE = objeto(constancia) ? leerAutorizacionRecorridoSeguridadE(constancia.seleccion, constancia.vigenteHasta) : undefined;
-  if (entorno.PILOTO_AUTORIZACION_E && (!autorizacionE || planSeguridad)) throw fallo();
-  const custodiaVigente = () => !autorizacionE || Date.parse(autorizacionE.vigenteHasta) > Date.now();
+  const autorizacionSeguridad = objeto(constancia)
+    ? leerConstanciaFalla30(constancia.seleccion, constancia.vigenteHasta) ??
+      leerAutorizacionRecorridoSeguridadE(constancia.seleccion, constancia.vigenteHasta)
+    : undefined;
+  if (entorno.PILOTO_AUTORIZACION_E && (!autorizacionSeguridad || planSeguridad)) throw fallo();
+  const custodiaVigente = () => !autorizacionSeguridad || Date.parse(autorizacionSeguridad.vigenteHasta) > Date.now();
 
   let sesion: SesionControlVerificable | undefined;
   let sondeado: string | undefined;
@@ -290,11 +293,11 @@ export async function servirControlPiloto(
     if (mensaje.tipo === 'inicio') {
       if (siguiente !== 2 || platform !== 'linux' || !custodiaVigente()) throw fallo();
       const presentado = mensaje.planSeguridadAutorizado;
-      if (autorizacionE) {
+      if (autorizacionSeguridad) {
         if (!objeto(presentado) || !identificadorExplicito(presentado.ejecucion) ||
             !objeto(presentado.destino) || !identificadorExplicito(presentado.destino.instancia) ||
             presentado.destino.base !== 'origen_test') throw fallo();
-        const { seleccion } = autorizacionE;
+        const { seleccion } = autorizacionSeguridad;
         const esperado = copiarPlanParticipante({
           ejecucion: presentado.ejecucion, modo: 'test',
           destino: { instancia: presentado.destino.instancia, base: presentado.destino.base },
@@ -363,7 +366,7 @@ export async function servirControlPiloto(
         const pedidos = coincideSeleccionPiloto(seleccionPedidosDocker, archivos, capacidades, seleccionCalificada);
         const seguridad = planSeguridad && coincidePlanSeguridadAutorizado(planSeguridad, mensaje.plan)
           ? planSeguridad : undefined;
-        if (autorizacionE && !seguridad) throw fallo();
+        if (autorizacionSeguridad && !seguridad) throw fallo();
         if (!seguridad && !pedidos && !coincideSeleccionPiloto(seleccionPilotoDocker, archivos, capacidades, seleccionCalificada)) throw fallo();
         requiereFinExplicito = pedidos || seguridad !== undefined;
         registroSeguridad = seguridad && { planAutorizado: seguridad };
@@ -376,7 +379,7 @@ export async function servirControlPiloto(
             NODE_ENV: 'test', DB_HOST: entorno.DB_HOST, DB_PORT: entorno.DB_PORT,
             DB_NAME: entorno.DB_NAME, DB_USER: entorno.DB_USER, DB_PASSWORD: password,
             // La fixture comparte la guarda de entorno de testing. Estos valores solo viven en el hijo de E.
-            ...(seguridad && (autorizacionE || inventarioFalla30(seguridad.seleccionCalificada)) && {
+            ...(seguridad && (autorizacionSeguridad || inventarioFalla30(seguridad.seleccionCalificada)) && {
               SESSION_SECRET: randomBytes(32).toString('hex'),
               TEST_RESET_TOKEN: randomBytes(32).toString('hex'),
               TEST_CLIENT_PASSWORD: randomBytes(32).toString('hex'),
