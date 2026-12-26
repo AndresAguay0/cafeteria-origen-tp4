@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isDeepStrictEqual } from 'node:util';
-import type { AlcanceSeguridad, HttpCasoSeguridad } from '../scripts/testing/admision-seguridad';
+import { mismoInventarioSeguridad, type AlcanceSeguridad, type HttpCasoSeguridad } from '../scripts/testing/admision-seguridad';
+import { inventarioSeguridadCa31 } from '../scripts/testing/registro-seguridad-tp4';
 import { confirmarDrenaje, observarIntentoImagenTp4 } from '../scripts/testing/ciclo-http-seguridad';
 import { abrirCasoTransporteHttpSeguridad } from '../scripts/testing/transporte-http-seguridad';
 import type { CasoTransporteHttp, PuertosTransporteHttpSeguridad } from '../scripts/testing/transporte-http-seguridad';
@@ -46,6 +47,9 @@ interface Recorrido extends CanalCaso {
   readonly usuario: Usuario;
   capturarLogin(respuesta: Respuesta): { sid: string; cookie: string; sesion: Sesion };
   ausente(sid: string): void;
+  iniciarLoginCa31(): void;
+  comprobarSesionesCa31(): void;
+  retenerDrenajeCa31(): void;
 }
 
 const csrf = { query: 'query ObtenerCsrfToken { csrfToken }', operationName: 'ObtenerCsrfToken' };
@@ -122,6 +126,65 @@ export function observarContinuidadAdmin(almacen: ReadonlyMap<string, Sesion>, s
   };
 }
 
+export function controlSesionesCa31(almacen: ReadonlyMap<string, Sesion>, usuario: Pick<Usuario, 'id' | 'username'>) {
+  const previo = fotografiarAlmacen(almacen);
+  const propias = new Map<string, { sesion: Sesion; comprobar: () => void }>();
+  let pendiente: object | undefined;
+  let dudosa = false;
+
+  function comprobar() {
+    try {
+      assert.ok(!dudosa && !pendiente);
+      comprobarSesionesPrevias(almacen, previo);
+      assert.equal(almacen.size, previo.size + propias.size);
+      for (const propia of propias.values()) propia.comprobar();
+    } catch {
+      dudosa = true;
+      throw new PropiedadDudosa('Cambió la propiedad o vigencia de las sesiones de CA-31.');
+    }
+    return [...propias].map(([sid, { sesion }]) => [sid, sesion] as const);
+  }
+
+  return {
+    comprobar,
+    iniciar() {
+      comprobar();
+      assert.ok(propias.size < 2, 'CA-31 admite dos logins.');
+      const intento = {};
+      pendiente = intento;
+      return {
+        confirmar(sid?: string) {
+          try {
+            assert.ok(pendiente === intento && !dudosa);
+            comprobarSesionesPrevias(almacen, previo);
+            for (const propia of propias.values()) propia.comprobar();
+            const nuevas = [...almacen].filter(([id]) => !previo.has(id) && !propias.has(id));
+            assert.equal(nuevas.length, 1);
+            const [id, sesion] = nuevas[0];
+            assert.ok((sid === undefined || sid === id) && sesion.usuario.id === usuario.id &&
+              sesion.usuario.username === usuario.username && sesion.usuario.rol === 'admin');
+            const continuidad = observarContinuidadAdmin(almacen, id, sesion);
+            continuidad();
+            assert.ok([...propias.values()].every(propia => propia.sesion.csrfToken !== sesion.csrfToken));
+            propias.set(id, { sesion, comprobar: continuidad });
+            pendiente = undefined;
+            return [id, sesion] as const;
+          } catch {
+            dudosa = true;
+            throw new PropiedadDudosa('No se pudo atribuir una sesión única al login de CA-31.');
+          }
+        },
+      };
+    },
+    comprobarBaja() {
+      comprobarSesionesPrevias(almacen, previo);
+      if (almacen.size !== previo.size || pendiente || dudosa) {
+        throw new PropiedadDudosa('El retiro de las sesiones de CA-31 quedó sin confirmar.');
+      }
+    },
+  };
+}
+
 export async function esperarRespuestaObservada<T>(enviar: () => Promise<T>, confirmar: () => Promise<void>) {
   let respuesta: T;
   try {
@@ -135,12 +198,27 @@ export async function esperarRespuestaObservada<T>(enviar: () => Promise<T>, con
   return respuesta;
 }
 
+export function esperarPeticionCa31<T>(
+  enviar: () => Promise<T>, confirmar: () => Promise<void>, retener: () => void,
+) {
+  return esperarRespuestaObservada(enviar, async () => {
+    try {
+      await confirmar();
+    } catch (error) {
+      retener();
+      throw error;
+    }
+  });
+}
+
 export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, puertos: Puertos, operaciones: Operaciones,
   accesos?: AccesosPedidosTp4, dobleConexion?: ReturnType<typeof crearDobleConexionTp4>) {
   const { participante, inventario } = alcance;
   const seleccion = participante.seleccionCalificada;
   const capacidad = seleccion?.capacidades[0];
-  assert.ok(seleccion?.cambio === 'adaptacion-tests-tp4-csrf-graphql' && seleccion.archivo === 'tests/seguridad.test.ts' &&
+  const inventarioCa31 = inventarioSeguridadCa31(seleccion);
+  const ca31 = !!inventarioCa31 && mismoInventarioSeguridad(inventarioCa31, inventario);
+  assert.ok((ca31 || (seleccion?.cambio === 'adaptacion-tests-tp4-csrf-graphql' && seleccion.archivo === 'tests/seguridad.test.ts')) && seleccion &&
     seleccion.capacidades.length === 1 &&
     (capacidad === 'sesion' || capacidad === 'crear-pedido' || capacidad === 'imagenes-ruta' || capacidad === 'administracion') &&
     (capacidad !== 'sesion' && capacidad !== 'crear-pedido' || accesos) &&
@@ -153,6 +231,7 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
   let pendiente: { username: string; puerto: HttpCasoSeguridad } | undefined;
   let retenida = false;
   let cierresAdmin = 0;
+  let iniciadoCa31 = false;
 
   async function conRecorrido(rol: 'barista' | 'admin' | undefined,
     comprobar: (canal: CanalCaso, autenticado?: Recorrido) => Promise<void>, limpiar = async () => {}) {
@@ -185,6 +264,9 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
     const terminados: Promise<void>[] = [];
     const sidsConfirmadas = new Set<string>();
     let intentos = 0;
+    let sesionesCa31: ReturnType<typeof controlSesionesCa31> | undefined;
+    let altaPendiente: ReturnType<ReturnType<typeof controlSesionesCa31>['iniciar']> | undefined;
+    let drenajeIncierto = false;
     let vinculada = false;
     let admisionCerrada = false;
     let aperturaIntentada = false;
@@ -211,6 +293,15 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
       const nuevas = [...almacen].filter(([sid]) => !previo.has(sid));
       if (trasLaBaja) {
         if (nuevas.length) throw new PropiedadDudosa('Quedaron sesiones después de la baja.');
+        return;
+      }
+      if (sesionesCa31) {
+        if (altaPendiente) {
+          if (intentos > sidsConfirmadas.size) altaPendiente.confirmar();
+          else throw new PropiedadDudosa('No se observó el login pendiente de CA-31.');
+          altaPendiente = undefined;
+        }
+        sesionesCa31.comprobar();
         return;
       }
       // Una respuesta perdida solo se concilia tras el drenaje, con un login admitido
@@ -265,6 +356,7 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
           if (exclusiva && [...previo.values()].some(({ estado: { usuario } }) => usuario.id === exclusiva.id || usuario.username === username)) {
             throw new PropiedadDudosa('La identidad de la fixture ya aparecía en el almacén.');
           }
+          if (ca31 && exclusiva) sesionesCa31 = controlSesionesCa31(almacen, exclusiva);
           vigencia.throwIfAborted();
           aperturaIntentada = true;
           http = await abrirCasoTransporteHttpSeguridad<Peticion, Cliente>(rol ? { tipo: 'usuario-exclusivo', username } : { tipo: 'anonimo' }, vigencia, {
@@ -316,16 +408,38 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
               pasos.push(...esperados);
               return async () => {
                 const fin = esperados.map((_, indice) => terminados[inicio + indice]);
-                assert.ok(fin.every(Boolean), 'Falta la observación del handler.');
-                // Cada promesa cubre tanto el handler como los trabajos que registró.
-                const confirmar = async () => { await Promise.all(fin); return 'confirmado' as const; };
-                await confirmarDrenaje(vigencia, confirmar, confirmar);
-                assert.ok(observados.slice(inicio, inicio + esperados.length).every(Boolean), 'Petición distinta de la esperada.');
+                try {
+                  assert.ok(fin.every(Boolean), 'Falta la observación del handler.');
+                  // Cada promesa cubre tanto el handler como los trabajos que registró.
+                  const confirmar = async () => { await Promise.all(fin); return 'confirmado' as const; };
+                  await confirmarDrenaje(vigencia, confirmar, confirmar);
+                  assert.ok(observados.slice(inicio, inicio + esperados.length).every(Boolean), 'Petición distinta de la esperada.');
+                } catch (error) {
+                  if (ca31) {
+                    drenajeIncierto = true;
+                    puerto.cerrarAdmision();
+                  }
+                  throw error;
+                }
               };
             },
           };
           await comprobar(canal, exclusiva && {
             ...canal, usuario: exclusiva,
+            iniciarLoginCa31() {
+              assert.ok(sesionesCa31);
+              altaPendiente = sesionesCa31.iniciar();
+            },
+            comprobarSesionesCa31() {
+              assert.ok(sesionesCa31);
+              sesionesCa31.comprobar();
+            },
+            retenerDrenajeCa31() {
+              assert.ok(ca31);
+              drenajeIncierto = true;
+              puerto.cerrarAdmision();
+              retener('limpieza-pendiente', 'drenaje', 'no-confirmado');
+            },
             capturarLogin(respuesta) {
               const { cookie, vencida } = cookieSid(respuesta);
               assert.ok(!vencida && /^sid=[^;\s]+$/.test(cookie), 'El login debe emitir una sid vigente.');
@@ -334,6 +448,11 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
               if (previo.has(sid) || !sesion || sesion.usuario.id !== exclusiva.id ||
                   sesion.usuario.username !== username || sesion.usuario.rol !== rol) {
                 throw new PropiedadDudosa('La sid emitida no pertenece inequívocamente a la fixture.');
+              }
+              if (ca31) {
+                assert.ok(altaPendiente);
+                altaPendiente.confirmar(sid);
+                altaPendiente = undefined;
               }
               sidsConfirmadas.add(sid);
               return { sid, cookie, sesion };
@@ -353,6 +472,7 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
           puerto.cerrarAdmision();
           await confirmarDrenaje(vigencia, puerto.confirmarFinSolicitudes, puerto.confirmarFinTrabajoAsociado);
           drenado = true;
+          if (drenajeIncierto) throw new Error('El drenaje individual de CA-31 quedó sin confirmar.');
           verificarPropiedad(false);
           if (fallos.some(error => error instanceof PropiedadDudosa)) retener('propiedad-dudosa', 'limpieza', 'propiedad-dudosa');
         } catch (error) {
@@ -396,7 +516,7 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
     }
     if (!retenida && perdida.aborted) retener('limpieza-pendiente', 'limpieza', 'reserva-perdida');
     if (!retenida) {
-      try { verificarPropiedad(true); }
+      try { verificarPropiedad(true); sesionesCa31?.comprobarBaja(); }
       catch (error) {
         errores.push(new FalloAutenticacion('la verificación posterior a la fixture', error));
         retener('propiedad-dudosa', 'limpieza', 'propiedad-dudosa');
@@ -408,6 +528,7 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
   }
 
   function conBarista(comprobar: (recorrido: Recorrido) => Promise<void>) {
+    assert.ok(!ca31, 'La selección de CA-31 solo admite su fixture ADMIN.');
     return conRecorrido('barista', async (_, autenticado) => { assert.ok(autenticado); await comprobar(autenticado); });
   }
 
@@ -479,8 +600,52 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
   return {
     confirmarFinAdmin() {
       return (capacidad === 'imagenes-ruta' || capacidad === 'administracion') &&
-        cierresAdmin === 2 && !pendiente && !retenida && !operaciones.sesion.perdida.aborted &&
+        cierresAdmin === (ca31 ? 1 : 2) && !pendiente && !retenida && !operaciones.sesion.perdida.aborted &&
         (!dobleConexion || dobleConexion.trabajosPendientes().length === 0);
+    },
+
+    async conImagenesCa31(
+      cuerpo: Readonly<{ nombre: string; contenidoBase64: string }>,
+      comprobar: (intento: Awaited<ReturnType<typeof observarIntentoImagenTp4<Respuesta>>>, token: 'A' | 'B') => Promise<void> | void,
+    ) {
+      assert.ok(ca31 && !iniciadoCa31, 'Falta la selección exclusiva de CA-31.');
+      iniciadoCa31 = true;
+      const imagen = { ...cuerpo };
+      await conRecorrido('admin', async (_, recorrido) => {
+        assert.ok(recorrido);
+        const { cliente, origen, usuario, esperar } = recorrido;
+        const credenciales = { username: usuario.username, password: usuario.password };
+        async function iniciar() {
+          assert.ok(recorrido);
+          recorrido.iniciarLoginCa31();
+          const finLogin = esperar({ ruta: '/api/auth/login', login: true, cuerpo: credenciales });
+          const respuesta = await esperarPeticionCa31(
+            async () => enviarLoginRest(cliente, usuario.username, usuario.password, undefined, origen),
+            finLogin, recorrido.retenerDrenajeCa31);
+          const { cookie, sesion } = recorrido.capturarLogin(respuesta);
+          assert.equal(respuesta.status, 200);
+          comprobarIdentidadRest(respuesta.body.usuario, sesion);
+          const finToken = esperar({ ruta: '/graphql', cuerpo: csrf, cookie });
+          const token = await esperarPeticionCa31(() => tokenCsrf(cliente, cookie, origen), finToken, recorrido.retenerDrenajeCa31);
+          recorrido.comprobarSesionesCa31();
+          assert.ok(token && token === sesion.csrfToken, 'El token leído no pertenece a la sesión de CA-31.');
+          return { cookie, token };
+        }
+
+        const A = await iniciar();
+        const B = await iniciar();
+        for (const origenToken of ['A', 'B'] as const) {
+          recorrido.comprobarSesionesCa31();
+          const token = origenToken === 'A' ? A.token : B.token;
+          const intento = await observarIntentoImagenTp4(() => {
+            const finPost = esperar({ ruta: rutaImagenesTp4, cookie: B.cookie, cuerpo: imagen, csrf: token });
+            return esperarPeticionCa31(async () => cliente.post(rutaImagenesTp4).redirects(0).set('Origin', origen)
+              .set('Cookie', B.cookie).set('X-CSRF-Token', token).send(imagen), finPost, recorrido.retenerDrenajeCa31);
+          });
+          recorrido.comprobarSesionesCa31();
+          await comprobar(intento, origenToken);
+        }
+      });
     },
 
     async pedidosCa72() {
@@ -613,7 +778,7 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
     },
 
     imagenesCa73() {
-      assert.equal(capacidad, 'imagenes-ruta');
+      assert.ok(!ca31 && capacidad === 'imagenes-ruta');
       return conAdmin(async (prepararPost, comprobarContinuidad) => {
         const fallos: unknown[] = [];
         for (const imagen of imagenesCa73) {
@@ -633,7 +798,7 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
     },
 
     imagenCa74() {
-      assert.equal(capacidad, 'imagenes-ruta');
+      assert.ok(!ca31 && capacidad === 'imagenes-ruta');
       return conAdmin(async (prepararPost, comprobarContinuidad) => {
         const { respuesta, url, evidencia } = await observarIntentoImagenTp4(await prepararPost(rutaImagenesTp4, imagenCa74));
         comprobarContinuidad();
@@ -654,4 +819,11 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
       });
     },
   };
+}
+
+export function prepararComposicionCa31(alcance: AlcanceSeguridad, puertos: Puertos, operaciones: Operaciones) {
+  const inventario = inventarioSeguridadCa31(alcance.participante.seleccionCalificada);
+  assert.ok(inventario && mismoInventarioSeguridad(inventario, alcance.inventario), 'Falta el alcance exclusivo de CA-31.');
+  const { abrirCasoHttp, conImagenesCa31, confirmarFinAdmin } = prepararAutenticacionTp4Reservada(alcance, puertos, operaciones);
+  return Object.freeze({ abrirCasoHttp, conImagenesCa31, confirmarFinAdmin });
 }

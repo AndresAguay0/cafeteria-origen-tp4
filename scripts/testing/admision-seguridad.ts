@@ -4,7 +4,7 @@ import type { ArbolImagenesTp4Acreditado } from './confinamiento-imagenes-tp4';
 import type { Sesion } from '../../src/tipos';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
 import { archivoFalla30, bloqueFalla30, inventarioFalla30 } from './registro-falla-30';
-import { cambioTp4, inventarioSeguridadTp4 } from './registro-seguridad-tp4';
+import { archivoCa31, cambioCa31, cambioTp4, inventarioSeguridadCa31, inventarioSeguridadTp4 } from './registro-seguridad-tp4';
 
 type IdentidadCriterio = Pick<SeleccionCalificada, 'cambio' | 'archivo' | 'bloque'> & {
   readonly capacidad: string;
@@ -140,6 +140,7 @@ export function capacidadesPilotoSeguridad(seleccion: SeleccionCalificada) {
 }
 
 const contratos = new Map<string, ContratoSeguridad>([
+  [archivoCa31, { cambio: cambioCa31, criterios: { 'imagenes-ruta': ['CA-31'] } }],
   [archivoRecorridoSeguridadE, { cambio: 'adopcion-reserva-seguridad', criterios: { 'sesion-cookies': ['CA-24'] } }],
   ['tests/seguridad-graphql.test.ts', {
     cambio: 'verificacion-autorizacion-campos', criterios: { autorizacion: ['CA-24', 'CA-25', 'CA-27', 'CA-28'] },
@@ -160,6 +161,7 @@ export function esArchivoSeguridad(archivo: string): boolean {
 }
 
 export function contratoCubreSeleccion(seleccion: SeleccionCalificada): boolean {
+  if (seleccion.archivo === archivoCa31) return !!inventarioSeguridadCa31(seleccion);
   const contrato = contratos.get(seleccion.archivo);
   return contrato?.cambio === seleccion.cambio &&
     seleccion.capacidades.every(capacidad => Object.hasOwn(contrato.criterios, capacidad));
