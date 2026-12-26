@@ -250,6 +250,46 @@ describe('Integración reservada TP4', () => {
     expect(retener).not.toHaveBeenCalled();
   });
 
+  it.each(['close', 'aborted'] as const)(
+    'CA-20/CA-24: falla 30 conserva la observación de Apollo tras %s mientras siguen la transacción y el loader',
+    async evento => {
+      const retener = vi.fn();
+      const http = observarHttpTp4('autorizacion', new AbortController().signal, retener);
+      let confirmarTransaccion!: () => void;
+      let confirmarLoader!: () => void;
+      const transaccion = new Promise<void>(resolve => { confirmarTransaccion = resolve; });
+      const loader = new Promise<void>(resolve => { confirmarLoader = resolve; });
+      const apollo = {
+        executeHTTPGraphQLRequest: vi.fn(async () => { await transaccion; await loader; }),
+      } as unknown as Parameters<typeof http.observarApollo>[0];
+      const restaurar = http.observarApollo(apollo);
+      const req = Object.assign(new EventEmitter(), { method: 'POST', url: '/graphql' }) as unknown as IncomingMessage;
+      const res = new EventEmitter() as unknown as ServerResponse;
+      const trabajos: Promise<unknown>[] = [];
+      const atencion = http.atender({ req, res }, () => {
+        Reflect.apply(apollo.executeHTTPGraphQLRequest, apollo, []);
+        if (evento === 'close') res.emit(evento);
+        else {
+          req.emit(evento);
+          res.emit('finish');
+        }
+      }, trabajo => { trabajos.push(trabajo); void trabajo.catch(() => {}); });
+      const fallo = expect(atencion).rejects.toThrow();
+      await Promise.resolve();
+      const cierreDuranteTransaccion = restaurar();
+      confirmarTransaccion();
+      await Promise.resolve();
+      const cierreDuranteLoader = restaurar();
+      confirmarLoader();
+      await fallo;
+      await Promise.allSettled(trabajos);
+      expect(cierreDuranteTransaccion).toBe(false);
+      expect(cierreDuranteLoader).toBe(false);
+      expect(retener).toHaveBeenCalledOnce();
+      expect(restaurar()).toBe(true);
+    },
+  );
+
   it.each(['completa', 'rechazada', 'sin cierre', 'duplicada', 'incompleta', 'falla 30 rechazada', 'resultado parcial de falla 30'])(
     'CA-1/CA-2/CA-4 y CA-17: batería %s', async estado => {
     const elegidas = selecciones.map(datos => ({ seleccion: seleccionDe(datos), vigenteHasta: '2099-01-01' }));
