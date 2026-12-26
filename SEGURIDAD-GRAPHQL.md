@@ -381,6 +381,27 @@ El informe deberá actualizarse tras integrar las funcionalidades pendientes y r
 - **Migración CSRF, PR #253.** El commit [`40c8c4a`](https://github.com/AndresAguay0/cafeteria-origen-tp4/commit/40c8c4a), integrado en [`069215d`](https://github.com/AndresAguay0/cafeteria-origen-tp4/commit/069215d), agrega la regresión que descarta el token pendiente de ADMIN A al detectar el cambio a ADMIN B y refuerza las comprobaciones de ausencia de lectura de cookies y de persistencia del token. Para la ejecución focalizada de [`frontend-admin-imagenes.dom.vitest.test.ts`](tests/vitest/frontend-admin-imagenes.dom.vitest.test.ts) se informó Vitest 5.0.5, 36/36 pruebas aprobadas, salida 0 y 9,71 segundos en total. Fue la primera ejecución verde observada de las nuevas comprobaciones de CA-30, sin RED registrado. Queda pendiente cotejar la salida original.
 - **CA-31 y CA-32.** CA-31 requiere acreditar dos sesiones ADMIN propias e independientes y confirmar el fin del handler y su trabajo asociado en cada POST antes de comprobar el árbol de imágenes. CA-32 sigue pendiente de completar y acreditar la migración de los consumidores.
 
+### 6.4. Acreditación operativa incorporada por C — 26/12/2026
+
+El PR #225 integró los consumidores reservados de C en `8574fde`, incluida la revisión `ba02347`. El PR #256 (`951827b`) integró el despacho de las selecciones TP4 en los runners. E confirmó que la evidencia HTTP de CA-69 queda dentro del resultado de CA-71 y se contabiliza en ese recorrido. Las comprobaciones con dobles conservan su alcance aislado. [Integración de runners](openspec/changes/integracion-runners-reserva/tasks.md)
+
+E acreditó `npm run test:seguridad` en `a9d6c5bc6e5a76de603d1753f39608a459ec4859` (PR #260), con Docker Desktop, Ubuntu WSL2 y Node 22.24.0. Las cinco selecciones TP4 aprobaron 12/12 casos. Falla 30 aprobó 10/10 escenarios y emitió 12 registros, incluidos los padres CA-26 y CA-29. Los 20 archivos del complemento histórico aprobaron con salida 0. E informó seis reservas liberadas, cierre confirmado, salida general 0, registro persistente vacío y ausencia de contenedores, redes y volúmenes de los pilotos. [Acreditación de E](docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026)
+
+La referencia informada por E es `origen-seguridad-a9d6c5b-20261226T071511Z.log`, SHA256 `8c8efa71b7dfbae527314fa3ab39372fc5fc90ff83987282b98a0836de112b2b`. C incorpora la evidencia de la documentación integrada. El registro original no estuvo disponible para cotejo en esta actualización.
+
+| PR y revisión | Resultado informado por E |
+| --- | --- |
+| #257 · `2aa062b` | La composición se interrumpió en sesión con salida 1, cierre incierto y retención `limpieza-pendiente`. |
+| #258 · `dcb1b4a` | El diagnóstico recuperó la causa del reintento fallido en CA-66, con `apollo-no-observado` durante la petición y `reserva-perdida` durante el drenaje. |
+| #259 · `138ad83` | La corrección del observador de CA-66 permitió aprobar los 12 casos TP4 y liberar sus cinco reservas. Falla 30 quedó retenida con salida 1, cierre incierto y `limpieza-pendiente`. |
+| #260 · `a9d6c5b` | La corrección de la observación de Apollo en falla 30 precedió al verde integral acreditado por E. |
+
+Las interrupciones anteriores se clasifican como incidencias de infraestructura, observación o cierre. La evidencia integrada no registra un incumplimiento contractual ni un RED contractual en esa secuencia. E informó recuperaciones supervisadas para cerrar los destinos y las marcas retenidas.
+
+El PR #261 (`f118016`) integró la acreditación. La base de esta actualización, `a5657a0` (PR #262), incorpora además la integración reservada de la migración funcional TP4. Los resultados de seguridad citados corresponden a `a9d6c5b`.
+
+Para C quedan pendientes el cotejo final del aislamiento y la limpieza por caso exigidos por ambos cambios, las verificaciones integrales funcionales y de seguridad, el checklist y el tipado en la revisión de cierre. Para la adaptación TP4 también queda pendiente el cierre de la migración CSRF. CA-31 requiere acreditar dos sesiones ADMIN propias y el fin del trabajo de cada POST. CA-32 requiere cotejar los consumidores, retirar el GET transitorio, verificar el 404 con y sin sesión y repetir CA-24 a CA-31. Las casillas de ambos cambios siguen abiertas.
+
 ## 7. Reflexión final
 
 GraphQL permite que el cliente elija qué relaciones recorrer. Esa flexibilidad amplía el trabajo de revisión. Una operación válida puede resultar demasiado costosa, y una operación barata puede solicitar un dato privado. Validar la estructura, estimar recursos y autorizar cada campo responden a preguntas diferentes. El caso de la mesa muestra por qué un permiso en la raíz resulta insuficiente y cómo la nulabilidad determina qué información pública se conserva.

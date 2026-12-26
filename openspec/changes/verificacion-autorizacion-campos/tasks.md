@@ -8,6 +8,12 @@ La especificación funcional y la excepción de verde inicial cuentan con aproba
 - **Pendiente con E**. Para 1.1, 1.2, 3.5 y 4.1 a 4.3 falta revisar juntos los accesos, el límite de trabajo GraphQL y el inventario, integrar la selección, acreditar el perfil y coordinar la autorización. Se obtuvo el inventario del código para entregar a E. El PR #214 no activa estos casos.
 - **Pendiente de ejecución**. Toda la sección 5. No hay resultado inicial, comprobación de residuos ni acreditación operativa de C.
 
+### Estado operativo al 26/12/2026
+
+E acreditó en `a9d6c5b` (PR #260) la composición y ejecución reservada de falla 30, incluida la observación de Apollo que había impedido acreditar el cierre en `138ad83` (PR #259). Se aprobaron 10/10 escenarios de CA-24 a CA-29, con 12 registros de resultado incluidos los padres CA-26 y CA-29. El cierre fue confirmado dentro de la batería, con seis reservas liberadas, salida general 0, registro persistente vacío y ausencia informada de residuos de los pilotos. Las retenciones de los intentos anteriores fueron incidencias operativas. El verde acreditado es el observado por E. [Registro documental de E](../../../docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026)
+
+La integración y la ejecución de la selección quedan acreditadas para esa revisión y perfil. En la base actual `a5657a0` (PR #262), C conserva abiertas las tareas hasta cotejar la evidencia de propiedad, limpieza y preservación de recursos ajenos por caso, incluidas las vías de fallo o respuesta parcial, y completar las verificaciones integrales de seguridad y funcionales, el checklist y el typecheck para el cierre. La evidencia integrada del PR #261 identifica `a9d6c5b` como la revisión ejecutada. [Consolidación de C](../../../SEGURIDAD-GRAPHQL.md#64-acreditación-operativa-incorporada-por-c--26122026)
+
 - [ ] 1.1 Obtener y registrar la aprobación grupal de la adecuación SDD antes de implementar. Revisar con E la compatibilidad de los consumidores de CA-24 a CA-29 y el reparto de responsabilidades.
 - [ ] 1.2 Registrar HEAD y estado Git al iniciar la implementación. Revisar estáticamente las dependencias de la selección, las fases de acceso y las precondiciones de recursos con E. Dejar la verificación operativa de destino, identidad, privilegios y esquema para la entrada autorizada.
 
