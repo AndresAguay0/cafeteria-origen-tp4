@@ -1,9 +1,12 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { archivoMigracionFuncional } from '../adopcion-reserva-migracion-funcional-tp4';
 import { titulosMigracion } from '../migracion-funcional-recorrido';
 import { crearRegistroPersistente } from '../../scripts/testing/registro-persistente';
+import { leerConstanciaLocal } from '../../scripts/testing/custodia-postgres-local';
 import { ambitoMigracionFuncional, supervisarMigracionFuncional,
   type PuertosSupervisionMigracion } from '../../scripts/testing/supervisor-migracion-funcional';
 
@@ -129,3 +132,19 @@ it('CA-AM-9: Node registra y observa los siete títulos en serie con puertos sim
   });
   expect(resultado.stdout.trim()).toBe('7 títulos registrados en serie');
 }, 9000);
+
+it('CA-AM-1 y CA-AM-9: la constancia y la entrada independiente fijan el nuevo ámbito sin ampliar pedidos', () => {
+  const momento = Date.parse('2026-01-01');
+  const constancia = { servicio: 'postgres-testing', instancia: 'instancia-prueba', base: 'origen_test',
+    puerto: 15432, ambito: ambitoMigracionFuncional, registro: resolve('registro-prueba'),
+    vigenteHasta: '2026-01-02T00:00:00Z', accesoRestringido: true, esquemaPreparado: true };
+  expect(() => leerConstanciaLocal(constancia, momento)).toThrow();
+  expect(Reflect.apply(leerConstanciaLocal, undefined, [constancia, momento, ambitoMigracionFuncional])).toEqual(constancia);
+  expect(() => Reflect.apply(leerConstanciaLocal, undefined,
+    [{ ...constancia, ambito: 'pedidos-ca19-ca20' }, momento, ambitoMigracionFuncional])).toThrow();
+  const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+  expect(scripts['test:migracion-funcional-reservada']).toContain('scripts/testing/runner-migracion-funcional.ts');
+  for (const [nombre, comando] of Object.entries(scripts)) {
+    if (nombre !== 'test:migracion-funcional-reservada') expect(comando).not.toContain('runner-migracion-funcional');
+  }
+});
