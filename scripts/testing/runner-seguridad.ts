@@ -1,5 +1,6 @@
 import { readFile, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { ResultadoCasoSeguridad } from './admision-seguridad';
 import type { SeleccionCalificada } from './bootstrap-reserva';
 import { archivoFalla30, bloqueFalla30 } from './registro-falla-30';
@@ -7,26 +8,43 @@ import { cambioTp4, registrosTp4 } from './registro-seguridad-tp4';
 
 // Títulos físicos trasladados en los dos archivos históricos. Node mantiene su registro
 // y hooks para los casos del complemento, y omite únicamente estos ocho cuerpos.
-const trasladados = [
-  'existe un token anti-CSRF y las peticiones sin token se rechazan',
-  'no se aceptan archivos ejecutables ni se escribe fuera de uploads',
-  'el logout invalida la sesión en el servidor',
-  'el endpoint de conexión NO ejecuta el comando inyectado',
-  'el endpoint de conexión NO ejecuta un segundo comando encadenado',
-  'CA-1: reconoce la sesión aunque haya otra cookie mal codificada',
-  'CA-2: trata una cookie sid mal codificada como una petición sin sesión',
-  'CA-3: sigue decodificando una cookie bien codificada',
-] as const;
+const trasladados: Readonly<Record<string, readonly string[]>> = require('./exclusiones-seguridad-aprobadas.json');
 
-const inventarioHistorico: readonly string[] = Object.freeze(require('./inventario-seguridad-aprobado.json'));
+export const inventarioHistoricoSeguridad: readonly string[] = Object.freeze(require('./inventario-seguridad-aprobado.json'));
 const opcionesNode = ['--test', '--test-concurrency=1'] as const;
 const seleccionFalla30 = { cambio: 'verificacion-autorizacion-campos', archivo: archivoFalla30,
   bloque: bloqueFalla30, capacidad: 'autorizacion' } as const;
-const seleccionesReservadas = [...registrosTp4.map(({ archivo, bloque, capacidad }) => ({ cambio: cambioTp4, archivo, bloque, capacidad })),
+export const seleccionesReservadas = [...registrosTp4.map(({ archivo, bloque, capacidad }) => ({ cambio: cambioTp4, archivo, bloque, capacidad })),
   seleccionFalla30];
 
+export const entradaHistoricaSeguridad = 'scripts/testing/runner-seguridad.ts';
+const identidadHistorica = {
+  cambio: 'integracion-runners-reserva', archivo: entradaHistoricaSeguridad,
+  bloque: 'complemento histórico de seguridad', capacidades: ['historico'],
+} as const;
+
+export function esHistoricoSeguridad(seleccion?: SeleccionCalificada): boolean {
+  if (!seleccion) return false;
+  const { revision, perfil, ...identidad } = seleccion;
+  return /^[a-f0-9]{40}$/.test(revision) && typeof perfil === 'string' && !!perfil.trim() &&
+    isDeepStrictEqual(identidad, identidadHistorica);
+}
+
+export function leerConstanciaHistoricoSeguridad(seleccion: unknown, vigenteHasta: unknown): Autorizacion | undefined {
+  if (typeof vigenteHasta !== 'string' || !(Date.parse(vigenteHasta) > Date.now()) ||
+      !seleccion || typeof seleccion !== 'object' || Array.isArray(seleccion) ||
+      !esHistoricoSeguridad(seleccion as SeleccionCalificada)) return;
+  const { perfil, revision } = seleccion as SeleccionCalificada;
+  return Object.freeze({ seleccion: Object.freeze({ ...identidadHistorica, revision, perfil }), vigenteHasta });
+}
+
+export function argumentosHistoricosSeguridad(opciones: readonly string[] = []): string[] {
+  const excluir = Object.values(trasladados).flat().map(titulo => titulo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  return ['--import', 'tsx', ...opcionesNode, `--test-skip-pattern=^(?:${excluir})$`, ...opciones, ...inventarioHistoricoSeguridad];
+}
+
 export function coincideEntradaSeguridad(argumentos: readonly string[]): boolean {
-  const esperados = [...opcionesNode, ...inventarioHistorico];
+  const esperados = [...opcionesNode, ...inventarioHistoricoSeguridad];
   return esperados.length === argumentos.length && esperados.every((esperado, indice) => esperado === argumentos[indice]);
 }
 
@@ -43,7 +61,11 @@ export interface PuertosRunnerSeguridad {
 }
 
 export async function ejecutarRunnerSeguridad(puertos?: PuertosRunnerSeguridad): Promise<boolean> {
-  if (!puertos || !/^[a-f0-9]{40}$/.test(puertos.revision) || puertos.autorizaciones.length !== seleccionesReservadas.length) return false;
+  if (!puertos) {
+    if (!process.env.ORIGEN_RESERVA_SEGURIDAD_DOCKER || !process.env.ORIGEN_REGISTRO_RESERVA_DOCKER) return false;
+    return (await import('./runner-seguridad-docker')).ejecutarBateriaSeguridadDocker(process.env);
+  }
+  if (!/^[a-f0-9]{40}$/.test(puertos.revision) || puertos.autorizaciones.length !== seleccionesReservadas.length) return false;
   const vigentes = (autorizacion: Autorizacion) => Date.parse(autorizacion.vigenteHasta) > Date.now();
   const recibidas = puertos.autorizaciones.map(({ seleccion, vigenteHasta }) => Object.freeze({
     vigenteHasta, seleccion: Object.freeze({ ...seleccion, capacidades: Object.freeze([...seleccion.capacidades]) }),
@@ -55,7 +77,7 @@ export async function ejecutarRunnerSeguridad(puertos?: PuertosRunnerSeguridad):
   if (!autorizaciones.every((autorizacion): autorizacion is Autorizacion => !!autorizacion && vigentes(autorizacion))) return false;
 
   try {
-    const archivos = inventarioHistorico;
+    const archivos = inventarioHistoricoSeguridad;
     if (new Set(archivos).size !== archivos.length || !seleccionesReservadas.every(({ archivo }) => archivos.includes(archivo))) return false;
     // Los grafos fijan también las ramas históricas de sus archivos de entrada.
     const { acreditarGrafoTp4 } = await import('./grafo-seguridad-tp4');
@@ -87,10 +109,7 @@ export async function ejecutarRunnerSeguridad(puertos?: PuertosRunnerSeguridad):
       if (salida.codigoSalida !== 0 || salida.cierre !== 'liberada' || !copiarResultadosAprobados(inventario, salida.resultados)) return false;
     }
     if (!await puertos.acreditarHistorico(archivos)) return false;
-    const excluir = trasladados.map(titulo => titulo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-    const historico = await puertos.ejecutarHistorico([
-      '--import', 'tsx', ...opcionesNode, `--test-skip-pattern=^(?:${excluir})$`, ...archivos,
-    ]);
+    const historico = await puertos.ejecutarHistorico(argumentosHistoricosSeguridad());
     return historico.codigoSalida === 0 && historico.cierre === 'confirmado';
   } catch {
     return false;

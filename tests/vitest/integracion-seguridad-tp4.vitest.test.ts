@@ -7,6 +7,7 @@ import { copiarInventarioAutorizado, inventarioSeguridadDocker } from '../../scr
 import type { EntradaParticipante } from '../../scripts/testing/bootstrap-reserva';
 import { ejecutarHijoPiloto } from '../../scripts/testing/control-piloto-docker';
 import { observarHttpTp4 } from '../../scripts/testing/http-seguridad-tp4';
+import * as admisionSeguridad from '../../scripts/testing/admision-seguridad';
 import { ejecutarParticipanteSeguridadTp4 } from '../../scripts/testing/participante-seguridad-tp4';
 import { archivoFalla30, bloqueFalla30 } from '../../scripts/testing/registro-falla-30';
 import { registroSeguridadTp4 } from '../../scripts/testing/registro-seguridad-tp4';
@@ -145,6 +146,18 @@ describe('Integración reservada TP4', () => {
     expect(copiarInventarioAutorizado(seleccion, casos)).toBeUndefined();
   });
 
+  it('CA-16/CA-23: la constancia operativa de TP4 autoriza solo el archivo, bloque y capacidad propios', () => {
+    expect(admisionSeguridad).toHaveProperty('leerConstanciaSeguridadTp4');
+    const leer = Reflect.get(admisionSeguridad, 'leerConstanciaSeguridadTp4') as
+      (seleccion: unknown, vigencia: unknown) => unknown;
+    const vigencia = '2099-01-01';
+    const seleccion = seleccionDe(selecciones[4]);
+    expect(leer(seleccion, vigencia)).toEqual({ seleccion, vigenteHasta: vigencia });
+    expect(leer({ ...seleccion, capacidades: ['sesion'] }, vigencia)).toBeUndefined();
+    expect(leer({ ...seleccion, bloque: selecciones[0][1] }, vigencia)).toBeUndefined();
+    expect(leer(seleccion, '2000-01-01')).toBeUndefined();
+  });
+
   it.each(selecciones)('CA-15/CA-18/CA-23: acredita y despacha %s con sus recursos', async (...datos) => {
     precarga.spawn.mockReset();
     precarga.archivos.mockReset();
@@ -249,6 +262,46 @@ describe('Integración reservada TP4', () => {
     expect(restaurar()).toBe(true);
     expect(retener).not.toHaveBeenCalled();
   });
+
+  it.each(['close', 'aborted'] as const)(
+    'CA-20/CA-24: falla 30 conserva la observación de Apollo tras %s mientras siguen la transacción y el loader',
+    async evento => {
+      const retener = vi.fn();
+      const http = observarHttpTp4('autorizacion', new AbortController().signal, retener);
+      let confirmarTransaccion!: () => void;
+      let confirmarLoader!: () => void;
+      const transaccion = new Promise<void>(resolve => { confirmarTransaccion = resolve; });
+      const loader = new Promise<void>(resolve => { confirmarLoader = resolve; });
+      const apollo = {
+        executeHTTPGraphQLRequest: vi.fn(async () => { await transaccion; await loader; }),
+      } as unknown as Parameters<typeof http.observarApollo>[0];
+      const restaurar = http.observarApollo(apollo);
+      const req = Object.assign(new EventEmitter(), { method: 'POST', url: '/graphql' }) as unknown as IncomingMessage;
+      const res = new EventEmitter() as unknown as ServerResponse;
+      const trabajos: Promise<unknown>[] = [];
+      const atencion = http.atender({ req, res }, () => {
+        Reflect.apply(apollo.executeHTTPGraphQLRequest, apollo, []);
+        if (evento === 'close') res.emit(evento);
+        else {
+          req.emit(evento);
+          res.emit('finish');
+        }
+      }, trabajo => { trabajos.push(trabajo); void trabajo.catch(() => {}); });
+      const fallo = expect(atencion).rejects.toThrow();
+      await Promise.resolve();
+      const cierreDuranteTransaccion = restaurar();
+      confirmarTransaccion();
+      await Promise.resolve();
+      const cierreDuranteLoader = restaurar();
+      confirmarLoader();
+      await fallo;
+      await Promise.allSettled(trabajos);
+      expect(cierreDuranteTransaccion).toBe(false);
+      expect(cierreDuranteLoader).toBe(false);
+      expect(retener).toHaveBeenCalledOnce();
+      expect(restaurar()).toBe(true);
+    },
+  );
 
   it.each(['completa', 'rechazada', 'sin cierre', 'duplicada', 'incompleta', 'falla 30 rechazada', 'resultado parcial de falla 30'])(
     'CA-1/CA-2/CA-4 y CA-17: batería %s', async estado => {

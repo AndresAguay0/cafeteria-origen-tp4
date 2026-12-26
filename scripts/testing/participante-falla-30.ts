@@ -8,6 +8,7 @@ import { arrancarParticipante, type CanalParticipante, type EntradaParticipante,
 import { acreditarFuentesFalla30, modulosFalla30 } from './grafo-falla-30';
 import { archivoFalla30, inventarioFalla30, observarFalla30 } from './registro-falla-30';
 import { ejecutarRegistroNode } from './ejecutar-registro-node';
+import { observarHttpTp4 } from './http-seguridad-tp4';
 import { conTransportePostgresReservado } from './transporte-postgres-reservado';
 
 const raiz = resolve(__dirname, '../..');
@@ -33,6 +34,7 @@ export async function ejecutarParticipanteFalla30(
   let cierre: PuertosAdmisionSeguridad['confirmarFinCasos'];
   let observados: readonly ResultadoCasoSeguridad[] | undefined;
   let proveedor: typeof import('../../src/testing/proveedor-conexiones-reservadas') | undefined;
+  let restaurarApollo: (() => boolean) | undefined;
   try {
     const salida = await arrancarParticipante(entrada, {
       canal,
@@ -66,6 +68,10 @@ export async function ejecutarParticipanteFalla30(
         const crearPool = proveedor?.crearPoolReservado;
         if (!ambito || !consumidor || !alcance || !crearPool) throw new Error('Falta acreditar el participante de falla 30.');
         ambito.throwIfAborted();
+        const http = observarHttpTp4('autorizacion', ambito, () => base.puertos.retenerBarrera('limpieza-pendiente'));
+        const { ApolloServer } = await import('@apollo/server');
+        ambito.throwIfAborted();
+        restaurarApollo = http.observarApollo(ApolloServer.prototype);
         const guardarPool = (pool: Fachada) => { pools.push(pool); return pool; };
         const poolApp = (await import('../../src/db')).pool;
         guardarPool(poolApp);
@@ -75,15 +81,15 @@ export async function ejecutarParticipanteFalla30(
         return consumidor.conAccesosFalla30(alcance, { preparacion, persistencia, limpieza }, base.puertos, async confirmar => {
           cierre = confirmar;
           return ejecutarNode(raiz, ambito, resultados => { observados = resultados; });
-        });
+        }, http.atender);
       },
     });
     return salida.codigoSalida === 1 && observados ? { ...salida, resultados: observados } : salida;
   } finally {
     const cierres = await Promise.allSettled(pools.map(pool => pool.end()));
-    if (cierres.some(resultado => resultado.status === 'rejected')) {
+    if (cierres.some(resultado => resultado.status === 'rejected') || restaurarApollo?.() === false) {
       base.puertos.retenerBarrera('cierre');
-      throw new Error('No se confirmó el cierre de los pools de falla 30.');
+      throw new Error('No se confirmó el cierre de los recursos de falla 30.');
     }
   }
 }

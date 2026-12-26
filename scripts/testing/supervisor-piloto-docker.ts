@@ -3,6 +3,7 @@ import type { MarcaPersistente, ControlRecorrido, PuertosDrenaje, ResultadoCierr
 import { arrancarParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type EntornoExplicito, type IdentidadProceso, type EfectosBootstrap, type SalidaBootstrap, type SolicitudParticipante } from './bootstrap-reserva';
 import { copiarResultadosAprobados, inventarioSeguridadDocker } from './admision-seguridad';
 import { cambioTp4 } from './registro-seguridad-tp4';
+import { esHistoricoSeguridad } from './runner-seguridad';
 import type { RegistroReserva } from './reserva-exclusiva';
 import type { SesionControlVerificable } from './sesion-control';
 
@@ -120,14 +121,16 @@ export async function ejecutarPilotoDocker(
   puertos: PuertosSupervisorPilotoDocker,
   opcion?: string,
   planSeguridadAutorizado?: PlanParticipantePiloto,
+  autoridadOperativa = false,
 ): Promise<ResultadoPilotoDocker> {
   const { ejecucion, perfil, ruta, plazoCierreMs, solicitud: plan } = solicitud;
   const planE = planSeguridadAutorizado && copiarPlanParticipante(planSeguridadAutorizado);
-  if (plan.seleccionCalificada?.cambio === cambioTp4) return { admitida: false, etapa: 'perfil' };
-  const inventarioE = planE && opcion === undefined && coincidePlanSeguridadAutorizado(planE, plan)
-    ? inventarioSeguridadDocker(planE.seleccionCalificada) : undefined;
-  if (planE && !inventarioE) return { admitida: false, etapa: 'perfil' };
-  const seleccionAprobada = inventarioE ? undefined : resolverSeleccionPiloto(opcion);
+  const autorizado = planE && opcion === undefined && coincidePlanSeguridadAutorizado(planE, plan) ? planE : undefined;
+  const historico = autoridadOperativa && esHistoricoSeguridad(autorizado?.seleccionCalificada);
+  if (!autoridadOperativa && plan.seleccionCalificada?.cambio === cambioTp4) return { admitida: false, etapa: 'perfil' };
+  const inventarioE = inventarioSeguridadDocker(autorizado?.seleccionCalificada);
+  if (planE && !inventarioE && !historico) return { admitida: false, etapa: 'perfil' };
+  const seleccionAprobada = inventarioE || historico ? undefined : resolverSeleccionPiloto(opcion);
   const rutaSuite = seleccionAprobada?.archivo ?? plan.seleccion[0];
   if (!identificadorExplicito(ejecucion) || !entradaCoincide(perfil, ruta) ||
     plan.ejecucion !== ejecucion || plan.modo !== 'test' || 'proceso' in plan ||
@@ -269,7 +272,10 @@ export async function ejecutarPilotoDocker(
       },
     };
     const entrada = { entorno: configurado.entorno, solicitud: contexto.solicitud };
-    if (inventarioE) {
+    if (historico) {
+      await efectos.cargarSuite(asignacion.seleccion);
+      bootstrap = { codigoSalida: 0 };
+    } else if (inventarioE) {
       // El hijo ya realizó el bootstrap acreditado. El host valida el resultado remoto antes del cierre.
       const observados = await efectos.cargarSuite(asignacion.seleccion);
       const resultados = copiarResultadosAprobados(inventarioE, observados ?? undefined);

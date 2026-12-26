@@ -1,8 +1,8 @@
 import type { Readable, Writable } from 'node:stream';
 import { randomBytes } from 'node:crypto';
 import { platform } from 'node:process';
-import { fork, type ChildProcess } from 'node:child_process';
-import { readFile, readdir } from 'node:fs/promises';
+import { fork, spawn, type ChildProcess } from 'node:child_process';
+import { lstat, mkdtemp, readFile, readdir, realpath, rmdir } from 'node:fs/promises';
 import { lookup } from 'node:dns/promises';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { stop as detenerEsbuild } from 'esbuild';
@@ -12,8 +12,9 @@ import {
   type EntradaParticipante, type IdentidadProceso, type SalidaBootstrap, type SolicitudParticipante,
 } from './bootstrap-reserva';
 import {
-  capacidadesRecorridoSeguridadE, copiarResultadosAprobados, copiarResultadosSeguridad, inventarioSeguridadDocker, mismoInventarioSeguridad,
-  leerAutorizacionRecorridoSeguridadE, leerConstanciaFalla30, type AlcanceSeguridad, type ResultadoCasoSeguridad,
+  copiarResultadosAprobados, copiarResultadosSeguridad, inventarioSeguridadDocker, mismoInventarioSeguridad,
+  leerAutorizacionRecorridoSeguridadE, leerConstanciaFalla30, leerConstanciaSeguridadTp4,
+  capacidadesPilotoSeguridad, type AlcanceSeguridad, type ResultadoCasoSeguridad,
 } from './admision-seguridad';
 import { inventarioFalla30, leerRetencionFalla30 } from './registro-falla-30';
 import { cambioTp4, inventarioSeguridadTp4 } from './registro-seguridad-tp4';
@@ -25,6 +26,7 @@ import {
 import { conectarSesionControl, type SesionControlVerificable } from './sesion-control';
 import { abrirSondaPostgresPreflight, crearPuertosPgSondaPreflight } from './sonda-postgres-preflight';
 import { crearPuertosPostgresSesionControl } from './transporte-postgres-sesion-control';
+import { argumentosHistoricosSeguridad, esHistoricoSeguridad, leerConstanciaHistoricoSeguridad } from './runner-seguridad';
 
 const maxMensaje = 32 * 1024;
 const clave = [0x454245, 1] as const;
@@ -124,16 +126,49 @@ export async function ejecutarHijoPiloto(
   if (usarRegistroDelControl) {
     const registro = configuracion.registroSeguridad;
     if (planAutorizado || !objeto(registro) || !objeto(registro.planAutorizado) ||
-        !inventarioSeguridadDocker(recibida.seleccionCalificada)) throw fallo();
+        (!inventarioSeguridadDocker(recibida.seleccionCalificada) && !esHistoricoSeguridad(recibida.seleccionCalificada))) throw fallo();
     const { proceso: _, ...planRecibido } = recibida;
     const autorizado = registro.planAutorizado as unknown as SolicitudPilotoDocker['solicitud'];
     if (!coincidePlanSeguridadAutorizado(autorizado, planRecibido)) throw fallo();
     planAutorizado = copiarPlanParticipante(autorizado);
     ejecutarSeguridad = async (entrada, canal, observado, instalacion) => {
       if (inventarioSeguridadTp4(entrada.solicitud.seleccionCalificada)) {
-        if (!recursosTp4) return { codigoSalida: 1 };
+        if (!recursosTp4 && proceso !== process) return { codigoSalida: 1 };
         const { ejecutarParticipanteSeguridadTp4Postgres } = await import('./participante-seguridad-tp4');
-        return ejecutarParticipanteSeguridadTp4Postgres(entrada, canal, observado, instalacion, recursosTp4);
+        if (recursosTp4) return ejecutarParticipanteSeguridadTp4Postgres(entrada, canal, observado, instalacion, recursosTp4);
+        let arbol: string | undefined;
+        let identidad: Awaited<ReturnType<typeof lstat>> | undefined;
+        const vigente = async (alcance: AlcanceSeguridad, signal: AbortSignal) =>
+          !signal.aborted && coincideParticipante(entrada.solicitud, alcance.participante, planAutorizado) &&
+          await autorizar('vigencia') && !signal.aborted;
+        try {
+          return await ejecutarParticipanteSeguridadTp4Postgres(entrada, canal, observado, instalacion, {
+            async acreditarRecursos(alcance, signal) {
+              return !process.env.UPLOADS_DIR && await vigente(alcance, signal) ? 'confirmado' : 'incierto';
+            },
+            async acreditarArbolImagenesTp4(alcance, signal) {
+              if (arbol || !await vigente(alcance, signal)) return;
+              arbol = await mkdtemp('/tmp/origen-imagenes-tp4-');
+              identidad = await lstat(arbol);
+              if (!identidad.isDirectory() || identidad.uid !== process.getuid?.() ||
+                  (identidad.mode & 0o777) !== 0o700 || await realpath(arbol) !== arbol ||
+                  !await vigente(alcance, signal)) return;
+              return { raizCanonica: arbol, retenerBarrera: instalacion.puertos.retenerBarrera };
+            },
+          });
+        } finally {
+          if (arbol) {
+            try {
+              const actual = await lstat(arbol);
+              if (!identidad || !actual.isDirectory() || actual.ino !== identidad.ino ||
+                  actual.dev !== identidad.dev || actual.uid !== identidad.uid || canal.desconexion.aborted) throw fallo();
+              await rmdir(arbol);
+            } catch (error) {
+              instalacion.puertos.retenerBarrera('cierre');
+              throw error;
+            }
+          }
+        }
       }
       if (inventarioFalla30(entrada.solicitud.seleccionCalificada)) {
         const { ejecutarParticipanteFalla30Postgres } = await import('./participante-falla-30');
@@ -214,6 +249,16 @@ export async function ejecutarHijoPiloto(
     if (!coincideSeleccionPiloto(seleccionPedidosDocker, solicitud.seleccion, solicitud.capacidades, solicitud.seleccionCalificada)) throw fallo();
     await pedidosLocal.ejecutar(entrada, canal, configuracion, instalacion, () => autorizar('escuchar'));
     if (!await autorizar('completado')) throw fallo();
+  } else if (planAutorizado && esHistoricoSeguridad(solicitud.seleccionCalificada)) {
+    if (proceso !== process || !usarRegistroDelControl || !await autorizar('acreditar') || perdido.signal.aborted) throw fallo();
+    const exito = await new Promise<boolean>(resolver => {
+      const hijo = spawn(process.execPath, argumentosHistoricosSeguridad(['--test-reporter=./scripts/testing/reporte-historico-docker.ts']), {
+        env: proceso.env, signal: perdido.signal, stdio: 'ignore',
+      });
+      hijo.once('error', () => resolver(false));
+      hijo.once('close', (codigo, senal) => resolver(codigo === 0 && senal === null));
+    });
+    if (!exito || !await autorizar('completado')) throw fallo();
   } else if (solicitud.seleccionCalificada && planAutorizado && ejecutarSeguridad) {
     let acreditado = false;
     let escuchaSolicitada = false;
@@ -275,9 +320,12 @@ export async function servirControlPiloto(
   const constancia: unknown = entorno.PILOTO_AUTORIZACION_E ? JSON.parse(entorno.PILOTO_AUTORIZACION_E) : undefined;
   const autorizacionSeguridad = objeto(constancia)
     ? leerConstanciaFalla30(constancia.seleccion, constancia.vigenteHasta) ??
+      leerConstanciaSeguridadTp4(constancia.seleccion, constancia.vigenteHasta) ??
+      leerConstanciaHistoricoSeguridad(constancia.seleccion, constancia.vigenteHasta) ??
       leerAutorizacionRecorridoSeguridadE(constancia.seleccion, constancia.vigenteHasta)
     : undefined;
   if (entorno.PILOTO_AUTORIZACION_E && (!autorizacionSeguridad || planSeguridad)) throw fallo();
+  const historico = esHistoricoSeguridad(autorizacionSeguridad?.seleccion);
   const custodiaVigente = () => !autorizacionSeguridad || Date.parse(autorizacionSeguridad.vigenteHasta) > Date.now();
 
   let sesion: SesionControlVerificable | undefined;
@@ -299,6 +347,11 @@ export async function servirControlPiloto(
   let requiereFinExplicito = false;
   let drenajeConfirmado = false;
   let catalogoVacio = false;
+  async function verificarRutaHistorica() {
+    if (!historico) return;
+    const ips = new Set((await lookup('db-test', { all: true })).map(({ address }) => address));
+    if (ips.size !== 1 || !inventarioAcreditado?.direccionPostgres || !ips.has(inventarioAcreditado.direccionPostgres)) throw fallo();
+  }
   async function atender(mensaje: Record<string, unknown>): Promise<object> {
     if (mensaje.tipo === 'inicio') {
       if (siguiente !== 2 || platform !== 'linux' || !custodiaVigente()) throw fallo();
@@ -311,7 +364,7 @@ export async function servirControlPiloto(
         const esperado = copiarPlanParticipante({
           ejecucion: presentado.ejecucion, modo: 'test',
           destino: { instancia: presentado.destino.instancia, base: presentado.destino.base },
-          seleccion: [seleccion.archivo], capacidades: capacidadesRecorridoSeguridadE, seleccionCalificada: seleccion,
+          seleccion: [seleccion.archivo], capacidades: capacidadesPilotoSeguridad(seleccion), seleccionCalificada: seleccion,
         });
         if (!coincidePlanSeguridadAutorizado(esperado, presentado)) throw fallo();
         planSeguridad = esperado;
@@ -327,10 +380,10 @@ export async function servirControlPiloto(
         sesion = undefined;
         return { fin: true };
       case 'resolver':
-        if (sondeado || sesion) throw fallo();
+        if ((!historico && sondeado) || sesion) throw fallo();
         return { ips: [...new Set((await lookup('db-test', { all: true, family: 4 })).map(({ address }) => address))] };
       case 'sonda': {
-        if (!inventario || sesion || sondeado) throw fallo();
+        if (!inventario || sesion || (sondeado && (!historico || sondeado !== JSON.stringify(inventario)))) throw fallo();
         const sonda = await abrirSondaPostgresPreflight(inventario, { usuario: 'origen_test_app', password }, crearPuertosPgSondaPreflight());
         let resultado;
         try {
@@ -360,6 +413,7 @@ export async function servirControlPiloto(
       case 'vigilar':
         if (!sesion) throw fallo();
         await sesion.verificarBloqueo();
+        await verificarRutaHistorica();
         return { vigente: !sesion.perdida.aborted };
       case 'lanzar': {
         if (!sesion || hijo || !inventarioAcreditado?.destino || !objeto(mensaje.plan) ||
@@ -478,7 +532,8 @@ export async function servirControlPiloto(
                   }
                 } else {
                   autorizado = registrado && (proposito === 'vigencia' || (seguridad
-                    ? (proposito === 'escuchar' || proposito === 'peticion') && seguridad.capacidades.includes('escuchar') ||
+                    ? proposito === 'escuchar' && seguridad.capacidades.includes('escuchar') ||
+                      proposito === 'peticion' && seguridad.capacidades.includes('escuchar') && seguridad.capacidades.includes('leer') ||
                       proposito === 'persistencia' && seguridad.capacidades.includes('leer') ||
                       (proposito === 'preparacion' || proposito === 'limpieza') && seguridad.capacidades.includes('preparar')
                     : propositos.includes(proposito) || (pedidos && proposito === 'escuchar')));
@@ -498,6 +553,7 @@ export async function servirControlPiloto(
       case 'ejecutar':
         if (!sesion || !hijo?.connected || !solicitudHijo || ejecutando || trabajoBloqueado) throw fallo();
         await sesion.verificarBloqueo();
+        await verificarRutaHistorica();
         ejecutando = true;
         await new Promise<void>((resolve, reject) => hijo?.send(
           { tipo: 'ejecutar', solicitud: solicitudHijo, inventario: inventarioAcreditado, ...(registroSeguridad && { registroSeguridad }) },

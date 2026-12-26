@@ -455,6 +455,64 @@ propias precondiciones y autorizaciones.
 [CA-5 en Docker](#resultado-de-la-validación-funcional-docker--23122026) ·
 [CA-6 a CA-8 en Linux](#acreditación-operativa-de-ca-6-a-ca-8-del-24122026).
 
+### Batería de seguridad en el perfil Docker privado
+
+Fabricio confirmó el uso del perfil existente para el complemento histórico
+de seguridad y el uso del observador de Apollo para el drenaje de falla 30.
+Cada ejecución requiere una revisión aprobada y limpia, custodia, destino
+privado y ventanas acreditadas por el equipo según CA-26.
+
+1. Desde Ubuntu WSL2, con Node 22 y el usuario custodio sin privilegios de
+   root, preparar fuera del checkout un directorio para las constancias
+   y el registro persistente existente del perfil, privado y con modo
+   `0700`. Usar rutas absolutas y canónicas del sistema de archivos de
+   Linux.
+2. Colocar en el directorio siete constancias vigentes e independientes de
+   modo `0600`, propiedad del custodio. Usar el formato de autoridad del
+   piloto con `contexto`, `daemonId`, `endpoint`, `uidSocket`,
+   `gidSocket`, `referencia`, `custodios`, `vigenteHasta`,
+   `alcance: "custodia-daemon-y-credenciales"` y el objeto `seleccion`.
+   Cada selección lleva `cambio`, `archivo`, `bloque`, `capacidades`
+   (un elemento), `revision` (SHA completo de `HEAD`) y `perfil`.
+   Los siete archivos comparten daemon, endpoint, propietario y grupo del
+   socket, revisión y perfil. Las constancias no contienen credenciales.
+
+| Constancia | Cambio | Archivo | Bloque | Capacidad |
+| --- | --- | --- | --- | --- |
+| `sesion.json` | `adaptacion-tests-tp4-csrf-graphql` | `tests/seguridad.test.ts` | Seguridad · Token CSRF GraphQL reservado | `sesion` |
+| `crear-pedido.json` | `adaptacion-tests-tp4-csrf-graphql` | `tests/seguridad.test.ts` | Seguridad · CSRF | `crear-pedido` |
+| `imagenes-ruta.json` | `adaptacion-tests-tp4-csrf-graphql` | `tests/seguridad.test.ts` | Seguridad · Validación de entrada | `imagenes-ruta` |
+| `administracion.json` | `adaptacion-tests-tp4-csrf-graphql` | `tests/seguridad.test.ts` | Seguridad · Inyección de comandos | `administracion` |
+| `sesion-cookies.json` | `adaptacion-tests-tp4-csrf-graphql` | `tests/seguridad-sesion-cookies.test.ts` | Seguridad · Cookies mal codificadas | `sesion-cookies` |
+| `autorizacion.json` | `verificacion-autorizacion-campos` | `tests/seguridad-graphql.test.ts` | Seguridad · Falla 30 en crearPedido | `autorizacion` |
+| `historico.json` | `integracion-runners-reserva` | `scripts/testing/runner-seguridad.ts` | complemento histórico de seguridad | `historico` |
+
+3. Dentro del checkout Linux de la revisión aprobada, ejecutar el comando
+   con las rutas que emitió E.
+
+   ```sh
+   ORIGEN_RESERVA_SEGURIDAD_DOCKER=/ruta/canonica/constancias \
+   ORIGEN_REGISTRO_RESERVA_DOCKER=/ruta/canonica/registro \
+   npm run test:seguridad
+   ```
+
+El runner acredita el proyecto del complemento mediante inspección y
+sonda de solo lectura. Después despacha en serie las seis reservas
+independientes y exige el resultado completo y el cierre positivo de
+cada una. Sesión y pedidos reciben los accesos de preparación,
+persistencia y limpieza para recursos propios, incluido el producto
+exclusivo de CA-72. Imágenes usa un árbol temporal privado. Administración
+conserva el doble de procesos. Cookies solo recibe permiso de escucha.
+
+Tras verificar otra vez el mismo destino histórico, el runner ejecuta
+los 20 archivos en Node serial, con las ocho exclusiones precisas. Las
+delegaciones a `development` quedan en el mismo contenedor y red interna,
+con credenciales dedicadas y destino `db-test/origen_test` cuando necesitan
+base. La salida 0 requiere también el cierre del complemento. Ante
+drenaje o cierre incierto se conserva la marca para la recuperación
+autorizada. Este procedimiento queda sujeto a la acreditación operativa
+del destino y las ventanas.
+
 ### Resultado de la validación funcional Docker — 23/12/2026
 
 Revisión: d7829a65a980e6f3ee5722d70145d061fb4f21c7.
