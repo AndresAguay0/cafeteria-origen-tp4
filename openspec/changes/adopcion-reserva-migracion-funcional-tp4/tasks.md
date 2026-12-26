@@ -8,7 +8,7 @@
 
 ## 2. Acreditación y preparación
 
-- [ ] 2.1 Registrar RED auténtico de las nuevas regresiones de acreditación y selección.
+- [x] 2.1 Registrar RED auténtico de las nuevas regresiones de acreditación y selección.
 - [ ] 2.2 Implementar el participante reservado y las guardas previas a efectos (CA-AM-1).
 - [ ] 2.3 Verificar mediante RED y GREEN la preparación acreditada del catálogo y mesas (CA-AM-2).
 
