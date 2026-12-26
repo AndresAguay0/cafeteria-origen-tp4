@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -122,6 +123,54 @@ function simularParticipante(seleccion: ReturnType<typeof seleccionDe>, alteraci
 }
 
 describe('Integración reservada TP4', () => {
+  it('CA-20/CA-66: el POST de la sesión vigente registra trabajo en el Apollo de la app', () => {
+    // Vitest no reproduce por sí mismo la resolución ESM/CommonJS del participante.
+    const hijo = spawnSync(process.execPath, ['--import', 'tsx', '--eval', `
+      const assert = require('node:assert/strict');
+      const { createServer } = require('node:http');
+      const { Pool, Client } = require('pg');
+      for (const Tipo of [Pool, Client]) {
+        Tipo.prototype.query = Tipo.prototype.connect = () => assert.fail('SQL prohibido en CA-66');
+      }
+      const request = require('supertest');
+      const { observarHttpTp4 } = require('./scripts/testing/http-seguridad-tp4.ts');
+      const { cargarPrototipoApolloTp4 } = require('./scripts/testing/participante-seguridad-tp4.ts');
+      const { crearEscuchaHttpSeguridad } = require('./scripts/testing/transporte-http-seguridad.ts');
+      const { tokenCsrf } = require('./tests/transporte-csrf-tp4.ts');
+
+      async function comprobar() {
+        const causas = [];
+        const trabajos = [];
+        const vigencia = new AbortController();
+        const http = observarHttpTp4('sesion', vigencia.signal, causa => causas.push(causa));
+        const restaurar = http.observarApollo(await cargarPrototipoApolloTp4());
+        const { default: { default: app } } = await import('./src/app.ts');
+        const { sesiones } = require('./src/middleware/sesion.ts');
+        const creadaEn = Date.now();
+        const sesion = { usuario: { id: -1, username: 'sintetica', rol: 'barista', nombre: null },
+          csrfToken: 'token-sintetico', creadaEn, expiraEn: creadaEn + 60_000 };
+        sesiones.set('sintetica', sesion);
+        const escuchar = crearEscuchaHttpSeguridad(createServer, () => vigencia.abort());
+        const listener = await escuchar({ host: '127.0.0.1', puerto: 0 },
+          peticion => http.atender(peticion, app, trabajo => trabajos.push(trabajo)));
+        try {
+          const origen = listener.origen.origin;
+          assert.equal(await tokenCsrf(request(origen), 'sid=sintetica', origen), sesion.csrfToken);
+          assert.equal(trabajos.length, 1);
+          const fin = await Promise.allSettled(trabajos);
+          assert.deepEqual(causas, [], 'El POST respondió con el token pero el observador retuvo la petición');
+          assert.deepEqual(fin, [{ status: 'fulfilled', value: undefined }]);
+        } finally {
+          assert.equal(await listener.cerrar(), 'confirmado');
+          assert.equal(restaurar(), true);
+        }
+      }
+      comprobar().catch(error => { console.error(error); process.exitCode = 1; });
+    `], { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test' }, timeout: 6000 });
+    expect(hijo.error).toBeUndefined();
+    expect(hijo.status, hijo.stderr).toBe(0);
+  }, 8000);
+
   it.each(selecciones)('CA-18: IPC reconoce el inventario exacto de %s', (capacidad, bloque, criterios) => {
     const archivo = capacidad === 'sesion-cookies' ? 'tests/seguridad-sesion-cookies.test.ts' : 'tests/seguridad.test.ts';
     const seleccion = { ...comunes, archivo, bloque, capacidades: [capacidad] };

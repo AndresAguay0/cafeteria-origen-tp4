@@ -24,6 +24,10 @@ type Registro = ReturnType<typeof import('../../tests/registro-tp4-reservado').p
 export type RecursosSeguridadTp4 = Required<Pick<PuertosAdmisionSeguridad, 'acreditarRecursos'>> &
   Pick<PuertosAdmisionSeguridad, 'acreditarArbolImagenesTp4'>;
 
+export async function cargarPrototipoApolloTp4(): Promise<Parameters<ReturnType<typeof observarHttpTp4>['observarApollo']>[0]> {
+  return (await import('@apollo/server')).ApolloServer.prototype;
+}
+
 const puertosReales = {
   async leer(ruta: string) {
     const archivo = resolve(raiz, ruta);
@@ -34,9 +38,7 @@ const puertosReales = {
   cargarRegistro: () => import('../../tests/registro-tp4-reservado'),
   cargarProveedor: () => import('../../src/testing/proveedor-conexiones-reservadas'),
   cargarPoolApp: async () => (await import('../../src/db')).pool,
-  async cargarApollo(): Promise<Parameters<ReturnType<typeof observarHttpTp4>['observarApollo']>[0]> {
-    return (await import('@apollo/server')).ApolloServer.prototype;
-  },
+  cargarApollo: cargarPrototipoApolloTp4,
   async cargarAplicacion(): Promise<{ app: RequestListener; sesiones: Map<string, Sesion> }> {
     const { default: app } = await import('../../src/app');
     const { sesiones } = await import('../../src/middleware/sesion');
