@@ -11,6 +11,7 @@ import {
 } from '../scripts/testing/admision-seguridad';
 import { coincideParticipante } from '../scripts/testing/bootstrap-reserva';
 import { confirmarDrenaje } from '../scripts/testing/ciclo-http-seguridad';
+import type { observarHttpTp4 } from '../scripts/testing/http-seguridad-tp4';
 import { abrirCasoSupertestSeguridad, type CasoTransporteHttp } from '../scripts/testing/transporte-http-seguridad';
 import { exigir, FalloCaso, PropiedadDudosa, Recursos, type Accesos } from './falla-30-recursos';
 
@@ -21,6 +22,7 @@ type Respuesta = { estado: number; cuerpo: unknown; texto: string };
 type Comprobar = (recursos: Recursos, respuesta: Respuesta) => Promise<void>;
 type Motivo = Parameters<PuertosOperaciones['retenerBarrera']>[0];
 type ConfirmarFinCasos = NonNullable<PuertosAdmisionSeguridad['confirmarFinCasos']>;
+type ObservarHttp = ReturnType<typeof observarHttpTp4>['atender'];
 
 async function cargarAplicacion(vigencia: AbortSignal) {
   vigencia.throwIfAborted();
@@ -68,7 +70,7 @@ async function enviar(agente: Agente, sid: string | undefined, query: string, va
 
 async function abrirHttp(
   { app, sesiones, request }: Aplicacion, recursos: Recursos, vigencia: AbortSignal,
-  limpiar: () => Promise<void>, incierto: () => void,
+  limpiar: () => Promise<void>, incierto: () => void, observarHttp: ObservarHttp,
 ) {
   const { sid } = recursos;
   return abrirCasoSupertestSeguridad(sid ? { tipo: 'sesion-sintetica', sid } : { tipo: 'anonimo' }, vigencia, {
@@ -76,41 +78,14 @@ async function abrirHttp(
     crearServidor: createServer,
     crearAgente: destino => request.agent(destino),
     async atender(req, res, registrarTrabajo) {
-      // Apollo 4 express4 envía el JSON completo después de executeHTTPGraphQLRequest.
-      // En estas selecciones se esperan la transacción y, en CA-29, un único loader.
-      // Una desconexión antes de finish no expone la promesa interna de Apollo.
-      let perder!: () => void;
-      const fin = new Promise<void>((resolve, reject) => {
-        let terminado = false;
-        perder = () => {
-          if (terminado) return;
-          terminado = true;
-          reject(new FalloCaso('Fin de la operación GraphQL incierto.'));
-          incierto();
-          res.destroy();
-        };
-        res.once('finish', () => {
-          // El código HTTP se verifica en las aserciones del caso.
-          if (String(res.getHeader('content-type')).split(';')[0] !== 'application/json') {
-            perder();
-            return;
-          }
-          terminado = true;
-          resolve();
-        });
-        res.once('close', perder);
-        res.once('error', perder);
-        req.once('aborted', perder);
-        req.once('error', perder);
-      });
-      registrarTrabajo(fin);
-      if (req.method !== 'POST' || req.url !== '/graphql' ||
-          req.headers.cookie !== (sid ? 'sid=' + sid : undefined)) {
-        perder();
-      } else {
-        try { app(req, res); } catch { perder(); }
+      try {
+        exigir(req.method === 'POST' && req.url === '/graphql' &&
+          req.headers.cookie === (sid ? 'sid=' + sid : undefined), 'Petición ajena al caso de falla 30.');
+        await observarHttp({ req, res }, app, registrarTrabajo);
+      } catch (error) {
+        incierto();
+        throw error;
       }
-      await fin;
     },
   }, limpiar);
 }
@@ -122,6 +97,7 @@ let actual: SeleccionFalla30 | undefined;
 export async function conAccesosFalla30<T>(
   alcance: AlcanceSeguridad, accesos: Accesos, puertos: PuertosOperaciones,
   cargar: (confirmarFinCasos: ConfirmarFinCasos) => Promise<T>,
+  observarHttp: ObservarHttp,
 ): Promise<T> {
   const ambito = vigenciaHttpReservada.getStore();
   const { participante, inventario } = alcance;
@@ -134,7 +110,7 @@ export async function conAccesosFalla30<T>(
     isDeepStrictEqual(participante.seleccion, [seleccion.archivo]) &&
     isDeepStrictEqual([...participante.capacidades].sort(), ['escuchar', 'leer', 'preparar']) &&
     copiarInventarioAutorizado(seleccion, inventario), 'Falta el alcance reservado de falla 30.');
-  const casos = new SeleccionFalla30(ambito, accesos, puertos);
+  const casos = new SeleccionFalla30(ambito, accesos, puertos, observarHttp);
   actual = casos;
   // El bootstrap consulta este puerto después de salir de conCicloHttpSeguridad.
   // Para entonces la señal local ya expiró. Conservar solo la evidencia del cierre.
@@ -175,6 +151,7 @@ class SeleccionFalla30 {
 
   constructor(
     readonly ambito: AbortSignal, private readonly accesos: Accesos, private readonly puertos: PuertosOperaciones,
+    private readonly observarHttp: ObservarHttp,
   ) {}
 
   async preparar() {
@@ -260,7 +237,7 @@ class SeleccionFalla30 {
       const yo = usuario ? await recursos.iniciarSesion(usuario.id, usuario.username, vigencia) : null;
       vigencia.throwIfAborted();
       aperturaIntentada = true;
-      http = await abrirHttp(aplicacion, recursos, vigencia, puerto.limpiarDependencias, incierto);
+      http = await abrirHttp(aplicacion, recursos, vigencia, puerto.limpiarDependencias, incierto, this.observarHttp);
       exigir(http && !cerrada && http.almacenSesiones === sesiones, 'No se acreditó el transporte del caso.');
       vigencia.throwIfAborted();
       const identidad = await enviar(http.cliente, recursos.sid, 'query IdentidadFalla30 { yo { id usuario rol } }', {});

@@ -3,11 +3,11 @@ import { posix } from 'node:path';
 import ts from 'typescript';
 import { archivoFalla30 } from './registro-falla-30';
 
-// Fuentes de los consumidores de acc8533, con finales de línea normalizados.
+// Fuentes revisadas de los consumidores, con finales de línea normalizados.
 // La rama histórica se excluye únicamente con ese punto de entrada revisado.
 const fuentes = new Map([
   [archivoFalla30, '958326ef6e1020f22e293e1c1eedf6365b2a450e377712e08ed50d979fd0bb42'],
-  ['tests/falla-30.ts', '2f59d8e06a6cb201a9cf6502ea5b313e64408b4aeae80ffab122b04a2fe0870f'],
+  ['tests/falla-30.ts', '15329ea3379d15a758069ba80a11a5e53d3a32f62e8c6b11bec67c6f04c25c28'],
   ['tests/falla-30-recursos.ts', 'b24698ddd30d5df57a69458448d7b0d4f382ec63024ee4759726422d25504bc5'],
 ]);
 export const modulosFalla30 = Object.freeze([

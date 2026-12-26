@@ -10,6 +10,8 @@ const login = 'mutation LoginTp4($usuario: String!, $contrasena: String!) { logi
 export function observarHttpTp4(capacidad: string, vigencia: AbortSignal, retener: () => void) {
   const ambito = new AsyncLocalStorage<{ peticion: Peticion; ruta?: string; activa: boolean; operaciones: Promise<unknown>[] }>();
   const pendientes = new Set<Peticion>();
+  const operacionesPendientes = new Set<Promise<unknown>>();
+  const falla30 = capacidad === 'autorizacion';
 
   return {
     enPeticion: () => ambito.getStore() !== undefined,
@@ -33,12 +35,18 @@ export function observarHttpTp4(capacidad: string, vigencia: AbortSignal, retene
           throw new Error('Operación GraphQL fuera de la petición TP4 acreditada.');
         }
         const trabajo = ejecutar.call(this, opciones);
-        actual.operaciones.push(trabajo);
+        const observado = falla30 ? trabajo.then(resultado => {
+          if (resultado.body.kind !== 'complete') throw new Error('Respuesta GraphQL incremental fuera de falla 30.');
+        }) : trabajo;
+        actual.operaciones.push(observado);
+        operacionesPendientes.add(observado);
+        const terminar = () => { operacionesPendientes.delete(observado); };
+        void observado.then(terminar, terminar);
         return trabajo;
       };
       prototipo.executeHTTPGraphQLRequest = observado;
       return () => {
-        if (prototipo.executeHTTPGraphQLRequest !== observado || pendientes.size) return false;
+        if (prototipo.executeHTTPGraphQLRequest !== observado || pendientes.size || operacionesPendientes.size) return false;
         prototipo.executeHTTPGraphQLRequest = ejecutar;
         return true;
       };
@@ -50,17 +58,36 @@ export function observarHttpTp4(capacidad: string, vigencia: AbortSignal, retene
       pendientes.add(peticion);
       try {
         const respuesta = new Promise<void>((resolver, rechazar) => {
-          const fin = () => { actual.activa = false; quitar(); resolver(); };
+          const fin = () => {
+            if (falla30 && String(res.getHeader('content-type')).split(';')[0] !== 'application/json') {
+              perder();
+              return;
+            }
+            actual.activa = false;
+            quitar();
+            resolver();
+          };
           const perder = () => { actual.activa = false; quitar(); rechazar(new Error('No se acreditó el fin del handler TP4.')); };
           function quitar() {
             res.off('finish', fin).off('close', perder).off('error', perder);
+            if (falla30) req.off('aborted', perder).off('error', perder);
             vigencia.removeEventListener('abort', perder);
           }
           res.once('finish', fin).once('close', perder).once('error', perder);
+          if (falla30) req.once('aborted', perder).once('error', perder);
           vigencia.addEventListener('abort', perder, { once: true });
           try { ambito.run(actual, () => app(req, res)); }
           catch { perder(); }
         });
+        if (falla30) {
+          // Un cierre del socket puede ocurrir con Apollo todavía ejecutándose.
+          // El transporte conserva esa operación aun si falla la atención HTTP.
+          const trabajoApollo = respuesta.then(
+            () => Promise.all(actual.operaciones),
+            () => Promise.all(actual.operaciones),
+          );
+          registrarTrabajo(trabajoApollo);
+        }
         const trabajo = respuesta.then(async () => {
           if (actual.ruta === '/graphql' && actual.operaciones.length !== 1) throw new Error('Falta observar la operación GraphQL TP4.');
           await Promise.all(actual.operaciones);
