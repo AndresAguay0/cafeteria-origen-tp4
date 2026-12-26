@@ -69,7 +69,8 @@ export async function ejecutarParticipanteFalla30(
         if (!ambito || !consumidor || !alcance || !crearPool) throw new Error('Falta acreditar el participante de falla 30.');
         ambito.throwIfAborted();
         const http = observarHttpTp4('autorizacion', ambito, () => base.puertos.retenerBarrera('limpieza-pendiente'));
-        const { ApolloServer } = await import('@apollo/server');
+        // Bajo tsx, src/graphql/servidor.ts usa la exportación CommonJS de Apollo.
+        const { ApolloServer }: typeof import('@apollo/server') = require('@apollo/server');
         ambito.throwIfAborted();
         restaurarApollo = http.observarApollo(ApolloServer.prototype);
         const guardarPool = (pool: Fachada) => { pools.push(pool); return pool; };
