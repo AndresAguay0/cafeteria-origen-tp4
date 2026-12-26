@@ -8,6 +8,10 @@ import { setTimeout as esperar } from 'node:timers/promises';
 import { stop as detenerEsbuild } from 'esbuild';
 import { identificadorExplicito, type InventarioDocker } from '../../src/testing/reserva-exclusiva';
 import {
+  copiarDiagnosticoRetencionTp4, copiarFallosRetencionTp4, diagnosticarRetencionTp4, diagnosticoReservaTp4,
+  maxFallosRetencionTp4, type DiagnosticoRetencionTp4,
+} from '../../src/testing/vigencia-http-reservada';
+import {
   acreditarParticipante, coincideParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type CanalParticipante,
   type EntradaParticipante, type IdentidadProceso, type SalidaBootstrap, type SolicitudParticipante,
 } from './bootstrap-reserva';
@@ -215,8 +219,10 @@ export async function ejecutarHijoPiloto(
     });
   }
   const entrada = { solicitud, entorno: proceso.env };
-  const inventarioEstricto = inventarioFalla30(solicitud.seleccionCalificada) ?? inventarioSeguridadTp4(solicitud.seleccionCalificada);
+  const tp4 = inventarioSeguridadTp4(solicitud.seleccionCalificada);
+  const inventarioEstricto = inventarioFalla30(solicitud.seleccionCalificada) ?? tp4;
   let retencionEnviada = false;
+  let posterioresEnviados = 0;
   const canal = {
     desconexion: perdido.signal,
     async solicitar() {
@@ -238,7 +244,10 @@ export async function ejecutarHijoPiloto(
       retenerBarrera(motivo) {
         if (inventarioEstricto && !retencionEnviada) {
           retencionEnviada = true;
-          enviar({ id: ++id, proposito: 'retener', motivo });
+          const diagnostico = tp4 && diagnosticarRetencionTp4({
+            origen: 'participante', etapa: motivo === 'cierre' ? 'cierre' : 'limpieza', categoria: 'sin-detalle',
+          });
+          enviar({ id: ++id, proposito: 'retener', motivo, ...(diagnostico && { diagnostico }) });
         }
         perdido.abort();
       },
@@ -283,7 +292,17 @@ export async function ejecutarHijoPiloto(
         return { autorizada: true, alcance: autorizado };
       },
     };
-    const salida = await ejecutarSeguridad(entrada, canalSeguridad, inventario, instalacion);
+    const ejecutar = () => ejecutarSeguridad(entrada, canalSeguridad, inventario, instalacion);
+    const salida = await (tp4 ? diagnosticoReservaTp4.run({
+      fallos: [], retencion: { emitida: false },
+      reportar(falloObservado) {
+        if (retencionEnviada && posterioresEnviados < maxFallosRetencionTp4 &&
+            ['drenaje', 'limpieza', 'cierre'].includes(falloObservado.etapa)) {
+          posterioresEnviados++;
+          enviar({ id: ++id, proposito: 'diagnostico-retencion', posteriores: [falloObservado] });
+        }
+      },
+    }, ejecutar) : ejecutar());
     if (inventarioEstricto && salida.codigoSalida === 1 && escuchaAutorizada && !perdido.signal.aborted) {
       const observados = copiarResultadosSeguridad(inventarioEstricto, salida.resultados);
       if (observados) await autorizar('observar', observados);
@@ -341,6 +360,8 @@ export async function servirControlPiloto(
   let trabajoBloqueado = false;
   let trabajoCompletado = false;
   let retencion: ReturnType<typeof leerRetencionFalla30>;
+  let diagnostico: DiagnosticoRetencionTp4 | undefined;
+  let turnoHijo = Promise.resolve();
   let registroSeguridad: { readonly planAutorizado: SolicitudPilotoDocker['solicitud'] } | undefined;
   let resultadosHijo: readonly ResultadoCasoSeguridad[] | undefined;
   let resultadosSinCierre: readonly ResultadoCasoSeguridad[] | undefined;
@@ -494,16 +515,25 @@ export async function servirControlPiloto(
         const canal = { etiqueta: String(proceso.pid), desconexion: desconexion.signal };
         let registrado = false;
         let ultimo = 0;
-        let turno = Promise.resolve();
+        const criteriosTp4 = inventarioSeguridadTp4(seguridad?.seleccionCalificada)?.map(caso => caso.criterio) ?? [];
         proceso.on('message', (peticion: unknown) => {
-          turno = turno.then(async () => {
+          turnoHijo = turnoHijo.then(async () => {
             if (!objeto(peticion) || peticion.id !== ++ultimo || typeof peticion.proposito !== 'string') throw fallo();
             const proposito = peticion.proposito;
             if (proposito === 'retener') {
               if (!registrado || !(inventarioFalla30(seguridad?.seleccionCalificada) ?? inventarioSeguridadTp4(seguridad?.seleccionCalificada))) throw fallo();
-              retencion = leerRetencionFalla30(peticion.motivo);
-              if (!retencion) throw fallo();
+              const motivo = leerRetencionFalla30(peticion.motivo);
+              if (!motivo) throw fallo();
+              if (retencion) return;
+              retencion = motivo;
               trabajoBloqueado = true;
+              if (!diagnostico && criteriosTp4.length) diagnostico = copiarDiagnosticoRetencionTp4(peticion.diagnostico, criteriosTp4);
+              return;
+            }
+            if (proposito === 'diagnostico-retencion' && registrado && retencion && diagnostico) {
+              // La evidencia posterior solo actualiza el diagnóstico del trabajo bloqueado.
+              const posteriores = copiarFallosRetencionTp4(peticion.posteriores, criteriosTp4);
+              diagnostico = { ...diagnostico, posteriores: [...diagnostico.posteriores, ...posteriores].slice(0, maxFallosRetencionTp4) };
               return;
             }
             let autorizado = false;
@@ -560,14 +590,17 @@ export async function servirControlPiloto(
           error => error ? reject(fallo()) : resolve(),
         ));
         return { iniciado: true };
-      case 'estado':
+      case 'estado': {
+        if (finHijo && solicitudHijo?.seleccionCalificada?.cambio === cambioTp4) await turnoHijo;
         return {
           ...(requiereFinExplicito && { completado: trabajoCompletado }),
           ...(trabajoCompletado && resultadosHijo && { resultados: resultadosHijo }),
           ...(resultadosSinCierre && { resultadosSinCierre }),
           ...(retencion && { retencion }),
+          ...(diagnostico && { diagnostico }),
           terminado: !!finHijo, exitoso: !trabajoBloqueado && finHijo?.exitoso === true,
         };
+      }
       case 'drenar': {
         const exitoObservado = !trabajoBloqueado && finHijo?.exitoso === true;
         trabajoBloqueado = true;

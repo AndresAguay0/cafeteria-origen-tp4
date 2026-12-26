@@ -79,7 +79,7 @@ export async function ejecutarBateriaSeguridadDocker(entorno: NodeJS.ProcessEnv)
             return { codigoSalida, cierre, resultados };
           } catch (error) {
             const detalle = error instanceof SeguridadSinCierre
-              ? { retencion: error.retencion, resultadosSinCierre: error.resultados } : {};
+              ? { retencion: error.retencion, resultadosSinCierre: error.resultados, diagnostico: error.diagnostico } : {};
             console.error(JSON.stringify({ seleccion, modo: 'test', codigoSalida: 1, cierre: 'incierto', ...detalle }));
             return { codigoSalida: 1, cierre: 'retenida' };
           }

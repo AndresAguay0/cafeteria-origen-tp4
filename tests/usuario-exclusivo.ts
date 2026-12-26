@@ -6,6 +6,7 @@ import { sesiones } from '../src/middleware/sesion';
 import { validarEntornoTesting } from '../src/testing/arranque';
 import { verificarPrivilegiosTesting } from '../src/testing/aislamiento';
 import { obtenerAccesoFixtureUsuario, type ConexionFixtureUsuario } from '../src/testing/proveedor-conexiones-reservadas';
+import { conCausaRetencionTp4 } from '../src/testing/vigencia-http-reservada';
 import type { Rol } from '../src/tipos';
 import { vincularHttpCasoSeguridad } from '../scripts/testing/ciclo-http-seguridad';
 
@@ -109,7 +110,11 @@ export async function conUsuarioExclusivo(
     if (!reserva || retencionSolicitada) return;
     retencionSolicitada = true;
     try {
-      reserva.retener(motivo);
+      conCausaRetencionTp4({
+        origen: 'fixture',
+        etapa: motivo === 'escritura-incierta' ? 'preparacion' : 'limpieza',
+        categoria: motivo === 'limpieza-pendiente' ? 'no-confirmado' : motivo,
+      }, () => reserva.retener(motivo));
     } catch {
       retencionSolicitada = false;
       erroresRetencion.push(new Error('No se pudo confirmar la retención de la reserva de pruebas.'));

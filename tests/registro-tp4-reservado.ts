@@ -5,7 +5,7 @@ import { copiarInventarioAutorizado, type AlcanceSeguridad, type PuertosAdmision
 import type { SeleccionCalificada } from '../scripts/testing/bootstrap-reserva';
 import type { PuertosTransporteHttpSeguridad } from '../scripts/testing/transporte-http-seguridad';
 import type { PuertosOperaciones } from '../src/testing/operaciones-reserva';
-import { vigenciaHttpReservada } from '../src/testing/vigencia-http-reservada';
+import { conCasoDiagnosticoTp4, vigenciaHttpReservada } from '../src/testing/vigencia-http-reservada';
 import type { Sesion } from '../src/tipos';
 import { prepararAutenticacionTp4Reservada } from './autenticacion-tp4-reservada';
 import { crearDobleConexionTp4 } from './conexion-tp4-reservada';
@@ -165,7 +165,9 @@ export function prepararRegistroTp4Reservado() {
       }
       const resultado = await activo.run({
         archivo: registro.archivo, bloque: registro.bloque,
-        casos: registro.casos.map(({ caso, titulo }) => ({ titulo, ejecutar: ejecutar[caso.criterio] })),
+        casos: registro.casos.map(({ caso, titulo }) => ({
+          titulo, ejecutar: () => conCasoDiagnosticoTp4(caso.criterio, ejecutar[caso.criterio]),
+        })),
       }, cargarSuite);
       terminoCarga = true;
       return resultado;

@@ -52,9 +52,14 @@ const plan: SolicitudPilotoDocker['solicitud'] = {
   seleccion: [seleccion.archivo], capacidades: ['leer', 'preparar', 'escuchar'], seleccionCalificada: seleccion,
 };
 
-it.each([true, false])(
+it.each([true, false, 'retencion TP4'] as const)(
   'CA-15/CA-24/CA-25: la entrada transmite la selección de E por IPC y cierra según su confirmación explícita (%s)',
   async acreditaFin => {
+    const esTp4 = acreditaFin === 'retencion TP4';
+    const seleccionTp4 = { ...seleccion, cambio: 'adaptacion-tests-tp4-csrf-graphql',
+      capacidades: ['sesion'], archivo: 'tests/seguridad.test.ts', bloque: 'Seguridad · Token CSRF GraphQL reservado',
+      revision: 'a'.repeat(40) };
+    const solicitud = esTp4 ? { ...plan, seleccion: [seleccionTp4.archivo], seleccionCalificada: seleccionTp4 } : plan;
     const traza: string[] = [];
     let persistida: MarcaPersistente | undefined = marca;
     const sesionRemota = {
@@ -97,30 +102,41 @@ it.each([true, false])(
     const control = servirControlPiloto(proceso.stdin, proceso.stdout, {
       NODE_ENV: 'test', DB_USER: 'origen_test_app', DB_PASSWORD: marca.ejecucion,
       DB_NAME: destino.base, DB_HOST: ruta.host, DB_PORT: String(ruta.puerto),
-    }, plan);
+      ...(esTp4 && { PILOTO_AUTORIZACION_E: JSON.stringify({ seleccion: seleccionTp4, vigenteHasta: '2099-01-01' }) }),
+    }, esTp4 ? undefined : solicitud);
     void control.then(
       () => { proceso.stdout.end(); proceso.emit('close', 0, null); },
       () => { proceso.stdout.end(); proceso.emit('close', 1, null); },
     );
     const canal = await conectarCanalControlPiloto(proceso, async () => true, async () => {},
-      async observada => observada.ejecucion === persistida?.ejecucion && observada.revision === persistida.revision, plan);
+      async observada => observada.ejecucion === persistida?.ejecucion && observada.revision === persistida.revision, solicitud);
     try {
       await canal.abrirSonda({
         inventario, destino, ruta, direccionPostgres: inventario.direccionPostgres, soloLectura: true,
       });
       const sesion = await canal.conectarControl(perfil, inventario);
       expect(await sesion.intentarBloqueo([0x454245, 1])).toBe(true);
-      const asignacion = await Promise.resolve(canal.participante({ marca, sesion, solicitud: plan })).catch((error: unknown) => {
+      const asignacion = await Promise.resolve(canal.participante({ marca, sesion, solicitud })).catch((error: unknown) => {
         throw new Error(`La entrada no entregó al control IPC el plan acreditado de E. Traza: ${traza.join(' → ')}`, { cause: error });
       });
-      const carga = asignacion.efectos.cargarSuite(plan.seleccion)
+      const carga = asignacion.efectos.cargarSuite(solicitud.seleccion)
         .then(() => ({ correcta: true as const }), (error: unknown) => ({ correcta: false as const, error }));
       expect(await Promise.race([orden.promesa, carga])).toMatchObject({
-        tipo: 'ejecutar', solicitud: { ...plan, proceso: { pid: 777, inicio: '9876' } },
+        tipo: 'ejecutar', solicitud: { ...solicitud, proceso: { pid: 777, inicio: '9876' } },
       });
       hijo.emit('message', { id: 1, proposito: 'acreditar' });
       expect(await Promise.race([acreditacion.promesa, carga])).toBe(true);
-      if (acreditaFin) {
+      const falloInicial = { criterio: 'CA-67', variante: 'destruida', origen: 'consumidor', etapa: 'peticion', categoria: 'asercion' };
+      const primeraRetencion = { criterio: 'CA-67', variante: 'destruida', origen: 'consumidor', etapa: 'drenaje', categoria: 'no-confirmado' };
+      const limpieza = { criterio: 'CA-67', variante: 'destruida', origen: 'consumidor', etapa: 'limpieza', categoria: 'reserva-perdida' };
+      if (esTp4) {
+        hijo.emit('message', { id: 2, proposito: 'retener', motivo: 'limpieza-pendiente',
+          diagnostico: { falloInicial: { ...falloInicial, mensaje: 'dato-privado' }, primeraRetencion, posteriores: [] } });
+        hijo.emit('message', { id: 3, proposito: 'diagnostico-retencion', posteriores: [
+          { ...limpieza, sql: 'dato-privado' }, { ...limpieza, criterio: 'CA-999', categoria: 'dato-privado' },
+        ] });
+        hijo.emit('message', { id: 4, proposito: 'completado' });
+      } else if (acreditaFin) {
         hijo.emit('message', { id: 2, proposito: 'completado' });
         expect(await Promise.race([confirmacion.promesa, carga])).toBe(true);
       }
@@ -128,9 +144,16 @@ it.each([true, false])(
       hijo.disconnect();
       hijo.emit('exit', 0, null);
       hijo.emit('close', 0, null);
-      expect((await carga).correcta).toBe(acreditaFin);
+      const salida = await carga;
+      expect(salida.correcta).toBe(acreditaFin === true);
+      if (esTp4) {
+        expect(salida).toMatchObject({ error: { retencion: 'limpieza-pendiente' } });
+        expect(!salida.correcta && (salida.error as { diagnostico?: unknown }).diagnostico).toEqual({
+          falloInicial, primeraRetencion, posteriores: [limpieza],
+        });
+      }
 
-      const contexto = { marca, sesion, solicitud: { ...plan, proceso: asignacion.proceso } };
+      const contexto = { marca, sesion, solicitud: { ...solicitud, proceso: asignacion.proceso } };
       const supervisor = crearSupervisorCierre({
         async leer() { return persistida; },
         async retirarSiCoincide(esperada) {
@@ -141,9 +164,9 @@ it.each([true, false])(
         },
       });
       const resultado = await supervisor.drenar(canal.recorrido(contexto), 2000, canal.drenaje(contexto));
-      expect(resultado).toEqual({ estado: acreditaFin ? 'liberada' : 'retenida' });
-      expect(persistida).toBe(acreditaFin ? undefined : marca);
-      if (acreditaFin) {
+      expect(resultado).toEqual({ estado: acreditaFin === true ? 'liberada' : 'retenida' });
+      expect(persistida).toBe(acreditaFin === true ? undefined : marca);
+      if (acreditaFin === true) {
         expect(traza.slice(-4)).toEqual(['confirmar catálogo sin actividad', 'liberar bloqueo', 'cerrar sesión de control', 'retirar marca propia']);
       }
     } finally {

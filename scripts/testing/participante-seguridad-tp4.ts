@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { InstalacionProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
 import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
 import type { Sesion } from '../../src/tipos';
-import { vigenciaHttpReservada } from '../../src/testing/vigencia-http-reservada';
+import { conCausaRetencionTp4, vigenciaHttpReservada } from '../../src/testing/vigencia-http-reservada';
 import { mismoInventarioSeguridad, type AlcanceSeguridad, type PuertosAdmisionSeguridad, type ResultadoCasoSeguridad } from './admision-seguridad';
 import { arrancarParticipante, type CanalParticipante, type EntradaParticipante, type SalidaBootstrap } from './bootstrap-reserva';
 import { acreditarGrafoTp4, modulosSeguridadTp4 } from './grafo-seguridad-tp4';
@@ -69,7 +69,7 @@ export async function ejecutarParticipanteSeguridadTp4(
   const retener: InstalacionProveedorReservado['puertos']['retenerBarrera'] = motivo => {
     if (!retenida) { retenida = true; base.puertos.retenerBarrera(motivo); }
   };
-  const http = observarHttpTp4(capacidad, vigencia, () => retener('limpieza-pendiente'));
+  const http = observarHttpTp4(capacidad, vigencia, causa => conCausaRetencionTp4(causa, () => retener('limpieza-pendiente')));
   const instalacion = {
     ...base,
     contexto: { ...base.contexto, capacidades: cookies ? [] : pedidos
@@ -189,7 +189,7 @@ export async function ejecutarParticipanteSeguridadTp4(
     const finApollo = restaurarApollo?.();
     if (cierres.some(cierre => cierre.status === 'rejected' || cierre.value !== 'confirmado') ||
         finPools.some(cierre => cierre.status === 'rejected') || finApollo === false) {
-      retener('cierre');
+      conCausaRetencionTp4({ origen: 'participante', etapa: 'cierre', categoria: 'no-confirmado' }, () => retener('cierre'));
       throw new Error('No se confirmó el cierre de los recursos TP4.');
     }
   }
