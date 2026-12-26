@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { strictEqual } from 'node:assert/strict';
 import { expect, it, vi } from 'vitest';
+import { conCasoDiagnosticoTp4, diagnosticoReservaTp4 } from '../../src/testing/vigencia-http-reservada';
 import { vincularHttpCasoSeguridad } from '../../scripts/testing/ciclo-http-seguridad';
 import type { CasoTransporteHttp } from '../../scripts/testing/transporte-http-seguridad';
 import type { Sesion } from '../../src/tipos';
@@ -127,6 +129,22 @@ it.each(['sin ID', 'ID previo', 'escritura incierta', 'reserva perdida'])('CA-AM
 });
 
 const exitos = titulosMigracion.map(nombre => ({ nombre, aprobado: true }));
+
+it('CA-AM-7: conserva por separado la causa del caso y el cierre posterior', async () => {
+  const f = entorno({ cierreIncierto: true });
+  const reportar = vi.fn();
+  const criterio = 'CA-1';
+  await expect(diagnosticoReservaTp4.run({ reportar, fallos: [], retencion: { emitida: false } }, () =>
+    conCasoDiagnosticoTp4(criterio, () => conCasoMigracion(f.puertos, async () => {
+      strictEqual('dato privado', 'valor esperado');
+    })),
+  )).rejects.toBeInstanceOf(AggregateError);
+  expect(reportar.mock.calls).toEqual([
+    [{ criterio, origen: 'consumidor', etapa: 'peticion', categoria: 'asercion' }],
+    [{ criterio, origen: 'participante', etapa: 'cierre', categoria: 'no-confirmado' }],
+  ]);
+  expect(f.puertos.retener).toHaveBeenCalledWith('cierre');
+});
 async function* eventos(resultados: readonly ResultadoMigracion[]) { yield* resultados; }
 
 it('CA-AM-8 y CA-AM-9: exige exactamente los siete títulos en orden y excluye el archivo de los inventarios generales', async () => {
