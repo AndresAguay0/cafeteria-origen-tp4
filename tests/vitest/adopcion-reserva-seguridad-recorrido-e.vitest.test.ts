@@ -6,6 +6,7 @@ import type { EntradaParticipante } from '../../scripts/testing/bootstrap-reserv
 import { crearSupervisorCierre, type MarcaPersistente, type PuertosDrenaje } from '../../scripts/testing/cierre-reserva';
 import { servirControlPiloto } from '../../scripts/testing/control-piloto-docker';
 import { conectarCanalControlPiloto } from '../../scripts/testing/entrada-piloto-docker';
+import { archivoFalla30, bloqueFalla30, inventarioFalla30 } from '../../scripts/testing/registro-falla-30';
 import {
   ejecutarRecorridoSeguridadE, type PuertosRecorridoSeguridadE,
 } from '../../scripts/testing/recorrido-seguridad-e';
@@ -78,7 +79,7 @@ function sesionControl() {
   };
 }
 
-async function prepararIpc() {
+async function prepararIpc(planPresentado = plan, constancia?: object) {
   dobles.fork.mockReset();
   dobles.leerProceso.mockResolvedValue(`777 (node) S ${'0 '.repeat(18)}9876 0`);
   dobles.control.mockResolvedValue(sesionControl());
@@ -105,19 +106,20 @@ async function prepararIpc() {
   const control = servirControlPiloto(proceso.stdin, proceso.stdout, {
     NODE_ENV: 'test', DB_HOST: ruta.host, DB_PORT: String(ruta.puerto), DB_NAME: destino.base,
     DB_USER: 'origen_test_app', DB_PASSWORD: marca.ejecucion,
-  }, plan);
+    ...(constancia && { PILOTO_AUTORIZACION_E: JSON.stringify(constancia) }),
+  }, constancia ? undefined : planPresentado);
   void control.then(
     () => { proceso.stdout.end(); proceso.emit('close', 0, null); },
     () => { proceso.stdout.end(); proceso.emit('close', 1, null); },
   );
-  const canal = await conectarCanalControlPiloto(proceso, async () => true, async () => {}, async () => true, plan);
+  const canal = await conectarCanalControlPiloto(proceso, async () => true, async () => {}, async () => true, planPresentado);
   async function cerrar() { await Promise.allSettled([canal.cerrarCanal(), control]); }
   try {
     await canal.abrirSonda({ inventario, destino, ruta, direccionPostgres: inventario.direccionPostgres, soloLectura: true });
     const sesion = await canal.conectarControl(perfil, inventario);
     expect(await sesion.intentarBloqueo([0x454245, 1])).toBe(true);
-    const asignado = await canal.participante({ marca, sesion, solicitud: plan });
-    const carga = asignado.efectos.cargarSuite(plan.seleccion)
+    const asignado = await canal.participante({ marca, sesion, solicitud: planPresentado });
+    const carga = asignado.efectos.cargarSuite(planPresentado.seleccion)
       .then(valor => ({ valor }), (error: unknown) => ({ error }));
     return {
       hijo, carga, orden: orden.promesa, acreditacion: acreditacion.promesa, completado: completado.promesa, cerrar,
@@ -133,6 +135,55 @@ async function prepararIpc() {
     throw error;
   }
 }
+
+const calificadaFalla30 = {
+  cambio: 'verificacion-autorizacion-campos', archivo: archivoFalla30, bloque: bloqueFalla30,
+  capacidades: ['autorizacion'], revision: 'a'.repeat(40), perfil: 'perfil-simulado',
+};
+const planFalla30 = { ...plan, seleccion: [archivoFalla30], seleccionCalificada: calificadaFalla30 };
+
+it.each(['completado', 'observar'] as const)(
+  'CA-15/CA-17/CA-24: el control recibe la constancia de falla 30 y devuelve los doce resultados por %s',
+  async proposito => {
+    const ipc = await prepararIpc(planFalla30, {
+      seleccion: calificadaFalla30, vigenteHasta: new Date(Date.now() + 60_000).toISOString(),
+    });
+    try {
+      expect(await Promise.race([ipc.orden, ipc.carga])).toMatchObject({
+        tipo: 'ejecutar', solicitud: { ...planFalla30, proceso: procesoHijo },
+        registroSeguridad: { planAutorizado: planFalla30 },
+      });
+      ipc.hijo.emit('message', { id: 1, proposito: 'acreditar' });
+      expect(await Promise.race([ipc.acreditacion, ipc.carga])).toBe(true);
+      const resultados = inventarioFalla30(calificadaFalla30)?.map((caso, indice) => ({
+        caso, resultado: proposito === 'observar' && indice === 0 ? 'fallido' : 'aprobado',
+      }));
+      expect(resultados).toHaveLength(12);
+      ipc.hijo.emit('message', { id: 2, proposito, resultados: resultados?.map(resultado => ({ ...resultado, detalle: 'privado' })) });
+      expect(await Promise.race([ipc.completado, ipc.carga])).toBe(true);
+      ipc.terminarHijo();
+      if (proposito === 'completado') {
+        expect(await ipc.carga).toEqual({ valor: resultados });
+      } else {
+        expect(await ipc.carga).toMatchObject({ error: { resultados } });
+        expect(JSON.stringify(await ipc.carga)).not.toContain('privado');
+      }
+    } finally {
+      if (ipc.hijo.connected) ipc.terminarHijo();
+      await ipc.cerrar();
+    }
+  },
+);
+
+it('CA-16: el control deniega la revisión de falla 30 distinta de su constancia antes de sondear o lanzar', async () => {
+  dobles.sonda.mockClear();
+  await expect(prepararIpc(planFalla30, {
+    seleccion: { ...calificadaFalla30, revision: 'b'.repeat(40) },
+    vigenteHasta: new Date(Date.now() + 60_000).toISOString(),
+  })).rejects.toThrow();
+  expect(dobles.sonda).not.toHaveBeenCalled();
+  expect(dobles.fork).not.toHaveBeenCalled();
+});
 
 it('CA-15/CA-25: el control entrega al hijo de E su registro local autorizado al arrancarlo', async () => {
   const ipc = await prepararIpc();
