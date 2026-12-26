@@ -384,7 +384,7 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
         './operaciones-reserva': 'guarda', '../scripts/testing/bootstrap-reserva': 'bootstrap',
         '../src/testing/proveedor-conexiones-reservadas': 'proveedor',
       };
-      for (const nombre of ['modelo', 'admision', 'bootstrap', 'guarda', 'proveedor', 'adopcion']) {
+      for (const nombre of ['modelo', 'admision', 'bootstrap', 'guarda', 'proveedor', 'adopcion', 'limpieza']) {
         const exports = Object.create(null);
         fuentes[nombre](modulo => {
           if (modulo === 'node:path') return {
@@ -399,10 +399,11 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
           if (modulo === './ciclo-http-seguridad') return {
             conCicloHttpSeguridad: () => fueraDeContrato('Ciclo HTTP de seguridad no autorizado'),
           };
-          if (nombre === 'admision' && modulo === './registro-falla-30') return new Proxy(Object.create(null), {
-            get: () => fueraDeContrato('Registro de falla 30 fuera de esta prueba'),
+          if (nombre === 'admision' && ['./registro-falla-30', './registro-seguridad-tp4'].includes(modulo)) return new Proxy(Object.create(null), {
+            get: () => fueraDeContrato('Registro de seguridad fuera de esta prueba'),
           });
           if (modulo === './vigencia-http-reservada') return {
+            conCausaRetencionTp4: (_causa: unknown, retener: () => void) => retener(),
             vigenciaHttpReservada: {
               getStore: () => undefined,
               run: () => fueraDeContrato('Ambito HTTP no autorizado'),
@@ -416,6 +417,7 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
         exportados.set(nombre, exports);
       }
       modulos.set('./adopcion-reserva-pedidos', exportados.get('adopcion')!);
+      modulos.set('./limpieza-transaccional-pedidos', exportados.get('limpieza')!);
       const { arrancarPedidosReservados } = exportados.get('adopcion') as typeof import('../adopcion-reserva-pedidos');
       const { acreditarParticipante } = exportados.get('bootstrap') as typeof import('../../scripts/testing/bootstrap-reserva');
       const { fijarProveedorReservado } = exportados.get('proveedor') as typeof import('../../src/testing/proveedor-conexiones-reservadas');
@@ -597,7 +599,8 @@ beforeAll(async () => {
   await expect(new Pool().connect()).rejects.toThrow(/consultas a PostgreSQL están deshabilitadas/);
 
   suite = compilar(fuente, archivo, ['node:test', 'node:assert/strict', 'node:crypto', '../src/db',
-    './helpers', '../src/testing/aislamiento', '../src/testing/arranque', './adopcion-reserva-pedidos']);
+    './helpers', '../src/testing/aislamiento', '../src/testing/arranque', './adopcion-reserva-pedidos',
+    './limpieza-transaccional-pedidos']);
   aislamiento = compilar(resolve(__dirname, '../../src/testing/aislamiento.ts'),
     'src/testing/aislamiento.ts', ['node:crypto', 'graphql'], true);
   arranque = compilar(resolve(__dirname, '../../src/testing/arranque.ts'),
@@ -605,12 +608,13 @@ beforeAll(async () => {
   for (const [nombre, ruta, importaciones] of [
     ['modelo', '../../src/testing/reserva-exclusiva.ts', ['node:net']],
     ['admision', rutaAdmision,
-      ['./bootstrap-reserva', './cierre-reserva', '../../src/tipos', '../../src/testing/reserva-exclusiva', './registro-falla-30']],
+      ['./bootstrap-reserva', './cierre-reserva', '../../src/tipos', '../../src/testing/reserva-exclusiva', './registro-falla-30', './registro-seguridad-tp4']],
     ['bootstrap', rutaBootstrap,
       ['../../src/testing/reserva-exclusiva', 'node:path', 'node:util', './ciclo-http-seguridad', './admision-seguridad']],
-    ['guarda', '../../src/testing/operaciones-reserva.ts', ['./aislamiento', './reserva-exclusiva']],
+    ['guarda', '../../src/testing/operaciones-reserva.ts', ['./aislamiento', './reserva-exclusiva', './vigencia-http-reservada']],
     ['proveedor', '../../src/testing/proveedor-conexiones-reservadas.ts', ['node:events', './operaciones-reserva', './aislamiento', 'pg', './vigencia-http-reservada']],
     ['adopcion', '../adopcion-reserva-pedidos.ts', ['../scripts/testing/bootstrap-reserva', '../src/testing/proveedor-conexiones-reservadas']],
+    ['limpieza', '../limpieza-transaccional-pedidos.ts', []],
   ] as const) fuentesAdopcion[nombre] = compilar(resolve(__dirname, ruta), ruta, importaciones, true);
 });
 
@@ -670,7 +674,7 @@ async function observar(escenario: Escenario, verificarRecorrido = true) {
     dobles.cargarValidadores(cargarAislamiento, cargarArranque);
     dobles.ejecutarAdopcion(registrar, {
       modelo: cargar_modelo, admision: cargar_admision, bootstrap: cargar_bootstrap, guarda: cargar_guarda,
-      proveedor: cargar_proveedor, adopcion: cargar_adopcion,
+      proveedor: cargar_proveedor, adopcion: cargar_adopcion, limpieza: cargar_limpieza,
     }).then(resultado => JSON.stringify(resultado));
   `).runInContext(contexto, { timeout: 1000 });
   const informe: Informe = JSON.parse(json);

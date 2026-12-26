@@ -125,12 +125,20 @@ Se conservarán conjuntamente los errores del caso y de limpieza.
 
 ### 6. Integración al runner
 
-Se propone conservar la selección funcional explícita y la
-compatibilidad de la selección global de Node, sin incorporar
-los siete casos a Vitest ni a la batería de seguridad.
+El equipo aprobó `tests/reservados/migracion-tests-funcionales-tp4.test.ts`
+como selección independiente de Node Test Runner para CA-1 a CA-7,
+en serie y con `NODE_ENV=test` desde el arranque del hijo. Se usará
+el perfil local privado existente y su supervisión de reserva. La
+selección queda inicialmente fuera de las baterías generales y de Vitest.
 
-La selección concreta, el modo efectivo y el mecanismo de delegación
-deberán acordarse expresamente antes de modificar los runners.
+La entrada `npm run test:migracion-funcional-reservada` exige una
+constancia local exclusiva con `ambito` igual a
+`migracion-tests-funcionales-tp4`. La custodia, el registro, el bloqueo
+y el cierre se supervisan con los mecanismos locales existentes.
+El participante remite por el canal activo un resultado por título.
+El supervisor exige los siete resultados en orden y confirma el cierre
+de los recursos antes de retirar la marca. La constancia de pedidos
+CA-19 y CA-20 conserva su ámbito propio.
 
 No se incorporará el archivo al patrón tests/*.test.ts mientras
 no exista una entrada compatible y segura.
@@ -161,8 +169,10 @@ y de limpieza de pedidos.
 Los cambios nuevos de infraestructura seguirán RED y GREEN auténticos.
 
 Los casos funcionales sobre comportamiento existente conservarán
-el primer resultado auténtico según el acuerdo previo del equipo.
-No se fabricarán fallos funcionales.
+el primer resultado auténtico, incluidos los verdes iniciales, según
+el acuerdo expreso del equipo. Se reutilizan los siete cuerpos de
+`aba2439` con todas sus aserciones. Los commits de RED y GREEN se
+reservan para las regresiones nuevas de CA-AM-1 a CA-AM-10.
 
 ### 8. Validación operativa
 

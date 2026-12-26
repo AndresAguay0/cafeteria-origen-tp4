@@ -15,6 +15,9 @@ import { capacidadesSeleccionPiloto, seleccionPedidosDocker } from './supervisor
 import { crearPuertosPostgresControlLocal } from './transporte-postgres-sesion-control';
 import { identificarProcesoLocal, vigilarArbolLocal } from './vigilancia-local';
 import { abrirAmbitoLinux } from './vigilancia-local-linux';
+import { ambitoMigracionFuncional, archivoMigracionFuncional, capacidadesMigracionFuncional } from '../../tests/adopcion-reserva-migracion-funcional-tp4';
+import { resultadosMigracionCompletos, titulosMigracion, type ResultadoMigracion } from '../../tests/migracion-funcional-recorrido';
+import { supervisarMigracionFuncional } from './supervisor-migracion-funcional';
 
 const seleccionPedidos = [seleccionPedidosDocker.archivo];
 const propositos = ['vigencia', 'escuchar', 'preparacion', 'peticion', 'persistencia', 'limpieza'];
@@ -105,10 +108,10 @@ export async function ejecutarBateriaFuncionalLocal(
   return puertos.historico(argumentosHistoricos(archivos));
 }
 
-async function iniciarPedidos(
+async function iniciarParticipanteLocal(
   marca: MarcaPersistente, sesion: SesionControlVerificable, custodia: Custodia, entorno: NodeJS.ProcessEnv,
-  registro: RegistroCierreReserva, linux?: AmbitoLinux,
-): Promise<EjecucionLocal> {
+  registro: RegistroCierreReserva, linux: AmbitoLinux | undefined, migracion: boolean,
+) {
   await custodia.verificar();
   sesion.perdida.throwIfAborted();
   const grupo = linux ?? await vigilarArbolLocal(entorno);
@@ -116,7 +119,8 @@ async function iniciarPedidos(
   try {
     grupo.perdida.throwIfAborted();
     sesion.perdida.throwIfAborted();
-    proceso = fork(join(__dirname, 'participante-pedidos-local.ts'), [], {
+    const entrada = migracion ? 'participante-migracion-funcional-local.ts' : 'participante-pedidos-local.ts';
+    proceso = fork(join(__dirname, entrada), [], {
       execArgv: ['--import', 'tsx'], env: entorno, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
       ...linux?.opcionesFork,
     });
@@ -128,6 +132,8 @@ async function iniciarPedidos(
   let terminado = false;
   let completado = false;
   let registrado = false;
+  let autorizoEscucha = false;
+  const resultadosMigracion: ResultadoMigracion[] = [];
   const backends: IdentidadBackend[] = [];
   let ultimo = 0;
   let turno = Promise.resolve();
@@ -170,7 +176,8 @@ async function iniciarPedidos(
     const identidad = linux ? await linux.admitir(proceso) : await identificarProcesoLocal(proceso.pid, entorno);
     const solicitud: SolicitudParticipante = {
       ejecucion: marca.ejecucion, destino: marca.destino, modo: 'test', proceso: identidad,
-      seleccion: seleccionPedidos, capacidades: capacidadesSeleccionPiloto(seleccionPedidosDocker),
+      seleccion: migracion ? [archivoMigracionFuncional] : seleccionPedidos,
+      capacidades: migracion ? capacidadesMigracionFuncional : capacidadesSeleccionPiloto(seleccionPedidosDocker),
     };
     const canal = { etiqueta: String(identidad.pid), desconexion: perdida };
     proceso.on('message', (peticion: unknown) => {
@@ -184,12 +191,28 @@ async function iniciarPedidos(
         const autorizado = observados && custodia.vigenteAhora() && !perdida.aborted && (peticion.proposito === 'acreditar' && !registrado
           ? acreditarParticipante({ marcaPropia: true, bloqueoVigente: true, asignado: { ...solicitud, canal } },
             canal, solicitud, { estado: () => terminado ? 'terminado' : 'activo', registrar() { registrado = true; } }).aceptada
-          : registrado && (propositos.includes(peticion.proposito) || peticion.proposito === 'completado'));
+          : registrado && (propositos.includes(peticion.proposito) || peticion.proposito === 'completado' ||
+            migracion && autorizoEscucha && peticion.proposito === 'resultado-migracion'));
         if (!autorizado) throw new Error('Operación del participante local denegada.');
         for (const backend of observados) {
           if (!backends.some(({ pid, inicio }) => pid === backend.pid && inicio === backend.inicio)) backends.push(backend);
         }
-        if (peticion.proposito === 'completado') completado = true;
+        if (peticion.proposito === 'escuchar') autorizoEscucha = true;
+        if (peticion.proposito === 'resultado-migracion') {
+          const resultado = peticion.resultadoMigracion;
+          const esperado = titulosMigracion[resultadosMigracion.length];
+          if (!esperado || !objeto(resultado) || resultado.nombre !== esperado || resultado.nivel !== 0 ||
+              typeof resultado.aprobado !== 'boolean' || typeof resultado.omitido !== 'boolean') {
+            throw new Error('Resultado de Node fuera del inventario funcional reservado.');
+          }
+          resultadosMigracion.push({ nombre: esperado, nivel: 0, aprobado: resultado.aprobado, omitido: resultado.omitido });
+          const estado = resultado.omitido ? 'omitido' : resultado.aprobado ? 'aprobado' : 'fallido';
+          console.log(`${esperado} · ${estado}`);
+        }
+        if (peticion.proposito === 'completado') {
+          if (migracion && !resultadosMigracionCompletos(resultadosMigracion)) throw new Error('Faltan resultados funcionales acreditados.');
+          completado = true;
+        }
         proceso.send({ id: peticion.id, autorizado: true }, error => { if (error) perdido.abort(); });
       }).catch(() => perdido.abort());
     });
@@ -198,7 +221,7 @@ async function iniciarPedidos(
     });
     const plazo = new AbortController();
     const resultado = Promise.race([fin, esperar(90000, false, { ref: false, signal: plazo.signal })]).finally(() => plazo.abort());
-    return {
+    const recorrido: EjecucionLocal = {
       proceso: identidad, fin: resultado, cerrar, backends,
       verificarCustodia: linux ? () => custodia.verificar() : undefined,
       drenaje: {
@@ -215,6 +238,8 @@ async function iniciarPedidos(
         async cerrarConexiones() { return await resultado ? 'confirmado' : 'incierto'; },
       },
     };
+    return { ...recorrido,
+      finMigracion: resultado.then(exito => exito && migracion ? [...resultadosMigracion] : undefined) };
   } catch (error) {
     await cerrar();
     throw error;
@@ -222,7 +247,18 @@ async function iniciarPedidos(
 }
 
 export async function ejecutarFuncionalLocal(archivos: string[], entorno: NodeJS.ProcessEnv, lanzar: LanzarHistorico): Promise<boolean> {
-  const custodia = await abrirCustodiaLocal(entorno);
+  return ejecutarLocal(archivos, entorno, lanzar);
+}
+
+export async function ejecutarMigracionFuncionalLocal(entorno: NodeJS.ProcessEnv): Promise<boolean> {
+  if (entorno.NODE_ENV !== 'test' || !entorno.ORIGEN_RESERVA_LOCAL) return false;
+  return ejecutarLocal([archivoMigracionFuncional], entorno);
+}
+
+async function ejecutarLocal(archivos: string[], entorno: NodeJS.ProcessEnv, lanzar?: LanzarHistorico): Promise<boolean> {
+  const migracion = lanzar === undefined;
+  const seleccionReservada = migracion ? [archivoMigracionFuncional] : seleccionPedidos;
+  const custodia = await abrirCustodiaLocal(entorno, migracion ? ambitoMigracionFuncional : 'pedidos-ca19-ca20');
   const { perfil } = custodia;
   const reservado: NodeJS.ProcessEnv = {
     NODE_ENV: 'test', DB_HOST: perfil.ruta.host, DB_PORT: String(perfil.ruta.puerto),
@@ -252,7 +288,7 @@ export async function ejecutarFuncionalLocal(archivos: string[], entorno: NodeJS
   }
   try {
     const pedidosLinux = await preparar('reservado');
-    const historicoLinux = await preparar('historico');
+    const historicoLinux = migracion ? undefined : await preparar('historico');
     return await ejecutar(password, pedidosLinux, historicoLinux);
   } catch (error) {
     if (custodia.sistema !== 'linux') throw error;
@@ -271,8 +307,28 @@ export async function ejecutarFuncionalLocal(archivos: string[], entorno: NodeJS
     // En Linux el PATH de npm pertenece al supervisor. Los participantes reciben el PATH explícito.
     if (custodia.sistema === 'linux') delete heredado.PATH;
     const salida = await ejecutarEntrada({
-      recorrido: 'reservado', entorno: explicito, heredado, seleccion: seleccionPedidos, precargas: ['tsx'],
-    }, { entornoReservado: explicito, seleccionReservada: seleccionPedidos, precargasPermitidas: ['tsx'] }, async () => {
+      recorrido: 'reservado', entorno: explicito, heredado, seleccion: seleccionReservada, precargas: ['tsx'],
+    }, { entornoReservado: explicito, seleccionReservada, precargasPermitidas: ['tsx'] }, async () => {
+      if (!lanzar) {
+        const exito = await supervisarMigracionFuncional(archivos, { ejecucion, perfil, ruta: perfil.ruta }, {
+          registro,
+          async inventarioLocal() {
+            await custodia.verificar();
+            await pedidosLinux?.verificar();
+            return custodia.inventario;
+          },
+          async conectarControl() {
+            await custodia.verificar();
+            await pedidosLinux?.verificar();
+            return conectar();
+          },
+          async iniciar(marca, sesion) {
+            const hijo = await iniciarParticipanteLocal(marca, sesion, custodia, explicito, registro, pedidosLinux, true);
+            return { ...hijo, fin: hijo.finMigracion, verificarCustodia: () => custodia.verificar() };
+          },
+        });
+        return exito ? { codigoSalida: 0 } : { codigoSalida: 1 };
+      }
       const exito = await ejecutarBateriaFuncionalLocal(archivos, { ejecucion, perfil, ruta: perfil.ruta }, {
         registro,
         async inventarioLocal() {
@@ -287,7 +343,7 @@ export async function ejecutarFuncionalLocal(archivos: string[], entorno: NodeJS
           }
           return conectar();
         },
-        iniciarPedidos: (marca, sesion) => iniciarPedidos(marca, sesion, custodia, explicito, registro, pedidosLinux),
+        iniciarPedidos: (marca, sesion) => iniciarParticipanteLocal(marca, sesion, custodia, explicito, registro, pedidosLinux, false),
         async historico(argumentos) {
           // La fase delegada usa la misma barrera de admisión para excluir otras corridas en el destino.
           const delegacion = randomUUID();

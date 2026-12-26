@@ -4,15 +4,17 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { entradaCoincide, evidenciaLocalCoincide, identificadorExplicito, type InventarioLocal, type PerfilTesting } from '../../src/testing/reserva-exclusiva';
 import { observarHostLinux, registroLocalLinux, rutaCustodiaLinux } from './custodia-postgres-linux';
+import { ambitoMigracionFuncional } from '../../tests/adopcion-reserva-migracion-funcional-tp4';
 
 type PerfilLocal = Extract<PerfilTesting, { tipo: 'local' }>;
+type AmbitoLocal = 'pedidos-ca19-ca20' | typeof ambitoMigracionFuncional;
 
 export interface ConstanciaLocal {
   readonly servicio: string;
   readonly instancia: string;
   readonly base: 'origen_test';
   readonly puerto: number;
-  readonly ambito: 'pedidos-ca19-ca20';
+  readonly ambito: AmbitoLocal;
   readonly registro: string;
   readonly vigenteHasta: string;
   readonly esquemaPreparado: true;
@@ -32,10 +34,10 @@ export function objeto(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
 }
 
-export function leerConstanciaLocal(valor: unknown, ahora: number): ConstanciaLocal {
+export function leerConstanciaLocal(valor: unknown, ahora: number, ambito: AmbitoLocal = 'pedidos-ca19-ca20'): ConstanciaLocal {
   if (!objeto(valor) || Object.keys(valor).length !== 9 ||
       !identificadorExplicito(valor.servicio) || !identificadorExplicito(valor.instancia) ||
-      valor.base !== 'origen_test' || valor.ambito !== 'pedidos-ca19-ca20' ||
+      valor.base !== 'origen_test' || valor.ambito !== ambito ||
       !identificadorExplicito(valor.registro) || !isAbsolute(valor.registro) ||
       !identificadorExplicito(valor.vigenteHasta) ||
       !/^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/.test(valor.vigenteHasta) || !(Date.parse(valor.vigenteHasta) > ahora) ||
@@ -44,7 +46,7 @@ export function leerConstanciaLocal(valor: unknown, ahora: number): ConstanciaLo
     throw new Error('La constancia de custodia local está incompleta o vencida.');
   }
   return { servicio: valor.servicio, instancia: valor.instancia, base: valor.base, puerto: valor.puerto,
-    ambito: valor.ambito, registro: valor.registro, vigenteHasta: valor.vigenteHasta,
+    ambito, registro: valor.registro, vigenteHasta: valor.vigenteHasta,
     esquemaPreparado: valor.esquemaPreparado, accesoRestringido: valor.accesoRestringido };
 }
 
@@ -127,11 +129,11 @@ async function rutaPrivada(entrada: string, directorio: boolean): Promise<string
   return ruta;
 }
 
-export async function abrirCustodiaLocal(entorno: NodeJS.ProcessEnv) {
-  if (process.platform === 'linux') return abrirCustodiaLinux(entorno);
+export async function abrirCustodiaLocal(entorno: NodeJS.ProcessEnv, ambito: AmbitoLocal = 'pedidos-ca19-ca20') {
+  if (process.platform === 'linux') return abrirCustodiaLinux(entorno, ambito);
   const archivo = await rutaPrivada(entorno.ORIGEN_RESERVA_LOCAL ?? '', false);
   const texto = await readFile(archivo, 'utf8');
-  const constancia = leerConstanciaLocal(JSON.parse(texto), Date.now());
+  const constancia = leerConstanciaLocal(JSON.parse(texto), Date.now(), ambito);
   const registro = await rutaPrivada(constancia.registro, true);
   if (constancia.instancia !== (await realpath(constancia.instancia)).toLowerCase()) {
     throw new Error('La instancia local requiere la ruta canónica del directorio de datos.');
@@ -159,7 +161,7 @@ export async function abrirCustodiaLocal(entorno: NodeJS.ProcessEnv) {
   };
 }
 
-async function abrirCustodiaLinux(entorno: NodeJS.ProcessEnv) {
+async function abrirCustodiaLinux(entorno: NodeJS.ProcessEnv, ambito: AmbitoLocal) {
   const archivo = entorno.ORIGEN_RESERVA_LOCAL ?? '';
   const identidadArchivo = await rutaCustodiaLinux(archivo, false);
   const texto = await readFile(archivo, 'utf8');
@@ -172,7 +174,7 @@ async function abrirCustodiaLinux(entorno: NodeJS.ProcessEnv) {
   }
   const { uidParticipante: uid, gidParticipante: gid, ...datos } = entrada;
   const participante = { uid, gid };
-  const constancia = leerConstanciaLocal(datos, Date.now());
+  const constancia = leerConstanciaLocal(datos, Date.now(), ambito);
   const registro = constancia.registro;
   if (registro !== registroLocalLinux) throw new Error('El destino requiere el registro canónico de custodia Linux.');
   const identidadRegistro = await rutaCustodiaLinux(registro, true);
