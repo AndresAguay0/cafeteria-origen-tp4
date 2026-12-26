@@ -32,6 +32,7 @@
 - [ ] 6.3 En las ventanas coordinadas aplicar CA-26 por separado a falla 30, CSRF TP4 y cookies. Registrar resultados individuales, revisión y salida, verificación de propiedad y ausencia de residuos, preservación de recursos previos y cierre positivo. Documentar el bloqueo específico si falta una precondición o el cierre queda retenido.
 ## Delta de infraestructura para CA-31 de la migración CSRF
 
-- [ ] Confirmar con Fabricio el archivo, bloque, título literal, jerarquía, hooks, grafo y recursos del inventario exacto. Aprobar e integrar el delta antes del TDD y mantener denegada la admisión operativa hasta aprobar el inventario.
+- [x] Registrar el inventario de CA-31 confirmado por Fabricio, incluida la jerarquía y la ausencia de subcasos y hooks de Node. Registrar el grafo previsto como provisional.
+- [ ] Aprobar e integrar el delta antes del TDD. E debe acreditar las dependencias transitivas, las huellas del grafo efectivo y los recursos del perfil autorizado antes de habilitar la admisión operativa. C conserva el consumidor y sus aserciones.
 - [ ] Cubrir CA-27 a CA-30 con puertos simulados conforme a CA-25. Verificar admisión exacta y rechazo previo a efectos, conservación del inventario CA-73/74, dos sesiones propias y rechazo de duplicados o propiedad dudosa, conciliación de respuesta perdida tras el drenaje, espera de trabajo tardío antes de observar el árbol o enviar el segundo POST, y cierre positivo o retención sin bajas dependientes ante incertidumbre.
 - [ ] Implementar únicamente la admisión y el ciclo reservado de CA-27 a CA-30. Reutilizar la fixture, el transporte, la observación de archivos y el cierre supervisado vigentes. Acreditar el recorrido por selección conforme a CA-26 una vez autorizada la ejecución.

@@ -113,9 +113,10 @@ La infraestructura SHALL acreditar este recorrido de manera independiente y apli
 
 #### Scenario: CA-27 Admisión exacta del recorrido de migración CSRF
 
-- **GIVEN** una solicitud para `migracion-csrf-token-graphql`, capacidad `sesion`, CA-31
+- **GIVEN** una solicitud para `migracion-csrf-token-graphql`, capacidad `imagenes-ruta`, CA-31, rol ADMIN, archivo `tests/reservados/seguridad-csrf-ca31.test.ts`
 - **WHEN** se valida antes de cargar la suite
-- **THEN** se admite únicamente con autorización propia vigente y coincidencia exacta del inventario aprobado, incluidos archivo, bloque, título, jerarquía aplicable, hooks, grafo y recursos acreditados
+- **THEN** se exige autorización propia vigente y coincidencia exacta con un `describe` de nivel 0 número 1, `Seguridad · Migración CSRF reservada`, y un único caso directo de nivel 1 número 1 titulado `CA-31: rechaza el token CSRF de otra sesión ADMIN y acepta el propio`, sin subcasos ni hooks de Node
+- **AND** la admisión operativa permanece bloqueada mientras falte acreditar el grafo efectivo, incluidas sus dependencias transitivas y huellas, o los recursos del perfil autorizado
 - **AND** se rechaza antes de cualquier efecto de la suite un inventario pendiente, ajeno, parcial, ampliado o duplicado, y las autorizaciones de CA-73 y CA-74 conservan su alcance.
 
 #### Scenario: CA-28 Dos sesiones propias de una fixture ADMIN
@@ -129,7 +130,7 @@ La infraestructura SHALL acreditar este recorrido de manera independiente y apli
 #### Scenario: CA-29 Drenaje por POST y observación de imágenes
 
 - **GIVEN** el mismo recorrido HTTP y un árbol propio acreditado
-- **WHEN** se observa cada POST de CA-31
+- **WHEN** se observan los dos POST de CA-31 con la cookie B, el mismo origen y el mismo PNG, variando únicamente `X-CSRF-Token` de A a B
 - **THEN** se registra el estado previo y solo se acredita el estado posterior después del fin confirmado del handler y de su trabajo asociado, antes de iniciar el siguiente POST
 - **AND** el drenaje por petición conserva abierta la admisión; una confirmación incierta impide el siguiente envío y la limpieza dependiente, conserva el fallo original cuando exista y retiene la barrera.
 
