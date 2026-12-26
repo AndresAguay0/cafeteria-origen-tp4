@@ -1,9 +1,10 @@
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { expect, it, vi } from 'vitest';
-import { ejecutarDesdeWsl } from '../../scripts/testing/entrada-piloto-docker';
+import { ejecutarCliPiloto, ejecutarDesdeWsl } from '../../scripts/testing/entrada-piloto-docker';
 import type { SolicitudPilotoDocker } from '../../scripts/testing/supervisor-piloto-docker';
 import { archivoFalla30, bloqueFalla30 } from '../../scripts/testing/registro-falla-30';
+import { BloqueoOperativoFalla30 } from '../../scripts/testing/transporte-comandos-docker';
 
 const dobles = vi.hoisted(() => ({
   lstat: vi.fn(), open: vi.fn(), realpath: vi.fn(), stat: vi.fn(),
@@ -17,7 +18,8 @@ vi.mock('node:fs/promises', async importar => ({
   ...await importar<typeof import('node:fs/promises')>(),
   lstat: dobles.lstat, open: dobles.open, realpath: dobles.realpath, stat: dobles.stat,
 }));
-vi.mock('../../scripts/testing/transporte-comandos-docker', () => ({
+vi.mock('../../scripts/testing/transporte-comandos-docker', async importar => ({
+  ...await importar<typeof import('../../scripts/testing/transporte-comandos-docker')>(),
   crearProyectoComposePiloto: dobles.crearProyecto,
   crearTransporteComandosDocker: () => ({ ejecutar: dobles.docker }),
   formatoEndpointContexto: '{{.Endpoints.docker.Host}}',
@@ -158,10 +160,23 @@ it('CA-15/CA-16/CA-25: WSL exige la constancia propia de falla 30 y propaga su r
   expect(iniciarControl).not.toHaveBeenCalled();
 
   leer.mockResolvedValue(JSON.stringify(autoridad));
-  await expect(ejecutarDesdeWsl(archivo, registro, '--falla-30')).resolves.toMatchObject({ admitida: false });
-  expect(dobles.crearProyecto).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const argumentos = [archivo, registro, '--falla-30'];
+    await expect(ejecutarCliPiloto(argumentos)).resolves.toBe(1);
+    expect(error).toHaveBeenLastCalledWith(JSON.stringify({
+      admitida: false, cierre: { estado: 'retenida' }, codigoSalida: 1,
+    }));
+    dobles.crearProyecto.mockRejectedValueOnce(new BloqueoOperativoFalla30());
+    await expect(ejecutarCliPiloto(argumentos)).resolves.toBe(1);
+    expect(error).toHaveBeenLastCalledWith(expect.stringMatching(/acuerdo sobre el perfil Docker privado.*evidencia de drenaje/));
+  } finally {
+    error.mockRestore();
+  }
+  expect(dobles.crearProyecto).toHaveBeenNthCalledWith(1, expect.objectContaining({
     autorizacionSeguridadE: { seleccion, vigenteHasta },
   }));
+  expect(iniciarControl).toHaveBeenCalledOnce();
   const lanzamiento: SolicitudPilotoDocker = dobles.supervisor.mock.calls[0][0];
   const plan = {
     ejecucion: lanzamiento.ejecucion, destino: { instancia: JSON.stringify([autoridad.daemonId, recursos.volumen]), base: 'origen_test' },

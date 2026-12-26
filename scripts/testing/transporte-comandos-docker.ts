@@ -204,6 +204,12 @@ export function crearTransporteComandosDocker(
   };
 }
 
+export class BloqueoOperativoFalla30 extends Error {
+  constructor() {
+    super('La ejecución operativa de falla 30 todavía está deshabilitada. Faltan el acuerdo sobre el perfil Docker privado y la evidencia de drenaje del trabajo GraphQL antes de las bajas.');
+  }
+}
+
 export async function crearProyectoComposePiloto(configuracion: {
   readonly contexto: string;
   readonly daemonId: string;
@@ -213,7 +219,7 @@ export async function crearProyectoComposePiloto(configuracion: {
 }) {
   const { contexto, daemonId, proyecto, checkout } = configuracion;
   if (inventarioFalla30(configuracion.autorizacionSeguridadE?.seleccion)) {
-    throw new Error('La ejecución operativa de falla 30 todavía está deshabilitada.');
+    throw new BloqueoOperativoFalla30();
   }
   if (!identificador(contexto) || !identificador(daemonId) ||
     !/^piloto-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(proyecto) ||
