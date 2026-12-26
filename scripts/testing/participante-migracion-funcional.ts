@@ -19,11 +19,12 @@ export function obtenerRegistroMigracion() {
   return registro;
 }
 
-export async function ejecutarRegistroMigracion(puertos: PuertosCasoMigracion, registrar: (resultado: ResultadoMigracion) => void) {
+export async function ejecutarRegistroMigracion(puertos: PuertosCasoMigracion, registrar: (resultado: ResultadoMigracion) => void | Promise<void>) {
   if (registro || process.env.NODE_ENV !== 'test') throw new Error('No se puede registrar la migración funcional.');
   await puertos.verificar();
   const archivo = resolve(__dirname, '../..', archivoMigracionFuncional);
   const canal = process.channel;
+  const fallos: unknown[] = [];
   registro = puertos;
   try {
     const eventos = run({ files: [archivo], isolation: 'none', concurrency: 1, signal: puertos.vigencia });
@@ -31,15 +32,19 @@ export async function ejecutarRegistroMigracion(puertos: PuertosCasoMigracion, r
     return await observarMigracion((async function* () {
       for await (const evento of eventos) {
         if (evento.type !== 'test:pass' && evento.type !== 'test:fail') continue;
+        if (evento.type === 'test:fail') fallos.push(evento.data.details.error);
         const { file, name, nesting, skip, todo, details } = evento.data;
         const resultado = {
           nombre: name, nivel: nesting, omitido: !!(skip || todo),
           aprobado: evento.type === 'test:pass' && details.type !== 'suite' && !!file && resolve(file) === archivo,
         };
-        registrar(resultado);
+        await registrar(resultado);
         yield resultado;
       }
     })());
+  } catch (error) {
+    if (fallos.length) throw new AggregateError([...fallos, error], 'Fallaron casos de la selección reservada.');
+    throw error;
   } finally {
     if (process.connected) canal?.ref();
     registro = undefined;
@@ -49,7 +54,7 @@ export async function ejecutarRegistroMigracion(puertos: PuertosCasoMigracion, r
 export async function ejecutarParticipanteMigracionFuncional(
   entrada: EntradaParticipante, canal: CanalParticipante,
   instalacion: Omit<InstalacionProveedorReservado, 'proposito'>,
-  autorizarEscucha: () => Promise<boolean>, registrar: (resultado: ResultadoMigracion) => void,
+  autorizarEscucha: () => Promise<boolean>, registrar: (resultado: ResultadoMigracion) => void | Promise<void>,
 ) {
   const vigencia = AbortSignal.any([canal.desconexion, instalacion.puertos.sesion.perdida]);
   async function verificar() {

@@ -3,9 +3,8 @@ import { crearSupervisorCierre, type IdentidadBackend, type MarcaPersistente, ty
 import { ejecutarConReserva, type PuertosReserva, type SolicitudReserva } from './reserva-exclusiva';
 import type { SesionControlVerificable } from './sesion-control';
 import { resultadosMigracionCompletos, type ResultadoMigracion } from '../../tests/migracion-funcional-recorrido';
-import { archivoMigracionFuncional } from '../../tests/adopcion-reserva-migracion-funcional-tp4';
-
-export const ambitoMigracionFuncional = 'migracion-tests-funcionales-tp4';
+import { ambitoMigracionFuncional, archivoMigracionFuncional } from '../../tests/adopcion-reserva-migracion-funcional-tp4';
+export { ambitoMigracionFuncional } from '../../tests/adopcion-reserva-migracion-funcional-tp4';
 
 interface EjecucionMigracionLocal {
   readonly proceso: IdentidadProceso;

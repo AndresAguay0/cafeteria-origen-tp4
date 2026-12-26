@@ -4,6 +4,8 @@ import { platform } from 'node:process';
 import { fork, spawn, type ChildProcess } from 'node:child_process';
 import { lstat, mkdtemp, readFile, readdir, realpath, rmdir } from 'node:fs/promises';
 import { lookup } from 'node:dns/promises';
+import { admiteMigracionFuncional } from '../../tests/adopcion-reserva-migracion-funcional-tp4';
+import type { ResultadoMigracion } from '../../tests/migracion-funcional-recorrido';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { stop as detenerEsbuild } from 'esbuild';
 import { identificadorExplicito, type InventarioDocker } from '../../src/testing/reserva-exclusiva';
@@ -88,9 +90,11 @@ interface IpcHijoPiloto {
 type InstalacionHijoPiloto = Parameters<typeof import('./caso-piloto-catalogo').ejecutarParticipanteCatalogoPostgres>[4];
 
 interface RecorridoPedidosLocalHijo {
+  readonly migracionFuncional?: true;
   identificar(pid: number): Promise<IdentidadProceso>;
   ejecutar(entrada: EntradaParticipante, canal: CanalParticipante, configuracion: Record<string, unknown>,
-    instalacion: InstalacionHijoPiloto, autorizarEscucha: () => Promise<boolean>): Promise<void>;
+    instalacion: InstalacionHijoPiloto, autorizarEscucha: () => Promise<boolean>,
+    registrarMigracion: (resultado: ResultadoMigracion) => Promise<void>): Promise<void>;
 }
 
 interface RecorridoSeguridadHijo {
@@ -209,13 +213,13 @@ export async function ejecutarHijoPiloto(
     for (const responder of pendientes.values()) responder(false);
     pendientes.clear();
   }, { once: true });
-  function autorizar(proposito: string, resultados?: readonly ResultadoCasoSeguridad[]) {
+  function autorizar(proposito: string, resultados?: readonly ResultadoCasoSeguridad[], resultadoMigracion?: ResultadoMigracion) {
     if (perdido.signal.aborted) return Promise.resolve(false);
     const correlacion = ++id;
     return new Promise<boolean>(resolve => {
       const reloj = setTimeout(() => perdido.abort(), 5000);
       pendientes.set(correlacion, valido => { clearTimeout(reloj); resolve(valido); });
-      enviar({ id: correlacion, proposito, ...(resultados ? { resultados } : {}) });
+      enviar({ id: correlacion, proposito, ...(resultados ? { resultados } : {}), ...(resultadoMigracion ? { resultadoMigracion } : {}) });
     });
   }
   const entrada = { solicitud, entorno: proceso.env };
@@ -255,8 +259,14 @@ export async function ejecutarHijoPiloto(
     },
   };
   if (pedidosLocal) {
-    if (!coincideSeleccionPiloto(seleccionPedidosDocker, solicitud.seleccion, solicitud.capacidades, solicitud.seleccionCalificada)) throw fallo();
-    await pedidosLocal.ejecutar(entrada, canal, configuracion, instalacion, () => autorizar('escuchar'));
+    const coincide = pedidosLocal.migracionFuncional
+      ? proceso.env.NODE_ENV === 'test' && !solicitud.seleccionCalificada && Array.isArray(solicitud.seleccion) &&
+        Array.isArray(solicitud.capacidades) && admiteMigracionFuncional(solicitud.seleccion, solicitud.capacidades)
+      : coincideSeleccionPiloto(seleccionPedidosDocker, solicitud.seleccion, solicitud.capacidades, solicitud.seleccionCalificada);
+    if (!coincide) throw fallo();
+    await pedidosLocal.ejecutar(entrada, canal, configuracion, instalacion, () => autorizar('escuchar'), async resultado => {
+      if (!pedidosLocal.migracionFuncional || !await autorizar('resultado-migracion', undefined, resultado)) throw fallo();
+    });
     if (!await autorizar('completado')) throw fallo();
   } else if (planAutorizado && esHistoricoSeguridad(solicitud.seleccionCalificada)) {
     if (proceso !== process || !usarRegistroDelControl || !await autorizar('acreditar') || perdido.signal.aborted) throw fallo();

@@ -7,6 +7,7 @@ import { crearPoolReservado, type InstalacionProveedorReservado } from '../src/t
 import type { DatosProducto } from '../src/tipos';
 
 export const archivoMigracionFuncional = 'tests/reservados/migracion-tests-funcionales-tp4.test.ts';
+export const ambitoMigracionFuncional = 'migracion-tests-funcionales-tp4';
 export const capacidadesMigracionFuncional = ['leer', 'preparar', 'escuchar'] as const;
 export const propositosMigracionFuncional = ['preparacion', 'peticion', 'persistencia', 'limpieza'] as const;
 
@@ -90,6 +91,7 @@ async function conCatalogo(
   try {
     previo = (await preparacion.query<ProductoReferencia>(lista)).rows;
     const faltantes = new Map(CATALOGO.map(fila => [fila.nombre.toLowerCase(), fila]));
+    if (CATALOGO.length !== 20 || faltantes.size !== 20) throw new Error('La referencia TP4 requiere 20 productos únicos.');
     for (const fila of previo) {
       const clave = fila.nombre.toLowerCase();
       const referencia = faltantes.get(clave);
