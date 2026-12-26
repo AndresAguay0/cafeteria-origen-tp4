@@ -1,5 +1,11 @@
 ## 1. Adecuación SDD y aprobación
 
+### Estado operativo al 26/12/2026
+
+El PR #225 integró los consumidores de C en `8574fde`. El PR #256 integró el despacho de las selecciones TP4. E acreditó su composición y ejecución reservada en `a9d6c5b` (PR #260), con 12/12 casos aprobados en las cinco selecciones y sus cinco reservas liberadas. E confirmó que CA-69 HTTP se acredita dentro del resultado de CA-71, sin un caso reservado adicional. La batería completa informó seis reservas liberadas, cierre confirmado, salida 0, registro persistente vacío, ausencia de residuos de pilotos y 20 archivos históricos aprobados. [Acreditación de E](../../../docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026) y [atribución de CA-69](../integracion-runners-reserva/tasks.md)
+
+La composición, la observación y el cierre operativo están acreditados para esa revisión y perfil. El PR #261 integró la evidencia y la base actual `a5657a0` (PR #262) añadió la integración reservada de la migración funcional TP4. Para el cierre siguen pendientes el cotejo de aislamiento y limpieza por caso, los consumidores indirectos, el tipado, las verificaciones integrales funcionales y de seguridad y el checklist. También queda pendiente el cierre de la migración CSRF, incluida la verificación de CA-30, la acreditación de CA-31 con dos sesiones ADMIN y fin de trabajo por POST, y CA-32 con retiro del GET transitorio, verificación del 404 y regresión de CA-24 a CA-31. Las casillas permanecen abiertas. [Consolidación de C](../../../SEGURIDAD-GRAPHQL.md#64-acreditación-operativa-incorporada-por-c--26122026)
+
 - [ ] 1.1 Obtener revisión de B y E y aprobación grupal de la adecuación SDD antes de implementar. Confirmar la conservación de los deltas de CA-66 a CA-76 y cookies CA-1 a CA-3, además de CA-4 a CA-9 históricos.
 - [ ] 1.2 Confirmar con E las interfaces entregadas, los límites de la acreditación de E y los accesos y puertos requeridos. Registrar los bloqueos específicos de perfil, custodia, inventario, provisión de productos, precarga de dobles y observación del trabajo de servidor.
 - [ ] 1.3 Confirmar con B el campo `Query.csrfToken`, sus tipos y loaders y las rutas transitorias aplicables. Registrar el alcance aprobado de la excepción de verde inicial y la secuencia de commits aplicable. Si falta aprobación para un caso, mantener pendiente su aplicación.
@@ -41,7 +47,7 @@ Preparar pruebas con CA-N en el título. Las tareas de esta etapa excluyen la ej
 - [ ] 6.3 Coordinar con B y D la verificación de CA-30 y CA-31 de la migración. Repetir el inventario de consumidores y entregar evidencia antes del retiro. Confirmar en el cambio de migración su CA-32 y que CA-24 a CA-31 siguen verdes.
 - [ ] 6.4 Registrar la evidencia de revisión, selección, perfil, resultados, limpieza y cierre. Validar estrictamente, verificar la consolidación de `imagenes-ruta` y la secuencia de archivo con `sesion`. Marcar tareas solo con evidencia y archivar cuando corresponda.
 
-### Observaciones de implementación de C
+### Observaciones históricas de implementación de C
 
 - El transporte de pruebas quedó separado de `helpers.ts` en `tests/transporte-csrf-tp4.ts`. Los dobles de `tests/transporte-csrf-tp4.test.ts` preparan las comprobaciones de lectura y cancelación, respuestas inesperadas, cuatro verbos y envíos directos. El recorrido aislado se registra en Node y su grafo de ejecución alcanza solo módulos nativos y el transporte.
 - Los consumidores históricos eligen el modo de escritura. El login REST y los pedidos anónimos se envían directamente. La batería histórica usa la lectura GraphQL en los casos que antes sondeaban REST o HTML. Cookies CA-1 y CA-2 verifican el contrato GraphQL y CA-3 a CA-9 conservan sus casos y hooks históricos. El logout histórico comprueba el éxito efectivo, el vencimiento de `sid`, la baja en memoria y la reutilización de la sid anterior. Estas adaptaciones históricas siguen sujetas al registro histórico.

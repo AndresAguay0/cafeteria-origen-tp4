@@ -492,6 +492,20 @@
 
 ---
 
+### 2026-12-26 · Incorporación de la acreditación operativa de seguridad (Fabricio Maida)
+
+**Herramienta utilizada** — Codex.
+
+**Intervención humana y decisión adoptada** — C delimitó la actualización a sus evidencias documentales. Codex cotejó el historial Git y la documentación integrada de E. El PR #225 quedó integrado y E confirmó la atribución de CA-69 HTTP dentro de CA-71.
+
+**Resultado y alcance** — E acreditó la ejecución en `a9d6c5b` (PR #260), con 12/12 casos TP4, 10/10 escenarios de falla 30, 12 registros de esa falla incluidos los dos padres, 20 archivos históricos aprobados y seis reservas liberadas. La salida general fue 0 y E informó cierre confirmado, registro persistente vacío y ausencia de residuos de los pilotos. C incorporó ese resultado en la base documental `a5657a0` (PR #262). Esta intervención se basó en la documentación integrada y el historial Git. El registro original no estuvo disponible para cotejo.
+
+**Pendientes** — Quedan las verificaciones integrales de cierre en la revisión correspondiente y, para la adaptación TP4, el cierre de la migración CSRF con CA-31 y CA-32. Las casillas de ambos cambios siguen abiertas.
+
+**Evidencia** — [Acreditación integrada de E](docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026) y [consolidación de evidencias de C](SEGURIDAD-GRAPHQL.md#64-acreditación-operativa-incorporada-por-c--26122026).
+
+---
+
 ## Integrante D — Valentina Vitale
 
 ### Alcance y fuentes de la intervención
