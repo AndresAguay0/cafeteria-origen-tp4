@@ -60,3 +60,12 @@ La integración de las selecciones reservadas y la acreditación
 de las baterías completas permanecen pendientes.
 
 No se habilitan automáticamente los consumidores de C.
+
+## Integración aislada de seguridad TP4
+
+- `origin/dev` contiene los consumidores del PR #225 (`8574fde`) y la CLI de falla 30 del PR #255 (`dc95d90`). El RED `4fdf8cf` observó seis incumplimientos de inventario y atribución de CA-69.
+- Cada participante coteja el grafo fijado y su registro físico antes de cargar la suite. La sesión usa BARISTA en CA-70 y CA-71. CA-72, CA-73, CA-74, CA-75 y CA-76 usan ADMIN. CA-66, CA-67 y cookies CA-1 a CA-3 usan el mapa de sesión y carecen de acceso SQL propio. CA-70 y CA-72 reciben fachadas reservadas para sus pedidos y productos exclusivos. La evidencia HTTP de CA-69 queda en el resultado de CA-71.
+- El runner asigna los doce casos a cinco selecciones independientes. El complemento conserva los veinte archivos históricos y excluye los ocho casos trasladados. Solo se despacha después de resultados completos y liberación confirmada de las cinco reservas.
+- La validación aislada cubre discrepancias de grafo y registro, autorización IPC, precarga, cierre y ausencia de delegación histórica ante rechazo. La autorización operativa, los recursos acreditados, la ventana por selección y el cierre en el destino privado siguen pendientes. La entrada general falla de forma cerrada mientras no exista esa composición autorizada.
+- La selección de regresión aprobó 168 pruebas aisladas en 13 archivos y el runner funcional aprobó sus tres pruebas aisladas. Typecheck, OpenSpec strict para los tres cambios y `git diff --check` finalizaron correctamente.
+- La prueba heredada del agregador CA-7 espera éxito de `test:seguridad` con un fixture que carece de admisión TP4. Recibió el rechazo explícito requerido por CA-2. La verificación heredada de inventario de Node CA-2 detectó además dos archivos de raíz incorporados por el PR #225 que faltan en su referencia de 53 archivos.

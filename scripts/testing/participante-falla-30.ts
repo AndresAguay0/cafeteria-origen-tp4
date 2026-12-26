@@ -1,14 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { finished } from 'node:stream/promises';
-import { run } from 'node:test';
 import type { InstalacionProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
 import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
 import { vigenciaHttpReservada } from '../../src/testing/vigencia-http-reservada';
 import type { AlcanceSeguridad, PuertosAdmisionSeguridad, ResultadoCasoSeguridad } from './admision-seguridad';
 import { arrancarParticipante, type CanalParticipante, type EntradaParticipante, type SalidaBootstrap } from './bootstrap-reserva';
 import { acreditarFuentesFalla30, modulosFalla30 } from './grafo-falla-30';
-import { archivoFalla30, inventarioFalla30, observarFalla30, type EventoFalla30 } from './registro-falla-30';
+import { archivoFalla30, inventarioFalla30, observarFalla30 } from './registro-falla-30';
+import { ejecutarRegistroNode } from './ejecutar-registro-node';
 import { conTransportePostgresReservado } from './transporte-postgres-reservado';
 
 const raiz = resolve(__dirname, '../..');
@@ -16,24 +15,7 @@ const raiz = resolve(__dirname, '../..');
 async function ejecutarNode(
   raiz: string, signal: AbortSignal, registrar: (resultados: readonly ResultadoCasoSeguridad[]) => void,
 ) {
-  const observados: EventoFalla30[] = [];
-  const eventos = run({ files: [resolve(raiz, archivoFalla30)], isolation: 'none', concurrency: 1, signal });
-  for (const tipo of ['test:start', 'test:pass', 'test:fail'] as const) {
-    eventos.on(tipo, evento => {
-      observados.push({ type: tipo, file: evento.file, name: evento.name, nesting: evento.nesting,
-        ...('testNumber' in evento && { testNumber: evento.testNumber, suite: evento.details.type === 'suite',
-          skip: evento.skip, todo: evento.todo }) });
-    });
-  }
-  const fin = finished(eventos, { cleanup: true });
-  eventos.resume();
-  // El stream sin aislamiento cierra en beforeExit. Mantener IPC disponible
-  // para autorizaciones en curso sin que su listener impida llegar a ese evento.
-  const ipc = process.channel;
-  ipc?.unref();
-  try { await fin; }
-  finally { if (process.connected) ipc?.ref(); }
-  signal.throwIfAborted();
+  const observados = await ejecutarRegistroNode(raiz, archivoFalla30, signal);
   return observarFalla30(raiz, observados, registrar);
 }
 

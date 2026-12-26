@@ -46,58 +46,63 @@ export async function abrirCasoSupertestSeguridad(
       almacenSesiones: puertos.almacenSesiones,
       crearCliente: origen => puertos.crearAgente(origen.origin),
       atender: ({ req, res }, registrarTrabajo) => puertos.atender(req, res, registrarTrabajo),
-      async escuchar({ host, puerto }, atender) {
-        const servidor = puertos.crearServidor((req, res) => {
-          void atender({ req, res }).catch(() => { res.destroy(); });
-        });
-        const perderListener = () => perdidaListener.abort();
-        servidor.on('error', perderListener);
-
-        function cerrar(): Promise<ConfirmacionCierre> {
-          return new Promise(resolve => {
-            servidor.close(error => {
-              if (!error) servidor.removeListener('error', perderListener);
-              resolve(error ? 'incierto' : 'confirmado');
-            });
-          });
-        }
-
-        try {
-          await new Promise<void>((resolve, reject) => {
-            function terminar(error?: Error) {
-              servidor.removeListener('listening', escuchando);
-              servidor.removeListener('error', terminar);
-              servidor.removeListener('close', cierreTemprano);
-              if (error) reject(error);
-              else resolve();
-            }
-            const escuchando = () => terminar();
-            const cierreTemprano = () => terminar(new Error('El listener HTTP se cerró durante la apertura.'));
-            servidor.once('listening', escuchando);
-            servidor.once('error', terminar);
-            servidor.once('close', cierreTemprano);
-            try { servidor.listen(puerto, host); }
-            catch { cierreTemprano(); }
-          });
-          const direccion = servidor.address();
-          if (!direccion || typeof direccion === 'string' || direccion.address !== host || direccion.port <= 0) {
-            throw new Error('El listener HTTP no confirmó su dirección privada.');
-          }
-          return { origen: new URL(`http://${host}:${direccion.port}`), cerrar };
-        } catch (original) {
-          try {
-            if (servidor.listening && await cerrar() !== 'confirmado') {
-              throw new Error('No se confirmó el cierre del listener HTTP.');
-            }
-          } catch (errorCierre) {
-            throw new AggregateError([original, errorCierre], 'Fallaron la apertura del listener y su cierre.');
-          }
-          servidor.removeListener('error', perderListener);
-          throw original;
-        }
-      },
+      escuchar: crearEscuchaHttpSeguridad(puertos.crearServidor.bind(puertos), () => perdidaListener.abort()),
     }, limpiarDependencias,
   );
+}
+
+export function crearEscuchaHttpSeguridad(
+  crearServidor: PuertosSupertestSeguridad['crearServidor'], perderListener: () => void,
+): PuertosTransporteHttpSeguridad<{ req: IncomingMessage; res: ServerResponse }, unknown>['escuchar'] {
+  return async ({ host, puerto }, atender) => {
+    const servidor = crearServidor((req, res) => {
+      void atender({ req, res }).catch(() => { res.destroy(); });
+    });
+    servidor.on('error', perderListener);
+
+    function cerrar(): Promise<ConfirmacionCierre> {
+      return new Promise(resolve => {
+        servidor.close(error => {
+          if (!error) servidor.removeListener('error', perderListener);
+          resolve(error ? 'incierto' : 'confirmado');
+        });
+      });
+    }
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        function terminar(error?: Error) {
+          servidor.removeListener('listening', escuchando);
+          servidor.removeListener('error', terminar);
+          servidor.removeListener('close', cierreTemprano);
+          if (error) reject(error);
+          else resolve();
+        }
+        const escuchando = () => terminar();
+        const cierreTemprano = () => terminar(new Error('El listener HTTP se cerró durante la apertura.'));
+        servidor.once('listening', escuchando);
+        servidor.once('error', terminar);
+        servidor.once('close', cierreTemprano);
+        try { servidor.listen(puerto, host); }
+        catch { cierreTemprano(); }
+      });
+      const direccion = servidor.address();
+      if (!direccion || typeof direccion === 'string' || direccion.address !== host || direccion.port <= 0) {
+        throw new Error('El listener HTTP no confirmó su dirección privada.');
+      }
+      return { origen: new URL(`http://${host}:${direccion.port}`), cerrar };
+    } catch (original) {
+      try {
+        if (servidor.listening && await cerrar() !== 'confirmado') {
+          throw new Error('No se confirmó el cierre del listener HTTP.');
+        }
+      } catch (errorCierre) {
+        throw new AggregateError([original, errorCierre], 'Fallaron la apertura del listener y su cierre.');
+      }
+      servidor.removeListener('error', perderListener);
+      throw original;
+    }
+  };
 }
 
 export async function abrirCasoTransporteHttpSeguridad<Peticion, Cliente>(

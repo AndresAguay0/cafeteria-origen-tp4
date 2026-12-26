@@ -4,6 +4,7 @@ import type { ArbolImagenesTp4Acreditado } from './confinamiento-imagenes-tp4';
 import type { Sesion } from '../../src/tipos';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
 import { archivoFalla30, bloqueFalla30, inventarioFalla30 } from './registro-falla-30';
+import { cambioTp4, inventarioSeguridadTp4 } from './registro-seguridad-tp4';
 
 type IdentidadCriterio = Pick<SeleccionCalificada, 'cambio' | 'archivo' | 'bloque'> & {
   readonly capacidad: string;
@@ -35,6 +36,7 @@ export type AcreditacionEscuchaSeguridad =
 export interface ResultadoCasoSeguridad {
   readonly caso: CasoSeguridad;
   readonly resultado: 'aprobado' | 'fallido' | 'skip' | 'todo';
+  readonly evidencias?: readonly ['CA-69'];
 }
 
 export type ObservarResultadosSeguridad = (
@@ -105,7 +107,7 @@ export function inventarioRecorridoSeguridadE(seleccion?: SeleccionCalificada): 
 }
 
 export function inventarioSeguridadDocker(seleccion?: SeleccionCalificada): readonly CasoSeguridad[] | undefined {
-  return inventarioFalla30(seleccion) ?? inventarioRecorridoSeguridadE(seleccion);
+  return inventarioFalla30(seleccion) ?? inventarioSeguridadTp4(seleccion) ?? inventarioRecorridoSeguridadE(seleccion);
 }
 
 export function leerConstanciaFalla30(seleccion: unknown, vigenteHasta: unknown): AutorizacionRecorridoSeguridadE | undefined {
@@ -156,6 +158,8 @@ export function copiarInventarioAutorizado(
 ): readonly CasoSeguridad[] | undefined {
   const contrato = contratos.get(seleccion.archivo);
   if (!contrato || !contratoCubreSeleccion(seleccion) || !Array.isArray(inventario) || inventario.length === 0) return;
+  const tp4 = inventarioSeguridadTp4(seleccion);
+  if (tp4 && !mismoInventarioSeguridad(tp4, inventario)) return;
 
   const requeridos = new Set(seleccion.capacidades.flatMap(capacidad =>
     contrato.criterios[capacidad].map(ca => claveCaso(capacidad, ca, 'caso'))));
@@ -165,8 +169,8 @@ export function copiarInventarioAutorizado(
       for (const rol of ['MOZO', 'BARISTA', 'ADMIN']) requeridos.add(claveCaso('autorizacion', ca, 'subcaso', rol));
     }
   }
-  const aplicableCa69 = seleccion.archivo === 'tests/seguridad.test.ts' && seleccion.capacidades.includes('sesion');
   const vistos = new Set<string>();
+  const ca69Opcional = !tp4 && seleccion.cambio === cambioTp4 && seleccion.capacidades.includes('sesion');
   const copia: CasoSeguridad[] = [];
   for (const caso of inventario as readonly CasoSeguridad[]) {
     if (!caso) return;
@@ -177,7 +181,7 @@ export function copiarInventarioAutorizado(
     if (tipo === 'subcaso' ? rol !== 'MOZO' && rol !== 'BARISTA' && rol !== 'ADMIN' :
       (tipo !== 'caso' && tipo !== 'padre') || rol !== undefined) return;
     const clave = claveCaso(capacidad, criterio, tipo, rol);
-    if (vistos.has(clave) || (!requeridos.delete(clave) && !(aplicableCa69 && clave === claveCaso('sesion', 'CA-69', 'caso')))) return;
+    if (vistos.has(clave) || (!requeridos.delete(clave) && !(ca69Opcional && clave === claveCaso('sesion', 'CA-69', 'caso')))) return;
     vistos.add(clave);
     const identidad = { cambio, archivo, bloque, capacidad, criterio };
     copia.push(Object.freeze(tipo === 'subcaso' ? { ...identidad, tipo, rol: caso.rol } : { ...identidad, tipo }));
@@ -223,7 +227,11 @@ export function copiarResultadosSeguridad(
     if (resultado !== 'aprobado' && resultado !== 'fallido' && resultado !== 'skip' && resultado !== 'todo') return;
     const caso = retirarCaso(pendientes, observado.caso);
     if (!caso) return;
-    resultados.push(Object.freeze({ caso, resultado }));
+    // El consumidor de CA-71 exige la traza HTTP protegida antes de aprobar.
+    const evidencias = caso.cambio === cambioTp4 && caso.bloque === 'Seguridad · Token CSRF GraphQL reservado' &&
+      caso.capacidad === 'sesion' && caso.criterio === 'CA-71' &&
+      resultado === 'aprobado' ? Object.freeze(['CA-69'] as const) : undefined;
+    resultados.push(Object.freeze({ caso, resultado, ...(evidencias && { evidencias }) }));
   }
   return pendientes.length === 0 ? Object.freeze(resultados) : undefined;
 }

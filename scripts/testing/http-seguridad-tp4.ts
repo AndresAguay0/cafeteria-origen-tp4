@@ -1,0 +1,83 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
+import { setImmediate } from 'node:timers/promises';
+import type { ApolloServer, BaseContext } from '@apollo/server';
+
+type Peticion = { req: IncomingMessage & { body?: unknown }; res: ServerResponse };
+type Apollo = ApolloServer<BaseContext>;
+const login = 'mutation LoginTp4($usuario: String!, $contrasena: String!) { login(usuario: $usuario, contrasena: $contrasena) { id usuario rol } }';
+
+export function observarHttpTp4(capacidad: string, vigencia: AbortSignal, retener: () => void) {
+  const ambito = new AsyncLocalStorage<{ peticion: Peticion; ruta?: string; activa: boolean; operaciones: Promise<unknown>[] }>();
+  const pendientes = new Set<Peticion>();
+
+  return {
+    enPeticion: () => ambito.getStore() !== undefined,
+    permitePeticionSql() {
+      const actual = ambito.getStore();
+      if (!actual?.activa || vigencia.aborted || capacidad === 'sesion-cookies') return false;
+      const { method, body } = actual.peticion.req;
+      const url = actual.ruta;
+      if (method === 'POST' && url === '/api/auth/login') return true;
+      if (capacidad === 'crear-pedido') return method === 'POST' && url === '/api/pedidos';
+      if (capacidad !== 'sesion') return false;
+      if (method === 'POST' && url === '/api/pedidos' || method === 'PATCH' && /^\/api\/pedidos\/[1-9]\d*\/estado$/.test(url ?? '')) return true;
+      return method === 'POST' && url === '/graphql' && typeof body === 'object' && body !== null &&
+        'operationName' in body && body.operationName === 'LoginTp4' && 'query' in body && body.query === login;
+    },
+    observarApollo(prototipo: Pick<Apollo, 'executeHTTPGraphQLRequest'>) {
+      const ejecutar = prototipo.executeHTTPGraphQLRequest;
+      const observado: typeof ejecutar = function (this: Apollo, opciones) {
+        const actual = ambito.getStore();
+        if (!actual?.activa || vigencia.aborted || actual.ruta !== '/graphql' || actual.operaciones.length) {
+          throw new Error('Operación GraphQL fuera de la petición TP4 acreditada.');
+        }
+        const trabajo = ejecutar.call(this, opciones);
+        actual.operaciones.push(trabajo);
+        return trabajo;
+      };
+      prototipo.executeHTTPGraphQLRequest = observado;
+      return () => {
+        if (prototipo.executeHTTPGraphQLRequest !== observado || pendientes.size) return false;
+        prototipo.executeHTTPGraphQLRequest = ejecutar;
+        return true;
+      };
+    },
+    async atender(peticion: Peticion, app: RequestListener, registrarTrabajo: (trabajo: Promise<unknown>) => void) {
+      vigencia.throwIfAborted();
+      const { req, res } = peticion;
+      const actual = { peticion, ruta: req.url, activa: true, operaciones: [] as Promise<unknown>[] };
+      pendientes.add(peticion);
+      try {
+        const respuesta = new Promise<void>((resolver, rechazar) => {
+          const fin = () => { actual.activa = false; quitar(); resolver(); };
+          const perder = () => { actual.activa = false; quitar(); rechazar(new Error('No se acreditó el fin del handler TP4.')); };
+          function quitar() {
+            res.off('finish', fin).off('close', perder).off('error', perder);
+            vigencia.removeEventListener('abort', perder);
+          }
+          res.once('finish', fin).once('close', perder).once('error', perder);
+          vigencia.addEventListener('abort', perder, { once: true });
+          try { ambito.run(actual, () => app(req, res)); }
+          catch { perder(); }
+        });
+        const trabajo = respuesta.then(async () => {
+          if (actual.ruta === '/graphql' && actual.operaciones.length !== 1) throw new Error('Falta observar la operación GraphQL TP4.');
+          await Promise.all(actual.operaciones);
+          // Las rutas REST revisadas esperan sus operaciones antes de responder.
+          // Se deja concluir la continuación que escribió la respuesta.
+          await setImmediate();
+          vigencia.throwIfAborted();
+        });
+        registrarTrabajo(trabajo);
+        await trabajo;
+      } catch (error) {
+        retener();
+        throw error;
+      } finally {
+        actual.activa = false;
+        pendientes.delete(peticion);
+      }
+    },
+  };
+}

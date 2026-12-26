@@ -44,6 +44,7 @@ export const modulosFalla30 = Object.freeze([
   'scripts/testing/precarga-conexion-tp4.ts',
   'scripts/testing/registro-falla-30.ts',
   'scripts/testing/registro-seguridad-node.ts',
+  'scripts/testing/registro-seguridad-tp4.ts',
   'scripts/testing/transporte-http-seguridad.ts',
   'src/app.ts',
   'src/catalogo.ts',

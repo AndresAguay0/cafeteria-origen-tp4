@@ -2,6 +2,7 @@ import { entradaCoincide, evidenciaDockerCoincide, identificadorExplicito, type 
 import type { MarcaPersistente, ControlRecorrido, PuertosDrenaje, ResultadoCierre, SupervisorCierreReserva, RegistroCierreReserva } from './cierre-reserva';
 import { arrancarParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type EntornoExplicito, type IdentidadProceso, type EfectosBootstrap, type SalidaBootstrap, type SolicitudParticipante } from './bootstrap-reserva';
 import { copiarResultadosAprobados, inventarioSeguridadDocker } from './admision-seguridad';
+import { cambioTp4 } from './registro-seguridad-tp4';
 import type { RegistroReserva } from './reserva-exclusiva';
 import type { SesionControlVerificable } from './sesion-control';
 
@@ -122,6 +123,7 @@ export async function ejecutarPilotoDocker(
 ): Promise<ResultadoPilotoDocker> {
   const { ejecucion, perfil, ruta, plazoCierreMs, solicitud: plan } = solicitud;
   const planE = planSeguridadAutorizado && copiarPlanParticipante(planSeguridadAutorizado);
+  if (plan.seleccionCalificada?.cambio === cambioTp4) return { admitida: false, etapa: 'perfil' };
   const inventarioE = planE && opcion === undefined && coincidePlanSeguridadAutorizado(planE, plan)
     ? inventarioSeguridadDocker(planE.seleccionCalificada) : undefined;
   if (planE && !inventarioE) return { admitida: false, etapa: 'perfil' };
