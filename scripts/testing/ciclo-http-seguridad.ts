@@ -73,6 +73,7 @@ export async function conCicloHttpSeguridad<T>(
   vigenciaAdmision: AbortSignal,
   cargarSuite: () => Promise<T>,
   archivos?: ControlArchivosTp4,
+  falloDrenaje?: () => void,
 ): Promise<T> {
   const ambito = new AbortController();
   const vigencia = AbortSignal.any([vigenciaAdmision, ambito.signal]);
@@ -133,12 +134,14 @@ export async function conCicloHttpSeguridad<T>(
           cerrarAdmision();
           if (errorCierre) {
             fallo = true;
+            falloDrenaje?.();
             throw errorCierre;
           }
           try {
             await confirmarDrenaje(perdidaCaso, confirmarSolicitudes, confirmarTrabajo);
           } catch (causa) {
             fallo = true;
+            falloDrenaje?.();
             throw new Error('No se pudo confirmar el drenaje HTTP del caso.', { cause: causa });
           }
           archivosCaso?.limpiar();

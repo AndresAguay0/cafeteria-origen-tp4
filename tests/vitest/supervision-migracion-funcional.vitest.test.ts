@@ -7,6 +7,7 @@ import { archivoMigracionFuncional } from '../adopcion-reserva-migracion-funcion
 import { titulosMigracion } from '../migracion-funcional-recorrido';
 import { crearRegistroPersistente } from '../../scripts/testing/registro-persistente';
 import { leerConstanciaLocal } from '../../scripts/testing/custodia-postgres-local';
+import { crearRegistroDiagnosticoMigracion } from '../../scripts/testing/runner-funcional-local';
 import { ambitoMigracionFuncional, supervisarMigracionFuncional,
   type PuertosSupervisionMigracion } from '../../scripts/testing/supervisor-migracion-funcional';
 
@@ -54,6 +55,21 @@ function entorno(opciones: { incompleto?: boolean; cierre?: 'listener' | 'pool' 
   };
   return { puerto: puertos, solicitud: { ejecucion: 'ejecucion-prueba', perfil, ruta: perfil.ruta }, traza, retuvo: () => !!documento };
 }
+
+it('CA-AM-7: el receptor IPC limita el diagnóstico al inventario y a campos saneados', () => {
+  const salida = vi.fn();
+  const registrar = crearRegistroDiagnosticoMigracion(salida);
+  const causa = { criterio: 'CA-1', origen: 'consumidor', etapa: 'peticion', categoria: 'asercion' };
+  registrar({ ...causa, criterio: 'CA-31' }, true);
+  registrar(causa, false);
+  registrar({ ...causa, categoria: 'secreto' }, true);
+  registrar({ ...causa, mensaje: 'secreto', stack: 'secreto' }, true);
+  registrar({ ...causa, origen: 'participante', etapa: 'drenaje', categoria: 'reserva-perdida' }, true);
+  expect(salida.mock.calls).toEqual([
+    ['Migración funcional · primera causa · CA-1 · consumidor · peticion · asercion'],
+    ['Migración funcional · fallo posterior · CA-1 · participante · drenaje · reserva-perdida'],
+  ]);
+});
 
 it('CA-AM-9 y CA-AM-10: libera tras los siete resultados y el cierre de control supervisado', async () => {
   const f = entorno();

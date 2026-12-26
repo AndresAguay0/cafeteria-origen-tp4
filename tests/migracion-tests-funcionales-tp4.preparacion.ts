@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { z } from 'zod';
+import { anotarErrorCasoMigracion } from './migracion-funcional-recorrido';
+import { anotarFalloReservaTp4, diagnosticoReservaTp4 } from '../src/testing/vigencia-http-reservada';
 import type {
   Facturacion, ItemPedido, Mesa, MutationCrearPedidoArgs, MutationLoginArgs,
   Pedido, Producto, QueryPedidoArgs, Rol, Usuario,
@@ -143,6 +145,8 @@ async function conPedido(
   verificarRestauracion?: () => Promise<void>,
 ) {
   const errores: unknown[] = [];
+  const diagnostico = diagnosticoReservaTp4.getStore();
+  const fallosPrevios = diagnostico?.fallos.length;
   let idAcreditado: string | undefined;
   try {
     const respuesta = await post(visitante, CREAR_PEDIDO, variables);
@@ -153,12 +157,17 @@ async function conPedido(
     }
     await verificar(leerCampo(respuesta, 'crearPedido', pedido));
   } catch (error) {
+    if (diagnostico && diagnostico.fallos.length === fallosPrevios) anotarErrorCasoMigracion(error);
     errores.push(error);
   } finally {
+    const antesLimpieza = diagnostico?.fallos.length;
     try {
       await control.finalizarIntentoDePedido(idAcreditado);
       if (idAcreditado !== undefined) await verificarRestauracion?.();
     } catch (error) {
+      if (diagnostico && diagnostico.fallos.length === antesLimpieza) {
+        anotarFalloReservaTp4({ origen: 'consumidor', etapa: 'limpieza', categoria: 'no-confirmado' });
+      }
       errores.push(error);
     }
   }
