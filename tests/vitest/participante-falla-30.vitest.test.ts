@@ -1,3 +1,5 @@
+import { IncomingMessage, ServerResponse } from 'node:http';
+import { Socket } from 'node:net';
 import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +9,7 @@ import { archivoFalla30, bloqueFalla30, casosFalla30 } from '../../scripts/testi
 import type { InstalacionProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
 import { leerConstanciaFalla30 } from '../../scripts/testing/admision-seguridad';
 import { crearProyectoComposePiloto } from '../../scripts/testing/transporte-comandos-docker';
+import type { observarHttpTp4 } from '../../scripts/testing/http-seguridad-tp4';
 
 const dobles = vi.hoisted(() => ({
   falloNode: false,
@@ -118,6 +121,51 @@ beforeEach(() => {
 });
 
 describe('Participante de falla 30 con puertos aislados', () => {
+  it('CA-20: el POST de falla 30 registra y drena el trabajo del Apollo CommonJS', async () => {
+    const { ejecutarParticipanteFalla30 } = await import('../../scripts/testing/participante-falla-30');
+    // La app bajo tsx usa esta exportación, igual que src/graphql/servidor.ts.
+    const { ApolloServer, HeaderMap }: typeof import('@apollo/server') = require('@apollo/server');
+    const apollo = new ApolloServer({ typeDefs: 'type Query { ejemplo: String }' });
+    const ejecutar = vi.spyOn(ApolloServer.prototype, 'executeHTTPGraphQLRequest').mockResolvedValue({
+      headers: new HeaderMap(), body: { kind: 'complete', string: '{"data":{"ejemplo":null}}' },
+    });
+    const req = new IncomingMessage(new Socket());
+    req.method = 'POST';
+    req.url = '/graphql';
+    const res = new ServerResponse(req);
+    res.setHeader('Content-Type', 'application/json');
+    const { canal, base, retener } = instanciar();
+    const trabajos: Promise<unknown>[] = [];
+    const confirmar = vi.fn(async () => 'confirmado');
+    dobles.cargar.mockImplementation(async (
+      _alcance, _accesos, _puertos, registrar, atender: ReturnType<typeof observarHttpTp4>['atender'],
+    ) => {
+      await atender({ req, res }, () => {
+        void apollo.executeHTTPGraphQLRequest({
+          httpGraphQLRequest: {
+            method: 'POST', headers: new HeaderMap(), search: '', body: { query: '{ ejemplo }' },
+          },
+          context: async () => ({}),
+        }).then(() => res.emit('finish'));
+      }, trabajo => trabajos.push(trabajo));
+      return registrar(confirmar);
+    });
+
+    try {
+      const salida = await ejecutarParticipanteFalla30(entrada, canal, base);
+      expect(ejecutar).toHaveBeenCalledOnce();
+      expect(retener).not.toHaveBeenCalled();
+      expect(await Promise.allSettled(trabajos)).toEqual([
+        { status: 'fulfilled', value: [undefined] },
+        { status: 'fulfilled', value: undefined },
+      ]);
+      expect(salida.codigoSalida).toBe(0);
+      expect(confirmar).toHaveBeenCalledOnce();
+    } finally {
+      ejecutar.mockRestore();
+    }
+  });
+
   it('CA-15/17: instala la guarda, ejecuta Node en el ámbito y confirma fuera del ciclo', async () => {
     const { ejecutarParticipanteFalla30 } = await import('../../scripts/testing/participante-falla-30');
     const { canal, base } = instanciar();
