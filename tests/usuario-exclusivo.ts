@@ -53,7 +53,8 @@ function errorDeFixture(error: unknown, etapa: string, reservado: boolean): unkn
 export async function conUsuarioExclusivo(
   rol: Rol,
   caso: (usuario: UsuarioExclusivo) => Promise<void>,
-  opciones?: Readonly<{ uuid: string }>
+  opciones?: Readonly<{ uuid: string }>,
+  falloPreparacion?: () => void,
 ): Promise<void> {
   let username: string;
 
@@ -194,6 +195,7 @@ export async function conUsuarioExclusivo(
       try {
         await ejecutarFase('preparacion', crear);
       } catch (error) {
+        falloPreparacion?.();
         cicloHttp?.registrarFallo();
         // Una violación de unicidad confirma que el INSERT no creó una fila.
         if (!reserva && error instanceof Error && 'code' in error && error.code === '23505') {

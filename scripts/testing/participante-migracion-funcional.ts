@@ -10,6 +10,7 @@ import { observarMigracion, type EnviarMigracion, type PuertosCasoMigracion, typ
 import type { CanalParticipante, EntradaParticipante } from './bootstrap-reserva';
 import { observarHttpTp4 } from './http-seguridad-tp4';
 import { abrirCasoTransporteHttpSeguridad, crearEscuchaHttpSeguridad } from './transporte-http-seguridad';
+import { anotarFalloReservaTp4, conCausaRetencionTp4 } from '../../src/testing/vigencia-http-reservada';
 
 let registro: PuertosCasoMigracion | undefined;
 
@@ -68,6 +69,7 @@ export async function ejecutarParticipanteMigracionFuncional(
     instalacion.puertos.retenerBarrera(motivo);
   };
   let errorCasos: unknown;
+  let inicioRegistro = false;
   const salida = await arrancarMigracionFuncionalReservada(entrada, {
     canal, proveedor: instalacion, mesasRequeridas: [1, 3, 7, 9],
     async instalarGuarda() { instalarProveedorReservado({ ...instalacion, proposito: 'peticion' }); },
@@ -83,7 +85,7 @@ export async function ejecutarParticipanteMigracionFuncional(
       let restaurar: (() => boolean) | undefined;
       try {
         const { ApolloServer } = await import('@apollo/server');
-        const http = observarHttpTp4('autorizacion', vigencia, () => retener('limpieza-pendiente'));
+        const http = observarHttpTp4('autorizacion', vigencia, causa => conCausaRetencionTp4(causa, () => retener('limpieza-pendiente')));
         restaurar = http.observarApollo(ApolloServer.prototype);
         const { pool } = await import('../../src/db');
         pools.push(pool);
@@ -95,8 +97,12 @@ export async function ejecutarParticipanteMigracionFuncional(
         const limpieza = crearPoolReservado({ ...instalacion, proposito: 'limpieza' });
         pools.push(persistencia, limpieza);
         const escuchar = crearEscuchaHttpSeguridad(createServer, () => retener('cierre'));
+        inicioRegistro = true;
         await ejecutarRegistroMigracion({
-          sesiones, vigencia, verificar, retener, persistencia, limpieza, conUsuario: conUsuarioExclusivo,
+          sesiones, vigencia, verificar, retener, persistencia, limpieza,
+          conUsuario: (rol, caso) => conUsuarioExclusivo(rol, caso, undefined, () => anotarFalloReservaTp4({
+            origen: 'fixture', etapa: 'preparacion', categoria: vigencia.aborted ? 'reserva-perdida' : 'operacion-fallida',
+          })),
           async abrirHttp(identidad, signal) {
             await verificar();
             const caso = await abrirCasoTransporteHttpSeguridad(identidad, signal, {
@@ -123,7 +129,12 @@ export async function ejecutarParticipanteMigracionFuncional(
             return caso;
           },
         }, registrar);
-      } catch (error) { errores.push(error); }
+      } catch (error) {
+        if (!inicioRegistro) anotarFalloReservaTp4({
+          origen: 'participante', etapa: 'apertura', categoria: 'operacion-fallida',
+        });
+        errores.push(error);
+      }
       finally {
         const cierres = await Promise.allSettled(pools.map(pool => pool.end()));
         for (const cierre of cierres) if (cierre.status === 'rejected') errores.push(cierre.reason);

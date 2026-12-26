@@ -18,6 +18,20 @@ import { abrirAmbitoLinux } from './vigilancia-local-linux';
 import { ambitoMigracionFuncional, archivoMigracionFuncional, capacidadesMigracionFuncional } from '../../tests/adopcion-reserva-migracion-funcional-tp4';
 import { resultadosMigracionCompletos, titulosMigracion, type ResultadoMigracion } from '../../tests/migracion-funcional-recorrido';
 import { supervisarMigracionFuncional } from './supervisor-migracion-funcional';
+import { copiarFallosRetencionTp4, maxFallosRetencionTp4 } from '../../src/testing/vigencia-http-reservada';
+
+const criteriosMigracion = titulosMigracion.map(titulo => titulo.split(':', 1)[0]);
+
+export function crearRegistroDiagnosticoMigracion(diagnosticar: (mensaje: string) => void) {
+  let cantidad = 0;
+  return (causa: unknown, escuchaAutorizada: boolean) => {
+    if (cantidad >= maxFallosRetencionTp4) return;
+    const [fallo] = copiarFallosRetencionTp4([causa], escuchaAutorizada ? criteriosMigracion : []);
+    if (!fallo || fallo.variante) return;
+    const orden = cantidad++ === 0 ? 'primera causa' : 'fallo posterior';
+    diagnosticar(`Migración funcional · ${orden} · ${fallo.criterio ?? 'selección'} · ${fallo.origen} · ${fallo.etapa} · ${fallo.categoria}`);
+  };
+}
 
 const seleccionPedidos = [seleccionPedidosDocker.archivo];
 const propositos = ['vigencia', 'escuchar', 'preparacion', 'peticion', 'persistencia', 'limpieza'];
@@ -134,6 +148,7 @@ async function iniciarParticipanteLocal(
   let registrado = false;
   let autorizoEscucha = false;
   const resultadosMigracion: ResultadoMigracion[] = [];
+  const registrarDiagnostico = crearRegistroDiagnosticoMigracion(mensaje => console.error(mensaje));
   const backends: IdentidadBackend[] = [];
   let ultimo = 0;
   let turno = Promise.resolve();
@@ -149,6 +164,9 @@ async function iniciarParticipanteLocal(
   const perdida = AbortSignal.any([perdido.signal, sesion.perdida, grupo.perdida]);
   const interrumpir = () => { if (proceso.connected) proceso.disconnect(); };
   const revocar = () => {
+    if (migracion && !terminado && (sesion.perdida.aborted || grupo.perdida.aborted)) {
+      registrarDiagnostico({ origen: 'participante', etapa: 'cierre', categoria: 'reserva-perdida' }, autorizoEscucha);
+    }
     interrumpir();
     if (linux && !terminado) {
       proceso.kill('SIGKILL');
@@ -159,7 +177,12 @@ async function iniciarParticipanteLocal(
   if (perdida.aborted) revocar();
   let observacion: Promise<void> | undefined;
   const vigilancia = setInterval(() => {
-    observacion ??= custodia.verificar().catch(() => perdido.abort()).finally(() => { observacion = undefined; });
+    observacion ??= custodia.verificar().catch(() => {
+      if (migracion && !terminado && !perdida.aborted) {
+        registrarDiagnostico({ origen: 'participante', etapa: 'cierre', categoria: 'reserva-perdida' }, autorizoEscucha);
+      }
+      perdido.abort();
+    }).finally(() => { observacion = undefined; });
   }, 1500);
   async function cerrarArbol() {
     clearInterval(vigilancia);
@@ -181,6 +204,11 @@ async function iniciarParticipanteLocal(
     };
     const canal = { etiqueta: String(identidad.pid), desconexion: perdida };
     proceso.on('message', (peticion: unknown) => {
+      if (migracion && objeto(peticion) && peticion.proposito === 'diagnostico-migracion') {
+        // Solo observación del hijo asignado. No responde ni modifica la autorización o el cierre.
+        if (!terminado && !completado) registrarDiagnostico(peticion.causa, autorizoEscucha);
+        return;
+      }
       turno = turno.then(async () => {
         if (!objeto(peticion) || peticion.id !== ++ultimo || typeof peticion.proposito !== 'string' ||
             !proceso.connected || perdida.aborted || completado || !custodia.vigenteAhora()) throw new Error('Canal local revocado.');

@@ -4,6 +4,7 @@ import type { AlcanceSeguridad, CasoSeguridad } from '../../scripts/testing/admi
 import type { SolicitudParticipante } from '../../scripts/testing/bootstrap-reserva';
 import { ejecutarHijoPiloto } from '../../scripts/testing/control-piloto-docker';
 import { archivoFalla30, bloqueFalla30, inventarioFalla30 } from '../../scripts/testing/registro-falla-30';
+import { archivoMigracionFuncional, capacidadesMigracionFuncional } from '../adopcion-reserva-migracion-funcional-tp4';
 
 const { leerProceso } = vi.hoisted(() => ({ leerProceso: vi.fn() }));
 vi.mock('node:fs/promises', async importar => ({
@@ -16,6 +17,44 @@ function diferida() {
   const promesa = new Promise<void>(resolve => { resolver = resolve; });
   return { promesa, resolver };
 }
+
+it('CA-AM-7: el hijo local envía la causa por IPC antes de invalidar la reserva', async () => {
+  const proceso = { pid: 777, inicio: '9876' };
+  const destino = { instancia: 'instancia-simulada', base: 'origen_test' };
+  const solicitud: SolicitudParticipante = {
+    ejecucion: 'ejecucion-simulada', modo: 'test', destino, proceso,
+    seleccion: [archivoMigracionFuncional], capacidades: capacidadesMigracionFuncional,
+  };
+  const ipc = Object.assign(new EventEmitter(), {
+    pid: proceso.pid,
+    env: { NODE_ENV: 'test', DB_PASSWORD: 'simulada' },
+    send: vi.fn((mensaje: { id?: number }, confirmar: (error: Error | null) => void) => {
+      queueMicrotask(() => {
+        confirmar(null);
+        if (mensaje.id !== undefined) ipc.emit('message', { id: mensaje.id, autorizado: true });
+      });
+    }),
+  });
+  const causa = { criterio: 'CA-1', origen: 'consumidor', etapa: 'peticion', categoria: 'asercion' } as const;
+  const desenlace = ejecutarHijoPiloto(ipc, undefined, false, {
+    migracionFuncional: true,
+    async identificar() { return proceso; },
+    async ejecutar(entrada, canal, _configuracion, instalacion, escuchar, _registrar, diagnosticar) {
+      expect((await canal.solicitar(entrada.solicitud)).aceptada).toBe(true);
+      expect(await escuchar()).toBe(true);
+      diagnosticar(causa);
+      instalacion.puertos.retenerBarrera('cierre');
+      throw new Error('fallo privado');
+    },
+  });
+  ipc.emit('message', { tipo: 'ejecutar', solicitud, inventario: { destino, ruta: { host: '127.0.0.1', puerto: 55432 } } });
+  await expect(desenlace).rejects.toThrow('fallo privado');
+  expect(ipc.send.mock.calls.map(([mensaje]) => mensaje)).toEqual([
+    { id: 1, proposito: 'acreditar' },
+    { id: 2, proposito: 'escuchar' },
+    { proposito: 'diagnostico-migracion', causa },
+  ]);
+});
 
 it('CA-24/CA-25: el hijo IPC ejecuta el recorrido local autorizado de E y confirma el fin después de su cierre', async () => {
   const traza: string[] = [];

@@ -11,7 +11,7 @@ import { stop as detenerEsbuild } from 'esbuild';
 import { identificadorExplicito, type InventarioDocker } from '../../src/testing/reserva-exclusiva';
 import {
   copiarDiagnosticoRetencionTp4, copiarFallosRetencionTp4, diagnosticarRetencionTp4, diagnosticoReservaTp4,
-  maxFallosRetencionTp4, type DiagnosticoRetencionTp4,
+  maxFallosRetencionTp4, type CausaRetencionTp4, type DiagnosticoRetencionTp4,
 } from '../../src/testing/vigencia-http-reservada';
 import {
   acreditarParticipante, coincideParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type CanalParticipante,
@@ -94,7 +94,8 @@ interface RecorridoPedidosLocalHijo {
   identificar(pid: number): Promise<IdentidadProceso>;
   ejecutar(entrada: EntradaParticipante, canal: CanalParticipante, configuracion: Record<string, unknown>,
     instalacion: InstalacionHijoPiloto, autorizarEscucha: () => Promise<boolean>,
-    registrarMigracion: (resultado: ResultadoMigracion) => Promise<void>): Promise<void>;
+    registrarMigracion: (resultado: ResultadoMigracion) => Promise<void>,
+    diagnosticarMigracion: (causa: CausaRetencionTp4) => void): Promise<void>;
 }
 
 interface RecorridoSeguridadHijo {
@@ -246,6 +247,12 @@ export async function ejecutarHijoPiloto(
         async comprobar({ proposito }) { return await autorizar(proposito) ? 'vigente' : 'denegado'; },
       },
       retenerBarrera(motivo) {
+        if (pedidosLocal?.migracionFuncional) {
+          const { primeraRetencion } = diagnosticarRetencionTp4({
+            origen: 'participante', etapa: motivo === 'cierre' ? 'cierre' : 'limpieza', categoria: 'no-confirmado',
+          });
+          diagnosticoReservaTp4.getStore()?.reportar(primeraRetencion);
+        }
         if (inventarioEstricto && !retencionEnviada) {
           retencionEnviada = true;
           const diagnostico = tp4 && diagnosticarRetencionTp4({
@@ -266,6 +273,9 @@ export async function ejecutarHijoPiloto(
     if (!coincide) throw fallo();
     await pedidosLocal.ejecutar(entrada, canal, configuracion, instalacion, () => autorizar('escuchar'), async resultado => {
       if (!pedidosLocal.migracionFuncional || !await autorizar('resultado-migracion', undefined, resultado)) throw fallo();
+    }, causa => {
+      // El envío se encola antes de la retención y su entrega no condiciona el cierre.
+      if (pedidosLocal.migracionFuncional) proceso.send?.({ proposito: 'diagnostico-migracion', causa }, () => {});
     });
     if (!await autorizar('completado')) throw fallo();
   } else if (planAutorizado && esHistoricoSeguridad(solicitud.seleccionCalificada)) {
