@@ -19,8 +19,10 @@
 - [ ] 3.2 Validar las baterías completas en los entornos autorizados, una vez satisfechas sus precondiciones.
   - Para CA-5, acreditar ambos destinos Docker y la disponibilidad de los archivos que requiere Vitest. Registrar los tres resultados y cierres sobre la misma revisión.
   - CA-6 a CA-8 acreditados el 24/12/2026. La evidencia de la ejecución y el cierre de `npm test` sin Docker con PostgreSQL 16 privado en Ubuntu WSL2 con systemd figura abajo.
+  - Batería integral de seguridad acreditada por E el 26/12/2026 sobre `a9d6c5b` (PR #260). `npm run test:seguridad` terminó con salida `0`, seis reservas liberadas, complemento histórico cerrado y sin residuos de los pilotos. [Registro operativo](../../../docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026).
 - [ ] 3.3 Registrar resultados, limitaciones e integrar mediante PR revisado.
   - Resultados y alcance de CA-6 a CA-8 registrados en [docs/base-testing.md](../../../docs/base-testing.md#acreditación-operativa-de-ca-6-a-ca-8-del-24122026).
+  - Resultados de seguridad, antecedentes de retención y recuperación supervisada y referencia del log registrados en la [acreditación de seguridad del 26/12/2026](../../../docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026).
 
 ### Verificación aislada de CA-6 a CA-8
 
@@ -56,8 +58,8 @@
 - Typecheck: satisfactorio.
 
 Se verifica la integridad del inventario funcional por archivo.
-La integración de las selecciones reservadas y la acreditación
-de las baterías completas permanecen pendientes.
+En esa etapa quedaban pendientes la integración de las selecciones
+reservadas y la acreditación de las baterías completas.
 
 No se habilitan automáticamente los consumidores de C.
 
@@ -66,7 +68,7 @@ No se habilitan automáticamente los consumidores de C.
 - `origin/dev` contiene los consumidores del PR #225 (`8574fde`) y la CLI de falla 30 del PR #255 (`dc95d90`). El RED `4fdf8cf` observó seis incumplimientos de inventario y atribución de CA-69.
 - Cada participante coteja el grafo fijado y su registro físico antes de cargar la suite. La sesión usa BARISTA en CA-70 y CA-71. CA-72, CA-73, CA-74, CA-75 y CA-76 usan ADMIN. CA-66, CA-67 y cookies CA-1 a CA-3 usan el mapa de sesión y carecen de acceso SQL propio. CA-70 y CA-72 reciben fachadas reservadas para sus pedidos y productos exclusivos. La evidencia HTTP de CA-69 queda en el resultado de CA-71.
 - El runner asigna los doce casos TP4 a cinco selecciones independientes y asigna una sola vez falla 30 a su propia selección, con doce registros para diez escenarios efectivos. El complemento conserva los veinte archivos históricos y excluye los ocho casos TP4 trasladados. `seguridad-graphql.test.ts` permanece en el complemento para sus 25 casos históricos, cuyo registro excluye el bloque reservado de falla 30. El complemento solo se despacha después de resultados completos y liberación confirmada de las seis reservas.
-- La validación aislada cubre discrepancias de grafo y registro, autorización IPC, precarga, cierre y ausencia de delegación histórica ante rechazo. La autorización operativa, los recursos acreditados, la ventana por selección y el cierre en el destino privado siguen pendientes. La entrada general falla de forma cerrada mientras no exista esa composición autorizada.
+- La validación aislada cubrió discrepancias de grafo y registro, autorización IPC, precarga, cierre y ausencia de delegación histórica ante rechazo. En esa etapa quedaban pendientes la autorización operativa, la acreditación de los recursos, la ventana por selección y el cierre en el destino privado. La ejecución del 26/12/2026 está registrada en la tarea 3.2.
 - La selección de regresión aprobó 168 pruebas aisladas en 13 archivos y el runner funcional aprobó sus tres pruebas aisladas. Typecheck, OpenSpec strict para los tres cambios y `git diff --check` finalizaron correctamente.
 
 ### Revisión previa al PR

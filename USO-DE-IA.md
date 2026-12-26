@@ -1401,3 +1401,20 @@ Los GREEN focalizados correspondientes finalizaron correctamente. Ambos proyecto
 **Evidencia** — [Seguimiento de catálogo de variedades](openspec/changes/catalogo-variedades/tasks.md) · [Sesión abreviada de Codex](docs/sesiones/2026-12-23-verificacion-operativa-catalogo-variedades-abreviada.md).
 
 El original de 9171 líneas se conserva localmente fuera del repositorio. La sesión abreviada contiene 495 líneas, conserva los nueve prompts completos en orden cronológico y reduce el volumen en un 94,60 %.
+
+### 2026-12-26 · Integrante E (Ailén Villalba) · Acreditación operativa integral de seguridad
+
+**Intervención humana** — E aportó la evidencia de `npm run test:seguridad`
+sobre `a9d6c5bc6e5a76de603d1753f39608a459ec4859` (PR #260), en Docker
+Desktop, Ubuntu WSL2 y Node 22.24.0. La ejecución terminó con salida `0`,
+seis reservas liberadas y cierre confirmado del complemento histórico.
+
+**Uso de Codex** — Codex documentó el resultado aportado por E, ordenó
+los antecedentes de los PR #257 a #260 y vinculó la evidencia con las
+tareas de validación y registro del runner. Los intentos retenidos, sus
+recuperaciones supervisadas y la ejecución exitosa quedaron registrados
+por separado. La sesión de documentación se limitó a comprobaciones
+estáticas. El nombre del log y su SHA256 provienen de la evidencia
+aportada por E.
+
+**Evidencia** — [Resultados, cierre y referencia del log original](docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026).

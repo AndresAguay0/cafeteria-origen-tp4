@@ -533,3 +533,34 @@ Cierre del proyecto histórico confirmado, conservando el volumen.
 Los tres tramos finalizaron con código de salida 0. El PR #231 integró
 el registro de CA-5 de `integracion-runners-reserva`. El alcance de esta
 corrida fue la selección funcional Docker descrita arriba.
+
+### Acreditación operativa de seguridad del 26/12/2026
+
+El integrante E acreditó la ejecución integral de `npm run test:seguridad`
+en la revisión `a9d6c5bc6e5a76de603d1753f39608a459ec4859` del PR #260,
+con Docker Desktop, Ubuntu WSL2 y Node 22.24.0.
+
+- Las cinco selecciones TP4 aprobaron 12/12 casos.
+- Falla 30 aprobó 10 escenarios. El runner emitió 12 registros de
+  resultado al contar los dos registros padre.
+- Se liberaron las seis reservas. El complemento histórico ejecutó sus
+  20 archivos con salida `0` y cierre confirmado.
+- La salida general fue `0`. El registro persistente quedó vacío y la
+  inspección final confirmó la ausencia de contenedores, redes y volúmenes
+  de los pilotos. El checkout quedó limpio y los demás proyectos Docker
+  permanecieron activos.
+
+El registro original es `origen-seguridad-a9d6c5b-20261226T071511Z.log`.
+El SHA256 informado es
+`8c8efa71b7dfbae527314fa3ab39372fc5fc90ff83987282b98a0836de112b2b`.
+
+| PR y revisión | Resultado operativo |
+| --- | --- |
+| [#257](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/257) · `2aa062b` | La composición integrada interrumpió la batería en la primera selección, sesión, con salida `1`, cierre incierto y retención `limpieza-pendiente`. |
+| [#258](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/258) · `dcb1b4a` | El diagnóstico recuperó la primera causa del reintento fallido. CA-66 vigente informó `apollo-no-observado` durante la petición y luego `reserva-perdida` durante el drenaje. |
+| [#259](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/259) · `138ad83` | La corrección del observador de CA-66 permitió aprobar y liberar las cinco selecciones TP4 (12/12). Falla 30 quedó retenida con salida `1`, cierre incierto y `limpieza-pendiente`. |
+| [#260](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/260) · `a9d6c5b` | La corrección de la observación de Apollo en falla 30 precedió a la ejecución integral exitosa registrada arriba. |
+
+Las recuperaciones supervisadas de los intentos retenidos correspondieron
+al cierre de sus destinos y marcas. La acreditación de la batería completa
+corresponde a la ejecución del PR #260.
