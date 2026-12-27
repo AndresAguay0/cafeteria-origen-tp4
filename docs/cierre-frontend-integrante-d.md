@@ -394,3 +394,104 @@ No se amplía el alcance funcional ni se duplican E2E.
 No se declaran aprobaciones ni ejecuciones inexistentes.
 No se archivan especificaciones con tareas pendientes.
 
+
+
+## Actualización del integrante D — 27/12/2026
+
+Base documental: dev 254b669, PR #271.
+
+### Integraciones confirmadas
+
+- PR #251: infraestructura de testing integrada.
+- PR #252: cierre documental anterior integrado.
+- PR #260: acreditación operativa integral de seguridad
+  sobre a9d6c5b, con salida 0.
+- PR #271: acreditación de la selección reservada de
+  migración funcional sobre 0249f29, con CA-1 a CA-7
+  aprobados y liberación de la reserva.
+
+### Reutilización de evidencias
+
+La integrante E confirmó que pueden reutilizarse las
+evidencias anteriores de npm test, Docker funcional
+y Playwright, identificando sus revisiones y alcances.
+
+La validación integral definitiva se coordinará una
+vez completada la integración de seguridad.
+
+Se mantienen las salvedades históricas sin atribuir
+confirmaciones retroactivas.
+
+### Verificación adicional de probarConexion
+
+Valentina realizó una revisión estática del servicio,
+el resolver y las pruebas de seguridad existentes,
+complementada con tres ejecuciones directas del
+servicio en Docker, con Node 22.24.0.
+
+Resultados:
+
+- 127.0.0.1: tres paquetes enviados y recibidos,
+  sin pérdida y con error null.
+- proveedor.origen.com: error de resolución del nombre,
+  sin información sensible detectada.
+- Proceso sintético: ejecutarComando devolvió
+  literalmente la marca ficticia MARCA12345 en stderr.
+
+Se verificó estáticamente la restricción a ADMIN,
+la validación del host y la ejecución sin shell.
+
+No se detectó una fuga efectiva en los casos observados.
+La prueba sintética confirma que el servicio genérico
+no filtra stderr, pero no demuestra una fuga mediante
+la operación GraphQL.
+
+La garantía general de confidencialidad de las salidas
+permanece pendiente de resolución con B y C.
+
+No se modificó código productivo ni base de datos.
+
+### Estado de cierre
+
+Se mantienen 95 de 109 tareas cerradas (87,2 %).
+
+Las cinco tareas de regresión disponen de evidencia
+aislada, pero todavía requieren acreditar las
+condiciones restantes de cierre.
+
+Las seis tareas de integración real permanecen abiertas
+hasta la validación integral correspondiente.
+
+Las tres tareas con salvedades históricas conservan
+su estado hasta la resolución grupal.
+
+No se duplican pruebas E2E ni se amplía el alcance.
+No se atribuyen nuevas ejecuciones integrales a D.
+
+
+### Verificación aislada final del integrante D — 27/12/2026
+
+Sobre la revisión 254b669 de dev:
+
+- Frontend: 830/830 pruebas, 34/34 archivos.
+- Cliente GraphQL: 106/106 pruebas, 5/5 archivos.
+- Total aislado: 936/936 pruebas, 39/39 archivos.
+- TypeScript y GraphQL Codegen: aprobados.
+- OpenSpec estricto: 47/47 elementos válidos.
+- git diff --check: sin errores.
+
+La ejecución general de Vitest sobre esa revisión registró
+2051/2163 pruebas aprobadas y 112 fallos.
+
+Las verificaciones aisladas no sustituyen la validación integral.
+Se mantienen 95/109 tareas cerradas y 14 pendientes.
+
+No se identificó implementación adicional del frontend.
+El cierre restante depende de la validación compartida y de
+resolver las salvedades documentales e históricas.
+
+El acuerdo registrado en 40b5a25 permite compartir las evidencias
+de regresión integral sobre una revisión común de dev, evitando
+ejecuciones redundantes.
+
+No se modificaron funcionalidades, pruebas ni casillas de OpenSpec.
