@@ -467,3 +467,31 @@ su estado hasta la resolución grupal.
 
 No se duplican pruebas E2E ni se amplía el alcance.
 No se atribuyen nuevas ejecuciones integrales a D.
+
+
+### Verificación aislada final del integrante D — 27/12/2026
+
+Sobre la revisión 254b669 de dev:
+
+- Frontend: 830/830 pruebas, 34/34 archivos.
+- Cliente GraphQL: 106/106 pruebas, 5/5 archivos.
+- Total aislado: 936/936 pruebas, 39/39 archivos.
+- TypeScript y GraphQL Codegen: aprobados.
+- OpenSpec estricto: 47/47 elementos válidos.
+- git diff --check: sin errores.
+
+La ejecución general de Vitest sobre esa revisión registró
+2051/2163 pruebas aprobadas y 112 fallos.
+
+Las verificaciones aisladas no sustituyen la validación integral.
+Se mantienen 95/109 tareas cerradas y 14 pendientes.
+
+No se identificó implementación adicional del frontend.
+El cierre restante depende de la validación compartida y de
+resolver las salvedades documentales e históricas.
+
+El acuerdo registrado en 40b5a25 permite compartir las evidencias
+de regresión integral sobre una revisión común de dev, evitando
+ejecuciones redundantes.
+
+No se modificaron funcionalidades, pruebas ni casillas de OpenSpec.
