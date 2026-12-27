@@ -9,6 +9,7 @@ import {
 import { observarMigracion, type EnviarMigracion, type PuertosCasoMigracion, type ResultadoMigracion } from '../../tests/migracion-funcional-recorrido';
 import type { CanalParticipante, EntradaParticipante } from './bootstrap-reserva';
 import { observarHttpTp4 } from './http-seguridad-tp4';
+import { cargarPrototipoApolloTp4 } from './participante-seguridad-tp4';
 import { abrirCasoTransporteHttpSeguridad, crearEscuchaHttpSeguridad } from './transporte-http-seguridad';
 import { anotarFalloReservaTp4, conCausaRetencionTp4 } from '../../src/testing/vigencia-http-reservada';
 
@@ -84,9 +85,8 @@ export async function ejecutarParticipanteMigracionFuncional(
       const pools: { end(): Promise<void> }[] = [];
       let restaurar: (() => boolean) | undefined;
       try {
-        const { ApolloServer } = await import('@apollo/server');
         const http = observarHttpTp4('autorizacion', vigencia, causa => conCausaRetencionTp4(causa, () => retener('limpieza-pendiente')));
-        restaurar = http.observarApollo(ApolloServer.prototype);
+        restaurar = http.observarApollo(await cargarPrototipoApolloTp4());
         const { pool } = await import('../../src/db');
         pools.push(pool);
         const { default: app } = await import('../../src/app');

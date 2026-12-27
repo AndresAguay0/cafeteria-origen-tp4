@@ -292,6 +292,11 @@ async function ejecutarLocal(archivos: string[], entorno: NodeJS.ProcessEnv, lan
     NODE_ENV: 'test', DB_HOST: perfil.ruta.host, DB_PORT: String(perfil.ruta.puerto),
     DB_NAME: 'origen_test', DB_USER: 'origen_test_app', DB_PASSWORD: entorno.DB_PASSWORD,
     SESSION_SECRET: entorno.SESSION_SECRET,
+    ...(migracion ? {
+      TEST_RESET_TOKEN: entorno.TEST_RESET_TOKEN,
+      TEST_CLIENT_PASSWORD: entorno.TEST_CLIENT_PASSWORD,
+      TEST_BARISTA_PASSWORD: entorno.TEST_BARISTA_PASSWORD,
+    } : {}),
     ...(custodia.sistema === 'linux' ? { PATH: '/usr/bin:/bin' } : {
       SystemRoot: entorno.SystemRoot, TEMP: entorno.TEMP, TMP: entorno.TMP, USERPROFILE: entorno.USERPROFILE, PATH: entorno.PATH,
     }),
