@@ -35,6 +35,7 @@ export function crearRegistroDiagnosticoMigracion(diagnosticar: (mensaje: string
 
 const seleccionPedidos = [seleccionPedidosDocker.archivo];
 const propositos = ['vigencia', 'escuchar', 'preparacion', 'peticion', 'persistencia', 'limpieza'];
+const propositosDiagnosticoMigracion = [...propositos, 'acreditar', 'completado', 'resultado-migracion'];
 type Custodia = Awaited<ReturnType<typeof abrirCustodiaLocal>>;
 type LanzarHistorico = (argumentos: string[]) => Promise<{ success: boolean }>;
 type AmbitoLinux = Awaited<ReturnType<typeof abrirAmbitoLinux>>;
@@ -209,13 +210,18 @@ async function iniciarParticipanteLocal(
         if (!terminado && !completado) registrarDiagnostico(peticion.causa, autorizoEscucha);
         return;
       }
+      let etapa = 'canal';
       turno = turno.then(async () => {
         if (!objeto(peticion) || peticion.id !== ++ultimo || typeof peticion.proposito !== 'string' ||
             !proceso.connected || perdida.aborted || completado || !custodia.vigenteAhora()) throw new Error('Canal local revocado.');
+        etapa = 'ambito-linux';
         await linux?.verificar();
+        etapa = 'marca';
         const vigente = await registro.leer(marca.destino);
         const propia = vigente?.ejecucion === marca.ejecucion && vigente.revision === marca.revision;
+        if (propia) etapa = 'backends';
         const observados = propia ? await sesion.backendsParticipante?.(`origen-reserva-${marca.ejecucion}`) : undefined;
+        if (observados) etapa = 'autorizacion';
         const autorizado = observados && custodia.vigenteAhora() && !perdida.aborted && (peticion.proposito === 'acreditar' && !registrado
           ? acreditarParticipante({ marcaPropia: true, bloqueoVigente: true, asignado: { ...solicitud, canal } },
             canal, solicitud, { estado: () => terminado ? 'terminado' : 'activo', registrar() { registrado = true; } }).aceptada
@@ -227,6 +233,7 @@ async function iniciarParticipanteLocal(
         }
         if (peticion.proposito === 'escuchar') autorizoEscucha = true;
         if (peticion.proposito === 'resultado-migracion') {
+          etapa = 'resultado';
           const resultado = peticion.resultadoMigracion;
           const esperado = titulosMigracion[resultadosMigracion.length];
           if (!esperado || !objeto(resultado) || resultado.nombre !== esperado || resultado.nivel !== 0 ||
@@ -238,11 +245,23 @@ async function iniciarParticipanteLocal(
           console.log(`${esperado} · ${estado}`);
         }
         if (peticion.proposito === 'completado') {
+          etapa = 'cierre';
           if (migracion && !resultadosMigracionCompletos(resultadosMigracion)) throw new Error('Faltan resultados funcionales acreditados.');
           completado = true;
         }
+        etapa = 'respuesta';
         proceso.send({ id: peticion.id, autorizado: true }, error => { if (error) perdido.abort(); });
-      }).catch(() => perdido.abort());
+      }).catch(() => {
+        if (migracion && !terminado && !perdida.aborted) {
+          const recibido = objeto(peticion) ? peticion.proposito : undefined;
+          const proposito = typeof recibido === 'string' && propositosDiagnosticoMigracion.includes(recibido) ? recibido : 'desconocido';
+          const ultimoResultado = criteriosMigracion[resultadosMigracion.length - 1] ?? 'ninguno';
+          try {
+            console.error(`Migración funcional · rechazo IPC · ${etapa} · ${proposito} · último resultado ${ultimoResultado}`);
+          } catch { /* Un fallo del diagnóstico no impide revocar. */ }
+        }
+        perdido.abort();
+      });
     });
     proceso.send({ tipo: 'ejecutar', solicitud, perfil: custodia.perfil, inventario: custodia.inventario }, error => {
       if (error) perdido.abort();
