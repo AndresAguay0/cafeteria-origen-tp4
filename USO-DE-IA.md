@@ -695,6 +695,35 @@ de las condiciones pendientes, sin modificar
 funcionalidades ni declarar tareas no acreditadas.
 
 
+
+### 2026-12-27 - Verificación de conectividad y actualización documental
+
+- Herramienta: ChatGPT.
+- Responsable: Valentina Vitale (integrante D).
+- Objetivo: verificar la observación de confidencialidad
+  de probarConexion y actualizar las evidencias de cierre.
+- La IA asistió en la revisión del resolver, el servicio,
+  las especificaciones y las pruebas existentes.
+- Valentina ejecutó manualmente los comandos en PowerShell
+  y Docker y proporcionó sus resultados.
+
+Extractos reales obtenidos:
+
+- Ping local: 3 packets transmitted, 3 packets received.
+- Proveedor: ping: bad address 'proveedor.origen.com'.
+- Prueba sintética: "error": "MARCA12345\n".
+
+La revisión confirmó que ejecutarComando devuelve stderr
+sin filtrar. No se demostró una fuga efectiva mediante
+GraphQL ni se acreditó la confidencialidad general.
+
+Se actualizaron las evidencias documentales, conservando
+las revisiones originales y las condiciones pendientes.
+
+No se modificaron funcionalidades, pruebas ni base de
+datos. No corresponde un nuevo ciclo RED/GREEN por
+tratarse de una actualización exclusivamente documental.
+
 ## Integrante E — Ailén Villalba
 
 ### GraphQL Code Generator
