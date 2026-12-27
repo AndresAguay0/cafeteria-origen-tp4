@@ -1468,3 +1468,11 @@ aportada por E.
 **RED y GREEN aislados** — El commit `2f26390` reproduce un fallo del control de backends en la siguiente solicitud de persistencia. El supervisor revoca al hijo simulado y conserva la marca en memoria. El único fallo de la aserción final en RED fue la ausencia del diagnóstico previo a la desconexión. En GREEN, el padre registra la etapa, el propósito permitido y el último CA aceptado antes de revocar. La misma regresión verifica la ausencia del texto recibido y de la excepción en el registro, y la conservación de la revocación y de la marca. Ambos commits registran la coautoría de Codex. [Regresión de rechazo IPC](tests/vitest/rechazo-ipc-migracion-funcional.vitest.test.ts)
 
 **Verificación** — Pasaron 11 pruebas aisladas de rechazo IPC y supervisión, `npm run typecheck`, `git diff --check` y la validación estricta de OpenSpec de ambos cambios funcionales. La ejecución operativa, PostgreSQL, Docker y la marca retenida quedaron fuera de esta intervención.
+
+### 2026-12-27 · Integrante E (Ailén Villalba) · Acreditación operativa de la migración funcional TP4
+
+**Intervención humana** — E aportó la revisión validada, el resultado de CA-1 a CA-7, la confirmación de la liberación y el registro sin marcas, el entorno de ejecución y la referencia del log con su SHA-256.
+
+**Uso de Codex** — Codex documentó la constancia, verificó que la revisión corresponde a `dev` tras el PR #270 y cotejó las condiciones de liberación del supervisor con las tareas 5.3 a 5.5 de la adopción reservada. La intervención fue documental y se usó el resultado operativo aportado por E.
+
+**Evidencia** — [Acreditación operativa y referencia del log](docs/base-testing.md#acreditación-operativa-de-la-migración-funcional-tp4-del-27122026).

@@ -31,11 +31,13 @@
 
 - [x] 5.1 Revisar la implementación y comprobar typecheck y diff.
 - [x] 5.2 Integrar la selección y delegación previamente aprobadas (CA-AM-9).
-- [ ] 5.3 Acreditar el perfil operativo, custodia, destino privado y selección exacta.
-- [ ] 5.4 Ejecutar únicamente CA-1 a CA-7 y registrar sus primeros resultados auténticos.
-- [ ] 5.5 Verificar limpieza, restauración lógica y cierre supervisado (CA-AM-10).
+- [x] 5.3 Acreditar el perfil operativo, custodia, destino privado y selección exacta.
+- [x] 5.4 Ejecutar únicamente CA-1 a CA-7 y registrar sus primeros resultados auténticos.
+- [x] 5.5 Verificar limpieza, restauración lógica y cierre supervisado (CA-AM-10).
 - [x] 5.6 Documentar evidencias, limitaciones y resultados en USO-DE-IA.md y documentación pertinente.
 - [ ] 5.7 Completar la revisión e integración del cambio.
+
+[Acreditación operativa del 27/12/2026](../../../docs/base-testing.md#acreditación-operativa-de-la-migración-funcional-tp4-del-27122026) (5.3 a 5.5).
 
 No marcar tareas sin evidencia correspondiente.
 No fabricar RED ni inferir resultados reales de verificaciones aisladas.

@@ -564,3 +564,29 @@ El SHA256 informado es
 Las recuperaciones supervisadas de los intentos retenidos correspondieron
 al cierre de sus destinos y marcas. La acreditación de la batería completa
 corresponde a la ejecución del PR #260.
+
+### Acreditación operativa de la migración funcional TP4 del 27/12/2026
+
+El integrante E informó la validación de la selección reservada de la
+migración funcional TP4 en `0249f29b8ff14f0a6bc335404344fe4b063300f7`,
+revisión integrada en `dev` mediante el PR #270. Se usó PostgreSQL local
+aislado en WSL, sin Docker.
+
+- CA-1, CA-2, CA-3, CA-4, CA-5, CA-6 y CA-7 aprobaron. La salida fue `0`.
+- El supervisor liberó la reserva y el registro persistente quedó sin marcas.
+
+En esa revisión, el supervisor exige el ámbito del perfil local y la
+selección exacta. La liberación requiere custodia vigente, los siete
+resultados aprobados y el cierre supervisado. Los casos incluyen la
+limpieza de los recursos propios y las comprobaciones de restauración
+lógica que corresponden a sus fixtures. El resultado informado acredita
+las tareas 5.3 a 5.5 de la adopción reservada. La revisión e integración
+del cambio y la validación general de la migración original siguen
+sujetas a sus respectivas tareas de OpenSpec.
+
+- Log original informado: `/home/ailu_v/origen-migracion-0249f29-20261227T060145Z.log`
+- SHA-256 informado: `16589926ad3dab928ed14abe17d92e849c19e19e8e1f9f9bae8ead9befe7b8ed`
+
+La ruta y el hash se registran según la constancia de E. El log quedó en
+el entorno de ejecución y su hash quedó sin cotejo independiente desde
+este checkout.
