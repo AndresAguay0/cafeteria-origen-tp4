@@ -166,7 +166,7 @@ afterEach(() => {
   for (const workspace of workspaces.splice(0)) removeFixtureProject(workspace);
 });
 
-describe('CA-10: estado restaurado entre tests', () => {
+describe('CA-10 y CA-13: estado restaurado entre tests', () => {
   it('restaura mocks, timers, fetch, globals y localStorage tras un test exitoso', () => {
     const fixture = createFixtureProject('success');
     const result = runFixture(fixture);

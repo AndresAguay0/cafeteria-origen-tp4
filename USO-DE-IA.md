@@ -1572,3 +1572,9 @@ La usuaria aportó los resultados de la validación integral y autorizó dos cor
 **Intervención humana** — E autorizó ejecutar solo las comprobaciones estáticas sin constancia aplicable y conservar las evidencias equivalentes a la revisión común.
 
 **Uso de Codex con OpenSpec** — Codex cotejó las entradas con `43b1733` y reutilizó typecheck de `8edbf85` y Codegen de `254b669`. El checklist de `d7148c6` inspeccionaba un árbol distinto. Se ejecutó únicamente `npm run check:security` tras verificar que solo leía archivos locales. El arranque de `tsx` falló inicialmente con `uv_os_get_passwd` (`ENOMEM`) dentro del sandbox. La repetición autorizada dio salida `0`, 37/37 críticos y tres recomendaciones. Con esa evidencia se cerraron `correccion-limpieza-pedidos-test` 4.3 y `migracion-tests-funcionales-tp4` 4.2. [Registro de verificaciones estáticas](docs/base-testing.md#verificaciones-estáticas-con-entradas-equivalentes).
+
+### 2026-12-28 · Integrante E · Infra-testing CA-11 y CA-13
+
+**Intervención humana** — E acotó la implementación a CA-11 y CA-13, autorizó las verificaciones focalizadas y pidió preservar la spec de CA-11 y registrar su vínculo con las decisiones 30 y 31 en el diseño.
+
+**Uso de Codex con OpenSpec** — Codex cotejó los componentes y pruebas existentes, escribió el RED de CA-11 y reutilizó `crearServidor` y `crearContextoMock` para ejecutar Apollo directamente y garantizar su cierre. Corrigió la expectativa de `path` de acuerdo con el formateador público existente y vinculó CA-13 con las pruebas ya presentes de Node, DOM selectivo y restauración. Registró las salidas de Vitest, typecheck, OpenSpec estricto y `git diff --check`. [Evidencia focalizada](openspec/changes/infra-testing/tasks.md#verificación-focalizada-de-ca-11-y-ca-13).

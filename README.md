@@ -566,6 +566,10 @@ Copiar el link del repositorio en [`Documento de Google Sheet`](https://docs.goo
 
 ## Infraestructura de testing
 
+Las suites `tests/vitest/**/*.vitest.test.{ts,js}` usan Vitest 5.0.5 y Vite 6.4.6. Corren en Node por defecto. Para usar jsdom 26.1.0, agregá `// @vitest-environment jsdom` al archivo. El setup compartido restaura mocks, temporizadores, variables globales y `localStorage` entre pruebas.
+
+Para probar Apollo directamente, usá `conServidorApollo` con un SDL y resolvers de prueba. Pasá el `Contexto` en cada operación, por ejemplo con `crearContextoMock`. El helper espera el cierre de Apollo al terminar el bloque. Estas pruebas aisladas corren sin Docker ni PostgreSQL. Las baterías integrales requieren su perfil autorizado. [Helper de Apollo](tests/vitest/helpers/apollo.ts).
+
 - [Configuración de PostgreSQL aislado y reset/seed](docs/base-testing.md).
 - [Instalación y ejecución de pruebas E2E con Playwright](docs/playwright-e2e.md).
 
