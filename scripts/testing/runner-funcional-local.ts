@@ -305,7 +305,9 @@ export async function ejecutarMigracionFuncionalLocal(entorno: NodeJS.ProcessEnv
 async function ejecutarLocal(archivos: string[], entorno: NodeJS.ProcessEnv, lanzar?: LanzarHistorico): Promise<boolean> {
   const migracion = lanzar === undefined;
   const seleccionReservada = migracion ? [archivoMigracionFuncional] : seleccionPedidos;
-  const custodia = await abrirCustodiaLocal(entorno, migracion ? ambitoMigracionFuncional : 'pedidos-ca19-ca20');
+  const custodia = migracion
+    ? await abrirCustodiaLocal(entorno, ambitoMigracionFuncional)
+    : await abrirCustodiaLocal(entorno);
   const { perfil } = custodia;
   const reservado: NodeJS.ProcessEnv = {
     NODE_ENV: 'test', DB_HOST: perfil.ruta.host, DB_PORT: String(perfil.ruta.puerto),
