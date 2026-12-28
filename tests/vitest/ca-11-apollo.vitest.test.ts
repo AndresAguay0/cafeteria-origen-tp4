@@ -29,7 +29,7 @@ it('CA-11: ejecuta operaciones con contextos explícitos y devuelve datos y erro
       kind: 'single',
       singleResult: {
         data: { usuario: null },
-        errors: [expect.objectContaining({ path: ['usuario'], extensions: { code: 'UNAUTHENTICATED' } })],
+        errors: [{ message: 'Necesitás iniciar sesión.', extensions: { code: 'UNAUTHENTICATED' } }],
       },
     },
   });
