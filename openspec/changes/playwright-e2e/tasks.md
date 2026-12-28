@@ -55,7 +55,7 @@ Revisión humana del verde parcial: queda pendiente vincular el controlador al s
 ## 4. Regresión y cierre futuro
 
 - [ ] 4.1 Ejecutar `npm test`, `npm run test:node`, `npm run test:vitest`, `npm run test:node:todo`, `npm run test:todo`, `npm run test:seguridad`, `npm run check:security`, `npm run typecheck` y `npm run codegen:check`. Verificar `docker compose up -d --build` y la operación habitual sin requerir Chromium. Repetir funcionales, seguridad y checklist con `docker compose exec app` según AGENTS.md. Verificar guardia de PostgreSQL de Vitest.
-- [ ] 4.2 Ejecutar por separado `npm run test:db` según base-testing en su entorno autorizado y luego `npm run test:e2e` en Windows local. Probar Chromium en Docker solo si se aprueba, conservando el aislamiento de base-testing. Comparar por entorno y caso, conservar salidas saneadas y códigos reales, informar CA-22 sin omitirlo ni modificarlo y bloquear el cierre ante nuevas regresiones.
+- [x] 4.2 Ejecutar por separado `npm run test:db` según base-testing en su entorno autorizado y luego `npm run test:e2e` en Windows local. Probar Chromium en Docker solo si se aprueba, conservando el aislamiento de base-testing. Comparar por entorno y caso, conservar salidas saneadas y códigos reales, informar CA-22 sin omitirlo ni modificarlo y bloquear el cierre ante nuevas regresiones.
 - [ ] 4.3 Validar OpenSpec, revisar permisos, validación y errores, y registrar `feat: playwright-e2e (verde)` solo con verificaciones completas. Reservar refactor para un paso posterior si corresponde.
 
 ### Evidencia de validación local — 21/12/2026
@@ -76,5 +76,18 @@ GraphQL, Chromium y cierre del servidor propio. El cierre ante fallos del
 En ese corte quedaron pendientes la regresión completa de seguridad y la
 validación Docker. `43b1733` acredita las baterías comunes, con los resultados
 de Windows y el fallo de ping CA-22 conservados en el registro histórico.
-Las verificaciones que exigen 1.2, 2.4, 3.4 y 4.1 a 4.3 mantienen su alcance.
+Las verificaciones que exigen 1.2, 2.4, 3.4, 4.1 y 4.3 mantienen su alcance.
 [Acreditación de la revisión común](../../../docs/base-testing.md#acreditación-integral-de-la-revisión-común).
+
+### Conciliación de evidencia por revisión
+
+| Revisión o etapa | Comprobación acreditada | Alcance |
+| --- | --- | --- |
+| Antes de la implementación, PR #145 | Spec aprobada. Windows con Node 22.23.3, npm 12.2.0, Playwright 1.66.1 y Chromium 161.0.821.4. Vitest 390/390, typecheck y Codegen aprobados y checklist con 37/37 críticos informados. | Para **1.2** falta identificar la constancia previa por comando y código de salida de la matriz de 4.1. La corrida posterior de Windows registra CA-22 con su resultado real. [Línea de base y RED](../../../docs/sesiones/ailen-tdd-playwright-e2e-infra-rojo-abreviada.md). |
+| Windows local, `3fa198e`, PR #164 | `test:db` de lectura, salida `0`, y `test:db` con reset y seed, salida `0`. Los dos recorridos Playwright aprobaron juntos, separados y en orden inverso, con salida `0` en todos los casos. | **4.2** satisfecha para Windows con PostgreSQL privado y Chromium. El funcional Node quedó en 307/308, salida `1`, por el ping CA-22. Seguridad quedó en 187/188, salida `1`, por un fallo de carga. Ambos resultados siguen en el registro original. [Registro saneado de la validación](../../../docs/sesiones/ailen-playwright-e2e-validacion-local-final.md). |
+| Windows local, `d7148c6` | Ambos recorridos Playwright aprobaron, salida `0` y sin marca pendiente. El checklist informó 37/37 críticos y tres recomendaciones, salida `0`. | Corrobora los recorridos existentes y su cierre. [Validación local del 23/12](../../../docs/base-testing.md#validaciones-locales-de-integración--23122026). |
+| Revisión común `43b1733` | `npm test` y `npm run test:seguridad` aprobaron con sus cierres confirmados. | Cubre esas dos baterías de **4.1**. Los comandos específicos de Docker y Playwright conservan su propia evidencia. [Acreditación integral](../../../docs/base-testing.md#acreditación-integral-de-la-revisión-común). |
+
+- **2.4 y 3.4.** El registro de Windows cubre CA-13 y la guía documenta instalación, reserva exclusiva, advertencia de borrado y ejecución desde Git Bash. Falta la evidencia reproducible de continuidad del Compose habitual sin Chromium para CA-14 y el cotejo de no regresión de CA-15 por comando y plataforma. Conservar el RED original disponible de CA-1 a CA-10 y el de la integración complementaria. [Guía Playwright](../../../docs/playwright-e2e.md).
+- **4.1.** La guarda de Vitest tiene cobertura aislada y la evidencia común cubre `npm test` y seguridad. `3fa198e` registra Vitest por separado. Se agregan el checklist local ✔ 37/37, typecheck de `8edbf85` y Codegen de `254b669`, con entradas equivalentes a `43b1733`. Falta conciliar `test:node` y `test:vitest` como comandos separados en el corte final, `test:node:todo`, `test:todo` y el arranque habitual con `docker compose up -d --build`. CA-5 de `integracion-runners-reserva` acredita sus tres tramos privados en `d7829a6`. Queda cotejar las invocaciones exactas `docker compose exec app` de funcional, seguridad y checklist antes de atribuirles esos resultados. [Verificaciones estáticas](../../../docs/base-testing.md#verificaciones-estáticas-con-entradas-equivalentes).
+- **4.3.** Queda la revisión final de permisos, validación, errores y trazabilidad de los commits una vez conciliados los resultados de 4.1. Chromium en Docker sigue siendo opcional y sujeto a aprobación según CA-14.

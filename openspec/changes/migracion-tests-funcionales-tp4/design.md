@@ -54,6 +54,45 @@ Cada prefijo indica archivo de origen en tests/ y cada índice el orden de decla
 
 Balance por archivo en orden existente, pendiente, HTTP. A 4/2/0, P 7/2/0, D 2/3/0, R 4/1/3. Total 17/8/3. P2 y P7 comparten E CA-3. Los valores de src/catalogo.ts explican los importes, pero las expectativas serán literales independientes.
 
+### Revalidación de las 28 filas sobre la revisión integrada
+
+El PR #172 integró la especificación en `177874b`, ancestro de `aba2439`, que preparó los siete complementos. Se cotejaron los cuatro archivos de `d13b5c0` con las aserciones vigentes en `51d73a5` y sus selecciones. La matriz anterior conserva el saldo del corte inicial. El cotejo mantiene **17 equivalencias, 8 filas cubiertas por 7 complementos y 3 contratos HTTP**.
+
+Las equivalencias funcionales y los contratos HTTP están en el [inventario funcional aprobado](../../../scripts/testing/inventario-funcional-aprobado.json); A3 y A4 pertenecen al complemento histórico de seguridad. Sus dos baterías se acreditaron en `43b1733`. Los siete complementos se ejecutaron por su [entrada Node reservada](../../../tests/reservados/migracion-tests-funcionales-tp4.test.ts) en `0249f29`, con los siete resultados, salida `0` y reserva liberada. [Registro reservado](../../../docs/base-testing.md#acreditación-operativa-de-la-migración-funcional-tp4-del-27122026) · [Registro común](../../../docs/base-testing.md#acreditación-integral-de-la-revisión-común).
+
+| Fila | Aserción cotejada en el destino |
+| --- | --- |
+| A1 | [Migración CA-1](../../../tests/migracion-tests-funcionales-tp4.preparacion.ts#L196). Login real como ADMIN, identidad, `sid` y `yo` con esa sesión. |
+| A2 | [Sesión CA-1 y CA-2](../../../tests/sesion.test.ts#L74). Login BARISTA y `yo` con la misma identidad y rol. |
+| A3 | [Seguridad de sesión CA-5](../../../tests/seguridad-sesion-graphql.test.ts#L130). Contraseña incorrecta, `UNAUTHENTICATED` y ausencia de cookie. |
+| A4 | [Seguridad de sesión CA-4](../../../tests/seguridad-sesion-graphql.test.ts#L123). Usuario inexistente, mismo código y mensaje público que A3, sin cookie. |
+| A5 | [Sesión CA-20](../../../tests/sesion.test.ts#L160). `yo` anónimo devuelve `null` sin error, según la decisión 6. |
+| A6 | [Migración CA-2](../../../tests/migracion-tests-funcionales-tp4.preparacion.ts#L202). Logout MOZO con `true`, vencimiento de cookie y `yo: null` al reutilizar la `sid` anterior. |
+| P1 | [Catálogo CA-1](../../../tests/catalogo-graphql.test.ts#L34). Lista pública de 20 activos ordenados. |
+| P2 | [Migración CA-3](../../../tests/migracion-tests-funcionales-tp4.preparacion.ts#L219). Comprueba por nombre exacto los cuatro literales del caso original, dentro de siete nombres. |
+| P3 | [Catálogo CA-2](../../../tests/catalogo-graphql.test.ts#L51). Nueve resultados de tipo `EXPRESO`. |
+| P4 | [Catálogo CA-2](../../../tests/catalogo-graphql.test.ts#L51). Dos resultados de tipo `PASTELERIA`. |
+| P5 | [Catálogo CA-3](../../../tests/catalogo-graphql.test.ts#L59). Seis resultados con variedad Colombia. |
+| P6 | [Catálogo CA-5 y CA-16](../../../tests/catalogo-graphql.test.ts#L72). Precio literal 5020 y coincidencia en lista y detalle. |
+| P7 | [Migración CA-3](../../../tests/migracion-tests-funcionales-tp4.preparacion.ts#L219). Compara los seis pares de nombre y precio literales en una sola lista. |
+| P8 | [Catálogo CA-16](../../../tests/catalogo-graphql.test.ts#L234). Igualdad de ID, datos, tipo y precio entre lista y detalle. |
+| P9 | [Catálogo CA-18](../../../tests/catalogo-graphql.test.ts#L261). ID válido ausente, `producto: null` sin errores según el SDL. |
+| D1 | [Migración CA-4](../../../tests/migracion-tests-funcionales-tp4.preparacion.ts#L234). Mesa 3, `PENDIENTE`, dos líneas, total 13980 y nombre visible para MOZO. |
+| D2 | [Migración CA-5](../../../tests/migracion-tests-funcionales-tp4.preparacion.ts#L258). Mesa 1, tres filtrados a 6700 y total 20100. |
+| D3 | [Acceso CA-3](../../../tests/gestion-pedidos-acceso.test.ts#L112), [filtros CA-5](../../../tests/gestion-pedidos-filtros.test.ts#L99) y [barra CA-6](../../../tests/cola-barra-listado.test.ts#L233). Las dos primeras pruebas verifican la raíz sin filtros con varios pedidos y acceso del personal en datos controlados. La tercera ejecuta `ConsultarBarra` real con sus dos estados activos. La cobertura combinada usa datos propios de cada prueba. |
+| D4 | [Migración CA-6](../../../tests/migracion-tests-funcionales-tp4.preparacion.ts#L272). Consulta por el mismo ID, una línea y 11140. BARISTA ve a Caro. Anónimo y CLIENTE reciben `null` en cliente. |
+| D5 | [Transiciones CA-20](../../../tests/gestion-pedidos-transiciones.test.ts#L155). `PENDIENTE` a `EN_PREPARACION` con BARISTA y ADMIN, con respuesta y persistencia. |
+| R1 | [Reportes CA-3 y CA-9](../../../tests/reportes-graphql.test.ts#L163). ADMIN comprueba importe y cantidad exactos, incluidos los ceros del período vacío. |
+| R2 | [Migración CA-7](../../../tests/migracion-tests-funcionales-tp4.preparacion.ts#L302). Incrementos exactos de 10040 y un pedido, valores finitos y retorno a la línea de base. |
+| R3 | [Reportes CA-4](../../../tests/reportes-graphql.test.ts#L174). ADMIN comprueba agrupación por tipo y cantidades exactas en la lista GraphQL. |
+| R4 | [Reportes CA-5, CA-6 y CA-9](../../../tests/reportes-graphql.test.ts#L201). Producto, unidades, desempate y `null` sin ventas. |
+| R5 | [Administración CA-14 y CA-17](../../../tests/administracion.test.ts#L283). Unidades y facturado por producto y filtro explícito Brasil frente a otros orígenes. |
+| R6 | [HTTP de reportes](../../../tests/reportes.test.ts#L98). `GET /` conserva `200` y comprueba texto «Origen». |
+| R7 | [HTTP de reportes](../../../tests/reportes.test.ts#L104). `GET /admin.html` conserva `200`. |
+| R8 | [HTTP de reportes](../../../tests/reportes.test.ts#L109). `GET /api/salud` conserva `200` y `ok === true`. |
+
+El cotejo de permisos y privacidad vincula A1–A6, D1, D3–D5 y R1–R5 con sus roles y respuestas. La validación de entrada y las diferencias de estado HTTP y errores se conservan en la matriz original, incluidos `UNAUTHENTICATED` y los valores `null` previstos por el SDL. Para los siete complementos, la preparación y el transporte admiten exclusivamente `POST /graphql`; la prueba aislada CA-AM-5 rechaza una ruta REST. La compatibilidad histórica de login, productos, cookies y CSRF conserva los consumidores inventariados más abajo. El retiro del GET CSRF se integró por PR #280. La revisión de dependencias indirectas y la coordinación con C para futuros retiros siguen en 1.3 y 4.3. [Transporte reservado](../../../tests/vitest/migracion-funcional-recorrido.vitest.test.ts#L85).
+
 ### Compatibilidad posterior fuera de los 28
 
 Preservar mientras corresponda REST. Los números son locales a cada capacidad.

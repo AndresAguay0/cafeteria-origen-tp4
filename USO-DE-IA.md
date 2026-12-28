@@ -1560,3 +1560,15 @@ La usuaria aportó los resultados de la validación integral y autorizó dos cor
 **Uso de Codex con OpenSpec** — Codex actualizó `origin/dev`, verificó que la revisión acreditada era la punta integrada por el PR #281 y creó la rama documental. Cotejó tareas, PR y resultados históricos, actualizó las casillas respaldadas y documentó las diferencias de alcance entre revisiones. Las baterías se consignan como evidencia aportada por E. En esta intervención no se ejecutaron suites de aplicación, Docker ni PostgreSQL.
 
 **Verificación documental** — `openspec validate --all --strict` aprobó los 48 elementos y `git diff --check` terminó sin observaciones. Se conservaron las salvedades históricas de preparación, retención y recuperación, el fallo de ping de Windows y las verificaciones pendientes de cada integrante. [Acreditación común](docs/base-testing.md#acreditación-integral-de-la-revisión-común) · [Cierre de las regresiones de Valentina](docs/cierre-frontend-integrante-d.md#cierre-documental-de-cinco-regresiones-con-la-revisión-común).
+
+### Conciliación de trazabilidad del integrante E
+
+**Intervención humana** — E autorizó reutilizar los registros existentes para cerrar las casillas acreditadas y conciliar los requisitos pendientes sin repetir pruebas ni modificar sus aserciones.
+
+**Uso de Codex con OpenSpec** — Sobre `51d73a5`, Codex cotejó los resultados y los PR por revisión, relacionó los 14 criterios de reserva con sus pruebas y revalidó las 28 filas de la migración funcional TP4, incluida la cobertura combinada de D3. La revisión distinguió el checklist de `d7148c6`, la corrida común de `43b1733` y la validación local de Playwright en Windows. No se ejecutaron suites operativas ni se archivaron cambios. [Trazabilidad de reserva](openspec/changes/reserva-exclusiva-testing/tasks.md#cotejo-de-34) · [Matriz TP4](openspec/changes/migracion-tests-funcionales-tp4/design.md#revalidación-de-las-28-filas-sobre-la-revisión-integrada).
+
+### Conciliación del checklist, TypeScript y Codegen
+
+**Intervención humana** — E autorizó ejecutar solo las comprobaciones estáticas sin constancia aplicable y conservar las evidencias equivalentes a la revisión común.
+
+**Uso de Codex con OpenSpec** — Codex cotejó las entradas con `43b1733` y reutilizó typecheck de `8edbf85` y Codegen de `254b669`. El checklist de `d7148c6` inspeccionaba un árbol distinto. Se ejecutó únicamente `npm run check:security` tras verificar que solo leía archivos locales. El arranque de `tsx` falló inicialmente con `uv_os_get_passwd` (`ENOMEM`) dentro del sandbox. La repetición autorizada dio salida `0`, 37/37 críticos y tres recomendaciones. Con esa evidencia se cerraron `correccion-limpieza-pedidos-test` 4.3 y `migracion-tests-funcionales-tp4` 4.2. [Registro de verificaciones estáticas](docs/base-testing.md#verificaciones-estáticas-con-entradas-equivalentes).

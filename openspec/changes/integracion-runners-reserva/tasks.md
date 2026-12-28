@@ -24,10 +24,10 @@
   - CA-6 a CA-8 acreditados el 24/12/2026. La evidencia de la ejecución y el cierre de `npm test` sin Docker con PostgreSQL 16 privado en Ubuntu WSL2 con systemd figura abajo.
   - Batería integral de seguridad acreditada por E el 26/12/2026 sobre `a9d6c5b` (PR #260). `npm run test:seguridad` terminó con salida `0`, seis reservas liberadas, complemento histórico cerrado y sin residuos de los pilotos. [Registro operativo](../../../docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026).
   - En `43b173378c80c696d127c4400b22a26439136839`, `npm test` aprobó 304/304 Node y 2172/2172 Vitest. Seguridad aprobó y liberó las seis selecciones y confirmó el cierre del complemento de 20 archivos. Ambos comandos devolvieron `0` y los dos registros quedaron vacíos. CA-5 conserva la revisión Docker `d7829a6`. [Registro de la revisión común](../../../docs/base-testing.md#acreditación-integral-de-la-revisión-común).
-- [ ] 3.3 Registrar resultados, limitaciones e integrar mediante PR revisado.
+- [x] 3.3 Registrar resultados, limitaciones e integrar mediante PR revisado.
   - Resultados y alcance de CA-6 a CA-8 registrados en [docs/base-testing.md](../../../docs/base-testing.md#acreditación-operativa-de-ca-6-a-ca-8-del-24122026).
   - Resultados de seguridad, antecedentes de retención y recuperación supervisada y referencia del log registrados en la [acreditación de seguridad del 26/12/2026](../../../docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026).
-  - El registro de la revisión común está preparado. El cierre de 3.3 requiere la integración por PR revisado.
+  - El [PR #282](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/282) integró el registro y sus limitaciones mediante `51d73a5`. La revisión ejecutada sigue siendo `43b173378c80c696d127c4400b22a26439136839`. CA-5 en Docker, CA-6 a CA-8 en Linux y la acreditación operativa de seguridad conservan sus registros anteriores por separado.
 
 ### Verificación aislada de CA-6 a CA-8
 
