@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { before, test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import express from 'express';
-import request from 'supertest';
+import request, { type Response } from 'supertest';
 
 import app from '../src/app';
 import { destruirSesion, sesiones } from '../src/middleware/sesion';
@@ -177,4 +177,38 @@ test('CA-29: consultar csrfToken dos veces conserva íntegramente la sesión', a
       comprobarAlmacen(ids);
     }
   });
+});
+
+function comprobarRespuestaRetiro(respuesta: Response) {
+  assert.equal(respuesta.status, 404);
+  assert.ok(isDeepStrictEqual(respuesta.body, { error: 'Ruta no encontrada.' }),
+    'Se esperaba únicamente el error Ruta no encontrada.');
+  assert.ok(!Object.hasOwn(respuesta.headers, 'x-csrf-token'), 'Se recibió X-CSRF-Token');
+  assert.ok(!Object.hasOwn(respuesta.headers, 'set-cookie'), 'Se recibió Set-Cookie');
+}
+
+test('CA-32: GET /api/auth/csrf-token sin sesión devuelve 404 sin token', async () => {
+  const ids = new Set(sesiones.keys());
+  const respuesta = await request(app).get('/api/auth/csrf-token');
+  comprobarAlmacen(ids);
+  comprobarRespuestaRetiro(respuesta);
+});
+
+test('CA-32: GET /api/auth/csrf-token con sesión válida devuelve 404 sin token', async () => {
+  const ids = new Set(sesiones.keys());
+  try {
+    await conSesion('cliente', async ({ sid, sesion, token }) => {
+      const original = structuredClone(sesion);
+      const respuesta = await request(app).get('/api/auth/csrf-token')
+        .set('Cookie', 'sid=' + encodeURIComponent(sid));
+
+      comprobarAlmacen(new Set([...ids, sid]));
+      assert.ok(sesiones.get(sid) === sesion && isDeepStrictEqual(sesion, original), 'Cambió la sesión propia');
+      comprobarRespuestaRetiro(respuesta);
+      assert.ok(!respuesta.text.includes(token) && !JSON.stringify(respuesta.headers).includes(token),
+        'La respuesta expone el token propio');
+    });
+  } finally {
+    comprobarAlmacen(ids);
+  }
 });
