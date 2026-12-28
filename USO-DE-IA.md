@@ -1592,3 +1592,9 @@ La usuaria aportó los resultados de la validación integral y autorizó dos cor
 **Intervención humana** — E acotó la implementación a CA-11 y CA-13, autorizó las verificaciones focalizadas y pidió preservar la spec de CA-11 y registrar su vínculo con las decisiones 30 y 31 en el diseño.
 
 **Uso de Codex con OpenSpec** — Codex cotejó los componentes y pruebas existentes, escribió el RED de CA-11 y reutilizó `crearServidor` y `crearContextoMock` para ejecutar Apollo directamente y garantizar su cierre. Corrigió la expectativa de `path` de acuerdo con el formateador público existente y vinculó CA-13 con las pruebas ya presentes de Node, DOM selectivo y restauración. Registró las salidas de Vitest, typecheck, OpenSpec estricto y `git diff --check`. [Evidencia focalizada](openspec/changes/infra-testing/tasks.md#verificación-focalizada-de-ca-11-y-ca-13).
+
+### 2026-12-28 · Integrante E · Vías de fallo de la migración funcional TP4
+
+**Intervención humana** — E acotó el trabajo a la tarea 4.1, autorizó la verificación aislada de los siete cuerpos existentes y pidió conservar la acreditación operativa, la spec aprobada y las tareas de coordinación con Fabricio.
+
+**Uso de Codex con OpenSpec** — Codex reutilizó el doble del recorrido HTTP y pedidos, la preparación simulada de catálogo y la fixture de usuario con su almacén de sesiones. Conectó esos mecanismos a los cuerpos existentes e incorporó ocho comprobaciones de falta de respuesta, respuesta parcial, limpieza y preservación de recursos previos. El primer resultado de las comprobaciones nuevas fue verde. La selección focalizada aprobó 59/59. También pasaron typecheck, OpenSpec estricto y `git diff --check`. [Evidencia por CA](openspec/changes/migracion-tests-funcionales-tp4/tasks.md#evidencia-de-fallo-y-respuesta-parcial-de-41).

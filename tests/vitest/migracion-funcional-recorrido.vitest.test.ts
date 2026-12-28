@@ -2,77 +2,16 @@ import { readFileSync } from 'node:fs';
 import { strictEqual } from 'node:assert/strict';
 import { expect, it, vi } from 'vitest';
 import { conCasoDiagnosticoTp4, diagnosticoReservaTp4 } from '../../src/testing/vigencia-http-reservada';
-import { vincularHttpCasoSeguridad } from '../../scripts/testing/ciclo-http-seguridad';
-import type { CasoTransporteHttp } from '../../scripts/testing/transporte-http-seguridad';
-import type { Sesion } from '../../src/tipos';
 import { archivoMigracionFuncional } from '../adopcion-reserva-migracion-funcional-tp4';
 import { conCasoMigracion, observarMigracion, titulosMigracion,
-  type EnviarMigracion, type PuertosCasoMigracion, type ResultadoMigracion } from '../migracion-funcional-recorrido';
+  type ResultadoMigracion } from '../migracion-funcional-recorrido';
+import { casosMigracion } from '../migracion-tests-funcionales-tp4.preparacion';
+import { entornoMigracion as entorno } from './helpers/migracion-funcional';
 
 const crear = { metodo: 'POST', ruta: '/graphql', tipo: 'application/json', json: {
   query: 'mutation CrearPedido { crearPedido { id } }', variables: { input: {} },
 } } as const;
 const yo = { ...crear, json: { query: 'query Yo { yo { id } }', variables: {} } };
-
-function entorno(opciones: { perdidaRespuesta?: boolean; cierreIncierto?: boolean; idPrevio?: boolean } = {}) {
-  const control = new AbortController();
-  const sesiones = new Map<string, Sesion>();
-  const traza: string[] = [];
-  const previas = [{ id: 1, mesa: '3', cliente: 'Ana' }];
-  let pedidos = [...previas];
-  let items = [{ id: 1, pedido_id: 1 }];
-  const consulta = vi.fn(async (sql: string, parametros: readonly unknown[] = []) => {
-    traza.push(sql);
-    if (sql === 'SELECT * FROM pedidos ORDER BY id') return { rows: [...pedidos] };
-    if (sql === 'SELECT * FROM pedido_items ORDER BY id') return { rows: [...items] };
-    if (sql.endsWith('FOR UPDATE')) return { rows: pedidos.filter(pedido => pedido.id === parametros[0]) };
-    if (sql.startsWith('DELETE')) {
-      expect(parametros).toEqual([2]);
-      pedidos = pedidos.filter(pedido => pedido.id !== 2);
-      items = items.filter(item => item.pedido_id !== 2);
-      return { rowCount: 1 };
-    }
-    return { rows: [] };
-  });
-  const cliente = { query: consulta, release: vi.fn() };
-  const enviar = vi.fn<EnviarMigracion>(async peticion => {
-    traza.push('POST ' + peticion.ruta);
-    if ('input' in peticion.json.variables) {
-      pedidos.push({ ...previas[0], id: 2 });
-      items.push({ id: 2, pedido_id: 2 });
-      if (opciones.perdidaRespuesta) throw new Error('respuesta perdida');
-      return { estado: 200, cuerpo: {}, setCookie: [] };
-    }
-    if (opciones.perdidaRespuesta) throw new Error('respuesta perdida');
-    return { estado: 200, cuerpo: {}, setCookie: [] };
-  });
-  const abrirHttp = vi.fn<PuertosCasoMigracion['abrirHttp']>(async () => ({
-    cliente: enviar, almacenSesiones: sesiones,
-    cerrarAdmision() { traza.push('cerrar admisión'); },
-    async confirmarFinSolicitudes() { traza.push('solicitudes drenadas'); return 'confirmado'; },
-    async confirmarFinTrabajoAsociado() { traza.push('trabajo drenado'); return 'confirmado'; },
-    async limpiarDependencias() {},
-    async cerrarListener() { return opciones.cierreIncierto ? 'incierto' : 'confirmado'; },
-  } satisfies CasoTransporteHttp<EnviarMigracion>));
-  const puertos: PuertosCasoMigracion = {
-    sesiones, vigencia: control.signal,
-    persistencia: { query: consulta } as unknown as PuertosCasoMigracion['persistencia'],
-    limpieza: { connect: async () => cliente } as unknown as PuertosCasoMigracion['limpieza'],
-    async verificar() { control.signal.throwIfAborted(); }, retener: vi.fn(), abrirHttp,
-    async conUsuario(rol, operar) {
-      expect(rol).toBe('admin');
-      const vinculo = vincularHttpCasoSeguridad('exclusivo', sesiones, { alRevocar() {} });
-      if (!vinculo) throw new Error('fixture sin ciclo HTTP');
-      try { await vinculo.ejecutar(() => operar({ id: 9, username: 'exclusivo', password: 'prueba' })); }
-      finally {
-        await vinculo.drenar(true);
-        vinculo.terminar();
-        traza.push('baja de fixture');
-      }
-    },
-  };
-  return { abrirHttp, consulta, puertos, enviar, traza, control, pedidos: () => pedidos };
-}
 
 it('CA-AM-3 y CA-AM-4: enlaza la fixture al almacén efectivo y drena antes de su baja al perder la respuesta', async () => {
   const f = entorno({ perdidaRespuesta: true });
@@ -129,6 +68,45 @@ it.each(['sin ID', 'ID previo', 'escritura incierta', 'reserva perdida'])('CA-AM
 });
 
 const exitos = titulosMigracion.map(nombre => ({ nombre, aprobado: true }));
+
+it.each([
+  { identificacion: 'con ID acreditable', id: '2' },
+  { identificacion: 'sin ID', id: undefined },
+])('4.1 CA-5: concilia una respuesta parcial $identificacion', async ({ id }) => {
+  const f = entorno({
+    async responder({ json: { query } }) {
+      if (query.startsWith('query Productos')) {
+        return { estado: 200, cuerpo: { data: { productos: [
+          { id: '17', nombre: 'Filtrado Taza grande Brasil', precio: 6700 },
+        ] } }, setCookie: [] };
+      }
+      if (!query.startsWith('mutation CrearPedido')) throw new Error('Operación inesperada en CA-5.');
+      return { estado: 200, cuerpo: {
+        data: { crearPedido: id === undefined ? null : { id } },
+        errors: [{ message: 'Respuesta parcial simulada.' }],
+      }, setCookie: [] };
+    },
+  });
+  const anterior = f.estadoPedidos();
+  const resultado = conCasoMigracion(f.puertos, casosMigracion[titulosMigracion[4]]);
+  if (id !== undefined) {
+    await expect(resultado).rejects.toThrow('crearPedido: la respuesta contiene errors');
+    expect(f.estadoPedidos()).toEqual(anterior);
+    expect(f.puertos.retener).not.toHaveBeenCalled();
+  } else {
+    await expect(resultado).rejects.toMatchObject({ errors: [
+      expect.objectContaining({ message: 'crearPedido: la respuesta contiene errors' }),
+      expect.objectContaining({ message: 'No se confirmó el pedido propio para limpiar.' }),
+    ] });
+    const posterior = f.estadoPedidos();
+    expect(posterior.pedidos.filter(pedido => pedido.id !== 2)).toEqual(anterior.pedidos);
+    expect(posterior.items.filter(item => item.pedido_id !== 2)).toEqual(anterior.items);
+    expect(posterior.pedidos).toContainEqual(expect.objectContaining({ id: 2 }));
+    expect(posterior.items).toContainEqual(expect.objectContaining({ pedido_id: 2 }));
+    expect(f.puertos.retener).toHaveBeenCalledWith('escritura-incierta');
+    expect(f.traza.some(sql => sql.startsWith('DELETE'))).toBe(false);
+  }
+});
 
 it('CA-AM-7: conserva por separado la causa del caso y el cierre posterior', async () => {
   const f = entorno({ cierreIncierto: true });

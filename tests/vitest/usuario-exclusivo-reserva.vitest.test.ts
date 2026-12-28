@@ -9,6 +9,8 @@ import type { EstadoPrivilegiosTesting } from '../../src/testing/aislamiento';
 import type { ConexionReservada, ContextoOperaciones, PropositoOperacion } from '../../src/testing/operaciones-reserva';
 import type { ClienteProveedorReservado, ConexionFixtureUsuario } from '../../src/testing/proveedor-conexiones-reservadas';
 import type { Sesion, UsuarioSesion } from '../../src/tipos';
+import type { EnviarMigracion } from '../migracion-funcional-recorrido';
+import { entornoMigracion } from './helpers/migracion-funcional';
 
 const uuid = '7f13e1c2-9a44-4b52-8a35-d07f8d5dbe91';
 const username = `fx_${uuid}`;
@@ -175,6 +177,143 @@ async function preparar(opciones: {
     perder: () => perdida.abort('canal'),
   };
 }
+
+function responderGraphql(cuerpo: unknown, setCookie: readonly string[] = []) {
+  return { estado: 200, cuerpo, setCookie };
+}
+
+async function prepararMigracionConSesiones(falloLogin?: Error) {
+  const reserva = await preparar();
+  reserva.abrirSesion(reserva.anterior);
+  const sesionesPrevias = structuredClone(reserva.sesiones);
+  const filasPrevias = structuredClone([...reserva.filas.values()]);
+  const responder = vi.fn<EnviarMigracion>(async () => { throw new Error('Operación inesperada en la migración.'); });
+
+  function filaDeSesion({ cookie }: Parameters<EnviarMigracion>[0]) {
+    const sid = cookie?.match(/^sid=([^\s;,]+)$/)?.[1];
+    const sesion = sid ? reserva.sesiones.get(sid) : undefined;
+    return sesion && reserva.filas.get(sesion.usuario.id);
+  }
+
+  function identidad(fila: Fila) {
+    return { id: String(fila.id), usuario: fila.username, rol: fila.rol.toUpperCase() };
+  }
+
+  const recorrido = entornoMigracion({
+    sesiones: reserva.sesiones,
+    conUsuario: reserva.conUsuarioExclusivo,
+    async responder(peticion) {
+      const { query, variables } = peticion.json;
+      if (query.startsWith('mutation Login')) {
+        const nombre = 'usuario' in variables ? variables.usuario : undefined;
+        const fila = [...reserva.filas.values()].find(candidata => candidata.username === nombre);
+        if (!fila || fila.id === reserva.anterior.id) throw new Error('Falta el usuario exclusivo del caso.');
+        const sid = reserva.abrirSesion(fila);
+        if (falloLogin) throw falloLogin;
+        return responderGraphql({ data: { login: identidad(fila) } }, [`sid=${sid}`]);
+      }
+      if (query.startsWith('query Yo')) {
+        const fila = filaDeSesion(peticion);
+        return responderGraphql({ data: { yo: fila ? identidad(fila) : null } });
+      }
+      return responder(peticion);
+    },
+  });
+  const pedidosPrevios = recorrido.estadoPedidos();
+  // Cargar el recorrido después de resetModules para compartir el ciclo HTTP con la fixture real.
+  const { conCasoMigracion, titulosMigracion } = await import('../migracion-funcional-recorrido');
+  const { casosMigracion } = await import('../migracion-tests-funcionales-tp4.preparacion');
+
+  return {
+    recorrido, responder, filaDeSesion,
+    ejecutar(indice: 0 | 1 | 3 | 5 | 6) {
+      return conCasoMigracion(recorrido.puertos, casosMigracion[titulosMigracion[indice]]);
+    },
+    comprobarRestauracion(bajas: number) {
+      expect(reserva.sesionesAlEnviarBaja.map(({ sesiones }) => sesiones))
+        .toEqual(Array.from({ length: bajas }, () => sesionesPrevias));
+      expect(reserva.sesiones).toEqual(sesionesPrevias);
+      expect([...reserva.filas.values()]).toEqual(filasPrevias);
+      expect(recorrido.estadoPedidos()).toEqual(pedidosPrevios);
+      expect(recorrido.puertos.retener).not.toHaveBeenCalled();
+      expect(reserva.retenerBarrera).not.toHaveBeenCalled();
+    },
+  };
+}
+
+it('4.1 CA-1: retira la sesión ADMIN creada antes de perder la respuesta del login', async () => {
+  const perdida = new Error('Respuesta de login perdida.');
+  const f = await prepararMigracionConSesiones(perdida);
+
+  await expect(f.ejecutar(0)).rejects.toBe(perdida);
+  f.comprobarRestauracion(1);
+});
+
+it('4.1 CA-2: retira la sesión MOZO que sigue activa tras un logout parcial', async () => {
+  const f = await prepararMigracionConSesiones();
+  f.responder.mockImplementation(async peticion => {
+    expect(peticion.json.query).toMatch(/^mutation Logout/);
+    expect(f.filaDeSesion(peticion)?.rol).toBe('mozo');
+    return responderGraphql({ data: { logout: null }, errors: [{ message: 'Logout sin confirmar.' }] });
+  });
+
+  await expect(f.ejecutar(1)).rejects.toThrow('logout: la respuesta contiene errors');
+  f.comprobarRestauracion(1);
+});
+
+const colombia = { id: '11', nombre: 'Espresso Pocillo Colombia', precio: 5740 };
+const muffin = { id: '12', nombre: 'Muffin de chocolate', precio: 2500 };
+const etiopia = { id: '13', nombre: 'Espresso Taza grande Etiopía', precio: 11140 };
+const brasil = { id: '14', nombre: 'Espresso Pocillo Brasil', precio: 5020 };
+const catalogoMigracion = [colombia, muffin, etiopia, brasil];
+
+function pedidoMigracion(numero: number, lineas: readonly (readonly [typeof colombia, number])[]) {
+  const items = lineas.map(([producto, cantidad]) => ({ producto, cantidad, subtotal: producto.precio * cantidad }));
+  return { id: '2', mesa: { numero }, cliente: null, estado: 'PENDIENTE',
+    total: items.reduce((total, item) => total + item.subtotal, 0), items };
+}
+
+it.each([
+  { criterio: 'CA-4', indice: 3, rol: 'mozo', bajas: 1, pedido: pedidoMigracion(3, [[colombia, 2], [muffin, 1]]) },
+  { criterio: 'CA-6', indice: 5, rol: 'barista', bajas: 2, pedido: pedidoMigracion(7, [[etiopia, 1]]) },
+] as const)('4.1 $criterio: restaura pedido y usuarios tras una lectura parcial como $rol', async caso => {
+  const f = await prepararMigracionConSesiones();
+  f.responder.mockImplementation(async peticion => {
+    const { query } = peticion.json;
+    if (query.startsWith('query Productos')) return responderGraphql({ data: { productos: catalogoMigracion } });
+    if (query.startsWith('mutation CrearPedido')) return responderGraphql({ data: { crearPedido: caso.pedido } });
+    if (!query.startsWith('query Pedido')) throw new Error('Se esperaba la lectura posterior del pedido.');
+    if (f.filaDeSesion(peticion)?.rol === caso.rol) {
+      return responderGraphql({ data: { pedido: null }, errors: [{ message: 'Pedido sin confirmar.' }] });
+    }
+    return responderGraphql({ data: { pedido: caso.pedido } });
+  });
+
+  await expect(f.ejecutar(caso.indice)).rejects.toThrow('pedido: la respuesta contiene errors');
+  f.comprobarRestauracion(caso.bajas);
+});
+
+it('4.1 CA-7: ante facturación parcial retira el alta y vuelve a consultar la línea de base', async () => {
+  const f = await prepararMigracionConSesiones();
+  const facturacion = { facturado: 4000, pedidos: 1 };
+  const lecturasConAlta: boolean[] = [];
+  f.responder.mockImplementation(async peticion => {
+    const { query } = peticion.json;
+    if (query.startsWith('query Productos')) return responderGraphql({ data: { productos: catalogoMigracion } });
+    if (query.startsWith('mutation CrearPedido')) {
+      return responderGraphql({ data: { crearPedido: pedidoMigracion(9, [[brasil, 2]]) } });
+    }
+    if (!query.startsWith('query Facturacion')) throw new Error('Se esperaba una lectura de facturación.');
+    expect(f.filaDeSesion(peticion)?.rol).toBe('admin');
+    const altaPresente = f.recorrido.estadoPedidos().pedidos.some(pedido => pedido.id === 2);
+    lecturasConAlta.push(altaPresente);
+    return responderGraphql({ data: { facturacion: altaPresente ? { facturado: facturacion.facturado + 10040 } : facturacion } });
+  });
+
+  await expect(f.ejecutar(6)).rejects.toThrow('facturacion: forma o tipo de respuesta inesperado');
+  expect(lecturasConAlta).toEqual([false, true, false]);
+  f.comprobarRestauracion(1);
+});
 
 it.each([
   ['normal', undefined],
