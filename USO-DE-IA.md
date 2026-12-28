@@ -1542,3 +1542,9 @@ aportada por E.
 **Uso de Codex con OpenSpec** — Codex documentó la evidencia aportada por E, cotejó la revisión con `origin/dev` y actualizó el seguimiento de las tareas respaldadas. La sesión documental incluyó la validación estricta de OpenSpec y `git diff --check`.
 
 **Evidencia** — [Constancia operativa de CA-31](docs/base-testing.md#acreditación-operativa-de-ca-31-de-la-migración-csrf-del-28122026).
+
+### 2026-12-28 · Regresiones de la validación integral
+
+La usuaria aportó los resultados de la validación integral y autorizó dos correcciones de infraestructura acotadas. Codex reprodujo los fallos sobre `origin/dev` en `1411fb607a1d51e2b4bb686a0f1c962a181ba0d1` y los cotejó con CA-4 a CA-10 de limpieza de pedidos, CA-AD-4 y CA-AD-5 de su adopción reservada, CA-27 de adopción de seguridad, CA-6 a CA-8 de integración de runners y CA-AM-8 y CA-AM-9 de adopción de la migración funcional.
+
+**RED aislado** — Con Node 22.23.3 y Vitest 5.0.5, las dos suites existentes dieron 96 fallos y 9 pases, con salida `1`. En limpieza de pedidos fallaron 95 casos durante la carga de la VM. El commit `32075a2` introdujo la lectura del registro de CA-31 al construir el mapa de contratos. En funcional local Linux falló la llamada exacta de CA-6 porque `57b40f9` agregó `pedidos-ca19-ca20` como segundo argumento de custodia. [Limpieza de pedidos](tests/vitest/correccion-limpieza-pedidos-test.vitest.test.ts) · [Funcional local Linux](tests/vitest/funcional-local-linux.vitest.test.ts)
