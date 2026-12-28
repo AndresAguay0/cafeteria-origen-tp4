@@ -203,3 +203,14 @@ No se acredita ejecución de Chromium en Docker.
 - [Supervisión de procesos](sesiones/ailen-playwright-e2e-ca6-arbol-verde.md)
 - [Validación de solo lectura](sesiones/ailen-playwright-e2e-lectura.md)
 - [Tareas OpenSpec](../openspec/changes/playwright-e2e/tasks.md)
+
+La validación local de `3fa198e` acreditó los dos recorridos con Chromium y
+PostgreSQL de testing. El PR #164 integró la implementación. Se conserva el
+fallo preexistente de ping CA-22 observado en Windows y el fallo de carga en
+seguridad de ese corte. La batería común posterior tiene su propia revisión.
+
+Para los consumidores de la reserva compartida, consultar el preflight y la
+recuperación de cada perfil acreditado. Playwright conserva su reserva local
+explícita y el cierre supervisado del servidor propio. Si queda una marca,
+suspender otra ejecución hasta comprobar el cierre en el perfil aplicable.
+[Perfiles y recuperación de la reserva](base-testing.md#perfiles-preflight-y-recuperación).

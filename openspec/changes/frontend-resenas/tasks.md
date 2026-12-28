@@ -27,12 +27,12 @@ Cada criterio exige al menos una prueba cuyo nombre cite su CA-N. Mantener regre
 
 ## 5. Errores y borradores
 
-- [ ] 5.1 Rojo — CA-16, CA-17, CA-18, CA-19, CA-20. Simular códigos públicos, red, respuesta parcial e ID inválido. Consultar manualmente con coincidencias sin perder el aviso. Cubrir primer login, expiración, misma y distinta cuenta, salida confirmada y salida incierta seguida de yo nulo.
+- [x] 5.1 Rojo — CA-16, CA-17, CA-18, CA-19, CA-20. Simular códigos públicos, red, respuesta parcial e ID inválido. Consultar manualmente con coincidencias sin perder el aviso. Cubrir primer login, expiración, misma y distinta cuenta, salida confirmada y salida incierta seguida de yo nulo.
 - [x] 5.2 Verde — CA-16, CA-17, CA-18, CA-19, CA-20. Distinguir rechazo de incertidumbre, comunicar errores vigentes y gestionar en memoria texto, puntaje y advertencia según identidad.
 
 ## 6. Seguridad y concurrencia
 
-- [ ] 6.1 Rojo — CA-21, CA-22, CA-23, CA-24. Verificar marcado literal y continuidad pública. Resolver consultas y mutaciones en distinto orden, cambiar generación durante el envío, intentar otro envío y comprobar bloqueo, aviso protegido, descarte de UNAUTHENTICATED obsoleto y liberación exclusiva del bloqueo propio. Comprobar sin interacción adicional que, al liberarse el bloqueo, se habilita el envío para otra cuenta autenticada y para la misma cuenta nuevamente autenticada con permiso vigente y sin otra publicación activa. Verificar que permanece bloqueado con sesión anónima, en verificación, no verificada, permisos restringidos u otra mutación activa. Comprobar que una finalización antigua no libera un bloqueo ajeno ni restaura mensajes, borradores o datos anteriores.
+- [x] 6.1 Rojo — CA-21, CA-22, CA-23, CA-24. Verificar marcado literal y continuidad pública. Resolver consultas y mutaciones en distinto orden, cambiar generación durante el envío, intentar otro envío y comprobar bloqueo, aviso protegido, descarte de UNAUTHENTICATED obsoleto y liberación exclusiva del bloqueo propio. Comprobar sin interacción adicional que, al liberarse el bloqueo, se habilita el envío para otra cuenta autenticada y para la misma cuenta nuevamente autenticada con permiso vigente y sin otra publicación activa. Verificar que permanece bloqueado con sesión anónima, en verificación, no verificada, permisos restringidos u otra mutación activa. Comprobar que una finalización antigua no libera un bloqueo ajeno ni restaura mensajes, borradores o datos anteriores.
 - [x] 6.2 Verde — CA-21, CA-22, CA-23, CA-24. Renderizar texto seguro, separar identificadores públicos y privados, verificar generación, identidad y permiso y mantener la exclusión de transporte entre cuentas sin efectos tardíos. Comprobar la titularidad antes de liberar el bloqueo. Al liberarlo, reevaluar de inmediato el formulario desde la sesión actual, sus permisos y la ausencia de otra publicación activa, sin intervención del usuario ni reutilización de datos anteriores.
 
 ### Evidencia histórica del cierre documental
@@ -108,5 +108,9 @@ simultaneas; la titularidad del bloqueo se acredita
 mediante revision estatica y pruebas de exclusion.
 
 No se introducen permisos ni estados artificiales.
-Pendiente: validacion integral sobre la revision
-compartida actual y acreditacion de integracion 7.1.
+En ese corte quedaban pendientes la validación integral sobre la revisión
+compartida y la integración 7.1.
+
+Las tareas **5.1 y 6.1** quedan acreditadas con esa cobertura focalizada y
+el `npm test` de `43b1733` (304/304 Node y 2172/2172 Vitest, salida `0`).
+La integración real de **7.1** sigue abierta. [Cierre de D](../../../docs/cierre-frontend-integrante-d.md#cierre-documental-de-cinco-regresiones-con-la-revisión-común).

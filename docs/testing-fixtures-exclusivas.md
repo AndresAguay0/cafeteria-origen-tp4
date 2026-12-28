@@ -80,6 +80,17 @@ La adaptación de las suites de seguridad, la acreditación de sus criterios de 
 
 No se acredita ejecución en Docker.
 
+Ese alcance corresponde a la validación original del auxiliar. Posteriormente,
+el PR #178 integró el UUID externo y la selección reservada de falla 30 que
+consume la fixture quedó acreditada en `a9d6c5b`. E documentó su admisión y
+cierre supervisado. C conserva el cotejo por caso de sus aserciones y limpieza.
+[Acreditación de la selección](base-testing.md#acreditación-operativa-de-seguridad-del-26122026).
+
+Antes de usar la fixture en un recorrido reservado, comprobar el perfil, el
+destino y los propósitos autorizados. Si queda una marca retenida, aplicar la
+recuperación supervisada del destino correspondiente antes de volver a admitir
+trabajo. [Perfiles, preflight y recuperación](base-testing.md#perfiles-preflight-y-recuperación).
+
 ## UUID externo opcional
 
 El auxiliar admite un tercer argumento opcional que permite

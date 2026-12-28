@@ -19,7 +19,7 @@ Cada CA-N debe tener al menos una prueba cuyo nombre lo cite. Mantener las regre
 
 ## 3. Consulta y presentación
 
-- [ ] 3.1 Rojo — CA-6, CA-7, CA-8, CA-9, CA-10, CA-11, CA-12. Verificar operación y variables, orden numérico, retiro, líneas históricas, listas de 0, 49, 50 y 51, alias ausentes, duplicados internos y cruzados, estados incorrectos y estructuras incompletas.
+- [x] 3.1 Rojo — CA-6, CA-7, CA-8, CA-9, CA-10, CA-11, CA-12. Verificar operación y variables, orden numérico, retiro, líneas históricas, listas de 0, 49, 50 y 51, alias ausentes, duplicados internos y cruzados, estados incorrectos y estructuras incompletas.
   - Comprobar orden ASC en ambos alias y el aviso neutral de posibles pedidos adicionales al alcanzar 50.
 - [x] 3.2 Verde — CA-6, CA-7, CA-8, CA-9, CA-10, CA-11, CA-12. Implementar lectura conjunta, validación completa y representación segura de columnas, contadores visibles y avisos de límite.
   - Enviar orden ASC en ambos alias y mantener el límite de 50 por estado sin afirmar que la cola está completa.
@@ -36,12 +36,12 @@ Cada CA-N debe tener al menos una prueba cuyo nombre lo cite. Mantener las regre
 
 ## 6. Recuperación y concurrencia
 
-- [ ] 6.1 Rojo — CA-23, CA-24, CA-25, CA-26. Simular rechazos concurrentes, ausencia, errores de red e internos, parciales, ID o estado incorrectos y pedidos que reaparecen o faltan. Comprobar pausa por tasa en ambas operaciones, recuperación manual y propiedad del bloqueo.
+- [x] 6.1 Rojo — CA-23, CA-24, CA-25, CA-26. Simular rechazos concurrentes, ausencia, errores de red e internos, parciales, ID o estado incorrectos y pedidos que reaparecen o faltan. Comprobar pausa por tasa en ambas operaciones, recuperación manual y propiedad del bloqueo.
 - [x] 6.2 Verde — CA-23, CA-24, CA-25, CA-26. Distinguir rechazo e incertidumbre, proteger acciones y vista, gestionar pausa y recuperación y reevaluar disponibilidad sin reenvíos.
 
 ## 7. Privacidad y seguridad
 
-- [ ] 7.1 Rojo — CA-27, CA-28, CA-29, CA-30. Resolver promesas tras pérdida de permisos, salida, nueva cuenta o mismo usuario reautenticado. Verificar retirada inmediata, rechazos vigentes y obsoletos, ausencia de persistencia, texto literal, reloj cancelado y única lectura diferida de la última generación autorizada.
+- [x] 7.1 Rojo — CA-27, CA-28, CA-29, CA-30. Resolver promesas tras pérdida de permisos, salida, nueva cuenta o mismo usuario reautenticado. Verificar retirada inmediata, rechazos vigentes y obsoletos, ausencia de persistencia, texto literal, reloj cancelado y única lectura diferida de la última generación autorizada.
 - [x] 7.2 Verde — CA-27, CA-28, CA-29, CA-30. Invalidar por generación, retirar información privada, comunicar solo errores vigentes y reiniciar exclusivamente desde el coordinador actual tras liberar el transporte propio.
 
 ### Evidencia histórica del cierre documental
@@ -102,5 +102,10 @@ Evidencia por tarea:
   cierre confirmado durante consulta y mutacion pendientes.
   No se requiere modificar la implementacion.
 
-Pendiente: validacion integral de npm test sobre la
-revision compartida actual y acreditacion de integracion 8.1.
+En ese corte quedaban pendientes `npm test` sobre la revisión compartida
+y la integración 8.1.
+
+Las tareas **3.1, 6.1 y 7.1** quedan acreditadas con esa cobertura focalizada
+y el `npm test` de `43b1733` (304/304 Node y 2172/2172 Vitest, salida `0`).
+La integración real de **8.1** y la salvedad histórica de **1.2** siguen
+abiertas. [Cierre de D](../../../docs/cierre-frontend-integrante-d.md#cierre-documental-de-cinco-regresiones-con-la-revisión-común).

@@ -37,8 +37,8 @@ Ningún CA acreditado. Quedan pendientes los listados definitivos incluido test:
 
 ## 3. Fase verde
 
-- [ ] 3.1 Para CA-1 a CA-6 incorporar dependencia aprobada y bloqueo de versiones, configuración estricta, comando aislado, exclusión, validación del destino y ciclo de vida del servidor propio. Comprobar primero los rechazos seguros.
-- [ ] 3.2 Para CA-7 a CA-10 habilitar preparación GraphQL desde Node, comprobaciones estrictas, protección de secretos y contextos efímeros. Verificar fallos sin filtrar datos.
+- [x] 3.1 Para CA-1 a CA-6 incorporar dependencia aprobada y bloqueo de versiones, configuración estricta, comando aislado, exclusión, validación del destino y ciclo de vida del servidor propio. Comprobar primero los rechazos seguros.
+- [x] 3.2 Para CA-7 a CA-10 habilitar preparación GraphQL desde Node, comprobaciones estrictas, protección de secretos y contextos efímeros. Verificar fallos sin filtrar datos.
 - [x] 3.3 Para CA-11 y CA-12 completar la preparación auxiliar y localizadores sobre la interfaz integrada. Ejecutar ambos casos individualmente, juntos y en orden inverso. No alterar tests para hacerlos pasar.
 - [ ] 3.4 Para CA-13 a CA-15 completar ejecución portátil y documentación de instalación, variables sin valores sensibles, reserva exclusiva sin `test:db` concurrente, advertencia de borrado y ejecución local desde Git Bash o PowerShell. Documentar Chromium en Docker solo si el equipo aprueba esa opción y su imagen aislada.
 
@@ -67,5 +67,14 @@ y Chromium reales, individualmente, juntos y en orden inverso.
 
 [Evidencia de validación local](../../../docs/sesiones/ailen-playwright-e2e-validacion-local-final.md).
 
-Permanecen pendientes la regresión completa de seguridad,
-la validación Docker y el cierre de las garantías restantes.
+Las tareas **3.1 y 3.2** se cierran con los adaptadores reales integrados por
+el PR #164, las verificaciones aisladas de CA-1 a CA-10 y la ejecución sobre
+`3fa198e`. Esa corrida verificó identidad, permisos, exclusión, preparación
+GraphQL, Chromium y cierre del servidor propio. El cierre ante fallos del
+árbol se verificó por separado con procesos señuelo.
+
+En ese corte quedaron pendientes la regresión completa de seguridad y la
+validación Docker. `43b1733` acredita las baterías comunes, con los resultados
+de Windows y el fallo de ping CA-22 conservados en el registro histórico.
+Las verificaciones que exigen 1.2, 2.4, 3.4 y 4.1 a 4.3 mantienen su alcance.
+[Acreditación de la revisión común](../../../docs/base-testing.md#acreditación-integral-de-la-revisión-común).

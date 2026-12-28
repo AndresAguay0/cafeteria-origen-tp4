@@ -82,14 +82,14 @@ El agregador de pruebas ejecuta Vitest con `NODE_ENV=test` y excluye las variabl
 
 Las suites que realizan escrituras sobre PostgreSQL requieren un entorno de testing autorizado y las garantías de aislamiento correspondientes.
 
-#### Acreditaciones funcionales registradas
+#### Acreditaciones funcionales y de seguridad registradas
 
 | Perfil y revisión | Alcance y resultado |
 |---|---|
 | Docker Desktop en Ubuntu WSL2, `d7829a6` (23/12/2026) | CA-5 de `integracion-runners-reserva`. Piloto reservado de pedidos CA-19 y CA-20, complemento histórico de Node (304/304) y Vitest aislado sin red (2016/2016 en 114 archivos). Los tres tramos terminaron con salida 0 y sus cierres quedaron registrados. |
 | Ubuntu WSL2 con systemd y PostgreSQL privado, `b774ed2` (24/12/2026) | CA-6 a CA-8 de `integracion-runners-reserva`. `npm test` sin Docker terminó con salida 0 (304/304 Node y 2025/2025 Vitest en 115 archivos) y cierre confirmado. CA-7 se comprobó con pruebas aisladas y CA-8 con una recuperación autorizada tras una retención real. |
 
-Las acreditaciones corresponden a esas revisiones y selecciones. La validación integral de la batería de seguridad y las ejecuciones operativas de falla 30, CSRF TP4 y cookies de C siguen pendientes de sus respectivas precondiciones y autorizaciones.
+En la revisión común `43b173378c80c696d127c4400b22a26439136839`, E informó `npm test` con 304/304 pruebas de Node y 2172/2172 de Vitest, salida `0` y reserva liberada. `npm run test:seguridad` terminó con salida `0`, las seis selecciones aprobadas y liberadas y el cierre confirmado del complemento histórico de 20 archivos. Ambos registros de reservas quedaron vacíos. La recuperación supervisada CA-13 se registra por separado. [Acreditación de la revisión común](docs/base-testing.md#acreditación-integral-de-la-revisión-común).
 
 Consultar:
 

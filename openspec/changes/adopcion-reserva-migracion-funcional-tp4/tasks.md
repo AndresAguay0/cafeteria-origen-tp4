@@ -1,7 +1,8 @@
 ## 1. Revisión y aprobación
 
 - [x] 1.1 Revisar y aprobar proposal, design, spec y tasks antes de implementar la adopción.
-- [ ] 1.2 Acordar la interfaz de usuarios exclusivos, sesiones y conexiones reservadas.
+- [x] 1.2 Acordar la interfaz de usuarios exclusivos, sesiones y conexiones reservadas.
+  - El diseño del PR #197 y la composición integrada en el PR #262 registran el uso del contrato compartido de usuarios, sesiones y conexiones por propósito.
 - [x] 1.3 Acordar la selección Node, delegación, modo efectivo y compatibilidad con el runner global.
 - [ ] 1.4 Coordinar con C los contratos de sesión, CSRF, hooks y ventanas exclusivas.
 - [x] 1.5 Integrar la especificación aprobada en dev.
@@ -35,7 +36,8 @@
 - [x] 5.4 Ejecutar únicamente CA-1 a CA-7 y registrar sus primeros resultados auténticos.
 - [x] 5.5 Verificar limpieza, restauración lógica y cierre supervisado (CA-AM-10).
 - [x] 5.6 Documentar evidencias, limitaciones y resultados en USO-DE-IA.md y documentación pertinente.
-- [ ] 5.7 Completar la revisión e integración del cambio.
+- [x] 5.7 Completar la revisión e integración del cambio.
+  - El PR #262 integró la adopción. Los PR #270 y #271 integraron la corrección operativa y su constancia, mantenida en la revisión ejecutada `0249f29`.
 
 [Acreditación operativa del 27/12/2026](../../../docs/base-testing.md#acreditación-operativa-de-la-migración-funcional-tp4-del-27122026) (5.3 a 5.5).
 
