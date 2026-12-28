@@ -148,6 +148,18 @@ describe('Integración reservada CA-31', () => {
     expect(registroNodeTp4Reservado(seleccionCa31)).toEqual(registroSeguridadCa31(seleccionCa31));
   });
 
+  it('CA-27: el punto de entrada del hijo de CA-31 no precarga el catálogo ni la migración funcional', () => {
+    const hijo = spawnSync(process.execPath, ['--import', 'tsx', '--eval', `
+      const assert = require('node:assert/strict');
+      require('./scripts/testing/control-piloto-docker.ts');
+      for (const archivo of ['./src/catalogo.ts', './tests/adopcion-reserva-migracion-funcional-tp4.ts']) {
+        assert.equal(Object.hasOwn(require.cache, require.resolve(archivo)), false, 'Precarga de ' + archivo);
+      }
+    `], { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test' }, timeout: 8000 });
+    expect(hijo.error).toBeUndefined();
+    expect(hijo.status, hijo.stderr).toBe(0);
+  }, 10_000);
+
   it('CA-27: Node registra un describe y un caso directo del archivo físico de CA-31', () => {
     const hijo = spawnSync(process.execPath, ['--import', 'tsx', '--eval', `
       const assert = require('node:assert/strict');
