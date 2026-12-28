@@ -6,44 +6,44 @@ El PR #225 integró los consumidores de C en `8574fde`. El PR #256 integró el d
 
 La composición, la observación y el cierre operativo están acreditados para esa revisión y perfil. El PR #261 integró la evidencia y la base histórica `a5657a0` (PR #262) añadió la integración reservada de la migración funcional TP4. C comunicó la aprobación grupal del PR #225 fuera de GitHub y el acuerdo de verde inicial para los casos correspondientes. En la base de cierre `1411fb6` se informaron typecheck y checklist aprobados, este último con 37/37 controles críticos, tres recomendaciones pendientes y salida 0. Quedan pendientes el cotejo completo de aislamiento y limpieza por caso y las baterías integrales finales. [Consolidación de C](../../../SEGURIDAD-GRAPHQL.md#65-consolidación-documental-de-c-sobre-1411fb6)
 
-- [ ] 1.1 Obtener revisión de B y E y aprobación grupal de la adecuación SDD antes de implementar. Confirmar la conservación de los deltas de CA-66 a CA-76 y cookies CA-1 a CA-3, además de CA-4 a CA-9 históricos.
-- [ ] 1.2 Confirmar con E las interfaces entregadas, los límites de la acreditación de E y los accesos y puertos requeridos. Registrar los bloqueos específicos de perfil, custodia, inventario, provisión de productos, precarga de dobles y observación del trabajo de servidor.
-- [ ] 1.3 Confirmar con B el campo `Query.csrfToken`, sus tipos y loaders y las rutas transitorias aplicables. Registrar el alcance aprobado de la excepción de verde inicial y la secuencia de commits aplicable. Si falta aprobación para un caso, mantener pendiente su aplicación.
+- [x] 1.1 Obtener revisión de B y E y aprobación grupal de la adecuación SDD antes de implementar. Confirmar la conservación de los deltas de CA-66 a CA-76 y cookies CA-1 a CA-3, además de CA-4 a CA-9 históricos.
+- [x] 1.2 Confirmar con E las interfaces entregadas, los límites de la acreditación de E y los accesos y puertos requeridos. Registrar los bloqueos específicos de perfil, custodia, inventario, provisión de productos, precarga de dobles y observación del trabajo de servidor.
+- [x] 1.3 Confirmar con B el campo `Query.csrfToken`, sus tipos y loaders y las rutas transitorias aplicables. Registrar el alcance aprobado de la excepción de verde inicial y la secuencia de commits aplicable. Si falta aprobación para un caso, mantener pendiente su aplicación.
 
 ## 2. Preparación de tests y consumidores de C
 
 Preparar pruebas con CA-N en el título. Las tareas de esta etapa excluyen la ejecución persistente. Los cambios de auxiliares bajo prueba siguen la secuencia de la sección 5.
 
-- [ ] 2.1 Preparar pruebas de registro para CA-66, CA-67, CA-70 a CA-76 y cookies CA-1 a CA-3 y para CA-69 HTTP si corresponde. Comprobar carga exclusiva, ausencia de hooks históricos y separación de los casos con dobles.
-- [ ] 2.2 Separar las rutas reservada e histórica según el diseño, con registro e imports diferidos, sin el grafo de efectos de `tests/helpers.ts` en el recorrido reservado. Mantener los hooks de CA-4 a CA-9 históricos y la cobertura de los demás bloques TP4.
-- [ ] 2.3 Preparar CA-66 y CA-67 en HTTP real con sesiones propias, presente, ausente y destruida, y comprobación de cancelación. Preparar CA-68 y CA-69 de dobles con todos los fallos, los cuatro verbos y sus invariantes. Confirmar el consumidor real de CA-69 y su registro con E.
-- [ ] 2.4 Preparar CA-70 con observación de envío directo y respuestas reales para login REST, pedidos anónimos y GraphQL JSON de sesión. Usar recursos propios en cada flujo persistente.
-- [ ] 2.5 Preparar CA-71 y CA-72 con logout BARISTA y comparación de escritura ADMIN, conservando respuestas exactas, cuerpo y efectos.
-- [ ] 2.6 Preparar CA-73 y CA-74 con árbol propio, inventario y comparación de escrituras y bytes. Preparar CA-75 y CA-76 con HTTP real y doble de ejecución aislado y calibrado antes de la carga pertinente.
-- [ ] 2.7 Preparar cookies CA-1 a CA-3 con HTTP real, mapa efectivo y cabeceras exactas, y cotejar los contratos históricos CA-4 a CA-9.
-- [ ] 2.8 Integrar por selección los consumidores del proveedor, la fixture con UUID, los puertos HTTP y las rutinas de registro, persistencia, conciliación y limpieza por propiedad previstas. Usar accesos aprobados y comprobar fin de solicitudes y de trabajo antes de cualquier baja dependiente.
+- [x] 2.1 Preparar pruebas de registro para CA-66, CA-67, CA-70 a CA-76 y cookies CA-1 a CA-3 y para CA-69 HTTP si corresponde. Comprobar carga exclusiva, ausencia de hooks históricos y separación de los casos con dobles.
+- [x] 2.2 Separar las rutas reservada e histórica según el diseño, con registro e imports diferidos, sin el grafo de efectos de `tests/helpers.ts` en el recorrido reservado. Mantener los hooks de CA-4 a CA-9 históricos y la cobertura de los demás bloques TP4.
+- [x] 2.3 Preparar CA-66 y CA-67 en HTTP real con sesiones propias, presente, ausente y destruida, y comprobación de cancelación. Preparar CA-68 y CA-69 de dobles con todos los fallos, los cuatro verbos y sus invariantes. Confirmar el consumidor real de CA-69 y su registro con E.
+- [x] 2.4 Preparar CA-70 con observación de envío directo y respuestas reales para login REST, pedidos anónimos y GraphQL JSON de sesión. Usar recursos propios en cada flujo persistente.
+- [x] 2.5 Preparar CA-71 y CA-72 con logout BARISTA y comparación de escritura ADMIN, conservando respuestas exactas, cuerpo y efectos.
+- [x] 2.6 Preparar CA-73 y CA-74 con árbol propio, inventario y comparación de escrituras y bytes. Preparar CA-75 y CA-76 con HTTP real y doble de ejecución aislado y calibrado antes de la carga pertinente.
+- [x] 2.7 Preparar cookies CA-1 a CA-3 con HTTP real, mapa efectivo y cabeceras exactas, y cotejar los contratos históricos CA-4 a CA-9.
+- [x] 2.8 Integrar por selección los consumidores del proveedor, la fixture con UUID, los puertos HTTP y las rutinas de registro, persistencia, conciliación y limpieza por propiedad previstas. Usar accesos aprobados y comprobar fin de solicitudes y de trabajo antes de cualquier baja dependiente.
 
 ## 3. Integración del inventario con E
 
-- [ ] 3.1 Extraer del código efectivo el inventario por selección, incluidos archivos, módulos, bloques, capacidades, títulos, padres, subcasos, roles y hooks. Entregarlo a E junto con propósitos, necesidades de preparación y observación de resultados. Conciliar CA-69 aplicable y la separación de las comprobaciones de solo dobles.
-- [ ] 3.2 Confirmar con E la integración de ese inventario para la revisión exacta, la prueba de rechazo antes de la carga ante cualquier diferencia y la conservación de las delegaciones históricas sin omisiones ni duplicados. Cotejar los puertos compuestos para cada selección con el diseño.
+- [x] 3.1 Extraer del código efectivo el inventario por selección, incluidos archivos, módulos, bloques, capacidades, títulos, padres, subcasos, roles y hooks. Entregarlo a E junto con propósitos, necesidades de preparación y observación de resultados. Conciliar CA-69 aplicable y la separación de las comprobaciones de solo dobles.
+- [x] 3.2 Confirmar con E la integración de ese inventario para la revisión exacta, la prueba de rechazo antes de la carga ante cualquier diferencia y la conservación de las delegaciones históricas sin omisiones ni duplicados. Cotejar los puertos compuestos para cada selección con el diseño.
 
 ## 4. Acreditación y autorización
 
-- [ ] 4.1 Confirmar con E el perfil concreto, la identidad y los privilegios comprobables, esquema, destino privado, custodia y registro. Cuando corresponda al perfil local autorizado, exigir las condiciones de constancia y evidencia del host del PR #217, dentro de su alcance.
-- [ ] 4.2 Obtener de E la autorización explícita para la selección, la revisión y la ventana coordinada. Confirmar recursos, grafo y guardas. CA-5 por sí solo es insuficiente. Mantener bloqueada cualquier ejecución persistente hasta satisfacer estas precondiciones.
+- [x] 4.1 Confirmar con E el perfil concreto, la identidad y los privilegios comprobables, esquema, destino privado, custodia y registro. Cuando corresponda al perfil local autorizado, exigir las condiciones de constancia y evidencia del host del PR #217, dentro de su alcance.
+- [x] 4.2 Obtener de E la autorización explícita para la selección, la revisión y la ventana coordinada. Confirmar recursos, grafo y guardas. CA-5 por sí solo es insuficiente. Mantener bloqueada cualquier ejecución persistente hasta satisfacer estas precondiciones.
 
 ## 5. Ejecución y resultados observados
 
-- [ ] 5.1 Ejecutar por las vías autorizadas los CA de cada selección y las comprobaciones aisladas. Registrar evidencia por CA y variante, estado de Node, revisión, perfil, códigos de salida y estado de cierre. Clasificar rojo contractual, verde inicial o ejecución inválida según la evidencia.
-- [ ] 5.2 Formalizar el commit de pruebas correspondiente conforme a los resultados observados y la excepción grupal aplicable. Preservar las aserciones y evitar fallos artificiales y commits vacíos. Si un fallo real exige cambiar producción o el contrato, consultar el alcance con B y el grupo.
-- [ ] 5.3 Para CA-66 a CA-70 y los consumidores de CA-71 a CA-76 y cookies CA-1 a CA-3, implementar el lector y el transporte tras la etapa de pruebas que corresponda. Retirar sondeos y usar cabecera exclusiva en escrituras autenticadas, manteniendo flujos directos, negativos deliberados y contratos previos.
+- [x] 5.1 Ejecutar por las vías autorizadas los CA de cada selección y las comprobaciones aisladas. Registrar evidencia por CA y variante, estado de Node, revisión, perfil, códigos de salida y estado de cierre. Clasificar rojo contractual, verde inicial o ejecución inválida según la evidencia.
+- [x] 5.2 Formalizar el commit de pruebas correspondiente conforme a los resultados observados y la excepción grupal aplicable. Preservar las aserciones y evitar fallos artificiales y commits vacíos. Si un fallo real exige cambiar producción o el contrato, consultar el alcance con B y el grupo.
+- [x] 5.3 Para CA-66 a CA-70 y los consumidores de CA-71 a CA-76 y cookies CA-1 a CA-3, implementar el lector y el transporte tras la etapa de pruebas que corresponda. Retirar sondeos y usar cabecera exclusiva en escrituras autenticadas, manteniendo flujos directos, negativos deliberados y contratos previos.
 - [ ] 5.4 Revalidar el verde selectivo y los consumidores indirectos, el tipado y la limpieza. Guardar el commit funcional separado cuando corresponda y un refactor solo si se requiere.
 
 ## 6. Aislamiento, cierre y coordinación
 
 - [ ] 6.1 Verificar aislamiento de los recorridos con dobles y exclusión real de hooks históricos. En los recorridos reservados, verificar propiedad, ausencia de residuos propios, preservación de recursos ajenos y cierre positivo por E. Registrar fallos y retenciones con evidencia saneada.
-- [ ] 6.2 Con E y por las entradas integradas y autorizadas, verificar las baterías funcional y de seguridad y el checklist de seguridad. Registrar `npm test`, `npm run test:seguridad` y `npm run check:security` con sus resultados reales y el cierre, y revisar validación, permisos y errores.
+- [x] 6.2 Con E y por las entradas integradas y autorizadas, verificar las baterías funcional y de seguridad y el checklist de seguridad. Registrar `npm test`, `npm run test:seguridad` y `npm run check:security` con sus resultados reales y el cierre, y revisar validación, permisos y errores.
 - [ ] 6.3 Coordinar con B y D la verificación de CA-30 y CA-31 de la migración. Repetir el inventario de consumidores y entregar evidencia antes del retiro. Confirmar en el cambio de migración su CA-32 y que CA-24 a CA-31 siguen verdes.
   - CA-31 quedó acreditado inicialmente en `2e48096`. El PR #280 integró el retiro del GET en `1411fb6`, con árbol equivalente a `a9c8ecb`, revisión del GREEN informado de CA-32 y de las regresiones CA-24 a CA-31, incluida la selección CA-30 de 36/36 y CA-31 con reserva liberada. [Evidencia de migración](../migracion-csrf-token-graphql/tasks.md#evidencia-de-cierre)
 - [ ] 6.4 Registrar la evidencia de revisión, selección, perfil, resultados, limpieza y cierre. Validar estrictamente, verificar la consolidación de `imagenes-ruta` y la secuencia de archivo con `sesion`. Marcar tareas solo con evidencia y archivar cuando corresponda.
@@ -67,3 +67,20 @@ Validación local sobre `da68d16` con los cambios de C en el árbol de trabajo. 
 - `git diff --check` y `openspec.cmd validate adaptacion-tests-tp4-csrf-graphql --strict` finalizaron con código 0.
 - `npm.cmd run typecheck` devolvió código 2 desde antes de los cambios por falta de `@playwright/test` y sus tipos en las entradas E2E. El chequeo acotado con la API de TypeScript y las opciones del proyecto cubrió nueve entradas y sus dependencias, con código 0 y cero diagnósticos.
 - `node --import tsx --test --test-isolation=none --test-reporter=tap tests/transporte-csrf-tp4.test.ts tests/cierre-tp4-reservado.test.ts tests/evidencia-tp4-reservada.test.ts` devolvió código 7 en el arranque de tsx por `uv_os_get_passwd ENOMEM`. Se cargaron los mismos tres archivos con `node -` y un cargador CommonJS en memoria basado en `typescript.transpileModule`. El runner nativo informó 39 aprobadas, cero fallos y código 0.
+
+### Revisión de cierre sobre `3579fa1`
+
+Los resultados finales de PR #281 y la distinción entre evidencia histórica, resultados informados y extractos pendientes de verificación constan en el [informe de C](../../../SEGURIDAD-GRAPHQL.md#66-cierre-documental-de-c-sobre-3579fa1).
+
+| Tarea | Evidencia o condición pendiente |
+|---|---|
+| 1.1–1.3 | PR #151 (contratos), #219 (reserva), #225 (consumidores y acuerdo comunicado por C) y #160 (campo GraphQL y fase transitoria). PR #256 y #260 resuelven las precondiciones de composición y perfil integradas. |
+| 2.1–2.8 | `ba02347` y `1aee053`, registro de doce casos, consumidores HTTP, transporte y suite de dobles. Las 39 comprobaciones aisladas y la acreditación de `a9d6c5b` cubren sus respectivos alcances. CA-69 HTTP está incluido en CA-71. |
+| 3.1, 3.2 | Inventario `tests/registro-tp4-reservado.ts`, PR #256, acreditación de PR #260 y pruebas aisladas de rechazo de grafo o inventario antes de carga descritas en `integracion-runners-reserva`. |
+| 4.1, 4.2 | Admisión operativa, ejecución y cierre del perfil y las cinco selecciones acreditados en `a9d6c5b`. |
+| 5.1–5.3 | PR #225 registra casos y dobles, PR #260 acredita 12/12 y cierres, y `1aee053` integra el lector y transporte GraphQL. Los antecedentes registran los resultados aislados y las incidencias de reserva. |
+| 5.4 | Verde selectivo y typecheck informados, con implementación separada en `1aee053`. Falta el cotejo detallado de la limpieza de los consumidores persistentes. |
+| 6.1 | Aislamiento de dobles y exclusión de hooks históricos acreditados. Falta constancia por caso de conciliación de pedidos y productos, retiro de usuarios y sesiones, restauración de archivos y preservación de recursos previos según cada selección, incluidos los cierres ante fallo. |
+| 6.2 | Resultados integrales de PR #281 y checklist de `3579fa1` informados. El cotejo estático conserva los controles de entrada, rol y respuesta de los criterios aprobados. |
+| 6.3 | CA-30 a CA-32 y regresiones CA-24 a CA-31 acreditadas en la secuencia de PR #280. Falta la constancia del relevo coordinado con B y D y de la entrega del inventario de consumidores antes del retiro. |
+| 6.4 | Pendientes el cotejo de extractos, 5.4, 6.1 y 6.3, y la consolidación previa de `imagenes-ruta`, que sigue activo. La base `sesion` está archivada. |

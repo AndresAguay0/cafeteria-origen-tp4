@@ -427,6 +427,30 @@ Según las validaciones locales informadas sobre `1411fb6`, con Node 26.12.0 y n
 
 Siguen pendientes las baterías integrales finales funcional y de seguridad y el cotejo completo del aislamiento por caso, incluida la limpieza y preservación de recursos ajenos. El cierre de tareas y el archivo quedan sujetos a esas verificaciones.
 
+### 6.6. Cierre documental de C sobre `3579fa1`
+
+Git confirma que `3579fa1` parte de `43b173378c80c696d127c4400b22a26439136839` (PR #281). La diferencia entre esas revisiones se limita a los dos informes y los tres archivos de tareas de C.
+
+| Revisión | Evidencia final comunicada | Resultado |
+|---|---|---|
+| `43b1733` | Funcional | Node 304/304 y Vitest 2172/2172 en 128 archivos. Salida 0. |
+| `43b1733` | Seguridad reservada e histórica | Cinco selecciones TP4, 12/12 casos. Falla 30, 10/10 escenarios efectivos y 12 registros. Seis reservas liberadas. Complemento histórico de 20 archivos con cierre confirmado. Salida 0 y ambos registros de reservas vacíos. |
+| `43b1733` | Incidencia previa | Recuperación autorizada de CA-13 antes de la ejecución integral exitosa. |
+| `3579fa1` | Validación local informada por C | Typecheck general, checklist 37/37 controles críticos y OpenSpec estricto de los tres cambios, todos con salida 0. Git limpio. Node 26.12.0 y npm 11.20.0. |
+
+El cotejo estático del [registro TP4](tests/registro-tp4-reservado.ts) da 12 casos: sesión 4 (CA-66, CA-67, CA-70 y CA-71), pedidos 1 (CA-72), imágenes 2 (CA-73 y CA-74), administración 2 (CA-75 y CA-76) y cookies 3 (CA-1 a CA-3). La acreditación histórica de E y el resultado final comunicado atribuyen CA-69 HTTP a CA-71. CA-68 y las variantes de CA-69 con dobles conservan su evidencia aislada. El [inventario de falla 30](scripts/testing/registro-falla-30.ts) suma cuatro casos directos y seis subcasos por rol, más los padres CA-26 y CA-29. El [inventario histórico](scripts/testing/inventario-seguridad-aprobado.json) enumera 20 archivos y el [runner](scripts/testing/runner-seguridad.ts) conserva las exclusiones de los casos trasladados. El [inventario funcional](scripts/testing/inventario-funcional-aprobado.json) fija los archivos Node. Los totales comunicados son compatibles con esas selecciones. El cotejo de sus registros efectivos queda pendiente de acceso a los extractos.
+
+Los cinco archivos anunciados para la entrega saneada no estaban disponibles en esta sesión. Queda pendiente comprobar el SHA-256 de `npm-test-saneado.txt`, `seguridad-saneado.jsonl` y `cierre-operativo.txt` contra `SHA256-evidencias.txt` y reconciliar los registros y el alcance operativo con los inventarios aprobados. Para los originales, ausentes del cierre, se conservan únicamente las huellas SHA-256 informadas. También queda pendiente su cotejo documental con `SHA256-originales.txt`.
+
+| Original | SHA-256 informado |
+|---|---|
+| Funcional | `8f02dab0c9cccd77ca84061badd7de0c2ca0fb12d7d98a03836c461e69ca9d0d` |
+| Seguridad | `999facd30c124ab2238e1188d161fbddd348d08c68b4e9a51d87712fb71a775d` |
+
+Las ejecuciones de las secciones 6.3 a 6.5 conservan su revisión y alcance. La regresión de migración sobre `a9c8ecb` acredita CA-24 a CA-32, incluido el 404 con y sin sesión y el cierre reservado de CA-31. En el código activo, las únicas llamadas al GET retirado son las comprobaciones de CA-32. El consolidado de `sesion-cookies` conserva referencias al GET en CA-1 y CA-2. El delta aprobado de adaptación TP4 contiene su reemplazo.
+
+Los estados por tarea registran el alcance de validación, permisos y errores cubierto por las pruebas y las constancias previas. Para el cierre por caso quedan por acreditar las vías de respuesta parcial, pérdida de respuesta, fallo de aserción o pérdida de reserva y la limpieza que corresponda. El estado global de las reservas acredita su liberación informada. La consolidación de `imagenes-ruta` debe preceder al delta TP4 de imágenes. El cambio base `sesion` ya está archivado. Los deltas de los tres cambios de C siguen activos mientras sus listas conservan condiciones pendientes.
+
 ## 7. Reflexión final
 
 GraphQL permite que el cliente elija qué relaciones recorrer. Esa flexibilidad amplía el trabajo de revisión. Una operación válida puede resultar demasiado costosa, y una operación barata puede solicitar un dato privado. Validar la estructura, estimar recursos y autorizar cada campo responden a preguntas diferentes. El caso de la mesa muestra por qué un permiso en la raíz resulta insuficiente y cómo la nulabilidad determina qué información pública se conserva.

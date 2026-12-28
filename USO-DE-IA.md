@@ -514,6 +514,10 @@ Codex verificó con Git que el árbol integrado por el PR #280 en `1411fb6` coin
 
 Quedan pendientes las baterías integrales finales y el cotejo completo del aislamiento por caso.
 
+### 2026-12-28 · Revisión de cierre de seguridad (Fabricio Maida)
+
+Fabricio aportó los resultados integrales de E para `43b1733` (PR #281) y las validaciones locales de `3579fa1`. Codex cotejó el historial, los inventarios aprobados, las condiciones de las 63 tareas y las constancias previas. Actualizó los estados respaldados por esas fuentes y documentó las evidencias pendientes de aislamiento y cierre. La entrega saneada anunciada quedó pendiente de acceso y sus huellas de comprobación. [Resultados y procedencia](SEGURIDAD-GRAPHQL.md#66-cierre-documental-de-c-sobre-3579fa1)
+
 ## Integrante D — Valentina Vitale
 
 ### Alcance y fuentes de la intervención
