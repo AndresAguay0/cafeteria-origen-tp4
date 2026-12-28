@@ -8,11 +8,11 @@ import type { Sesion } from '../../src/tipos';
 import { conCausaRetencionTp4, vigenciaHttpReservada } from '../../src/testing/vigencia-http-reservada';
 import { mismoInventarioSeguridad, type AlcanceSeguridad, type PuertosAdmisionSeguridad, type ResultadoCasoSeguridad } from './admision-seguridad';
 import { arrancarParticipante, type CanalParticipante, type EntradaParticipante, type SalidaBootstrap } from './bootstrap-reserva';
-import { acreditarGrafoTp4, modulosSeguridadTp4 } from './grafo-seguridad-tp4';
+import { acreditarGrafoCa31, acreditarGrafoTp4, modulosSeguridadCa31, modulosSeguridadTp4 } from './grafo-seguridad-tp4';
 import { observarHttpTp4 } from './http-seguridad-tp4';
 import { ejecutarRegistroNode } from './ejecutar-registro-node';
 import { observarRegistroSeguridad } from './registro-seguridad-node';
-import { registroSeguridadTp4 } from './registro-seguridad-tp4';
+import { registroSeguridadCa31, registroSeguridadTp4 } from './registro-seguridad-tp4';
 import { crearEscuchaHttpSeguridad } from './transporte-http-seguridad';
 import { conTransportePostgresReservado } from './transporte-postgres-reservado';
 
@@ -56,7 +56,8 @@ export async function ejecutarParticipanteSeguridadTp4(
   recursos?: RecursosSeguridadTp4, puertos: typeof puertosReales = puertosReales,
 ): Promise<SalidaBootstrap> {
   const seleccion = entrada.solicitud.seleccionCalificada;
-  const esperado = registroSeguridadTp4(seleccion);
+  const ca31 = registroSeguridadCa31(seleccion);
+  const esperado = ca31 ?? registroSeguridadTp4(seleccion);
   if (!seleccion || !esperado || !recursos) return { codigoSalida: 1 };
   const capacidad = esperado.casos[0].caso.capacidad;
   const cookies = capacidad === 'sesion-cookies';
@@ -96,7 +97,7 @@ export async function ejecutarParticipanteSeguridadTp4(
   let observados: readonly ResultadoCasoSeguridad[] | undefined;
   let finRegistro = false;
   const inventario = esperado.casos.map(({ caso }) => caso);
-  const modulos = modulosSeguridadTp4(seleccion) ?? [];
+  const modulos = (ca31 ? modulosSeguridadCa31(seleccion) : modulosSeguridadTp4(seleccion)) ?? [];
   const precargasProhibidas = modulos.filter(ruta => ruta.startsWith('tests/') || ruta.startsWith('src/') && !ruta.startsWith('src/testing/'));
   const sinPrecargas = () => !precargasProhibidas.some(puertos.precargado);
 
@@ -113,7 +114,8 @@ export async function ejecutarParticipanteSeguridadTp4(
         inventario, modulosAutorizados: modulos,
         async acreditarGrafo(solicitado, signal) {
           if (!sinPrecargas()) return;
-          const fuentes = await acreditarGrafoTp4(seleccion, puertos.leer, signal);
+          const acreditar = ca31 ? acreditarGrafoCa31 : acreditarGrafoTp4;
+          const fuentes = await acreditar(seleccion, puertos.leer, signal);
           if (fuentes && sinPrecargas()) return { alcance: solicitado, modulos: fuentes, actividadNoReservada: [] };
         },
         acreditarRecursos: async (solicitado, signal) => {
@@ -207,7 +209,10 @@ export async function ejecutarParticipanteSeguridadTp4Postgres(
   }, recursos?: RecursosSeguridadTp4,
 ): Promise<SalidaBootstrap> {
   const password = entrada.entorno.DB_PASSWORD;
-  if (!recursos || !password || !registroSeguridadTp4(entrada.solicitud.seleccionCalificada)) return { codigoSalida: 1 };
+  const seleccion = entrada.solicitud.seleccionCalificada;
+  if (!recursos || !password || !(registroSeguridadCa31(seleccion) ?? registroSeguridadTp4(seleccion))) return { codigoSalida: 1 };
+  if (seleccion && registroSeguridadCa31(seleccion) &&
+      !await acreditarGrafoCa31(seleccion, puertosReales.leer, canal.desconexion)) return { codigoSalida: 1 };
   let salida: SalidaBootstrap = { codigoSalida: 1 };
   await conTransportePostgresReservado(inventario, password, {
     ...instalacion, contexto: { ...instalacion.contexto, capacidades: [] },

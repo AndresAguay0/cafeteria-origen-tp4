@@ -4,10 +4,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { copiarInventarioAutorizado, type AlcanceSeguridad, type PuertosAdmisionSeguridad } from '../scripts/testing/admision-seguridad';
 import type { SeleccionCalificada } from '../scripts/testing/bootstrap-reserva';
 import type { PuertosTransporteHttpSeguridad } from '../scripts/testing/transporte-http-seguridad';
+import { registroSeguridadCa31 } from '../scripts/testing/registro-seguridad-tp4';
 import type { PuertosOperaciones } from '../src/testing/operaciones-reserva';
 import { conCasoDiagnosticoTp4, vigenciaHttpReservada } from '../src/testing/vigencia-http-reservada';
 import type { Sesion } from '../src/tipos';
-import { prepararAutenticacionTp4Reservada } from './autenticacion-tp4-reservada';
+import { prepararAutenticacionTp4Reservada, prepararComposicionCa31 } from './autenticacion-tp4-reservada';
 import { crearDobleConexionTp4 } from './conexion-tp4-reservada';
 import type { AccesosPedidosTp4 } from './pedidos-tp4-reservados';
 import { prepararCookiesTp4Reservadas, prepararSesionTp4Reservada } from './sesion-tp4-reservada';
@@ -67,6 +68,8 @@ function esCapacidad(nombre: string): nombre is Capacidad {
 }
 
 export function registroNodeTp4Reservado(seleccion?: SeleccionCalificada) {
+  const ca31 = registroSeguridadCa31(seleccion);
+  if (ca31) return ca31;
   if (seleccion?.cambio !== cambio || seleccion.capacidades.length !== 1) return;
   const [capacidad] = seleccion.capacidades;
   if (!esCapacidad(capacidad)) return;
@@ -98,6 +101,7 @@ export function tomarRegistroTp4Reservado(archivo: string): RegistroActivo | und
 export function prepararRegistroTp4Reservado() {
   let doble: ReturnType<typeof crearDobleConexionTp4> | undefined;
   let autenticacion: ReturnType<typeof prepararAutenticacionTp4Reservada> | undefined;
+  let composicionCa31: ReturnType<typeof prepararComposicionCa31> | undefined;
   let alcanceActivo: AlcanceSeguridad | undefined;
   let terminoCarga = false;
 
@@ -108,12 +112,14 @@ export function prepararRegistroTp4Reservado() {
   };
 
   const abrirCasoHttp: NonNullable<PuertosAdmisionSeguridad['abrirCasoHttp']> = username => {
+    if (composicionCa31) return composicionCa31.abrirCasoHttp(username);
     assert.ok(autenticacion && activo.getStore(), 'Falta el caso autenticado de la selección reservada TP4.');
     return autenticacion.abrirCasoHttp(username);
   };
 
   const confirmarFinCasosAdmin: NonNullable<PuertosAdmisionSeguridad['confirmarFinCasos']> = async (alcance, vigencia) =>
-    terminoCarga && alcance === alcanceActivo && !vigencia.aborted && autenticacion?.confirmarFinAdmin()
+    terminoCarga && alcance === alcanceActivo && !vigencia.aborted &&
+      (composicionCa31 ?? autenticacion)?.confirmarFinAdmin()
       ? 'confirmado' : 'incierto';
 
   return {
@@ -135,6 +141,15 @@ export function prepararRegistroTp4Reservado() {
       const capacidad = registro.casos[0].caso.capacidad;
       assert.equal(Boolean(doble), capacidad === 'administracion', 'La selección no coincide con la precarga de conexión.');
       alcanceActivo = alcance;
+
+      if (registroSeguridadCa31(seleccion)) {
+        const { conRegistroCa31 } = await import('./imagenes-csrf-ca31');
+        composicionCa31 = prepararComposicionCa31(alcance, puertos, operaciones);
+        const resultado = await conRegistroCa31(alcance, composicionCa31,
+          () => conCasoDiagnosticoTp4('CA-31', cargarSuite));
+        terminoCarga = true;
+        return resultado;
+      }
 
       let ejecutar: Readonly<Record<string, Ejecutar>>;
       if (capacidad === 'sesion-cookies') {

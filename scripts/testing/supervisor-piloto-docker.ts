@@ -1,8 +1,8 @@
 import { entradaCoincide, evidenciaDockerCoincide, identificadorExplicito, type InventarioDocker, type PerfilTesting, type RutaTesting } from '../../src/testing/reserva-exclusiva';
 import type { MarcaPersistente, ControlRecorrido, PuertosDrenaje, ResultadoCierre, SupervisorCierreReserva, RegistroCierreReserva } from './cierre-reserva';
 import { arrancarParticipante, coincidePlanSeguridadAutorizado, copiarPlanParticipante, type EntornoExplicito, type IdentidadProceso, type EfectosBootstrap, type SalidaBootstrap, type SolicitudParticipante } from './bootstrap-reserva';
-import { copiarResultadosAprobados, inventarioSeguridadDocker } from './admision-seguridad';
-import { cambioTp4 } from './registro-seguridad-tp4';
+import { copiarResultadosAprobados, inventarioSeguridadPiloto } from './admision-seguridad';
+import { cambioCa31, cambioTp4 } from './registro-seguridad-tp4';
 import { esHistoricoSeguridad } from './runner-seguridad';
 import type { RegistroReserva } from './reserva-exclusiva';
 import type { SesionControlVerificable } from './sesion-control';
@@ -127,8 +127,9 @@ export async function ejecutarPilotoDocker(
   const planE = planSeguridadAutorizado && copiarPlanParticipante(planSeguridadAutorizado);
   const autorizado = planE && opcion === undefined && coincidePlanSeguridadAutorizado(planE, plan) ? planE : undefined;
   const historico = autoridadOperativa && esHistoricoSeguridad(autorizado?.seleccionCalificada);
-  if (!autoridadOperativa && plan.seleccionCalificada?.cambio === cambioTp4) return { admitida: false, etapa: 'perfil' };
-  const inventarioE = inventarioSeguridadDocker(autorizado?.seleccionCalificada);
+  const cambio = plan.seleccionCalificada?.cambio;
+  if (!autoridadOperativa && (cambio === cambioTp4 || cambio === cambioCa31)) return { admitida: false, etapa: 'perfil' };
+  const inventarioE = inventarioSeguridadPiloto(autorizado?.seleccionCalificada);
   if (planE && !inventarioE && !historico) return { admitida: false, etapa: 'perfil' };
   const seleccionAprobada = inventarioE || historico ? undefined : resolverSeleccionPiloto(opcion);
   const rutaSuite = seleccionAprobada?.archivo ?? plan.seleccion[0];

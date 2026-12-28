@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { SeleccionCalificada } from './bootstrap-reserva';
-import { registroSeguridadTp4 } from './registro-seguridad-tp4';
+import { registroSeguridadCa31, registroSeguridadTp4 } from './registro-seguridad-tp4';
 
 // El manifiesto fija las fuentes y sus dependencias de ejecución revisadas.
 // Los dos puntos de entrada se fijan completos, incluida su bifurcación histórica.
@@ -9,7 +9,25 @@ const manifiesto = require('./grafo-seguridad-tp4.json') as {
   readonly compartidos: readonly string[];
   readonly persistentes: readonly string[];
   readonly recursos: Readonly<Record<string, readonly string[]>>;
+  readonly ca31: readonly string[];
 };
+const rutaManifiesto = 'scripts/testing/grafo-seguridad-tp4.json';
+
+export function modulosSeguridadCa31(seleccion: SeleccionCalificada): readonly string[] | undefined {
+  if (!registroSeguridadCa31(seleccion)) return;
+  return [seleccion.archivo, ...manifiesto.compartidos, ...manifiesto.persistentes,
+    ...manifiesto.recursos['imagenes-ruta'], ...manifiesto.ca31].sort();
+}
+
+export async function acreditarGrafoCa31(
+  seleccion: SeleccionCalificada, leer: (ruta: string) => Promise<string>, vigencia: AbortSignal,
+) {
+  const modulos = modulosSeguridadCa31(seleccion);
+  // El manifiesto está fijado por la revisión del checkout que autoriza el piloto.
+  if (!modulos || new Set(modulos).size !== modulos.length || modulos.some(ruta =>
+    /\.(?:ts|json|graphql)$/.test(ruta) && ruta !== rutaManifiesto && !Object.hasOwn(manifiesto.fuentes, ruta))) return;
+  return cotejarFuentes(modulos, leer, vigencia);
+}
 
 export function modulosSeguridadTp4(seleccion: SeleccionCalificada): readonly string[] | undefined {
   const registro = registroSeguridadTp4(seleccion);
@@ -24,6 +42,12 @@ export async function acreditarGrafoTp4(
 ) {
   const modulos = modulosSeguridadTp4(seleccion);
   if (!modulos) return;
+  return cotejarFuentes(modulos, leer, vigencia);
+}
+
+async function cotejarFuentes(
+  modulos: readonly string[], leer: (ruta: string) => Promise<string>, vigencia: AbortSignal,
+) {
   try {
     for (const ruta of modulos) {
       if (!Object.hasOwn(manifiesto.fuentes, ruta)) continue;
