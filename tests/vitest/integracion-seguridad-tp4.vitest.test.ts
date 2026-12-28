@@ -11,7 +11,7 @@ import { observarHttpTp4 } from '../../scripts/testing/http-seguridad-tp4';
 import * as admisionSeguridad from '../../scripts/testing/admision-seguridad';
 import { ejecutarParticipanteSeguridadTp4 } from '../../scripts/testing/participante-seguridad-tp4';
 import { archivoFalla30, bloqueFalla30 } from '../../scripts/testing/registro-falla-30';
-import { registroSeguridadTp4 } from '../../scripts/testing/registro-seguridad-tp4';
+import { archivoCa31, bloqueCa31, cambioCa31, registroSeguridadCa31, registroSeguridadTp4 } from '../../scripts/testing/registro-seguridad-tp4';
 import { ejecutarRunnerSeguridad } from '../../scripts/testing/runner-seguridad';
 import { anotarFalloReservaTp4, conCasoDiagnosticoTp4, conCausaRetencionTp4, conVarianteDiagnosticoTp4 }
   from '../../src/testing/vigencia-http-reservada';
@@ -42,7 +42,7 @@ function seleccionDe([capacidad, bloque]: readonly [string, string, readonly str
 
 function simularParticipante(seleccion: ReturnType<typeof seleccionDe>, alteracion = '') {
   const traza: string[] = [];
-  const registro = registroSeguridadTp4(seleccion)!;
+  const registro = (registroSeguridadCa31(seleccion) ?? registroSeguridadTp4(seleccion))!;
   const entrada: EntradaParticipante = {
     entorno: { NODE_ENV: 'test', DB_NAME: 'origen_test' },
     solicitud: { proceso: { pid: process.pid, inicio: '123' }, destino: { instancia: 'simulada', base: 'origen_test' },
@@ -121,6 +121,39 @@ function simularParticipante(seleccion: ReturnType<typeof seleccionDe>, alteraci
   });
   return { resultado, traza, base, referido };
 }
+
+const seleccionCa31 = { ...comunes, cambio: cambioCa31, archivo: archivoCa31, bloque: bloqueCa31,
+  capacidades: ['imagenes-ruta'] };
+
+describe('Integración reservada CA-31', () => {
+  it('CA-27: coteja el registro del consumidor con el inventario exclusivo de CA-31', async () => {
+    const { registroNodeTp4Reservado } = await import('../registro-tp4-reservado');
+    expect(registroNodeTp4Reservado(seleccionCa31)).toEqual(registroSeguridadCa31(seleccionCa31));
+  });
+
+  it('CA-27: el participante despacha CA-31 por selección calificada y observa solo su caso', async () => {
+    const f = simularParticipante(seleccionCa31);
+    expect(await f.resultado()).toMatchObject({ codigoSalida: 0, resultados: [
+      { caso: { cambio: cambioCa31, criterio: 'CA-31' }, resultado: 'aprobado' },
+    ] });
+    expect(f.traza).toContain('Node doble');
+    expect(f.referido.accesos).toBe(false);
+    expect(f.base.adquirir).not.toHaveBeenCalled();
+  });
+
+  it('CA-27: rechaza una modificación de la suite antes de instalar la guarda', async () => {
+    const f = simularParticipante(seleccionCa31, 'grafo');
+    expect(await f.resultado()).toEqual({ codigoSalida: 1 });
+    expect(f.traza).toEqual(['IPC admisión', 'grafo']);
+  });
+
+  it('CA-30: conserva la barrera cuando CA-31 no confirma su cierre', async () => {
+    const f = simularParticipante(seleccionCa31, 'cierre');
+    expect(await f.resultado()).toMatchObject({ codigoSalida: 1 });
+    expect(f.traza).toContain('fin C');
+    expect(f.base.puertos.retenerBarrera).toHaveBeenCalledWith('cierre');
+  });
+});
 
 describe('Integración reservada TP4', () => {
   it('CA-20/CA-66: el POST de la sesión vigente registra trabajo en el Apollo de la app', () => {
