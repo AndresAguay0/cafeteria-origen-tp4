@@ -3,7 +3,7 @@
 ## 1. Aprobación SDD
 
 - [x] 1.1 Obtener aprobación e integración de la especificación y verificar con E y C el alcance del delta, los CA-15 a CA-26 y el límite entre infraestructura y consumidor. Registrar aprobación e integración antes del TDD.
-- [ ] 1.2 Registrar por selección los requisitos de recursos y dependencias aprobados. Si está pendiente el perfil operativo de falla 30, el origen del producto de CA-72 de la adaptación o la excepción de verde inicial de C, mantener bloqueada la etapa afectada y documentar la decisión antes de habilitarla.
+- [x] 1.2 Registrar por selección los requisitos de recursos y dependencias aprobados. Si está pendiente el perfil operativo de falla 30, el origen del producto de CA-72 de la adaptación o la excepción de verde inicial de C, mantener bloqueada la etapa afectada y documentar la decisión antes de habilitarla.
 
 ## 2. TDD aislado de admisión y selección
 
@@ -17,8 +17,8 @@
 
 ## 4. Revisión e integración
 
-- [ ] 4.1 Con la especificación aprobada e integrada y el TDD de E completo, presentar a revisión conjunta la infraestructura requerida por C. Las adaptaciones pueden desarrollarse sobre `feat/infra-reserva-compartida-impl`. Revisar todos los mecanismos compartidos y las adaptaciones, incluidos la fijación única del proveedor, propósitos autorizados, contrato de la fixture, sesiones propias y manejo de altas inciertas.
-- [ ] 4.2 Integrar conjuntamente la infraestructura compartida y las adaptaciones de E tras comprobar la evidencia RED/GREEN y las regresiones aisladas del proveedor, bootstrap, participante de pedidos y supervisor. Comprobar estáticamente que la ruta reservada no depende de la delegación histórica ni modifica las selecciones generales. Registrar la revisión integrada antes de la acreditación operativa.
+- [x] 4.1 Con la especificación aprobada e integrada y el TDD de E completo, presentar a revisión conjunta la infraestructura requerida por C. Las adaptaciones pueden desarrollarse sobre `feat/infra-reserva-compartida-impl`. Revisar todos los mecanismos compartidos y las adaptaciones, incluidos la fijación única del proveedor, propósitos autorizados, contrato de la fixture, sesiones propias y manejo de altas inciertas.
+- [x] 4.2 Integrar conjuntamente la infraestructura compartida y las adaptaciones de E tras comprobar la evidencia RED/GREEN y las regresiones aisladas del proveedor, bootstrap, participante de pedidos y supervisor. Comprobar estáticamente que la ruta reservada no depende de la delegación histórica ni modifica las selecciones generales. Registrar la revisión integrada antes de la acreditación operativa.
 
 ## 5. Acreditación operativa de infraestructura
 
@@ -27,9 +27,16 @@
 
 ## 6. Entrega de interfaces a C y validación por selección
 
-- [ ] 6.1 Entregar a C el contrato de admisión, preparación, petición, persistencia, drenaje, baja y recuperación, con la evidencia de E y las condiciones de activación. Verificar con C la compatibilidad de la fixture y el reparto de responsabilidades, antes de que avance con preparación o ejecución dependiente.
-- [ ] 6.2 Con los consumidores integrados por C y la aprobación que corresponda a sus criterios, revisar sus precondiciones de GraphQL, REST, archivos y procesos y los inventarios efectivos de archivos, bloques, títulos, roles y subcasos. Confirmar que cada entrada expone solo sus casos y hooks acreditados y que la prueba de registro rechaza cualquier diferencia antes de la carga. La aprobación de un inventario no habilita otra selección.
-- [ ] 6.3 En las ventanas coordinadas aplicar CA-26 por separado a falla 30, CSRF TP4 y cookies. Registrar resultados individuales, revisión y salida, verificación de propiedad y ausencia de residuos, preservación de recursos previos y cierre positivo. Documentar el bloqueo específico si falta una precondición o el cierre queda retenido.
+- [x] 6.1 Entregar a C el contrato de admisión, preparación, petición, persistencia, drenaje, baja y recuperación, con la evidencia de E y las condiciones de activación. Verificar con C la compatibilidad de la fixture y el reparto de responsabilidades, antes de que avance con preparación o ejecución dependiente.
+- [x] 6.2 Con los consumidores integrados por C y la aprobación que corresponda a sus criterios, revisar sus precondiciones de GraphQL, REST, archivos y procesos y los inventarios efectivos de archivos, bloques, títulos, roles y subcasos. Confirmar que cada entrada expone solo sus casos y hooks acreditados y que la prueba de registro rechaza cualquier diferencia antes de la carga. La aprobación de un inventario no habilita otra selección.
+- [x] 6.3 En las ventanas coordinadas aplicar CA-26 por separado a falla 30, CSRF TP4 y cookies. Registrar resultados individuales, revisión y salida, verificación de propiedad y ausencia de residuos, preservación de recursos previos y cierre positivo. Documentar el bloqueo específico si falta una precondición o el cierre queda retenido.
+
+### Evidencia de cierre de infraestructura
+
+- **1.2 y 6.2.** La composición integrada identifica por selección los recursos autorizados, el producto exclusivo de CA-72, los inventarios y los hooks. El preflight y la admisión quedan acotados a cada selección. [Perfil de seguridad y preflight](../../../docs/base-testing.md#batería-de-seguridad-en-el-perfil-docker-privado).
+- **4.1, 4.2 y 6.1.** El PR #204 integró la infraestructura revisada y sus ciclos aislados. El PR #210 documentó su acreditación y entrega a C, tras confirmar el contrato compartido de fixture, sesiones y ventanas que figura en el diseño. [Entrega de interfaces](../../../docs/base-testing.md#integración-y-entrega-de-interfaces-de-seguridad).
+- **6.3.** En `a9d6c5b` quedaron acreditadas las selecciones TP4 y cookies, y falla 30, con sus resultados, seis reservas liberadas, cierre confirmado y sin residuos de los pilotos. `43b1733` acredita la repetición de la batería común. Se conservan los intentos retenidos y sus recuperaciones. El cotejo de aserciones, propiedad y limpieza por caso de los consumidores corresponde a C. [Acreditación del 26/12](../../../docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026) · [Revisión común](../../../docs/base-testing.md#acreditación-integral-de-la-revisión-común).
+
 ## Delta de infraestructura para CA-31 de la migración CSRF
 
 - [x] Registrar el inventario de CA-31 confirmado por Fabricio, incluida la jerarquía y la ausencia de subcasos y hooks de Node. Registrar el grafo previsto como provisional.

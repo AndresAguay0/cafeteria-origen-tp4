@@ -14,4 +14,5 @@
 ## 3. Documentación y entrega futura
 
 - [x] 3.1 Tras verificar la implementación, documentar el tercer argumento y sus ejemplos en `docs/testing-fixtures-exclusivas.md`. Incluir formato, colisiones, responsabilidad del callback y el alcance del UUID.
-- [ ] 3.2 Coordinar con C la adopción en CA-24 a CA-29 de falla 30. Acreditar la ejecución mediante el cambio de reserva y mantener la futura adaptación de ese consumidor en su propio alcance.
+- [x] 3.2 Coordinar con C la adopción en CA-24 a CA-29 de falla 30. Acreditar la ejecución mediante el cambio de reserva y mantener la futura adaptación de ese consumidor en su propio alcance.
+  - El PR #178 integró la fixture. El contrato con C se registró en `adopcion-reserva-seguridad`. La selección de falla 30 que consume el UUID externo aprobó 10/10 escenarios y liberó su reserva en `a9d6c5b`. El cierre de los criterios del consumidor corresponde a C. [Acreditación de seguridad](../../../docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026).

@@ -495,3 +495,31 @@ de regresión integral sobre una revisión común de dev, evitando
 ejecuciones redundantes.
 
 No se modificaron funcionalidades, pruebas ni casillas de OpenSpec.
+
+## Cierre documental de cinco regresiones con la revisión común
+
+La integrante E informó `npm test` con 304/304 pruebas Node, 2172/2172 Vitest,
+salida `0` y reserva liberada en `43b173378c80c696d127c4400b22a26439136839`.
+En esa misma revisión informó la salida `0` de seguridad, las seis selecciones
+liberadas y el cierre del complemento histórico. Ambos registros quedaron
+vacíos. [Acreditación de E](base-testing.md#acreditación-integral-de-la-revisión-común).
+
+La corrida funcional común completa la verificación agregada de estas
+regresiones, con sus antecedentes focalizados en `fd80828`:
+
+- `frontend-resenas` **5.1 y 6.1**. Se conserva el alcance de cierre incierto,
+  descarte de respuestas antiguas, exclusión de publicaciones y liberación del
+  bloqueo propio. CA-8 admite a los cuatro roles autenticados.
+- `frontend-barra` **3.1, 6.1 y 7.1**. Se conservan los ciclos y las pruebas
+  registradas para ítems históricos vacíos, recuperación de tasa fallida y
+  cierre confirmado con una consulta o mutación pendiente.
+
+El balance pasa de 95 a **100 de 109 tareas cerradas**. Siguen pendientes las
+integraciones reales de sesión 7.1, catálogo 6.1, carrito/pedidos 7.1, panel
+11.1, reseñas 7.1 y barra 8.1. Los recorridos Playwright y las verificaciones
+manuales se citan con sus revisiones originales.
+
+Se mantienen las salvedades de `cliente-graphql` 1.2 y `frontend-barra` 1.2
+sobre coordinación histórica previa al RED, y de `frontend-admin` 1.1 sobre
+la aprobación específica de CA-31 a CA-35. La observación de confidencialidad
+de `probarConexion` conserva la revisión registrada en su corte.

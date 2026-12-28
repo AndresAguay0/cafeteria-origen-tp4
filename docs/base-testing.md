@@ -612,6 +612,39 @@ El integrante E informó el resultado del recorrido reservado de CA-31 de
 La ruta y el SHA-256 provienen de la constancia de E. El hash queda sin
 cotejo independiente desde este checkout.
 
-La evidencia acredita el recorrido reservado de CA-31. Siguen pendientes
-CA-32, incluido el retiro del GET transitorio y la regresión posterior,
-y las validaciones integrales finales.
+La evidencia acredita el recorrido reservado de CA-31. En ese corte seguían
+pendientes CA-32 y las validaciones integrales finales. El PR #280 integró el
+retiro del GET transitorio en `1411fb6`. El cotejo de la regresión específica
+CA-24 a CA-31 y el cierre de la migración corresponden a su propio cambio.
+
+### Acreditación integral de la revisión común
+
+Revisión ejecutada e integrada en `dev` por el PR #281:
+`43b173378c80c696d127c4400b22a26439136839`.
+
+| Comando | Resultado informado por E | Salida y cierre |
+| --- | --- | --- |
+| `npm test` | 304/304 pruebas Node y 2172/2172 Vitest | Salida `0`, reserva liberada y registro vacío. |
+| `npm run test:seguridad` | Seis selecciones aprobadas y complemento histórico de 20 archivos | Salida `0`, seis reservas liberadas, cierre del complemento confirmado y registro vacío. |
+
+E confirmó también la recuperación supervisada de CA-13 de `reserva-exclusiva-testing`.
+El registro de recuperación tiene evidencia propia. Un registro final vacío, por sí
+solo, no acredita el procedimiento. La constancia de esta revisión identifica
+ambas baterías y sus cierres. El checklist, `test:db` y los recorridos Playwright
+conservan sus resultados, revisiones y alcances propios.
+
+#### Perfiles, preflight y recuperación
+
+| Perfil acreditado | Evidencia operativa y comprobaciones previas |
+| --- | --- |
+| Local en Ubuntu WSL2 con systemd | `b774ed2` acredita CA-6 a CA-8. Confirmar instancia privada, identidad, privilegios, custodia, registro y ámbito supervisado antes de cargar la suite. [Precondiciones de Linux](#precondiciones-para-ubuntu-wsl2-con-systemd) · [Acreditación local](#acreditación-operativa-de-ca-6-a-ca-8-del-24122026). |
+| Docker privado en Ubuntu WSL2 | `05eb5e6` acredita el piloto de pedidos, `d7829a6` los tres tramos funcionales CA-5 y `a9d6c5b` la batería de seguridad. Confirmar daemon y contexto autorizados, propiedad del proyecto, destino privado, constancia vigente e inventario exacto. [Piloto de pedidos](#piloto-reservado-de-pedidos-en-ubuntu-wsl-2) · [Funcional Docker](#validación-funcional-completa-en-docker-ca-5-de-integracion-runners-reserva) · [Preflight de seguridad](#batería-de-seguridad-en-el-perfil-docker-privado). |
+
+Ante un cierre incierto, el supervisor conserva la marca. Solo la recuperación
+autorizada para esa marca y destino puede levantarla, tras acreditar el cierre y
+conciliar los recursos propios o confirmar el descarte del destino privado. Los
+procedimientos preparados para incidentes concretos conservan el estado de
+evidencia que registraron.
+[CA-13 de reserva exclusiva](../openspec/changes/reserva-exclusiva-testing/specs/reserva-exclusiva-testing/spec.md#scenario-ca-13-descendiente-o-conexión-sin-cierre-acreditado)
+· [Recuperación local TP4](recuperacion-marca-migracion-funcional-tp4.md)
+· [Recuperación Docker de CA-31](recuperacion-marca-ca31.md).
