@@ -520,6 +520,10 @@ Fabricio aportó los resultados integrales de E para `43b1733` (PR #281) y las v
 
 C confirmó que la revisión y aprobación de B, la coordinación previa con D y la entrega a ambos de la comprobación de consumidores se hicieron fuera de GitHub. Codex registró la procedencia y cotejó la secuencia de integración y las regresiones antes de cerrar adaptación TP4 6.3 y migración CSRF 1.3. La revisión de falla 30 identificó la comprobación aislada del consumidor que falta antes de cerrar sus tareas.
 
+### Comprobaciones aisladas de cierre de falla 30 (Fabricio Maida)
+
+Codex agregó dos pruebas del consumidor y la fixture reales con fachadas en memoria y transporte doble. El primer intento que alcanzó las aserciones reveló una consulta faltante en el doble SQL. La corrección se limitó al doble. El resultado final fue 2/2, salida 0, con typecheck de Vitest aprobado. Fabricio delimitó la intervención a las comprobaciones de drenaje, limpieza y retención de su consumidor. [Evidencia aislada](SEGURIDAD-GRAPHQL.md#67-comprobaciones-aisladas-del-consumidor-de-falla-30)
+
 ## Integrante D — Valentina Vitale
 
 ### Alcance y fuentes de la intervención

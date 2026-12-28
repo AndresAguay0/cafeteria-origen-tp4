@@ -464,6 +464,14 @@ C confirmó por comunicaciones externas a GitHub la revisión y aprobación prev
 
 La secuencia de OpenSpec parte de `sesion`, que ya está consolidado. El responsable de `imagenes-ruta` debe completar sus tareas 1.0, 3.4 y 4.4 y consolidar su capacidad base. Luego adaptación TP4 puede consolidar sus deltas, incluido el reemplazo de CA-1 a CA-3 del requisito de cookies mal codificadas. Ese reemplazo elimina las dos referencias activas al GET y conserva CA-4 a CA-9. Con el consolidado verificado, migración puede completar 4.2 y 4.3 y aplicar su propio delta de `sesion` para archivar. Falla 30 sigue una ruta independiente, condicionada a la comprobación aislada del consumidor en sus recorridos de fallo.
 
+### 6.7. Comprobaciones aisladas del consumidor de falla 30
+
+En `1453fec`, las dos pruebas aisladas del consumidor y la fixture reales terminaron con 2/2 aprobadas y salida 0. La primera entrega una respuesta parcial inesperada de CA-29 después de registrar el pedido. La aserción falla y se propaga. Mientras el trabajo asociado sigue pendiente se conservan todos los recursos. Tras confirmar el drenaje, se comprueba el orden de limpieza de pedido e ítems, producto, sesión y usuario, la ausencia de residuos propios y la preservación de recursos ajenos en memoria.
+
+La segunda prueba introduce una discordancia de propiedad tras el fallo de la aserción. Comprueba que se conservan ambos errores saneados, se comunica `propiedad-dudosa`, se invalida la vigencia y se preservan los recursos dudosos y ajenos. El primer intento que alcanzó las aserciones falló por una consulta de la fixture ausente del doble SQL. La corrección se limitó al doble y el incidente se clasifica como fallo de preparación, sin RED contractual.
+
+Estas pruebas usan fachadas en memoria y transporte doble. Complementan las acreditaciones operativas de `a9d6c5b` y `43b1733` con evidencia del camino de error, dentro del modelo aislado. [Pruebas del consumidor](tests/vitest/cierre-falla-30-consumidor.vitest.test.ts)
+
 ## 7. Reflexión final
 
 GraphQL permite que el cliente elija qué relaciones recorrer. Esa flexibilidad amplía el trabajo de revisión. Una operación válida puede resultar demasiado costosa, y una operación barata puede solicitar un dato privado. Validar la estructura, estimar recursos y autorizar cada campo responden a preguntas diferentes. El caso de la mesa muestra por qué un permiso en la raíz resulta insuficiente y cómo la nulabilidad determina qué información pública se conserva.
