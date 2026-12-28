@@ -125,6 +125,8 @@
 !tests/ejecutar-desarrollo.cjs
 !tests/entorno-seguridad.ts
 !tests/imagenes-tp4-reservadas.ts
+!tests/imagenes-csrf-ca31.ts
+!tests/reservados/seguridad-csrf-ca31.test.ts
 !tests/introspeccion-hijo.ts
 !tests/pedidos-tp4-reservados.ts
 !tests/registro-tp4-reservado.ts

@@ -7,13 +7,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { copiarInventarioAutorizado, inventarioSeguridadDocker } from '../../scripts/testing/admision-seguridad';
 import type { EntradaParticipante } from '../../scripts/testing/bootstrap-reserva';
 import { ejecutarHijoPiloto } from '../../scripts/testing/control-piloto-docker';
+import { ejecutarEntradaPilotoDocker } from '../../scripts/testing/entrada-piloto-docker';
 import { observarHttpTp4 } from '../../scripts/testing/http-seguridad-tp4';
 import * as admisionSeguridad from '../../scripts/testing/admision-seguridad';
 import { ejecutarParticipanteSeguridadTp4 } from '../../scripts/testing/participante-seguridad-tp4';
 import { archivoFalla30, bloqueFalla30 } from '../../scripts/testing/registro-falla-30';
-import { registroSeguridadTp4 } from '../../scripts/testing/registro-seguridad-tp4';
+import { archivoCa31, bloqueCa31, cambioCa31, registroSeguridadCa31, registroSeguridadTp4 } from '../../scripts/testing/registro-seguridad-tp4';
 import { ejecutarRunnerSeguridad } from '../../scripts/testing/runner-seguridad';
-import { anotarFalloReservaTp4, conCasoDiagnosticoTp4, conCausaRetencionTp4, conVarianteDiagnosticoTp4 }
+import { anotarFalloReservaTp4, conCasoDiagnosticoTp4, conCausaRetencionTp4, conVarianteDiagnosticoTp4, vigenciaHttpReservada }
   from '../../src/testing/vigencia-http-reservada';
 
 const precarga = vi.hoisted(() => ({ spawn: vi.fn(), archivos: vi.fn() }));
@@ -42,7 +43,7 @@ function seleccionDe([capacidad, bloque]: readonly [string, string, readonly str
 
 function simularParticipante(seleccion: ReturnType<typeof seleccionDe>, alteracion = '') {
   const traza: string[] = [];
-  const registro = registroSeguridadTp4(seleccion)!;
+  const registro = (registroSeguridadCa31(seleccion) ?? registroSeguridadTp4(seleccion))!;
   const entrada: EntradaParticipante = {
     entorno: { NODE_ENV: 'test', DB_NAME: 'origen_test' },
     solicitud: { proceso: { pid: process.pid, inicio: '123' }, destino: { instancia: 'simulada', base: 'origen_test' },
@@ -89,7 +90,8 @@ function simularParticipante(seleccion: ReturnType<typeof seleccionDe>, alteraci
       traza.push('registro');
       return {
         tomarRegistroTp4Reservado: vi.fn(),
-        registroNodeTp4Reservado: () => alteracion === 'inventario' ? { ...registro, casos: registro.casos.slice(1) } : registro,
+        registroNodeTp4Reservado: () => alteracion === 'inventario'
+          ? Object.assign({}, registro, { casos: registro.casos.slice(1) }) : registro,
         prepararRegistroTp4Reservado: () => ({
           abrirCasoHttp: vi.fn(() => { throw new Error('HTTP real prohibido.'); }),
           async cargarDobleConexionTp4() { traza.push('doble C'); return { spawn: vi.fn(), trabajosPendientes: () => [] }; },
@@ -121,6 +123,112 @@ function simularParticipante(seleccion: ReturnType<typeof seleccionDe>, alteraci
   });
   return { resultado, traza, base, referido };
 }
+
+const seleccionCa31 = { ...comunes, cambio: cambioCa31, archivo: archivoCa31, bloque: bloqueCa31,
+  capacidades: ['imagenes-ruta'] };
+
+describe('Integración reservada CA-31', () => {
+  it('CA-27: la entrada exige la constancia propia de CA-31 antes de consultar la autoridad', async () => {
+    const autorizarDaemon = vi.fn(async () => false);
+    const conectarProyecto = vi.fn();
+    const rutas = { checkout: process.cwd(), directorioProyecto: 'simulado', directorioRegistro: 'simulado',
+      contexto: 'simulado', daemonId: 'simulado' };
+    const vigenteHasta = new Date(Date.now() + 60_000).toISOString();
+    const ejecutar = (seleccion: typeof seleccionCa31) => ejecutarEntradaPilotoDocker(rutas,
+      { autorizarDaemon, conectarProyecto }, '--seguridad-ca31', { seleccion, vigenteHasta });
+    await expect(ejecutar(seleccionDe(selecciones[2]))).rejects.toThrow('La constancia no corresponde');
+    expect(autorizarDaemon).not.toHaveBeenCalled();
+    await expect(ejecutar(seleccionCa31)).rejects.toThrow('Falta acreditar la autoridad Docker');
+    expect(autorizarDaemon).toHaveBeenCalledOnce();
+    expect(conectarProyecto).not.toHaveBeenCalled();
+  });
+
+  it('CA-27: coteja el registro del consumidor con el inventario exclusivo de CA-31', async () => {
+    const { registroNodeTp4Reservado } = await import('../registro-tp4-reservado');
+    expect(registroNodeTp4Reservado(seleccionCa31)).toEqual(registroSeguridadCa31(seleccionCa31));
+  });
+
+  it('CA-27: Node registra un describe y un caso directo del archivo físico de CA-31', () => {
+    const hijo = spawnSync(process.execPath, ['--import', 'tsx', '--eval', `
+      const assert = require('node:assert/strict');
+      const { archivoCa31, registroSeguridadCa31 } = require('./scripts/testing/registro-seguridad-tp4.ts');
+      const { ejecutarRegistroNode } = require('./scripts/testing/ejecutar-registro-node.ts');
+      const { observarRegistroSeguridad } = require('./scripts/testing/registro-seguridad-node.ts');
+      const { conRegistroCa31 } = require('./tests/imagenes-csrf-ca31.ts');
+      const { vigenciaHttpReservada } = require('./src/testing/vigencia-http-reservada.ts');
+      const seleccionCalificada = ${JSON.stringify(seleccionCa31)};
+      const registro = registroSeguridadCa31(seleccionCalificada);
+      const inventario = registro.casos.map(({ caso }) => caso);
+      const signal = new AbortController().signal;
+      const raiz = process.cwd();
+      let llamadas = 0;
+      process.exitCode = 1;
+      vigenciaHttpReservada.run(signal, () => conRegistroCa31({ participante: { seleccionCalificada }, inventario }, {
+        async conImagenesCa31({ nombre }) {
+          assert.equal(nombre, 'ca31.png');
+          llamadas++;
+          throw new Error('Fin del cotejo aislado antes del transporte.');
+        },
+      }, () => ejecutarRegistroNode(raiz, archivoCa31, signal))).then(eventos => {
+        assert.deepEqual(observarRegistroSeguridad(raiz, registro, eventos), [
+          { caso: inventario[0], resultado: 'fallido' },
+        ]);
+        assert.equal(llamadas, 1);
+        process.exitCode = 0;
+      }).catch(error => { console.error(error); process.exitCode = 1; });
+    `], { encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test' }, timeout: 8000 });
+    expect(hijo.error).toBeUndefined();
+    expect(hijo.status, hijo.stderr).toBe(0);
+  }, 10_000);
+
+  it('CA-27: el participante despacha CA-31 por selección calificada y observa solo su caso', async () => {
+    const f = simularParticipante(seleccionCa31);
+    expect(await f.resultado()).toMatchObject({ codigoSalida: 0, resultados: [
+      { caso: { cambio: cambioCa31, criterio: 'CA-31' }, resultado: 'aprobado' },
+    ] });
+    expect(f.traza).toContain('Node doble');
+    expect(f.referido.accesos).toBe(false);
+    expect(f.base.adquirir).not.toHaveBeenCalled();
+  });
+
+  it('CA-27: rechaza una modificación de la suite antes de instalar la guarda', async () => {
+    const f = simularParticipante(seleccionCa31, 'grafo');
+    expect(await f.resultado()).toEqual({ codigoSalida: 1 });
+    expect(f.traza).toEqual(['IPC admisión', 'grafo']);
+  });
+
+  it('CA-30: conserva la barrera cuando CA-31 no confirma su cierre', async () => {
+    const f = simularParticipante(seleccionCa31, 'cierre');
+    expect(await f.resultado()).toMatchObject({ codigoSalida: 1 });
+    expect(f.traza).toContain('fin C');
+    expect(f.base.puertos.retenerBarrera).toHaveBeenCalledWith('cierre');
+  });
+
+  it('CA-28/CA-29/CA-30: vincula la composición de CA-31 al registro y exige que termine el caso', async () => {
+    const { prepararRegistroTp4Reservado } = await import('../registro-tp4-reservado');
+    const { exigirRegistroCa31 } = await import('../imagenes-csrf-ca31');
+    const registro = prepararRegistroTp4Reservado();
+    const vigencia = new AbortController().signal;
+    const alcance = {
+      participante: { modo: 'test' as const, seleccionCalificada: seleccionCa31, seleccion: [archivoCa31],
+        ejecucion: 'simulada', proceso: { pid: process.pid, inicio: '123' },
+        destino: { instancia: 'simulada', base: 'origen_test' }, capacidades: ['leer', 'preparar', 'escuchar'] as const },
+      inventario: registroSeguridadCa31(seleccionCa31)!.casos.map(({ caso }) => caso),
+    };
+    const escuchar = vi.fn();
+    await vigenciaHttpReservada.run(vigencia, () => registro.conRegistro(alcance, {
+      almacenSesiones: new Map(), escuchar, atender: vi.fn(),
+    }, { retenerBarrera: vi.fn(), sesion: { perdida: vigencia, invalidar: vi.fn(), comprobar: vi.fn() } },
+    undefined, async () => {
+      const activo = exigirRegistroCa31();
+      expect(activo.registro).toEqual(registroSeguridadCa31(seleccionCa31));
+      expect(activo.composicion.conImagenesCa31).toBeTypeOf('function');
+    }));
+    expect(exigirRegistroCa31).toThrow('Falta el registro reservado de CA-31');
+    expect(await registro.confirmarFinCasosAdmin(alcance, vigencia)).toBe('incierto');
+    expect(escuchar).not.toHaveBeenCalled();
+  });
+});
 
 describe('Integración reservada TP4', () => {
   it('CA-20/CA-66: el POST de la sesión vigente registra trabajo en el Apollo de la app', () => {

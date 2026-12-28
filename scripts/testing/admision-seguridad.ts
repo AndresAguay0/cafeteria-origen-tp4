@@ -110,6 +110,10 @@ export function inventarioSeguridadDocker(seleccion?: SeleccionCalificada): read
   return inventarioFalla30(seleccion) ?? inventarioSeguridadTp4(seleccion) ?? inventarioRecorridoSeguridadE(seleccion);
 }
 
+export function inventarioSeguridadPiloto(seleccion?: SeleccionCalificada): readonly CasoSeguridad[] | undefined {
+  return inventarioSeguridadCa31(seleccion) ?? inventarioSeguridadDocker(seleccion);
+}
+
 export function leerConstanciaFalla30(seleccion: unknown, vigenteHasta: unknown): AutorizacionRecorridoSeguridadE | undefined {
   if (typeof vigenteHasta !== 'string' || !(Date.parse(vigenteHasta) > Date.now()) ||
       !seleccion || typeof seleccion !== 'object' || Array.isArray(seleccion) || Object.keys(seleccion).length !== 6) return;
@@ -124,11 +128,21 @@ export function leerConstanciaFalla30(seleccion: unknown, vigenteHasta: unknown)
 }
 
 export function leerConstanciaSeguridadTp4(seleccion: unknown, vigenteHasta: unknown): AutorizacionRecorridoSeguridadE | undefined {
+  return leerConstanciaSeleccion(seleccion, vigenteHasta, inventarioSeguridadTp4);
+}
+
+export function leerConstanciaSeguridadCa31(seleccion: unknown, vigenteHasta: unknown): AutorizacionRecorridoSeguridadE | undefined {
+  return leerConstanciaSeleccion(seleccion, vigenteHasta, inventarioSeguridadCa31);
+}
+
+function leerConstanciaSeleccion(seleccion: unknown, vigenteHasta: unknown,
+  inventario: (seleccion: SeleccionCalificada) => readonly CasoSeguridad[] | undefined,
+): AutorizacionRecorridoSeguridadE | undefined {
   if (typeof vigenteHasta !== 'string' || !(Date.parse(vigenteHasta) > Date.now()) ||
       !seleccion || typeof seleccion !== 'object' || Array.isArray(seleccion) || Object.keys(seleccion).length !== 6) return;
   const candidata = seleccion as SeleccionCalificada;
   if (typeof candidata.revision !== 'string' || !/^[a-f0-9]{40}$/.test(candidata.revision) ||
-      !identificadorExplicito(candidata.perfil) || !inventarioSeguridadTp4(candidata)) return;
+      !identificadorExplicito(candidata.perfil) || !inventario(candidata)) return;
   return Object.freeze({
     seleccion: Object.freeze({ ...candidata, capacidades: Object.freeze([...candidata.capacidades]) }), vigenteHasta,
   });

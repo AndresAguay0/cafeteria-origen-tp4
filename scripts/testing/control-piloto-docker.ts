@@ -18,12 +18,12 @@ import {
   type EntradaParticipante, type IdentidadProceso, type SalidaBootstrap, type SolicitudParticipante,
 } from './bootstrap-reserva';
 import {
-  copiarResultadosAprobados, copiarResultadosSeguridad, inventarioSeguridadDocker, mismoInventarioSeguridad,
-  leerAutorizacionRecorridoSeguridadE, leerConstanciaFalla30, leerConstanciaSeguridadTp4,
+  copiarResultadosAprobados, copiarResultadosSeguridad, inventarioSeguridadPiloto, mismoInventarioSeguridad,
+  leerAutorizacionRecorridoSeguridadE, leerConstanciaFalla30, leerConstanciaSeguridadCa31, leerConstanciaSeguridadTp4,
   capacidadesPilotoSeguridad, type AlcanceSeguridad, type ResultadoCasoSeguridad,
 } from './admision-seguridad';
 import { inventarioFalla30, leerRetencionFalla30 } from './registro-falla-30';
-import { cambioTp4, inventarioSeguridadTp4 } from './registro-seguridad-tp4';
+import { cambioCa31, cambioTp4, inventarioParticipanteSeguridadTp4 } from './registro-seguridad-tp4';
 import type { RecursosSeguridadTp4 } from './participante-seguridad-tp4';
 import {
   capacidadesSeleccionPiloto, coincideSeleccionPiloto, seleccionPedidosDocker, seleccionPilotoDocker,
@@ -135,13 +135,13 @@ export async function ejecutarHijoPiloto(
   if (usarRegistroDelControl) {
     const registro = configuracion.registroSeguridad;
     if (planAutorizado || !objeto(registro) || !objeto(registro.planAutorizado) ||
-        (!inventarioSeguridadDocker(recibida.seleccionCalificada) && !esHistoricoSeguridad(recibida.seleccionCalificada))) throw fallo();
+        (!inventarioSeguridadPiloto(recibida.seleccionCalificada) && !esHistoricoSeguridad(recibida.seleccionCalificada))) throw fallo();
     const { proceso: _, ...planRecibido } = recibida;
     const autorizado = registro.planAutorizado as unknown as SolicitudPilotoDocker['solicitud'];
     if (!coincidePlanSeguridadAutorizado(autorizado, planRecibido)) throw fallo();
     planAutorizado = copiarPlanParticipante(autorizado);
     ejecutarSeguridad = async (entrada, canal, observado, instalacion) => {
-      if (inventarioSeguridadTp4(entrada.solicitud.seleccionCalificada)) {
+      if (inventarioParticipanteSeguridadTp4(entrada.solicitud.seleccionCalificada)) {
         if (!recursosTp4 && proceso !== process) return { codigoSalida: 1 };
         const { ejecutarParticipanteSeguridadTp4Postgres } = await import('./participante-seguridad-tp4');
         if (recursosTp4) return ejecutarParticipanteSeguridadTp4Postgres(entrada, canal, observado, instalacion, recursosTp4);
@@ -224,7 +224,7 @@ export async function ejecutarHijoPiloto(
     });
   }
   const entrada = { solicitud, entorno: proceso.env };
-  const tp4 = inventarioSeguridadTp4(solicitud.seleccionCalificada);
+  const tp4 = inventarioParticipanteSeguridadTp4(solicitud.seleccionCalificada);
   const inventarioEstricto = inventarioFalla30(solicitud.seleccionCalificada) ?? tp4;
   let retencionEnviada = false;
   let posterioresEnviados = 0;
@@ -355,10 +355,12 @@ export async function servirControlPiloto(
   const password: string = passwordExplicita;
   let planSeguridad = planSeguridadAutorizado && copiarPlanParticipante(planSeguridadAutorizado);
   // Este perfil aún carece de constancia operativa y de los recursos acreditados de TP4.
-  if (planSeguridad?.seleccionCalificada?.cambio === cambioTp4) throw fallo();
+  const cambioPlan = planSeguridad?.seleccionCalificada?.cambio;
+  if (cambioPlan === cambioTp4 || cambioPlan === cambioCa31) throw fallo();
   const constancia: unknown = entorno.PILOTO_AUTORIZACION_E ? JSON.parse(entorno.PILOTO_AUTORIZACION_E) : undefined;
   const autorizacionSeguridad = objeto(constancia)
     ? leerConstanciaFalla30(constancia.seleccion, constancia.vigenteHasta) ??
+      leerConstanciaSeguridadCa31(constancia.seleccion, constancia.vigenteHasta) ??
       leerConstanciaSeguridadTp4(constancia.seleccion, constancia.vigenteHasta) ??
       leerConstanciaHistoricoSeguridad(constancia.seleccion, constancia.vigenteHasta) ??
       leerAutorizacionRecorridoSeguridadE(constancia.seleccion, constancia.vigenteHasta)
@@ -535,13 +537,13 @@ export async function servirControlPiloto(
         const canal = { etiqueta: String(proceso.pid), desconexion: desconexion.signal };
         let registrado = false;
         let ultimo = 0;
-        const criteriosTp4 = inventarioSeguridadTp4(seguridad?.seleccionCalificada)?.map(caso => caso.criterio) ?? [];
+        const criteriosTp4 = inventarioParticipanteSeguridadTp4(seguridad?.seleccionCalificada)?.map(caso => caso.criterio) ?? [];
         proceso.on('message', (peticion: unknown) => {
           turnoHijo = turnoHijo.then(async () => {
             if (!objeto(peticion) || peticion.id !== ++ultimo || typeof peticion.proposito !== 'string') throw fallo();
             const proposito = peticion.proposito;
             if (proposito === 'retener') {
-              if (!registrado || !(inventarioFalla30(seguridad?.seleccionCalificada) ?? inventarioSeguridadTp4(seguridad?.seleccionCalificada))) throw fallo();
+              if (!registrado || !(inventarioFalla30(seguridad?.seleccionCalificada) ?? inventarioParticipanteSeguridadTp4(seguridad?.seleccionCalificada))) throw fallo();
               const motivo = leerRetencionFalla30(peticion.motivo);
               if (!motivo) throw fallo();
               if (retencion) return;
@@ -570,12 +572,12 @@ export async function servirControlPiloto(
                     registrar() { registrado = true; },
                   }, seguridad).aceptada;
                 } else if (proposito === 'completado') {
-                  const inventarioE = inventarioSeguridadDocker(seguridad?.seleccionCalificada);
+                  const inventarioE = inventarioSeguridadPiloto(seguridad?.seleccionCalificada);
                   if (inventarioE) resultadosHijo = copiarResultadosAprobados(inventarioE, Array.isArray(peticion.resultados)
                     ? peticion.resultados : undefined);
                   autorizado = trabajoCompletado = requiereFinExplicito && registrado && !resultadosSinCierre && (!inventarioE || !!resultadosHijo);
                 } else if (proposito === 'observar') {
-                  const inventarioEstricto = inventarioFalla30(seguridad?.seleccionCalificada) ?? inventarioSeguridadTp4(seguridad?.seleccionCalificada);
+                  const inventarioEstricto = inventarioFalla30(seguridad?.seleccionCalificada) ?? inventarioParticipanteSeguridadTp4(seguridad?.seleccionCalificada);
                   if (registrado && inventarioEstricto && !resultadosSinCierre && Array.isArray(peticion.resultados)) {
                     resultadosSinCierre = copiarResultadosSeguridad(inventarioEstricto, peticion.resultados);
                     autorizado = !!resultadosSinCierre;
@@ -611,7 +613,8 @@ export async function servirControlPiloto(
         ));
         return { iniciado: true };
       case 'estado': {
-        if (finHijo && solicitudHijo?.seleccionCalificada?.cambio === cambioTp4) await turnoHijo;
+        const cambioHijo = solicitudHijo?.seleccionCalificada?.cambio;
+        if (finHijo && (cambioHijo === cambioTp4 || cambioHijo === cambioCa31)) await turnoHijo;
         return {
           ...(requiereFinExplicito && { completado: trabajoCompletado }),
           ...(trabajoCompletado && resultadosHijo && { resultados: resultadosHijo }),

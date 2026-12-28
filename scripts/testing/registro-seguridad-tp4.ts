@@ -64,3 +64,7 @@ export function registroSeguridadTp4(seleccion?: SeleccionCalificada) {
 export function inventarioSeguridadTp4(seleccion?: SeleccionCalificada) {
   return registroSeguridadTp4(seleccion)?.casos.map(({ caso }) => caso);
 }
+
+export function inventarioParticipanteSeguridadTp4(seleccion?: SeleccionCalificada) {
+  return inventarioSeguridadCa31(seleccion) ?? inventarioSeguridadTp4(seleccion);
+}

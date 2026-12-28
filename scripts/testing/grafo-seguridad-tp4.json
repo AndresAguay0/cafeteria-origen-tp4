@@ -1,16 +1,19 @@
 {
   "fuentes": {
     "package-lock.json": "7f2040ef8e423b5cb795da845866a0125391e6149b39e2127476c80597414c31",
-    "scripts/testing/admision-seguridad.ts": "f2e012941a0ae731c6c359f7d9f4acdef1c1f18c124efa621b09f1630fe371a6",
+    "package.json": "ee1166c1e96b700ee777826ffadb9e36d06e0e8ea7e26e9b00a7a743b956eba7",
+    "scripts/testing/admision-seguridad.ts": "84408f74cebcffc45d88fd13461ade753c7788f9f41788a0fef4c99bbb223a27",
     "scripts/testing/bootstrap-reserva.ts": "f250f765d4a00882dd809b1f641229dd79db3665b22c8ef42ec03308c08dee4c",
-    "scripts/testing/ciclo-http-seguridad.ts": "e881185361361f1666d40eb60abafabbf914829f093799b1b63fdd625fdc0420",
+    "scripts/testing/ciclo-http-seguridad.ts": "5a9d805fe2dbf3ef145d328a5aa25cb11690143cf6d2d9f8a64de7014ad2b9bd",
     "scripts/testing/confinamiento-imagenes-tp4.ts": "ff8b8ae703de69eb00930bc3f1cc96ab4925d286e79d715b1f515206336b8338",
     "scripts/testing/ejecutar-registro-node.ts": "dbe66df8700c9e1921c63e3b1c8a3d6ac47a17fdf33b18354d70b226b87259ce",
+    "scripts/testing/grafo-seguridad-tp4.ts": "be312b2933ef07954d03c96f1709a8b0212cd5a845acd4beccd9cda125e1e7f7",
     "scripts/testing/http-seguridad-tp4.ts": "7dc14f7cd5d68efb7a6c6020fb5c47ab98b0d8fa3c378ee2e0dd123330ce7cf1",
+    "scripts/testing/participante-seguridad-tp4.ts": "15ef025ad1f8781b7e13aa55f042e7bce970de6dc6ad18f334c510748b7444d2",
     "scripts/testing/precarga-conexion-tp4.ts": "235959bbd56948ca6ca3dd97809d25f4fad76ffab26dccd899613d1a208bc347",
     "scripts/testing/registro-falla-30.ts": "66eb7c1ca7a1b648ac0cce9b2f7ff93477e5c9c76a18aa9c2e4462dc06b9cf63",
     "scripts/testing/registro-seguridad-node.ts": "f2116cea0c95af9163e77a76ac250c7f5ff8bbe02fb3da07ac5e156538ee7d74",
-    "scripts/testing/registro-seguridad-tp4.ts": "37d3a7f0a9fef1c476233cc0b95fd4b1f267b4c2363d0a91777749113521c835",
+    "scripts/testing/registro-seguridad-tp4.ts": "30182d6b7d7e20df1d5a2002e4879f3b49e6fefe5e39c9d47095ea7f2766fa6e",
     "scripts/testing/transporte-http-seguridad.ts": "911cde9df8beca4599fc6a8de3b754b8c2cf49e698e2ca9c382026c6a8c6203c",
     "scripts/testing/transporte-postgres-reservado.ts": "1c9f0a884bd52cf0038d7949bb7144fd10325282ce207cbd200b1ed508ea768f",
     "src/app.ts": "6c2984d90c5b1951727e31986182f58da159b35def75edf7b2d9fa9f86f885d5",
@@ -65,14 +68,17 @@
     "src/testing/vigencia-http-reservada.ts": "440c0b6466ee0beb2fd305a5c1fe2b55ab85d742a43b6ddaee92f8fd942ac7e9",
     "tests/autenticacion-tp4-reservada.ts": "99989ab572937d0a77e48dce04aaeee8bd3d5114759174919ee29cc568d05911",
     "tests/conexion-tp4-reservada.ts": "9ad42f94f945e38bd89865d1159df8e9819cffb5ac54e70cd2f90206b5f08c38",
+    "tests/imagenes-csrf-ca31.ts": "6dc91526692e49e97ad846d8de8c1b5afff0f1128305d6fb01915a6879a004cf",
     "tests/imagenes-tp4-reservadas.ts": "633ba881e4d82869d64a2f68f715e4118b96e03b0ce10457b88d636fb94b98ab",
     "tests/pedidos-tp4-reservados.ts": "f5704a0a3550e22ed0d0d38a6292f453fd37e64ddbcaf0d0c6581f8f61bde4f3",
-    "tests/registro-tp4-reservado.ts": "758013ea2b016a4eb35adb958a26939cd08b1bfb8d9c27036c7894f05c83e135",
+    "tests/registro-tp4-reservado.ts": "5376e5c1aa4ca2061364d8934e27125bdc6135a5f5df13b22e9c86f6a2589c40",
+    "tests/reservados/seguridad-csrf-ca31.test.ts": "0f0d65aaee0bb10a6c120f7fad50985e7f0d07072e4a265298b5b38f1039ec95",
     "tests/seguridad-sesion-cookies.test.ts": "7b0c18fd1d80b2453da9346b0cb91cbc4ef84d2e778e94836149c60225b4a432",
     "tests/seguridad.test.ts": "fd9c4f09cca217fbf27966d5a33416d7595d1b05e19bc72634d40cb21923d74a",
     "tests/sesion-tp4-reservada.ts": "cf5a973ab9d53a1eef66ede5a599a592d68308ec7c58c254da3bed0ddb95c021",
     "tests/transporte-csrf-tp4.ts": "c2856dda944aaffcbf9a7eb4404301cdffb27b20a5db0d60613f08d7865d8d51",
-    "tests/usuario-exclusivo.ts": "fdacbf1544b36b402abc402ce4795a122569f62f853e2bd9aa4960dbdfdc9215"
+    "tests/usuario-exclusivo.ts": "521a5d038d57d5122deebe86af66affaf95c9410db26bfa041dd292a9a8fd8f4",
+    "tsconfig.json": "1dc5c3f4d78fbad461da53e201a634d89fe7b4a15a92a5a0a3bd5568abd29c02"
   },
   "compartidos": [
     "@apollo/server",
@@ -185,5 +191,18 @@
       "node:worker_threads",
       "scripts/testing/precarga-conexion-tp4.ts"
     ]
-  }
+  },
+  "ca31": [
+    "node:child_process",
+    "node:fs",
+    "node:fs/promises",
+    "node:http",
+    "package.json",
+    "scripts/testing/grafo-seguridad-tp4.json",
+    "scripts/testing/grafo-seguridad-tp4.ts",
+    "scripts/testing/participante-seguridad-tp4.ts",
+    "scripts/testing/precarga-conexion-tp4.ts",
+    "tests/imagenes-csrf-ca31.ts",
+    "tsconfig.json"
+  ]
 }
