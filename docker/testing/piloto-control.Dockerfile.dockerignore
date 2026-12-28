@@ -88,6 +88,7 @@
 !src/testing/servidor.ts
 !src/tipos.ts
 !tests/integration/catalogo-variedades.integration.test.ts
+!tests/adopcion-reserva-migracion-funcional-tp4.ts
 !tests/adopcion-reserva-pedidos.ts
 !tests/helpers.ts
 !tests/pedidos.test.ts
