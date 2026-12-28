@@ -46,7 +46,7 @@
     "src/middleware/limiteLogin.ts": "ee7d25252339fc58b03b0f7d06359610204788cc2455b7b9dbf1970c961f8a1c",
     "src/middleware/sesion.ts": "abda333a470c991aa6b3fa655eb50bef6b0e34d709e8974cf13fe0839bbe81ac",
     "src/routes/admin.routes.ts": "29dfbb529dd2939a166b0782134b21bb58d1425812abffda6ab99e6a25ea8e04",
-    "src/routes/auth.routes.ts": "65715131b57504b6a634c073676abbbad5d89a1000169920973535d86d5cd807",
+    "src/routes/auth.routes.ts": "70eeba473046d4ee448f218f373a8cf0e26826d0048064bdae42c912108a80c8",
     "src/routes/comentarios.routes.ts": "adca75473d363341080241f6dbb3b5188be8a736e9c3ccfd66deab4b5ec18b3a",
     "src/routes/debug.routes.ts": "41e722d9acbf7284f5913e698cb03f7e87e1601b83087b7f32997fdbbe030bf8",
     "src/routes/pedidos.routes.ts": "5dfa4969e4c048587d29f575359c8b3076c59ae64d2dce47a8cf8db3c10ba754",
