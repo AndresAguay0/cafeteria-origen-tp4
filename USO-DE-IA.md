@@ -1534,3 +1534,11 @@ aportada por E.
 **Uso de Codex con OpenSpec** — Codex siguió la carga de `src/catalogo.ts` desde el import de arranque de la migración funcional y cotejó el rechazo con la guarda de precargas de CA-31. En RED (`a63cc6f`), Node con `tsx` encontró el catálogo en `require.cache` al cargar el punto de entrada. En GREEN (`88f48be`), el controlador carga el módulo solo en la rama de migración funcional, después de las comprobaciones de entrada existentes. La regresión confirmó la ausencia de ambos módulos en la caché del arranque. [Regresión de CA-31](tests/vitest/integracion-seguridad-tp4.vitest.test.ts)
 
 **Verificaciones** — Pasaron 83 pruebas en cinco suites aisladas de integración reservada, IPC del hijo, adopción y supervisión de la migración funcional e imágenes del piloto. Un chequeo adicional con Node, `tsx` e IPC simulado confirmó el despacho y la señal de fin de la selección válida, y el rechazo de una selección ajena antes de efectos. Pasaron `npm run typecheck`, OpenSpec estricto para `adopcion-reserva-seguridad`, `migracion-csrf-token-graphql` y `adopcion-reserva-migracion-funcional-tp4`, y `git diff --check`. La verificación operativa y la recuperación quedan pendientes. [Procedimiento de recuperación](docs/recuperacion-marca-ca31.md)
+
+### 2026-12-28 · Integrante E (Ailén Villalba) · Acreditación operativa de CA-31
+
+**Intervención humana** — E aportó la revisión, el resultado de CA-31, la admisión, la salida, el cierre, el estado del registro, la preservación de los contenedores ajenos y la referencia del log con su SHA-256.
+
+**Uso de Codex con OpenSpec** — Codex documentó la evidencia aportada por E, cotejó la revisión con `origin/dev` y actualizó el seguimiento de las tareas respaldadas. La sesión documental incluyó la validación estricta de OpenSpec y `git diff --check`.
+
+**Evidencia** — [Constancia operativa de CA-31](docs/base-testing.md#acreditación-operativa-de-ca-31-de-la-migración-csrf-del-28122026).

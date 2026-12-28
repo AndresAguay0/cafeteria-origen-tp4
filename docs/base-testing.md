@@ -590,3 +590,28 @@ sujetas a sus respectivas tareas de OpenSpec.
 La ruta y el hash se registran según la constancia de E. El log quedó en
 el entorno de ejecución y su hash quedó sin cotejo independiente desde
 este checkout.
+
+### Acreditación operativa de CA-31 de la migración CSRF del 28/12/2026
+
+El integrante E informó el resultado del recorrido reservado de CA-31 de
+`migracion-csrf-token-graphql`, capacidad `imagenes-ruta`, sobre la revisión
+`2e4809638d6321364c43cd2fd80256f8b6a7f87d`, integrada en `dev` por el PR #278.
+
+| Campo | Resultado informado |
+| --- | --- |
+| CA-31 | Aprobado |
+| Admisión | `true` |
+| Código de salida | `0` |
+| Cierre de la reserva | `liberada` |
+| Registro de reservas | Vacío |
+| Contenedores ajenos | Preservados |
+
+- Log original informado: `/home/ailu_v/origen-ca31-2e48096-20261228T055402Z.log`
+- SHA-256 informado: `d927c46ed75e4a4122103b4cbb4d6ffa52580271446fec49a960752afc0db7f0`
+
+La ruta y el SHA-256 provienen de la constancia de E. El hash queda sin
+cotejo independiente desde este checkout.
+
+La evidencia acredita el recorrido reservado de CA-31. Siguen pendientes
+CA-32, incluido el retiro del GET transitorio y la regresión posterior,
+y las validaciones integrales finales.
