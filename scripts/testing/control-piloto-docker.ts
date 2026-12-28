@@ -4,7 +4,6 @@ import { platform } from 'node:process';
 import { fork, spawn, type ChildProcess } from 'node:child_process';
 import { lstat, mkdtemp, readFile, readdir, realpath, rmdir } from 'node:fs/promises';
 import { lookup } from 'node:dns/promises';
-import { admiteMigracionFuncional } from '../../tests/adopcion-reserva-migracion-funcional-tp4';
 import type { ResultadoMigracion } from '../../tests/migracion-funcional-recorrido';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { stop as detenerEsbuild } from 'esbuild';
@@ -268,7 +267,9 @@ export async function ejecutarHijoPiloto(
   if (pedidosLocal) {
     const coincide = pedidosLocal.migracionFuncional
       ? proceso.env.NODE_ENV === 'test' && !solicitud.seleccionCalificada && Array.isArray(solicitud.seleccion) &&
-        Array.isArray(solicitud.capacidades) && admiteMigracionFuncional(solicitud.seleccion, solicitud.capacidades)
+        Array.isArray(solicitud.capacidades) &&
+        (await import('../../tests/adopcion-reserva-migracion-funcional-tp4'))
+          .admiteMigracionFuncional(solicitud.seleccion, solicitud.capacidades)
       : coincideSeleccionPiloto(seleccionPedidosDocker, solicitud.seleccion, solicitud.capacidades, solicitud.seleccionCalificada);
     if (!coincide) throw fallo();
     await pedidosLocal.ejecutar(entrada, canal, configuracion, instalacion, () => autorizar('escuchar'), async resultado => {
