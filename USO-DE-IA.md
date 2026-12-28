@@ -506,6 +506,14 @@
 
 ---
 
+### 2026-12-28 · Consolidación documental de seguridad (Fabricio Maida)
+
+C aportó las validaciones locales de `1411fb6` y comunicó la aprobación grupal fuera de GitHub de los PR #143, #225 y #253 y el acuerdo de verde inicial para los casos correspondientes. Codex actualizó el informe y las referencias de OpenSpec con esa información y la acreditación comunicada por E. Conservó la distinción entre los 10/10 escenarios de falla 30 y los 12/12 casos TP4 en cinco selecciones de `a9d6c5b`, el verde inicial de CA-30 y la acreditación inicial y regresión de CA-31.
+
+Codex verificó con Git que el árbol integrado por el PR #280 en `1411fb6` coincide con `a9c8ecb`. Las ejecuciones del RED de CA-32 en `1d8b20b` y del GREEN y las regresiones en `a9c8ecb` se registraron según lo informado por E, junto con las huellas SHA-256, sin cotejo independiente de los registros originales. La restauración local de dependencias, el typecheck y el checklist de seguridad corresponden a las validaciones informadas de `1411fb6`. Las advertencias de Node y npm audit corresponden a ese entorno. [Resultados y alcance](SEGURIDAD-GRAPHQL.md#65-consolidación-documental-de-c-sobre-1411fb6)
+
+Quedan pendientes las baterías integrales finales y el cotejo completo del aislamiento por caso.
+
 ## Integrante D — Valentina Vitale
 
 ### Alcance y fuentes de la intervención

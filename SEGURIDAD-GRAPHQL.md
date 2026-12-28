@@ -99,7 +99,7 @@ En el SDL, `cliente: String` admite `null`. En cambio, `pedidos: [Pedido!]!` no 
 
 Los [tests de autorización](tests/autorizacion.test.ts) ejercitan helpers. Los [funcionales de creación](tests/crear-pedido.test.ts) comprueban, entre otros casos, que un nombre guardado quede oculto en la respuesta pública. La [ampliación de autorizacion](openspec/changes/verificacion-autorizacion-campos/specs/autorizacion/spec.md), integrada como especificación por PR #102 (`adaa0ef`), exige comprobar por HTTP los siguientes resultados de `crearPedido` con estado 200.
 
-| CA | Resultado esperado de la regresión pendiente |
+| CA | Resultado esperado de la regresión |
 |---|---|
 | 24 y 25 | Anónimo y CLIENTE reciben id y total, clave `cliente` presente en `null`, sin errores ni nombre en la respuesta. |
 | 26 | MOZO, BARISTA y ADMIN reciben por separado el nombre sintético enviado y el id, sin errores. |
@@ -109,7 +109,7 @@ Los [tests de autorización](tests/autorizacion.test.ts) ejercitan helpers. Los 
 
 **Evidencia disponible y alcance pendiente.** En [consulta-pedido](openspec/specs/consulta-pedido/spec.md), los [casos HTTP CA-12 a CA-14](tests/consulta-pedido-http.test.ts) cubren el nombre oculto o visible con pedidos persistidos. Los [casos con alias](tests/consulta-pedido.test.ts) complementan esa lectura. [CA-15 a CA-17](tests/consulta-pedido-mesa.test.ts) cubren propagación hasta `mesa`, historial filtrado y delegación por rol. En [gestion-pedidos](openspec/specs/gestion-pedidos/spec.md), [CA-1 a CA-4](tests/gestion-pedidos-acceso.test.ts) comprueban la denegación sin delegar, el acceso del personal por ambas rutas y listas vacías.
 
-Los diez escenarios CA-24 a CA-29 sobre la respuesta de `crearPedido` siguen pendientes y bloqueados por la decisión 56. Las pruebas de lectura no ejercitan esa mutación. CA-29 admite una lista vacía. La [confirmación de C](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) sobre verde inicial no acredita su ejecución.
+Los diez escenarios CA-24 a CA-29 sobre la respuesta de `crearPedido` aprobaron en `a9d6c5b`, según la acreditación operativa de E de la sección 6.4. Las pruebas de lectura tienen un alcance distinto. CA-29 admite una lista vacía. La [confirmación previa de C](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) documenta el acuerdo metodológico de verde inicial.
 
 ### 3.7. Falla 31 — Sugerencias del esquema
 
@@ -307,7 +307,7 @@ Para la falla 32, los funcionales suman 172 de Node y 300 de Vitest. Para la 25 
 
 En la corrida sobre `00766e5`, los funcionales suman 298 de Node y 357 de Vitest. Las cuatro baterías terminaron con código de salida 0, con el árbol de trabajo limpio antes y después, y sin filas nuevas en usuarios, pedidos, reseñas ni productos.
 
-Los resultados comunicados por C coinciden con las salidas históricas de S08 y S09 que recogen las [sesiones abreviadas](docs/sesiones/). Los 20 casos de S09 son anteriores al bloqueo por falta de aislamiento de PostgreSQL. Las confirmaciones humanas posteriores sobre el verde inicial no acreditan la ejecución de los diez escenarios pendientes. La [bitácora](USO-DE-IA.md) distingue esas intervenciones de las comprobaciones documentales de enlaces y requisitos.
+Los resultados comunicados por C coinciden con las salidas históricas de S08 y S09 que recogen las [sesiones abreviadas](docs/sesiones/). Los 20 casos de S09 son anteriores al bloqueo por falta de aislamiento de PostgreSQL. Las confirmaciones humanas posteriores documentan el acuerdo metodológico. La ejecución de los diez escenarios reservados se acreditó después en `a9d6c5b`, según la sección 6.4. La [bitácora](USO-DE-IA.md) recoge el alcance de cada intervención.
 
 **Compatibilidad de C.** La [sesión de implementación y revisión](docs/sesiones/2026-12-19-implementacion-compatibilidad-seguridad-frontend-abreviada.md) distingue dos etapas. En `5299c02` la base fue 16/16. Con los cambios locales, la primera selección (CA-10, CA-11 y CA-16 a CA-20) dio 12/12 y el archivo completo 26/26. En `01264c9` con los cambios locales y el aislamiento reforzado se registraron 27/27 experimentos definitivos con dobles inertes, 12/12 selectivos y 26/26 del archivo. Las ejecuciones protegidas de la aplicación registraron cero intentos por las vías vigiladas. En ambas etapas pasaron typecheck y OpenSpec estricto.
 
@@ -346,7 +346,7 @@ En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-con
 | 27 | Máximo 6 | Fronteras y fragmentos | 16/16 en S08 | Sin bloqueo identificado | Repetir con consultas finales |
 | 28 | Costo máximo 1000 y cuatro listados con límite SQL | Listados, orden y compatibilidad HTTP | 26/26 de límites con cambios locales | DataLoader archivado; medición integral pendiente | Medir consultas del grafo y repetir la integración |
 | 29 | Lotes HTTP desactivados | Contador de mutaciones | CA-16 incluido en 25/25 | Sin bloqueo identificado | Conservar la regresión |
-| 30 | Permisos en ambos campos | Helpers, lectura y creación parcial | 20/20 en S09, PR #102 de spec | Decisión 56 | Verificar los diez escenarios de creación en la base dedicada |
+| 30 | Permisos en ambos campos | Lectura y respuesta de creación | 20/20 históricos en S09 y 10/10 escenarios reservados en `a9d6c5b` | Cierre operativo confirmado por E para esa revisión | Cotejar aislamiento y limpieza por caso |
 | 31 | Mensajes fijos y trazas desactivadas | Cuatro clases de sugerencia y errores | Incluidos en 25/25 | Sin bloqueo identificado | Mantener cobertura en desarrollo |
 | 32 | Parser y respuesta 413 específica | Siete criterios | 17/21 a 21/21, PR #96 | Archivado, CA-18 a CA-24 consolidados | Sin pendientes de archivado |
 
@@ -375,6 +375,8 @@ El informe deberá actualizarse tras integrar las funcionalidades pendientes y r
 
 ### 6.3. Evidencia de C posterior al PR #230
 
+Esta sección registra el estado de esa revisión. Las secciones 6.4 y 6.5 incorporan las acreditaciones posteriores.
+
 - **Adaptación TP4, PR #225.** La revisión [`ba0234745d746abc2a9b2b3c4f129d9d443bc59a`](https://github.com/AndresAguay0/cafeteria-origen-tp4/commit/ba0234745d746abc2a9b2b3c4f129d9d443bc59a) está disponible en la rama de trabajo del PR. Completa los consumidores CA-73 a CA-76 y consolida el registro de los doce casos reservados. CA-69 HTTP se contempla dentro del recorrido de CA-71. Quedan pendientes la confirmación de esa atribución en el registro operativo y la acreditación por selección.
 - **Validación aislada del PR #225.** El arranque ordinario con `tsx` falló con `uv_os_get_passwd ENOMEM`. Los mismos tres archivos se ejecutaron con un cargador CommonJS en memoria basado en `typescript.transpileModule`: 39/39 pruebas aprobadas y salida 0. El typecheck focalizado pasó. El general quedó condicionado por la ausencia local de `@playwright/test` y sus tipos.
 - **Falla 30.** La revisión estática confirmó que las tres huellas coincidían con el grafo de E y que el consumidor era compatible con sus interfaces de cierre y drenaje. Sigue pendiente observar el fin efectivo del trabajo GraphQL en la selección reservada.
@@ -400,7 +402,30 @@ Las interrupciones anteriores se clasifican como incidencias de infraestructura,
 
 El PR #261 (`f118016`) integró la acreditación. La base de esta actualización, `a5657a0` (PR #262), incorpora además la integración reservada de la migración funcional TP4. Los resultados de seguridad citados corresponden a `a9d6c5b`.
 
-Para C quedan pendientes el cotejo final del aislamiento y la limpieza por caso exigidos por ambos cambios, las verificaciones integrales funcionales y de seguridad, el checklist y el tipado en la revisión de cierre. Para la adaptación TP4 también queda pendiente el cierre de la migración CSRF. CA-31 requiere acreditar dos sesiones ADMIN propias y el fin del trabajo de cada POST. CA-32 requiere cotejar los consumidores, retirar el GET transitorio, verificar el 404 con y sin sesión y repetir CA-24 a CA-31. Las casillas de ambos cambios siguen abiertas.
+Al 26/12 quedaban pendientes el cotejo por caso, las verificaciones de cierre y la acreditación de CA-31 y CA-32. La sección siguiente incorpora los resultados posteriores.
+
+### 6.5. Consolidación documental de C sobre `1411fb6`
+
+C comunicó que el equipo aprobó los PR #143, #225 y #253 fuera de GitHub y acordó la excepción metodológica de verde inicial para los casos correspondientes. Para CA-30, la primera ejecución focalizada aprobó 36/36 pruebas con salida 0, según el registro histórico de la sección 6.3.
+
+| Revisión | Acreditación operativa informada por E |
+|---|---|
+| `2e48096` | Acreditación inicial de CA-31. |
+| `1d8b20b` | RED contractual de CA-32 con HTTP 401 sin sesión y 200 con sesión frente al 404 esperado, salida 1 y cierre confirmado. |
+| `be10715` y `a9c8ecb` | Implementación del retiro del GET en el primero y actualización exclusiva de huella en el segundo. |
+| `a9c8ecb` | GREEN de CA-32 con 404 con y sin sesión y regresiones CA-24 a CA-31. Node 8/8, CA-30 36/36 y CA-31 aprobado con reserva liberada. Salidas 0 y cierres confirmados. |
+
+El PR #280 se integró en `1411fb6`. Git confirmó la equivalencia completa de su árbol con `a9c8ecb`. Las ejecuciones operativas conservan la revisión en que se realizaron.
+
+Huellas SHA-256 informadas por E, sin cotejo independiente de los registros originales en este cierre documental.
+
+- RED de CA-32 · `8c30663479df18c58a5781cb952503de2cdab854e39d0891aad4df1bfbb540f7`.
+- GREEN de CA-32 · `0d824d93c711f1c5c580a58ab6dbd10bff152425641d1c643d55f31dbd37fb4b`.
+- CA-31 · `d927c46ed75e4a4122103b4cbb4d6ffa52580271446fec49a960752afc0db7f0`.
+
+Según las validaciones locales informadas sobre `1411fb6`, con Node 26.12.0 y npm 11.20.0, el typecheck quedó inicialmente bloqueado por la ausencia local de `@playwright/test`. Se restauraron las dependencias con `npm ci --include=dev --ignore-scripts` sin cambios versionados. El typecheck posterior aprobó con salida 0. El checklist aprobó 37/37 controles críticos con salida 0 y tres recomendaciones pendientes (AUTH-13, AUTH-15 y CFG-05). OpenSpec estricto aprobó para los tres cambios y Git quedó limpio. Las advertencias de compatibilidad de Node y de npm audit se registran como observaciones del entorno local, sin resolución acreditada.
+
+Siguen pendientes las baterías integrales finales funcional y de seguridad y el cotejo completo del aislamiento por caso, incluida la limpieza y preservación de recursos ajenos. El cierre de tareas y el archivo quedan sujetos a esas verificaciones.
 
 ## 7. Reflexión final
 

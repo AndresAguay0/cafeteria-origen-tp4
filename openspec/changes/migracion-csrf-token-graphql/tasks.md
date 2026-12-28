@@ -18,7 +18,7 @@
 - [ ] 3.1 Elaborar, aprobar e integrar por separado la ampliación TP4 del diseño, incluidos sesion-cookies CA-1 y CA-2. Seguir su TDD y verificar consumidores indirectos antes del retiro.
 - [ ] 3.2 Con D y las aprobaciones de frontend-admin y cliente-graphql, probar CA-30 con transporte observado y CA-31 con sesiones y archivos aislados. Registrar el rojo del panel y la situación real de la regresión del servidor en commit de tests.
 - [ ] 3.3 Para CA-30 integrar con D la validación de respuesta y token no vacío, las cancelaciones y el POST con cookies del mismo origen y X-CSRF-Token sin leer sid ni persistir el token. Para CA-31 verificar que el middleware vigente rechaza el cruce aunque el panel ignore el cambio de sesión. Verificar verde y guardar el cambio funcional por separado.
-  - El recorrido reservado de CA-31 aprobó en `2e48096`. La constancia cubre la verificación del servidor de 3.2 y 3.3 para CA-31. Ambas tareas siguen abiertas por su alcance de CA-30. [Constancia operativa de CA-31](../../../docs/base-testing.md#acreditación-operativa-de-ca-31-de-la-migración-csrf-del-28122026)
+  - El recorrido reservado de CA-31 aprobó inicialmente en `2e48096`. Para CA-30 se informó verde inicial de 36/36 pruebas. Ambos criterios volvieron a aprobar en la regresión sobre `a9c8ecb`. [Constancia inicial de CA-31](../../../docs/base-testing.md#acreditación-operativa-de-ca-31-de-la-migración-csrf-del-28122026)
 - [ ] 3.4 Comprobar que ningún consumidor requiere el GET. Probar CA-32 con y sin sesión y confirmar el rojo mientras exista. Hacer commit exclusivo de tests.
 - [ ] 3.5 Para CA-32 retirar solo el GET, verificar 404 y repetir CA-24 a CA-31. Hacer commit funcional en verde.
 
@@ -28,3 +28,9 @@
 - [ ] 4.2 Documentar contrato y retiro, reconciliar referencias activas y validar estrictamente. Comprobar el retiro definitivo del GET como condición de cierre.
 - [ ] 4.3 Mantener las tareas sin marcar hasta ejecutar npm test en un entorno autorizado y confirmar el verde y la evidencia de cada tarea. Registrar resultados selectivos por separado. Para el marcado definitivo exigir también la verificación integral de 4.1.
 - [ ] 4.4 Archivar únicamente después de completar las tareas y todas las verificaciones exigidas.
+
+### Evidencia de cierre
+
+C comunicó la aprobación grupal de los PR #143 y #253 fuera de GitHub y el acuerdo metodológico de verde inicial aplicable a CA-30. E informó el RED de CA-32 en `1d8b20b`, con HTTP 401 y 200 frente al 404 esperado, salida 1 y cierre confirmado. El retiro del GET se implementó en `be10715` y `a9c8ecb` actualizó exclusivamente la huella.
+
+E informó el GREEN de CA-32 y las regresiones CA-24 a CA-31 en `a9c8ecb`, con Node 8/8, CA-30 36/36, CA-31 aprobado con reserva liberada, salidas 0 y cierres confirmados. El PR #280 se integró en `1411fb6` con el mismo árbol. Las huellas informadas por E y las validaciones locales informadas para `1411fb6` constan en el informe de seguridad. Quedan pendientes las baterías integrales finales y el cotejo completo de aislamiento por caso. [Consolidación de C](../../../SEGURIDAD-GRAPHQL.md#65-consolidación-documental-de-c-sobre-1411fb6)
