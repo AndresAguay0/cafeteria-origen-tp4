@@ -1518,3 +1518,11 @@ aportada por E.
 **Uso de Codex** — Codex documentó la constancia, verificó que la revisión corresponde a `dev` tras el PR #270 y cotejó las condiciones de liberación del supervisor con las tareas 5.3 a 5.5 de la adopción reservada. La intervención fue documental y se usó el resultado operativo aportado por E.
 
 **Evidencia** — [Acreditación operativa y referencia del log](docs/base-testing.md#acreditación-operativa-de-la-migración-funcional-tp4-del-27122026).
+
+### 2026-12-28 · Integrante E (Ailén Villalba) · Empaquetado del control piloto de CA-31
+
+**Intervención humana** — E aportó el log de WSL 2 con `MODULE_NOT_FOUND`, aprobó la excepción puntual y autorizó el ciclo TDD local sobre `38d593cc6d578e4f6cb9fa212b53fbb028175c29`, revisión integrada por el PR #276.
+
+**Uso de Codex con OpenSpec** — Codex cotejó el arranque del controlador, las dependencias de ejecución, el manifiesto de CA-31 y el contexto de la imagen con el alcance del PR #264. El controlador importa `tests/adopcion-reserva-migracion-funcional-tp4.ts` antes de seleccionar el recorrido. El `COPY` ya cubría ese directorio y la lista de inclusión omitía el archivo.
+
+**Evidencia TDD** — `npm run test:vitest -- tests/vitest/reserva-imagenes-piloto-docker.vitest.test.ts` registró un fallo por la excepción ausente y tres pases en RED (`eb3e117`). En GREEN (`77299dd`) pasaron las cuatro pruebas con la inclusión de ese único archivo. También pasaron `npm run typecheck`, OpenSpec estricto para `adopcion-reserva-seguridad` y `migracion-csrf-token-graphql`, y `git diff --check`. La acreditación operativa de CA-31 queda pendiente. [Regresión estática](tests/vitest/reserva-imagenes-piloto-docker.vitest.test.ts)
