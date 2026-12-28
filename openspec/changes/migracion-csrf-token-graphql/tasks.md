@@ -2,7 +2,7 @@
 
 - [x] 1.1 Validar estrictamente el cambio y revisar referencias y diferencias.
 - [x] 1.2 Hacer el commit `spec: migración del token CSRF a GraphQL` con los cinco artefactos OpenSpec y la sustitución propuesta de la decisión 17 en decisiones.md. Abrir el PR exclusivamente documental hacia `dev` para revisión de B.
-- [ ] 1.3 Solicitar en el PR la revisión de B sobre la especificación, incluidos CA-24 a CA-32 y el contexto obligatorio, y la sustitución de la decisión 17. Verificar su aprobación y la integración del PR en `dev` antes de implementar tests o código. Coordinar con E las condiciones antes de ejecutar pruebas y con D el alcance de CA-30 antes de intervenir en el panel.
+- [x] 1.3 Solicitar en el PR la revisión de B sobre la especificación, incluidos CA-24 a CA-32 y el contexto obligatorio, y la sustitución de la decisión 17. Verificar su aprobación y la integración del PR en `dev` antes de implementar tests o código. Coordinar con E las condiciones antes de ejecutar pruebas y con D el alcance de CA-30 antes de intervenir en el panel.
 
 ## 2. Campo GraphQL
 
@@ -47,7 +47,17 @@ Los resultados finales de PR #281 y la distinción entre evidencia histórica, r
 | 3.1 | PR #151, #219 y #225, con regresión reservada de consumidores antes del retiro acreditada en PR #260. La consolidación del delta de cookies sigue pendiente en adaptación TP4. |
 | 3.2, 3.3 | Matriz TDD de frontend-admin, `eec4727` y PR #253. CA-30 registra verde inicial aprobado, 36/36. CA-31 acredita el rechazo con sesiones y archivos aislados en `2e48096`. Ambos volvieron a aprobar en `a9c8ecb`. |
 | 3.4, 3.5 | Inventario activo sin consumidores del GET. RED `1d8b20b`, retiro `be10715` y GREEN `a9c8ecb`, con 404 con y sin sesión y regresiones CA-24 a CA-31. PR #280 integra el mismo árbol. |
-| 4.1 | Integrales autorizadas de PR #281 y checklist de `3579fa1` informados. Integración del panel en `eec4727` y verificación reservada del servidor con E en PR #280. |
-| 4.2 | Contrato y retiro observados. Falta reconciliar las menciones del GET en CA-1 y CA-2 del consolidado de `sesion-cookies` mediante el delta de adaptación aprobado y respetando el orden de consolidación. |
-| 4.3 | Pendiente cotejar los extractos del verde integral y completar la evidencia de las tareas abiertas. |
-| 4.4 | Pendientes 1.3, 4.2 y 4.3 antes del archivado. |
+| 4.1 | Integrales autorizadas de PR #281 y checklist de `3579fa1`. Integración del panel en `eec4727` y verificación del servidor con E en PR #280. |
+| 4.2–4.4 | Condiciones de cierre detalladas abajo. |
+
+### Cotejo sobre `9009f1f`
+
+El verde integral se cotejó con los extractos y la acreditación de E en el PR #282. CA-31 mantiene la constancia propia de `2e48096` y las regresiones CA-24 a CA-32, la de `a9c8ecb`. [Cotejo de extractos](../../../SEGURIDAD-GRAPHQL.md#66-cierre-documental-de-c-sobre-3579fa1)
+
+C confirmó que B revisó y aprobó la especificación de migración CSRF antes de implementar y que C coordinó con D el alcance de CA-30 antes de intervenir en las pruebas del panel. La revisión y los acuerdos se acreditan por la confirmación de C sobre comunicaciones externas a GitHub. El historial acredita la integración de la spec y la decisión 17 en PR #143 (`9b5bfed`) antes de los tests de `cc02a26`. La coordinación operativa con E consta en las acreditaciones prevías. Esto completa 1.3.
+
+| Pendiente | Evidencia faltante y alcance |
+|---|---|
+| 4.2 | Aplicar mediante OpenSpec el delta de cookies de adaptación TP4 que sustituye las referencias al GET en CA-1 y CA-2. La consolidación completa de adaptación requiere la base de `imagenes-ruta`, a cargo de su responsable. |
+| 4.3 | Verificación integral y resultados selectivos conciliados. Falta confirmar el consolidado de 4.2. |
+| 4.4 | Tras cerrar 4.2 y 4.3, consolidar via OpenSpec los requisitos de migración en la capacidad `sesion` ya existente, validar y archivar. |

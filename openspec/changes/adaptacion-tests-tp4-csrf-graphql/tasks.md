@@ -38,13 +38,13 @@ Preparar pruebas con CA-N en el título. Las tareas de esta etapa excluyen la ej
 - [x] 5.1 Ejecutar por las vías autorizadas los CA de cada selección y las comprobaciones aisladas. Registrar evidencia por CA y variante, estado de Node, revisión, perfil, códigos de salida y estado de cierre. Clasificar rojo contractual, verde inicial o ejecución inválida según la evidencia.
 - [x] 5.2 Formalizar el commit de pruebas correspondiente conforme a los resultados observados y la excepción grupal aplicable. Preservar las aserciones y evitar fallos artificiales y commits vacíos. Si un fallo real exige cambiar producción o el contrato, consultar el alcance con B y el grupo.
 - [x] 5.3 Para CA-66 a CA-70 y los consumidores de CA-71 a CA-76 y cookies CA-1 a CA-3, implementar el lector y el transporte tras la etapa de pruebas que corresponda. Retirar sondeos y usar cabecera exclusiva en escrituras autenticadas, manteniendo flujos directos, negativos deliberados y contratos previos.
-- [ ] 5.4 Revalidar el verde selectivo y los consumidores indirectos, el tipado y la limpieza. Guardar el commit funcional separado cuando corresponda y un refactor solo si se requiere.
+- [x] 5.4 Revalidar el verde selectivo y los consumidores indirectos, el tipado y la limpieza. Guardar el commit funcional separado cuando corresponda y un refactor solo si se requiere.
 
 ## 6. Aislamiento, cierre y coordinación
 
-- [ ] 6.1 Verificar aislamiento de los recorridos con dobles y exclusión real de hooks históricos. En los recorridos reservados, verificar propiedad, ausencia de residuos propios, preservación de recursos ajenos y cierre positivo por E. Registrar fallos y retenciones con evidencia saneada.
+- [x] 6.1 Verificar aislamiento de los recorridos con dobles y exclusión real de hooks históricos. En los recorridos reservados, verificar propiedad, ausencia de residuos propios, preservación de recursos ajenos y cierre positivo por E. Registrar fallos y retenciones con evidencia saneada.
 - [x] 6.2 Con E y por las entradas integradas y autorizadas, verificar las baterías funcional y de seguridad y el checklist de seguridad. Registrar `npm test`, `npm run test:seguridad` y `npm run check:security` con sus resultados reales y el cierre, y revisar validación, permisos y errores.
-- [ ] 6.3 Coordinar con B y D la verificación de CA-30 y CA-31 de la migración. Repetir el inventario de consumidores y entregar evidencia antes del retiro. Confirmar en el cambio de migración su CA-32 y que CA-24 a CA-31 siguen verdes.
+- [x] 6.3 Coordinar con B y D la verificación de CA-30 y CA-31 de la migración. Repetir el inventario de consumidores y entregar evidencia antes del retiro. Confirmar en el cambio de migración su CA-32 y que CA-24 a CA-31 siguen verdes.
   - CA-31 quedó acreditado inicialmente en `2e48096`. El PR #280 integró el retiro del GET en `1411fb6`, con árbol equivalente a `a9c8ecb`, revisión del GREEN informado de CA-32 y de las regresiones CA-24 a CA-31, incluida la selección CA-30 de 36/36 y CA-31 con reserva liberada. [Evidencia de migración](../migracion-csrf-token-graphql/tasks.md#evidencia-de-cierre)
 - [ ] 6.4 Registrar la evidencia de revisión, selección, perfil, resultados, limpieza y cierre. Validar estrictamente, verificar la consolidación de `imagenes-ruta` y la secuencia de archivo con `sesion`. Marcar tareas solo con evidencia y archivar cuando corresponda.
 
@@ -79,8 +79,14 @@ Los resultados finales de PR #281 y la distinción entre evidencia histórica, r
 | 3.1, 3.2 | Inventario `tests/registro-tp4-reservado.ts`, PR #256, acreditación de PR #260 y pruebas aisladas de rechazo de grafo o inventario antes de carga descritas en `integracion-runners-reserva`. |
 | 4.1, 4.2 | Admisión operativa, ejecución y cierre del perfil y las cinco selecciones acreditados en `a9d6c5b`. |
 | 5.1–5.3 | PR #225 registra casos y dobles, PR #260 acredita 12/12 y cierres, y `1aee053` integra el lector y transporte GraphQL. Los antecedentes registran los resultados aislados y las incidencias de reserva. |
-| 5.4 | Verde selectivo y typecheck informados, con implementación separada en `1aee053`. Falta el cotejo detallado de la limpieza de los consumidores persistentes. |
-| 6.1 | Aislamiento de dobles y exclusión de hooks históricos acreditados. Falta constancia por caso de conciliación de pedidos y productos, retiro de usuarios y sesiones, restauración de archivos y preservación de recursos previos según cada selección, incluidos los cierres ante fallo. |
-| 6.2 | Resultados integrales de PR #281 y checklist de `3579fa1` informados. El cotejo estático conserva los controles de entrada, rol y respuesta de los criterios aprobados. |
-| 6.3 | CA-30 a CA-32 y regresiones CA-24 a CA-31 acreditadas en la secuencia de PR #280. Falta la constancia del relevo coordinado con B y D y de la entrega del inventario de consumidores antes del retiro. |
-| 6.4 | Pendientes el cotejo de extractos, 5.4, 6.1 y 6.3, y la consolidación previa de `imagenes-ruta`, que sigue activo. La base `sesion` está archivada. |
+| 5.4, 6.1–6.4 | Estado actualizado en el cotejo siguiente. |
+
+### Cotejo sobre `9009f1f`
+
+El [cotejo de extractos](../../../SEGURIDAD-GRAPHQL.md#66-cierre-documental-de-c-sobre-3579fa1) confirma el verde selectivo, CA-69 dentro de CA-71 y el cierre de las cinco reservas. El funcional integral y el typecheck local documentado completan la revalidación de 5.4, con el cambio funcional separado en `1aee053`.
+
+Para 6.1, el verde reservado se contrastó con los controles ejecutados: en CA-70 y CA-72, `PedidoTp4Reservado.limpiar` verifica propiedad, baja de pedido e ítems, ausencia de producto y equivalencia del estado previo. Sesión, autenticación y cookies verifican la identidad y la preservación de entradas ajenas, con baja de usuario y sesiones donde hay fixture. En CA-73 y CA-74, el confinamiento exige identidad de las altas, retiro tras el drenaje y vuelta al inventario inicial, incluidos destinos externos vigilados. En CA-75 y CA-76, el doble calibrado registra trabajo y exige cero llamadas en los rechazos. Los recorridos aislados y las pruebas de integración TP4 cubren exclusión de hooks, conservación de errores, pérdida de socket y retención de imágenes ante cierre incierto. Las retenciones operativas anteriores tienen su propia [constancia de E](../../../docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026).
+
+C confirmó que coordinó con D el alcance de CA-30 antes de intervenir en las pruebas del panel y que compartió con B y D la comprobación de los consumidores migrados antes del retiro del GET. La confirmación proviene de comunicaciones externas a GitHub. Con la acreditación de CA-30 y CA-31 y la regresión CA-24 a CA-32 del PR #280 ya referenciadas, esto completa 6.3.
+
+**6.4 pendiente.** La evidencia operativa está cotejada y la base `sesion` ya está archivada. Falta que el responsable de `imagenes-ruta` complete 1.0, 3.4 y 4.4 y consolide su capacidad base. Después corresponde aplicar y verificar los deltas aprobados de TP4 con OpenSpec y archivar el cambio. El delta de `sesion-cookies` sustituye el requisito de cookies mal codificadas e incluye CA-1 a CA-3. CA-4 a CA-9 pertenecen a otros requisitos y se conservan.

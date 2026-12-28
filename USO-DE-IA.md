@@ -516,7 +516,9 @@ Quedan pendientes las baterías integrales finales y el cotejo completo del aisl
 
 ### 2026-12-28 · Revisión de cierre de seguridad (Fabricio Maida)
 
-Fabricio aportó los resultados integrales de E para `43b1733` (PR #281) y las validaciones locales de `3579fa1`. Codex cotejó el historial, los inventarios aprobados, las condiciones de las 63 tareas y las constancias previas. Actualizó los estados respaldados por esas fuentes y documentó las evidencias pendientes de aislamiento y cierre. La entrega saneada anunciada quedó pendiente de acceso y sus huellas de comprobación. [Resultados y procedencia](SEGURIDAD-GRAPHQL.md#66-cierre-documental-de-c-sobre-3579fa1)
+Fabricio aportó los resultados integrales de E para `43b1733` (PR #281) y las validaciones locales de `3579fa1`. Codex cotejó el historial, los inventarios aprobados, las condiciones de las 63 tareas y las constancias previas. Actualizó los estados respaldados por esas fuentes y documentó las evidencias pendientes de aislamiento y cierre. En la revisión sobre `9009f1f`, Codex verificó los cuatro archivos listados en el manifiesto de la entrega, cotejó los resultados individuales con el inventario y contrastó sus cierres con el PR #282. Cerró la revalidación y el aislamiento TP4 al vincular los casos aprobados con las comprobaciones de sus consumidores y guardas. Las huellas de los originales se conservaron como informadas. [Resultados y procedencia](SEGURIDAD-GRAPHQL.md#66-cierre-documental-de-c-sobre-3579fa1)
+
+C confirmó que la revisión y aprobación de B, la coordinación previa con D y la entrega a ambos de la comprobación de consumidores se hicieron fuera de GitHub. Codex registró la procedencia y cotejó la secuencia de integración y las regresiones antes de cerrar adaptación TP4 6.3 y migración CSRF 1.3. La revisión de falla 30 identificó la comprobación aislada del consumidor que falta antes de cerrar sus tareas.
 
 ## Integrante D — Valentina Vitale
 

@@ -61,9 +61,22 @@ Los resultados finales de PR #281 y la distinción entre evidencia histórica, r
 | 2.1–2.7 | `acc8533` registra de forma diferida la selección y sus casos. La acreditación de `a9d6c5b` confirma los criterios CA-24 a CA-29, con los roles y padres del inventario. |
 | 3.1–3.3 | `tests/falla-30.ts` y `tests/falla-30-recursos.ts` registran UUID, fixture, identidad, capturas y conciliación condicionada a propiedad y vigencia. El verde operativo acredita la ejecución de los casos previstos. |
 | 3.4 | El ciclo de cada caso ejecuta el drenaje y la limpieza dependiente, y comprueba cierre del listener, ausencia del usuario propio, estado de sesiones y preservación de presencias previas. Los diez casos pasaron en la ejecución acreditada de E con cierre positivo. |
-| 3.5 | Pendiente observar conjuntamente la propagación del error original y del cierre, la retención y el trato de recursos dudosos ante desconexión, pérdida de reserva o respuesta parcial, incluidos transacción y loader de CA-29. |
-| 4.1–4.3 | Inventario de `scripts/testing/registro-falla-30.ts`, despacho integrado y ventana reservada acreditada por E en PR #260 y #261. |
-| 5.1, 5.2 | `acc8533` es posterior a la spec. PR #259 y #260 documentan la incidencia de observación y el verde de 10 escenarios, con 12 registros y cierre confirmado. El acuerdo de verde inicial consta en PR #216. |
-| 5.3 | Pendiente evidencia por caso de drenaje, propiedad, limpieza y preservación ajena cuando falla una aserción o se recibe una respuesta parcial. |
-| 5.4 | Integrales informadas para PR #281 y validaciones locales informadas para `3579fa1`. El runner y el inventario cotejados conservan el complemento ya acreditado. |
-| 5.5 | Pendiente cotejar con los extractos la revisión, el perfil, los resultados por caso, las omisiones y el cierre, y completar 3.5 y 5.3. |
+| 3.5 | Evidencia de error y retención pendiente según el cotejo siguiente. |
+| 4.1–4.3 | Inventario y ventana acreditados por PR #260 y #261. |
+| 5.1, 5.2 | Regresión posterior a la spec en `acc8533`, incidencia de observación en PR #259 y verde en PR #260. |
+| 5.3, 5.5 | Condiciones de cierre detalladas abajo. |
+| 5.4 | Integrales de PR #281 y validaciones locales informadas para `3579fa1`. |
+
+### Cotejo sobre `9009f1f`
+
+El JSONL de `43b1733` acredita los diez escenarios y los padres CA-26 y CA-29, salida 0 y liberación para el perfil Docker acreditado. [Cotejo de extractos](../../../SEGURIDAD-GRAPHQL.md#66-cierre-documental-de-c-sobre-3579fa1)
+
+| Pendiente | Evidencia faltante y alcance |
+|---|---|
+| 3.5 | Las pruebas `participante-falla-30` e `integracion-falla-30` cubren drenaje de Apollo, aserción fallida observada por el participante y retención por cierre incierto. El consumidor implementa agregación de fallos y comprobaciones de vigencia. Falta observar en el consumidor la combinación de fallo original y de cierre o propiedad incierta, con propagación del motivo y conservación del recurso dudoso. Corresponde a C, con el límite de observación y la retención supervisada de E. |
+| 5.3 | Los diez verdes exigen cierre positivo y comparación final de sesiones y presencias previas. Falta una comprobación del consumidor con aserción fallida o respuesta parcial que muestre el drenaje y la eliminación de recursos propios o, ante incertidumbre, su preservación y retención, incluyendo el recorrido anidado de CA-29. Corresponde a C. Una repetición operativa requiere una ventana autorizada con E. |
+| 5.5 | Revisión, perfil, inventario, totales, salidas y liberación ya cotejados. Falta completar la evidencia específica de 3.5 y 5.3 para cerrar el cambio. |
+
+La prueba de aserción fallida en [participante-falla-30](../../../tests/vitest/participante-falla-30.vitest.test.ts) inyecta el resultado de Node y sustituye el consumidor. Acredita la propagación del resultado fallido al participante. Su prueba del transporte acredita el drenaje de Apollo y la de cierre incierto, la retención por el participante. El consumidor real conserva errores de escenario y cierre mediante `AggregateError`, y condiciona las bajas a vigencia y propiedad. La conciliación admite falta de ID HTTP si el intento y el único vínculo con el producto propio acreditan el pedido. [Consumidor](../../../tests/falla-30.ts) · [Conciliación y limpieza](../../../tests/falla-30-recursos.ts)
+
+Intervención mínima a cargo de C, pendiente de una tarea posterior: probar de forma aislada el consumidor real con puertos controlados. Provocar una aserción fallida tras registrar un pedido propio y una respuesta parcial de la selección anidada de CA-29. Con drenaje confirmado y propiedad inequívoca, comprobar el orden de bajas, ausencia de residuos y preservación de presencias ajenas. En una variante con propiedad dudosa o cierre incierto, comprobar conservación del error original junto al fallo de cierre, propagación del motivo de retención y ausencia de bajas sobre recursos dudosos. Reutilizar las pruebas de E para el transporte y el supervisor. Incorporar el resultado saneado al cierre 5.5.
