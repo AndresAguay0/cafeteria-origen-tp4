@@ -61,7 +61,7 @@ export function ejecutarComando(
       clearTimeout(temporizador);
       let error: string | null = null;
       if (vencido) error = 'Se superó el tiempo máximo de la prueba.';
-      else if (errores !== '') error = errores;
+      else if (errores !== '') error = 'No se pudo completar la prueba de conexión.';
       else if (codigo !== 0) error = 'El host no respondió.';
       resolve({ comando: [comando, ...argumentos].join(' '), salida, error });
     });

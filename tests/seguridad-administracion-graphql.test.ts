@@ -352,6 +352,18 @@ describe('Seguridad · Administración', () => {
     assert.notEqual(procesos()[0]?.signalCode ?? null, null, 'el proceso tiene que haber terminado');
   });
 
+  test('CA-29: error es un mensaje fijo sin el texto de stderr', { timeout: 5_000 }, async () => {
+    const marca = 'MARCA-STDERR-CA-29';
+
+    const { error } = await ejecutarComando(process.execPath, [
+      '-e',
+      `process.stderr.write('${marca}'); process.exitCode = 1;`,
+    ]);
+
+    assert.equal(error, 'No se pudo completar la prueba de conexión.');
+    assert.ok(!error.includes(marca), 'error no tiene que contener el texto de stderr');
+  });
+
   // ---------- REST: respuestas sin el hash ----------
 
   test('CA-26: GET /api/admin/usuarios no devuelve el hash', async () => {
