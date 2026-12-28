@@ -506,6 +506,20 @@
 
 ---
 
+### 2026-12-28 · Consolidación documental de seguridad (Fabricio Maida)
+
+C aportó las validaciones locales de `1411fb6` y comunicó la aprobación grupal fuera de GitHub de los PR #143, #225 y #253 y el acuerdo de verde inicial para los casos correspondientes. Codex actualizó el informe y las referencias de OpenSpec con esa información y la acreditación comunicada por E. Conservó la distinción entre los 10/10 escenarios de falla 30 y los 12/12 casos TP4 en cinco selecciones de `a9d6c5b`, el verde inicial de CA-30 y la acreditación inicial y regresión de CA-31.
+
+Codex verificó con Git que el árbol integrado por el PR #280 en `1411fb6` coincide con `a9c8ecb`. Las ejecuciones del RED de CA-32 en `1d8b20b` y del GREEN y las regresiones en `a9c8ecb` se registraron según lo informado por E, junto con las huellas SHA-256, sin cotejo independiente de los registros originales. La restauración local de dependencias, el typecheck y el checklist de seguridad corresponden a las validaciones informadas de `1411fb6`. Las advertencias de Node y npm audit corresponden a ese entorno. [Resultados y alcance](SEGURIDAD-GRAPHQL.md#65-consolidación-documental-de-c-sobre-1411fb6)
+
+Quedan pendientes las baterías integrales finales y el cotejo completo del aislamiento por caso.
+
+### 2026-12-28 · Revisión de cierre de seguridad (Fabricio Maida)
+
+Fabricio aportó los resultados integrales de E para `43b1733` (PR #281) y las validaciones locales de `3579fa1`. Codex cotejó el historial, los inventarios aprobados, las condiciones de las 63 tareas y las constancias previas. Actualizó los estados respaldados por esas fuentes y documentó las evidencias pendientes de aislamiento y cierre. En la revisión sobre `9009f1f`, Codex verificó los cuatro archivos listados en el manifiesto de la entrega, cotejó los resultados individuales con el inventario y contrastó sus cierres con el PR #282. Cerró la revalidación y el aislamiento TP4 al vincular los casos aprobados con las comprobaciones de sus consumidores y guardas. Las huellas de los originales se conservaron como informadas. [Resultados y procedencia](SEGURIDAD-GRAPHQL.md#66-cierre-documental-de-c-sobre-3579fa1)
+
+C confirmó que la revisión y aprobación de B, la coordinación previa con D y la entrega a ambos de la comprobación de consumidores se hicieron fuera de GitHub. Codex registró la procedencia y cotejó la secuencia de integración y las regresiones antes de cerrar adaptación TP4 6.3 y migración CSRF 1.3. La revisión de falla 30 identificó la comprobación aislada del consumidor que falta antes de cerrar sus tareas.
+
 ## Integrante D — Valentina Vitale
 
 ### Alcance y fuentes de la intervención
