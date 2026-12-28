@@ -55,3 +55,12 @@ it.each(recetas)('CA-2/CA-11: %s construye una imagen desde un contexto de inclu
     for (const ruta of ['src', 'scripts/testing']) expect(receta).toContain(ruta);
   }
 });
+
+it('CA-27: la imagen de control incluye la dependencia de arranque del piloto de CA-31', () => {
+  const [, archivo] = recetas[1];
+  const receta = readFileSync(archivo, 'utf8');
+  const exclusiones = readFileSync(`${archivo}.dockerignore`, 'utf8').split(/\r?\n/);
+
+  expect(receta).toMatch(/^COPY[ \t]+tests[ \t]+\.\/tests\r?$/m);
+  expect(exclusiones).toContain('!tests/adopcion-reserva-migracion-funcional-tp4.ts');
+});
