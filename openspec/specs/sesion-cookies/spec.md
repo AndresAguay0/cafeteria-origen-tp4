@@ -9,16 +9,16 @@ Define cómo lee la API las cookies de una petición cuando alguna está mal cod
 Al leer la sesión, la API SHALL ignorar solo las cookies cuyo valor no se puede decodificar (por ejemplo `x=%`) y leer las demás, sin importar el orden (dec. 47). Una cookie `sid` mal codificada MUST tratarse como si no hubiera sesión. Una cookie mal codificada MUST NOT provocar un estado 500 ni `INTERNAL_SERVER_ERROR`. Las cookies bien codificadas MUST seguir decodificándose.
 
 #### Scenario: CA-1 reconoce la sesión aunque haya otra cookie mal codificada
-- **GIVEN** un usuario con sesión activa y su cookie `sid`
-- **WHEN** consulta `yo` por GraphQL, `GET /api/auth/yo` y `GET /api/auth/csrf-token` con `x=%` antes de `sid`, y después con `x=%` detrás de `sid`
-- **THEN** `yo` devuelve el usuario sin errores
-- **AND** las dos rutas REST responden 200, con el usuario y con el token anti-CSRF de esa sesión
+- **GIVEN** una sesión activa con usuario, sid y token conocidos
+- **WHEN** el mismo agente consulta por separado `yo` y `query ObtenerCsrfToken { csrfToken }` por GraphQL y GET /api/auth/yo con `x=%` antes y después de la sid en dos recorridos
+- **THEN** en ambos órdenes cada operación GraphQL responde 200 sin errors, con yo.usuario igual al usuario esperado y data.csrfToken igual al token almacenado respectivamente
+- **AND** GET /api/auth/yo responde 200 con usuario.username de esa sesión en ambos órdenes
 
 #### Scenario: CA-2 trata una cookie sid mal codificada como una petición sin sesión
 - **GIVEN** una petición con la cookie `sid=%`
-- **WHEN** consulta `yo` por GraphQL, `GET /api/auth/yo` y `GET /api/auth/csrf-token`
-- **THEN** `yo` es `null` y la respuesta no tiene errores
-- **AND** las dos rutas REST responden 401
+- **WHEN** el mismo agente consulta por separado `yo` y `query ObtenerCsrfToken { csrfToken }` por GraphQL y GET /api/auth/yo con esa cookie
+- **THEN** ambas operaciones GraphQL responden 200 sin errors con data.yo y data.csrfToken presentes y null respectivamente
+- **AND** GET /api/auth/yo responde 401
 
 #### Scenario: CA-3 sigue decodificando una cookie bien codificada
 - **GIVEN** una sesión activa cuyo id contiene un espacio
