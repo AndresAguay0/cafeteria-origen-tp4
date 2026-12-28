@@ -51,7 +51,7 @@
     "src/routes/reportes.routes.ts": "7ec63b61768ac06a8fe169b7c912c9904a7ed9e474739f633200c7d21d8ae169",
     "src/services/catalogo.service.ts": "e7aefa284d218244998b183169e3767f4c5dc9d9d8ef6b620885dd09286c4081",
     "src/services/comentarios.service.ts": "2452990cddf71fc3b99840b1e1bd3cf29a2e249272ad2afb4b38baaf5bb3f033",
-    "src/services/conexion.service.ts": "5dc9952873ceb15b6db0fac1fca208f60c3513bf83e3360e5b635d6673855f6e",
+    "src/services/conexion.service.ts": "b7e65335c255a50553543562935979eada113cf095525b28165812a11ddfffbb",
     "src/services/errores.ts": "0d8fd31ccde0c967763a0d353c5b19fcd8f061f6df2775ae1702753a79c61e02",
     "src/services/pedidos.service.ts": "a084f8e92039aee7b985722f3d81acd8d92d7526f305caa0a1ada2e1dd025ac9",
     "src/services/reportes.service.ts": "d3518c8e6130eb245c44fb1c5701b67456fae62b30448343d8eb5eeec06012c9",
