@@ -2,7 +2,7 @@
 
 ## 1. Aprobaciones previas a TDD
 
-- [ ] 1.1 Esperar revisión, aprobación grupal e integración del PR de especificación. Revalidar las 28 filas de design.md sobre la revisión integrada, incluida la cobertura combinada de D3.
+- [x] 1.1 Esperar revisión, aprobación grupal e integración del PR de especificación. Revalidar las 28 filas de design.md sobre la revisión integrada, incluida la cobertura combinada de D3.
 - [x] 1.2 Obtener aprobación expresa del tratamiento de verdes iniciales y de la secuencia de commits. Sin acuerdo, detenerse. Conservar evidencia real y distinguir fallos funcionales, de infraestructura y de limpieza.
 - [ ] 1.3 Coordinar con C el estado de adaptacion-tests-tp4-csrf-graphql y migracion-csrf-token-graphql, los hooks y los turnos de uso exclusivo de la base. Cualquier modificación de auxiliares compartidos requiere coordinación previa con C y alcance aprobado por separado.
 - [x] 1.4 Verificar la resolución independiente e integrada de la incidencia REST de pedidos CA-19 y CA-20 antes de cualquier ejecución afectada, directa o indirecta, incluida npm test. Mantener ambas regresiones y sus aserciones. No cerrar esta tarea por ausencia de colisiones.
@@ -27,7 +27,7 @@
 ## 4. Validación futura y acreditación
 
 - [ ] 4.1 Comprobar por caso ausencia de llamadas REST nuevas, ejecución efectiva sin omisiones, limpieza individual, sesiones retiradas e igualdad de filas previas tras éxito o fallo. Ante propiedad dudosa, detener y reportar sin borrar.
-- [ ] 4.2 Con los bloqueos resueltos y el entorno autorizado, verificar npm test, npm run test:seguridad, npm run check:security (✔), npm run typecheck y npm run codegen:check. Conservar el aislamiento de Vitest, las delegaciones aprobadas y la separación de test:db y E2E. No marcar tareas completas antes de npm test.
+- [x] 4.2 Con los bloqueos resueltos y el entorno autorizado, verificar npm test, npm run test:seguridad, npm run check:security (✔), npm run typecheck y npm run codegen:check. Conservar el aislamiento de Vitest, las delegaciones aprobadas y la separación de test:db y E2E. No marcar tareas completas antes de npm test.
 - [ ] 4.3 Adjuntar evidencia por fila de las 17 equivalencias existentes, ocho filas complementadas por siete pruebas y tres contratos HTTP. Revisar permisos, privacidad, validación, errores, CSRF y compatibilidad REST por separado. Confirmar con C las dependencias históricas pendientes antes de cualquier retiro futuro.
 
 ## Evidencia de cierre documental
@@ -36,4 +36,10 @@
 - **1.4.** Los PR #196 y #224 integraron la corrección de CA-19 y CA-20 y sus regresiones. El piloto `05eb5e6` acreditó la selección correspondiente antes de la ejecución de la migración. [Registro del piloto](../../../docs/base-testing.md#piloto-reservado-de-pedidos-en-ubuntu-wsl-2).
 - **2.2, 2.3 y 3.1–3.8.** El PR #262 integró los siete casos y su preparación GraphQL con agentes independientes y recursos propios. La acreditación en `0249f29` registró el primer resultado auténtico de los siete casos, salida `0` y reserva liberada. [Acreditación operativa del 27/12](../../../docs/base-testing.md#acreditación-operativa-de-la-migración-funcional-tp4-del-27122026).
 
-La revisión común registra ambas baterías en verde. Quedan pendientes el cotejo de las 28 filas y de las garantías por caso, la coordinación final con C y las comprobaciones de checklist, tipado y Codegen que exige el cierre de la migración original. [Acreditación de la revisión común](../../../docs/base-testing.md#acreditación-integral-de-la-revisión-común).
+- **1.1.** El PR #172 integró la aprobación en `177874b`, antes de `aba2439`. Se cotejaron las 28 filas sobre `51d73a5`, incluida D3 por composición de acceso, filtros y barra. [Matriz revalidada](design.md#revalidación-de-las-28-filas-sobre-la-revisión-integrada).
+
+### Conciliación de la validación final
+
+- **4.1.** El recorrido restringe las siete pruebas a `POST /graphql`. `0249f29` registra los siete resultados sin omisiones y el cierre supervisado. El código verifica retiro de sesiones propias y restauración de pedidos e ítems; los dobles CA-AM-3 a CA-AM-7 cubren el drenaje y las fallas representativas. Falta constancia por caso de las comprobaciones de restauración y sesiones en vías de fallo o respuesta parcial, distinguiéndolas del verde real de los siete casos. [Recorrido](../../../tests/migracion-funcional-recorrido.ts#L94) · [Regresiones con dobles](../../../tests/vitest/migracion-funcional-recorrido.vitest.test.ts#L77).
+- **4.2.** Funcional y seguridad están acreditados en `43b1733`, con sus selecciones y cierres. El checklist se ejecutó en un árbol con entradas equivalentes y terminó con ✔ 37/37 críticos y salida `0`. Se reutilizan las aprobaciones de typecheck en `8edbf85` y de Codegen en `254b669`, tras cotejar las entradas de cada comando. Se mantiene la separación de Vitest, `test:db`, E2E y la selección propia de los siete casos. [Verificaciones estáticas](../../../docs/base-testing.md#verificaciones-estáticas-con-entradas-equivalentes) · [Acreditación de la revisión común](../../../docs/base-testing.md#acreditación-integral-de-la-revisión-común).
+- **4.3 y 1.3.** La matriz enlaza la evidencia por fila y deja identificados permisos, privacidad, validación y errores. Queda la confirmación con C de los consumidores indirectos de los auxiliares históricos, contrato CSRF, hooks y ventanas antes de cualquier retiro. La selección reservada de la migración y el retiro del GET transitorio tienen sus propios registros. [Trazabilidad y compatibilidad](design.md#revalidación-de-las-28-filas-sobre-la-revisión-integrada).

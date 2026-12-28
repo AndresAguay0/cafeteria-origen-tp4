@@ -633,6 +633,28 @@ solo, no acredita el procedimiento. La constancia de esta revisión identifica
 ambas baterías y sus cierres. El checklist, `test:db` y los recorridos Playwright
 conservan sus resultados, revisiones y alcances propios.
 
+#### Verificaciones estáticas con entradas equivalentes
+
+El cotejo se hizo contra `43b173378c80c696d127c4400b22a26439136839` desde
+`docs/cierre-trazabilidad-e`, con base `51d73a5`. Git no muestra cambios en
+las entradas de los tres comandos entre la revisión común y el directorio
+de trabajo, ni hay archivos locales adicionales en las rutas analizadas.
+
+| Comando | Evidencia conciliada |
+| --- | --- |
+| `npm run check:security` | Ejecutado en Windows con Node 22.23.3, npm 12.2.0 y `tsx` 4.23.15. Salida `0`, ✔ **37/37 controles críticos**, con los avisos `AUTH-13`, `AUTH-15` y `CFG-05`. El resultado de `d7148c6` queda como antecedente porque cambiaron `Dockerfile` y archivos de `src/` que lee el script. |
+| `npm run typecheck` | Se reutiliza la aprobación de `8edbf85`. Coinciden los archivos de `src/`, `tests/` y `scripts/`, ambos `tsconfig`, la configuración de Vitest, `package.json` y el lockfile. El comando ejecuta ambos proyectos de TypeScript con `--noEmit`. [Registro de typecheck](../USO-DE-IA.md#2026-12-28--regresiones-de-la-validación-integral). |
+| `npm run codegen:check` | Se reutiliza la aprobación de `254b669`. Coinciden el SDL, `codegen.ts`, `src/graphql/generated/types.ts`, `package.json` y el lockfile. La configuración usa el SDL local y el modo `--check`. [Registro de Codegen](cierre-frontend-integrante-d.md#verificación-aislada-final-del-integrante-d--27122026). |
+
+`check:security` lee archivos locales con `fs` y `path`. Aunque inspecciona
+`Dockerfile` y `docker-compose.yml`, no lanza servicios ni abre conexiones.
+Ninguno de los tres scripts tiene pasos npm previos o posteriores asociados.
+El primer intento de checklist se detuvo en el arranque de `tsx` dentro del
+sandbox (`uv_os_get_passwd` devolvió `ENOMEM`, salida `1`). La repetición
+autorizada del mismo comando completó el análisis estático local. Los dos
+resultados reutilizados conservan sus revisiones originales. No se ejecutó
+el comando equivalente mediante Compose.
+
 #### Perfiles, preflight y recuperación
 
 | Perfil acreditado | Evidencia operativa y comprobaciones previas |
