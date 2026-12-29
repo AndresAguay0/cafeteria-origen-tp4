@@ -97,7 +97,7 @@ Las decisiones 2, 23 y 28 y la capacidad [autorizacion, CA-6 a CA-9 y CA-17 a CA
 
 En el SDL, `cliente: String` admite `null`. En cambio, `pedidos: [Pedido!]!` no admite una lista nula. Si falla la autorización, el error se propaga hasta `mesa: Mesa`, que sí admite `null`. Así se pueden conservar `id` y `total`. Un error en la selección anidada tampoco implica que se haya revertido la creación.
 
-Los [tests de autorización](tests/autorizacion.test.ts) ejercitan helpers. Los [funcionales de creación](tests/crear-pedido.test.ts) comprueban, entre otros casos, que un nombre guardado quede oculto en la respuesta pública. La [ampliación de autorizacion](openspec/changes/verificacion-autorizacion-campos/specs/autorizacion/spec.md), integrada como especificación por PR #102 (`adaa0ef`), exige comprobar por HTTP los siguientes resultados de `crearPedido` con estado 200.
+Los [tests de autorización](tests/autorizacion.test.ts) ejercitan helpers. Los [funcionales de creación](tests/crear-pedido.test.ts) comprueban, entre otros casos, que un nombre guardado quede oculto en la respuesta pública. La [ampliación de autorizacion](openspec/changes/archive/2026-12-28-verificacion-autorizacion-campos/specs/autorizacion/spec.md), integrada como especificación por PR #102 (`adaa0ef`), exige comprobar por HTTP los siguientes resultados de `crearPedido` con estado 200.
 
 | CA | Resultado esperado de la regresión |
 |---|---|
@@ -346,7 +346,7 @@ En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-con
 | 27 | Máximo 6 | Fronteras y fragmentos | 16/16 en S08 | Sin bloqueo identificado | Repetir con consultas finales |
 | 28 | Costo máximo 1000 y cuatro listados con límite SQL | Listados, orden y compatibilidad HTTP | 26/26 de límites con cambios locales | DataLoader archivado; medición integral pendiente | Medir consultas del grafo y repetir la integración |
 | 29 | Lotes HTTP desactivados | Contador de mutaciones | CA-16 incluido en 25/25 | Sin bloqueo identificado | Conservar la regresión |
-| 30 | Permisos en ambos campos | Lectura y respuesta de creación | 20/20 históricos en S09 y 10/10 escenarios reservados en `a9d6c5b` | Cierre operativo confirmado por E para esa revisión | Cotejar aislamiento y limpieza por caso |
+| 30 | Permisos en ambos campos | Lectura y respuesta de creación | 20/20 históricos en S09, 10/10 escenarios reservados en `a9d6c5b` y 2/2 pruebas aisladas en `1453fec` y `c899660` | Archivado con 22/22 tareas y CA-24 a CA-29 consolidados | Sin pendientes de archivado |
 | 31 | Mensajes fijos y trazas desactivadas | Cuatro clases de sugerencia y errores | Incluidos en 25/25 | Sin bloqueo identificado | Mantener cobertura en desarrollo |
 | 32 | Parser y respuesta 413 específica | Siete criterios | 17/21 a 21/21, PR #96 | Archivado, CA-18 a CA-24 consolidados | Sin pendientes de archivado |
 
@@ -359,7 +359,7 @@ El diagnóstico histórico de C detectó acceso a desarrollo sin aislamiento acr
 ### 6.1. Actualización de C — 23/12/2026
 
 - Compatibilidad de entorno: PR #158, archivado por #159. Evidencia histórica: seguridad 207/207, test:todo Node 523/523 y Vitest 549/549, funcional 857/857, checklist 37/37. No se repitieron en esta actualización.
-- [Autorización por campo](openspec/changes/verificacion-autorizacion-campos/tasks.md): PR #220 integra consumidores de diez escenarios, doce registros de admisión. 0/22 tareas; falta composición, drenaje y acreditación con E.
+- [Autorización por campo](openspec/changes/archive/2026-12-28-verificacion-autorizacion-campos/tasks.md): PR #220 integra consumidores de diez escenarios, doce registros de admisión. 0/22 tareas; falta composición, drenaje y acreditación con E.
 - [Migración CSRF](openspec/changes/archive/2026-12-28-migracion-csrf-token-graphql/tasks.md): PR #160 añade Query.csrfToken; RED de seis casos y GREEN posterior, seguridad histórica 213/213. 7/18 tareas; GET REST aún transitorio, integración CA-30–32 pendiente.
 - [Adaptación TP4](openspec/changes/archive/2026-12-28-adaptacion-tests-tp4-csrf-graphql/tasks.md): 0/23 tareas. Draft PR separado, commit `bf2a5f662e780e864e4ae94898ecdcedbdf43361`, no integrado en esta base. 36 casos aislados preparados, ocho registros reservados y cuatro cuerpos parciales. Correcciones estáticas de continuidad ADMIN, calibración de un solo uso, preservación de sesiones ajenas e identidad de archivo. Pendientes composición, confinamiento, precarga, drenaje y acreditación con E. No se ejecutaron estos casos.
 
@@ -477,6 +477,28 @@ En `1453fec`, las dos pruebas aisladas del consumidor y la fixture reales termin
 La segunda prueba introduce una discordancia de propiedad tras el fallo de la aserción. Comprueba que se conservan ambos errores saneados, se comunica `propiedad-dudosa`, se invalida la vigencia y se preservan los recursos dudosos y ajenos. El primer intento que alcanzó las aserciones falló por una consulta de la fixture ausente del doble SQL. La corrección se limitó al doble y el incidente se clasifica como fallo de preparación, sin RED contractual.
 
 Estas pruebas usan fachadas en memoria y transporte doble. Complementan las acreditaciones operativas de `a9d6c5b` y `43b1733` con evidencia del camino de error, dentro del modelo aislado. [Pruebas del consumidor](tests/vitest/cierre-falla-30-consumidor.vitest.test.ts)
+
+### 6.9. Cierre definitivo de falla 30 sobre `c899660`
+
+El PR #286 incorporó las dos pruebas aisladas de la sección 6.8 en `1453fec`, con documentación en `37ec14d` e integración en `1964630`. Git confirmó que los tres commits son ancestros de `c899660ed98b2a8bc8607733d8a8178ecdbcdb32`, HEAD al iniciar el cierre. E acreditó posteriormente `npm test` sobre esa revisión común.
+
+| Revisión | Selección y perfil | Salida, cierre y alcance |
+|---|---|---|
+| `a9d6c5b` | Seguridad reservada y complemento histórico, Docker Desktop privado desde Ubuntu WSL2, Node 22.24.0. | Salida 0. Falla 30 aprobó 10/10 escenarios con 12 registros, cinco selecciones TP4 aprobaron 12/12 casos y aprobaron los 20 archivos históricos. Seis reservas liberadas y registro vacío. El original sigue bajo custodia de E. Véase §6.4. |
+| `43b1733` | Funcional local y seguridad reservada e histórica en perfil `docker-desktop-wsl2-default`, modo `test`. | Ambas salidas 0. Node 304/304 y Vitest 2172/2172 en 128 archivos. Seguridad repitió los diez escenarios de falla 30, los doce casos TP4 y el complemento histórico de 20 archivos. Seis reservas liberadas, cierre del complemento confirmado y ambos registros vacíos. Las exclusiones del complemento corresponden a los casos trasladados al runner reservado. Véase §6.6. |
+| `1453fec` | Archivo focalizado de Vitest con consumidor y fixture reales, fachadas en memoria y transporte doble. | Salida 0 y 2/2. Drenaje y limpieza ante respuesta parcial de CA-29, y conservación de errores y retención ante propiedad dudosa. Los resultados de los puertos y recursos se observan en memoria. Véase §6.8. |
+| `c899660` | `npm test`, entrada funcional local. El extracto carece del detalle del perfil efectivo y las omisiones. | Salida 0. Node 304/304. Vitest aprobó 130/130 archivos, incluidas las dos pruebas de `cierre-falla-30-consumidor.vitest.test.ts`. El extracto omite el total de pruebas individuales de Vitest. Registro de reservas vacío tras la ejecución. |
+
+El cotejo de `validacion-integral-c899660.txt` y `SHA256.txt` confirmó que el SHA-256 calculado del extracto coincide con el manifiesto: `55d59924d78abb3c883ab35a2a10c2cf71b95b7cee3ceefea5b0e65aa4d61a3e`. E informó la huella `ce5738a89704c4200cbb224ff1318241c5ed6a502b22d4ba2034763e9264dc9e` para el original completo, que permanece bajo su custodia y quedó fuera del cotejo directo.
+
+Se cerraron 3.5, 5.3 y 5.5 al reunir las comprobaciones aisladas, las acreditaciones operativas y la validación funcional posterior. El archivado consolidó en `autorizacion` los dos requisitos para la respuesta de `crearPedido` sobre `Pedido.cliente` y `Mesa.pedidos`, con CA-24 a CA-29. Se conservaron CA-1 a CA-23 de esa capacidad y las especificaciones de los archivos anteriores. [Tareas y cotejo final](openspec/changes/archive/2026-12-28-verificacion-autorizacion-campos/tasks.md#cierre-definitivo-sobre-la-revisión-común-c899660) · [Especificación consolidada](openspec/specs/autorizacion/spec.md)
+
+| Cambio de C archivado | Tareas |
+|---|---|
+| [Adaptación de tests TP4](openspec/changes/archive/2026-12-28-adaptacion-tests-tp4-csrf-graphql/tasks.md) | 23/23 |
+| [Migración del token CSRF](openspec/changes/archive/2026-12-28-migracion-csrf-token-graphql/tasks.md) | 18/18 |
+| [Verificación de autorización por campo](openspec/changes/archive/2026-12-28-verificacion-autorizacion-campos/tasks.md) | 22/22 |
+| **Total** | **63/63** |
 
 ## 7. Reflexión final
 
