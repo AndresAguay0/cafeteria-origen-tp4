@@ -5,7 +5,7 @@
   - El diseño del PR #197 y la composición integrada en el PR #262 registran el uso del contrato compartido de usuarios, sesiones y conexiones por propósito.
 - [x] 1.3 Acordar la selección Node, delegación, modo efectivo y compatibilidad con el runner global.
 - [x] 1.4 Coordinar con C los contratos de sesión, CSRF, hooks y ventanas exclusivas.
-  - Fabricio confirmó en la constancia registrada en `1e6a447` los contratos de sesión y CSRF, la compatibilidad de los hooks con las garantías de aislamiento, propiedad y limpieza, y las condiciones de las ventanas exclusivas y selecciones reservadas. [Mensaje completo de Fabricio](../migracion-tests-funcionales-tp4/tasks.md#constancia-de-coordinación-con-c).
+  - Fabricio confirmó en la constancia registrada en `1e6a447` los contratos de sesión y CSRF, la compatibilidad de los hooks con las garantías de aislamiento, propiedad y limpieza, y las condiciones de las ventanas exclusivas y selecciones reservadas. [Mensaje completo de Fabricio](../2026-12-29-migracion-tests-funcionales-tp4/tasks.md#constancia-de-coordinación-con-c).
 - [x] 1.5 Integrar la especificación aprobada en dev.
 
 ## 2. Acreditación y preparación
@@ -40,7 +40,7 @@
 - [x] 5.7 Completar la revisión e integración del cambio.
   - El PR #262 integró la adopción. Los PR #270 y #271 integraron la corrección operativa y su constancia, mantenida en la revisión ejecutada `0249f29`.
 
-[Acreditación operativa del 27/12/2026](../../../docs/base-testing.md#acreditación-operativa-de-la-migración-funcional-tp4-del-27122026) (5.3 a 5.5).
+[Acreditación operativa del 27/12/2026](../../../../docs/base-testing.md#acreditación-operativa-de-la-migración-funcional-tp4-del-27122026) (5.3 a 5.5).
 
 No marcar tareas sin evidencia correspondiente.
 No fabricar RED ni inferir resultados reales de verificaciones aisladas.
