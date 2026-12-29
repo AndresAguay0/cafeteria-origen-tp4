@@ -925,7 +925,7 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 
 **Limitaciones** — No se ejecutaron pruebas funcionales ni de seguridad, no se modificó código de producción y no se utilizaron PostgreSQL ni Docker durante esta etapa. La implementación queda condicionada a la aprobación grupal y a la resolución de los bloqueos documentados.
 
-**Evidencia** — [Especificación de migración funcional](openspec/changes/migracion-tests-funcionales-tp4/).
+**Evidencia** — [Especificación de migración funcional](openspec/changes/archive/2026-12-29-migracion-tests-funcionales-tp4/).
 
 **Sesión de Codex** — [Especificación SDD de migración de tests funcionales TP4](docs/sesiones/ailen-spec-migracion-tests-funcionales-tp4-abreviada.md).
 
@@ -1264,7 +1264,7 @@ El original completo se conserva localmente fuera del repositorio.
 
 **Limitaciones** — La especificación todavía requiere aprobación. No se ejecutaron pruebas funcionales, PostgreSQL, Docker, reset ni seed. La interfaz definitiva y la integración al runner permanecen pendientes de acuerdo.
 
-**Evidencia** — [Especificación de adopción](openspec/changes/adopcion-reserva-migracion-funcional-tp4/), revisión base 5f7aedd y preparación funcional aba2439. No se utilizó una sesión nueva de Codex.
+**Evidencia** — [Especificación de adopción](openspec/changes/archive/2026-12-29-adopcion-reserva-migracion-funcional-tp4/), revisión base 5f7aedd y preparación funcional aba2439. No se utilizó una sesión nueva de Codex.
 
 ---
 
@@ -1593,7 +1593,7 @@ La usuaria aportó los resultados de la validación integral y autorizó dos cor
 
 **Intervención humana** — E autorizó reutilizar los registros existentes para cerrar las casillas acreditadas y conciliar los requisitos pendientes sin repetir pruebas ni modificar sus aserciones.
 
-**Uso de Codex con OpenSpec** — Sobre `51d73a5`, Codex cotejó los resultados y los PR por revisión, relacionó los 14 criterios de reserva con sus pruebas y revalidó las 28 filas de la migración funcional TP4, incluida la cobertura combinada de D3. La revisión distinguió el checklist de `d7148c6`, la corrida común de `43b1733` y la validación local de Playwright en Windows. No se ejecutaron suites operativas ni se archivaron cambios. [Trazabilidad de reserva](openspec/changes/reserva-exclusiva-testing/tasks.md#cotejo-de-34) · [Matriz TP4](openspec/changes/migracion-tests-funcionales-tp4/design.md#revalidación-de-las-28-filas-sobre-la-revisión-integrada).
+**Uso de Codex con OpenSpec** — Sobre `51d73a5`, Codex cotejó los resultados y los PR por revisión, relacionó los 14 criterios de reserva con sus pruebas y revalidó las 28 filas de la migración funcional TP4, incluida la cobertura combinada de D3. La revisión distinguió el checklist de `d7148c6`, la corrida común de `43b1733` y la validación local de Playwright en Windows. No se ejecutaron suites operativas ni se archivaron cambios. [Trazabilidad de reserva](openspec/changes/reserva-exclusiva-testing/tasks.md#cotejo-de-34) · [Matriz TP4](openspec/changes/archive/2026-12-29-migracion-tests-funcionales-tp4/design.md#revalidación-de-las-28-filas-sobre-la-revisión-integrada).
 
 ### Conciliación del checklist, TypeScript y Codegen
 
@@ -1611,10 +1611,10 @@ La usuaria aportó los resultados de la validación integral y autorizó dos cor
 
 **Intervención humana** — E acotó el trabajo a la tarea 4.1, autorizó la verificación aislada de los siete cuerpos existentes y pidió conservar la acreditación operativa, la spec aprobada y las tareas de coordinación con Fabricio.
 
-**Uso de Codex con OpenSpec** — Codex reutilizó el doble del recorrido HTTP y pedidos, la preparación simulada de catálogo y la fixture de usuario con su almacén de sesiones. Conectó esos mecanismos a los cuerpos existentes e incorporó ocho comprobaciones de falta de respuesta, respuesta parcial, limpieza y preservación de recursos previos. El primer resultado de las comprobaciones nuevas fue verde. La selección focalizada aprobó 59/59. También pasaron typecheck, OpenSpec estricto y `git diff --check`. [Evidencia por CA](openspec/changes/migracion-tests-funcionales-tp4/tasks.md#evidencia-de-fallo-y-respuesta-parcial-de-41).
+**Uso de Codex con OpenSpec** — Codex reutilizó el doble del recorrido HTTP y pedidos, la preparación simulada de catálogo y la fixture de usuario con su almacén de sesiones. Conectó esos mecanismos a los cuerpos existentes e incorporó ocho comprobaciones de falta de respuesta, respuesta parcial, limpieza y preservación de recursos previos. El primer resultado de las comprobaciones nuevas fue verde. La selección focalizada aprobó 59/59. También pasaron typecheck, OpenSpec estricto y `git diff --check`. [Evidencia por CA](openspec/changes/archive/2026-12-29-migracion-tests-funcionales-tp4/tasks.md#evidencia-de-fallo-y-respuesta-parcial-de-41).
 
 ### 2026-12-28 · Integrante E · Cierre de la validación común
 
 **Intervención humana** — E aportó la validación integral de `c899660`, los datos del log y de la reserva, y el resultado de Vitest independiente sobre `0b57f3e`. Indicó reutilizar la confirmación de Fabricio registrada en `1e6a447` y limitar las comprobaciones de esta intervención a OpenSpec estricto y `git diff --check`. [Resultados informados](docs/base-testing.md#validación-integral-de-e-sobre-c899660).
 
-**Uso de Codex con OpenSpec** — Codex cotejó CA-11 y CA-13 con el GREEN integrado, las 28 filas de la matriz funcional, la evidencia por caso del recorrido reservado y la conformidad de Fabricio sobre sesión, CSRF, hooks y ventanas exclusivas. Cerró `infra-testing` 5.2 y 6.2, `migracion-tests-funcionales-tp4` 1.3, 4.1 y 4.3, y `adopcion-reserva-migracion-funcional-tp4` 1.4. [Evidencia de infraestructura](openspec/changes/infra-testing/tasks.md#cierre-de-52-y-62-sobre-la-revisión-común) · [Evidencia de migración](openspec/changes/migracion-tests-funcionales-tp4/tasks.md#conciliación-de-la-validación-final).
+**Uso de Codex con OpenSpec** — Codex cotejó CA-11 y CA-13 con el GREEN integrado, las 28 filas de la matriz funcional, la evidencia por caso del recorrido reservado y la conformidad de Fabricio sobre sesión, CSRF, hooks y ventanas exclusivas. Cerró `infra-testing` 5.2 y 6.2, `migracion-tests-funcionales-tp4` 1.3, 4.1 y 4.3, y `adopcion-reserva-migracion-funcional-tp4` 1.4. [Evidencia de infraestructura](openspec/changes/infra-testing/tasks.md#cierre-de-52-y-62-sobre-la-revisión-común) · [Evidencia de migración](openspec/changes/archive/2026-12-29-migracion-tests-funcionales-tp4/tasks.md#conciliación-de-la-validación-final).
