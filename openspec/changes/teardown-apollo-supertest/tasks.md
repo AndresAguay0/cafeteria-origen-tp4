@@ -4,7 +4,7 @@
 
 - [x] 1.1 Registrar primero el commit `spec: teardown de Apollo para Supertest` tras la aprobación.
 - [x] 1.2 Rojo. Agregar regresiones de CA-33, CA-34 y CA-35 con Supertest y Apollo real, sin PostgreSQL. Verificar por separado que fallan por la ausencia del cierre público. Mantener intactos los tests existentes. Registrar `test: teardown de Apollo para Supertest (rojo)`.
-- [ ] 1.3 Verde. Implementar el cierre por instancia y la coordinación de arranque de [este diseño](design.md) para que pasen CA-33, CA-34 y CA-35. Ejecutar las pruebas dirigidas, `npm run typecheck` y `npm test`, y verificar los contratos GraphQL con las comprobaciones de seguridad existentes en el entorno autorizado. Registrar `feat: teardown de Apollo para Supertest (verde)`.
+- [x] 1.3 Verde. Implementar el cierre por instancia y la coordinación de arranque de [este diseño](design.md) para que pasen CA-33, CA-34 y CA-35. Ejecutar las pruebas dirigidas, `npm run typecheck` y `npm test`, y verificar los contratos GraphQL con las comprobaciones de seguridad existentes en el entorno autorizado. Registrar `feat: teardown de Apollo para Supertest (verde)`.
 
 ## Seguimiento
 
@@ -39,12 +39,18 @@ La ejecución integral informada para `3db0bcf` registró 304/304 en Node y 2119
 
 Las pruebas usaron Vitest 5.0.5 y Node 22.23.3 en Windows, con PostgreSQL bloqueado y sin Docker. Se repitieron los archivos con subprocesos tras un error `uv_os_get_passwd` de `tsx` en el sandbox. CA-20/CA-66 siguió pendiente por `spawnSync node.exe ETIMEDOUT` en la corrida conjunta y al repetirlo por separado. Se conservó el límite original de seis segundos del subproceso y todas sus expectativas. Pasaron `npm run typecheck`, OpenSpec estricto para `adopcion-reserva-seguridad` y `git diff --check`.
 
-## Verificaciones pendientes antes del PR
+## Validación integral en `a2004fb`
 
-- Verificar CA-20/CA-66 con su límite de seis segundos y sus expectativas vigentes.
-- Preparar un checkout de testing donde el usuario de Vitest pueda crear los temporales que produjeron `EACCES` en WSL.
-- Ejecutar la suite funcional completa con `npm test` en el entorno de testing autorizado.
-- Ejecutar `npm run test:seguridad` en ese entorno para verificar los contratos GraphQL con la batería existente.
-- Ejecutar `npm run check:security` y registrar el resultado del checklist de `AGENTS.md`.
+E informó la validación integral de `a2004fb42d480d115fb59c1c9dc2cbc338c2c3be` en el entorno reservado autorizado.
 
-La [validación integral de `c899660`](../../../docs/base-testing.md#validación-integral-de-e-sobre-c899660) es un antecedente anterior al cambio de ciclo de vida. La tarea 1.3 queda abierta hasta acreditar las verificaciones pendientes sobre GREEN.
+| Comprobación | Resultado informado |
+| --- | --- |
+| `npm test` | Node 304/304 y Vitest 2187/2187. |
+| `npm run check:security` | 37/37 controles críticos. |
+| `npm run test:seguridad` | Seis selecciones aprobadas y liberadas, con CA-73 y CA-74 aprobados en `imagenes-ruta`. Complemento histórico de 20 archivos confirmado, salida `0` y registro de reservas vacío. |
+
+El reintento de seguridad se registró en `origen-seguridad-a2004fb-reintento-20261229T073019Z.log`, con SHA-256 `18afcb43a177e6a3dc99d5019e4a32ee00743f94c4d697ab05b4cae3eea2f5c3`, según la constancia de E. La huella queda sin cotejo independiente desde este checkout.
+
+En el intento anterior sobre `a2004fb`, sesión y crear-pedido aprobaron y liberaron sus reservas. En `imagenes-ruta` aprobó CA-73 y falló CA-74. El control terminó, el cierre del participante quedó sin confirmar y PostgreSQL seguía activo. E autorizó el descarte del destino privado y la recuperación mediante el supervisor existente, que dejó la marca en estado `liberada`. La recuperación acredita la liberación posterior de la marca. El registro disponible carece del detalle de la aserción, por lo que la causa del fallo de CA-74 queda indeterminada.
+
+El GREEN quedó registrado en `3db0bcf` con el título acordado `feat: implementar teardown de Apollo para Supertest`. Las pruebas focalizadas de CA-33 a CA-35 y typecheck ya estaban acreditadas, con typecheck repetido después de las correcciones. La validación integral de `a2004fb` completa 1.3. El timeout focalizado de CA-20/CA-66 en Windows queda en el registro histórico con su límite y sus expectativas originales. CA-12 sigue pendiente en `infra-testing`.
