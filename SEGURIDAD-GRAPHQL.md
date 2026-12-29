@@ -212,7 +212,7 @@ Un sitio ajeno podría hacer que el navegador de una persona con sesión envíe 
 
 En `/graphql`, [Apollo](src/graphql/servidor.ts) activa `csrfPrevention`. Rechaza una mutación enviada como petición simple (`text/plain`, `application/x-www-form-urlencoded` o `multipart/form-data`, sin cabecera de preflight) o por GET, sin ejecutarla. Un formulario de otro sitio no puede enviar `application/json` sin preflight, y el servidor no publica cabeceras CORS. El rechazo llega como `BAD_REQUEST` y [formatError](src/graphql/seguridad.ts) lo publica como `BAD_USER_INPUT` con el mensaje fijo, porque el mensaje original describe cómo saltear la protección (decisión 34). La cookie `sid` usa además `SameSite=Lax` ([sesión](src/middleware/sesion.ts)).
 
-En REST, el [middleware de CSRF](src/middleware/csrf.ts) se aplica a los métodos que cambian datos en administración, reseñas, pedidos y `POST /api/auth/logout`. Primero compara el host de `Origin`, o de `Referer` si falta, con el de la petición. Si hay sesión, exige además el token en `X-CSRF-Token` o en `_csrf` y lo compara en tiempo constante con el de la sesión. El token se obtiene por `GET /api/auth/csrf-token` (decisión 17). En administración, el control va antes que el de sesión y rol, así que un `Origin` ajeno sin sesión recibe 403 y no 401.
+En REST, el [middleware de CSRF](src/middleware/csrf.ts) se aplica a los métodos que cambian datos en administración, reseñas, pedidos y `POST /api/auth/logout`. Primero compara el host de `Origin`, o de `Referer` si falta, con el de la petición. Si hay sesión, exige además el token en `X-CSRF-Token` o en `_csrf` y lo compara en tiempo constante con el de la sesión. El token se obtiene mediante `Query.csrfToken: String`, sin argumentos, en una operación válida enviada por POST JSON a `/graphql`. Devuelve el token existente de la sesión de la petición o `null` si falta una sesión válida, sin generar ni renovar el token. El GET transitorio `/api/auth/csrf-token` se retiró y devuelve 404 sin token con y sin sesión (decisión 17 y CA-32). El panel usa `ObtenerCsrfToken` antes de subir una imagen y envía el token en `X-CSRF-Token` a `POST /api/admin/imagenes` con sesión ADMIN. En administración, el control va antes que el de sesión y rol, así que un `Origin` ajeno sin sesión recibe 403. [Contrato de sesión](openspec/specs/sesion/spec.md)
 
 | Superficie | Tests |
 |---|---|
@@ -360,8 +360,8 @@ El diagnóstico histórico de C detectó acceso a desarrollo sin aislamiento acr
 
 - Compatibilidad de entorno: PR #158, archivado por #159. Evidencia histórica: seguridad 207/207, test:todo Node 523/523 y Vitest 549/549, funcional 857/857, checklist 37/37. No se repitieron en esta actualización.
 - [Autorización por campo](openspec/changes/verificacion-autorizacion-campos/tasks.md): PR #220 integra consumidores de diez escenarios, doce registros de admisión. 0/22 tareas; falta composición, drenaje y acreditación con E.
-- [Migración CSRF](openspec/changes/migracion-csrf-token-graphql/tasks.md): PR #160 añade Query.csrfToken; RED de seis casos y GREEN posterior, seguridad histórica 213/213. 7/18 tareas; GET REST aún transitorio, integración CA-30–32 pendiente.
-- [Adaptación TP4](openspec/changes/adaptacion-tests-tp4-csrf-graphql/tasks.md): 0/23 tareas. Draft PR separado, commit `bf2a5f662e780e864e4ae94898ecdcedbdf43361`, no integrado en esta base. 36 casos aislados preparados, ocho registros reservados y cuatro cuerpos parciales. Correcciones estáticas de continuidad ADMIN, calibración de un solo uso, preservación de sesiones ajenas e identidad de archivo. Pendientes composición, confinamiento, precarga, drenaje y acreditación con E. No se ejecutaron estos casos.
+- [Migración CSRF](openspec/changes/archive/2026-12-28-migracion-csrf-token-graphql/tasks.md): PR #160 añade Query.csrfToken; RED de seis casos y GREEN posterior, seguridad histórica 213/213. 7/18 tareas; GET REST aún transitorio, integración CA-30–32 pendiente.
+- [Adaptación TP4](openspec/changes/archive/2026-12-28-adaptacion-tests-tp4-csrf-graphql/tasks.md): 0/23 tareas. Draft PR separado, commit `bf2a5f662e780e864e4ae94898ecdcedbdf43361`, no integrado en esta base. 36 casos aislados preparados, ocho registros reservados y cuatro cuerpos parciales. Correcciones estáticas de continuidad ADMIN, calibración de un solo uso, preservación de sesiones ajenas e identidad de archivo. Pendientes composición, confinamiento, precarga, drenaje y acreditación con E. No se ejecutaron estos casos.
 
 ### 6.2. Revisión estática del frontend administrativo y barra
 
@@ -464,7 +464,13 @@ C confirmó por comunicaciones externas a GitHub la revisión y aprobación prev
 
 La secuencia de OpenSpec parte de `sesion`, que ya está consolidado. El responsable de `imagenes-ruta` debe completar sus tareas 1.0, 3.4 y 4.4 y consolidar su capacidad base. Luego adaptación TP4 puede consolidar sus deltas, incluido el reemplazo de CA-1 a CA-3 del requisito de cookies mal codificadas. Ese reemplazo elimina las dos referencias activas al GET y conserva CA-4 a CA-9. Con el consolidado verificado, migración puede completar 4.2 y 4.3 y aplicar su propio delta de `sesion` para archivar. Falla 30 sigue una ruta independiente, condicionada a la comprobación aislada del consumidor en sus recorridos de fallo.
 
-### 6.7. Comprobaciones aisladas del consumidor de falla 30
+### 6.7. Archivado de la migración CSRF — 28/12/2026
+
+El PR #287 integró la capacidad base de imágenes (`99cd163`, merge `c461512`). El PR #288 integró el archivo de adaptación TP4 (`525627f`, merge `b68c5d6`), incluida la consulta GraphQL en CA-1 y CA-2 de `sesion-cookies` y la cobertura previa de CA-3 a CA-9. [Adaptación TP4 archivada](openspec/changes/archive/2026-12-28-adaptacion-tests-tp4-csrf-graphql/tasks.md)
+
+La migración quedó archivada con 18/18 tareas. La spec de `sesion` incorpora los dos requisitos aprobados y CA-24 a CA-32, con el texto histórico de CA-1 a CA-23 y CA-66 a CA-71 intacto. El cierre reutiliza la evidencia selectiva de la sección 6.5 y las baterías integrales de la sección 6.6 en sus revisiones acreditadas. [Tareas y cotejo final](openspec/changes/archive/2026-12-28-migracion-csrf-token-graphql/tasks.md#cierre-del-28122026)
+
+### 6.8. Comprobaciones aisladas del consumidor de falla 30
 
 En `1453fec`, las dos pruebas aisladas del consumidor y la fixture reales terminaron con 2/2 aprobadas y salida 0. La primera entrega una respuesta parcial inesperada de CA-29 después de registrar el pedido. La aserción falla y se propaga. Mientras el trabajo asociado sigue pendiente se conservan todos los recursos. Tras confirmar el drenaje, se comprueba el orden de limpieza de pedido e ítems, producto, sesión y usuario, la ausencia de residuos propios y la preservación de recursos ajenos en memoria.
 

@@ -520,9 +520,13 @@ Fabricio aportó los resultados integrales de E para `43b1733` (PR #281) y las v
 
 C confirmó que la revisión y aprobación de B, la coordinación previa con D y la entrega a ambos de la comprobación de consumidores se hicieron fuera de GitHub. Codex registró la procedencia y cotejó la secuencia de integración y las regresiones antes de cerrar adaptación TP4 6.3 y migración CSRF 1.3. La revisión de falla 30 identificó la comprobación aislada del consumidor que falta antes de cerrar sus tareas.
 
+### 2026-12-28 · Archivado de la migración CSRF (Fabricio Maida)
+
+C solicitó el cierre documental sobre la base integrada en `b68c5d6`. Codex cotejó con Git los archivados previos, revisó las constancias selectivas e integrales en sus revisiones de origen y aplicó el delta aprobado de `sesion` mediante el procedimiento de OpenSpec. Verificó que los requisitos históricos y los de adaptación TP4 siguieran completos, reparó los enlaces afectados y archivó el cambio con 18/18 tareas. Las baterías acreditadas se reutilizaron para el cierre. [Registro del archivado](openspec/changes/archive/2026-12-28-migracion-csrf-token-graphql/tasks.md#cierre-del-28122026)
+
 ### Comprobaciones aisladas de cierre de falla 30 (Fabricio Maida)
 
-Codex agregó dos pruebas del consumidor y la fixture reales con fachadas en memoria y transporte doble. El primer intento que alcanzó las aserciones reveló una consulta faltante en el doble SQL. La corrección se limitó al doble. El resultado final fue 2/2, salida 0, con typecheck de Vitest aprobado. Fabricio delimitó la intervención a las comprobaciones de drenaje, limpieza y retención de su consumidor. [Evidencia aislada](SEGURIDAD-GRAPHQL.md#67-comprobaciones-aisladas-del-consumidor-de-falla-30)
+Codex agregó dos pruebas del consumidor y la fixture reales con fachadas en memoria y transporte doble. El primer intento que alcanzó las aserciones reveló una consulta faltante en el doble SQL. La corrección se limitó al doble. El resultado final fue 2/2, salida 0, con typecheck de Vitest aprobado. Fabricio delimitó la intervención a las comprobaciones de drenaje, limpieza y retención de su consumidor. [Evidencia aislada](SEGURIDAD-GRAPHQL.md#68-comprobaciones-aisladas-del-consumidor-de-falla-30)
 
 ## Integrante D — Valentina Vitale
 

@@ -2,8 +2,8 @@
 
 ## 1. Línea de base
 
-- [ ] 1.0 En `dev` actualizado, correr `docker compose exec app npm test` y `docker compose exec app npm run test:seguridad`, y anotar acá los totales y los conteos de `tests/vitest/fixtures/approved-node-selections.json` (`functional`, `security`, `root`). Mostrar la salida antes de seguir.
-  - Pendiente: la corrida completa se cortó; la línea de base la reemplaza la verificación final (4.3).
+- [x] 1.0 En `dev` actualizado, correr `docker compose exec app npm test` y `docker compose exec app npm run test:seguridad`, y anotar acá los totales y los conteos de `tests/vitest/fixtures/approved-node-selections.json` (`functional`, `security`, `root`). Mostrar la salida antes de seguir.
+  - Andrés Aguayo, responsable del cambio, confirmó que la ejecución inicial completa se interrumpió y que el equipo aprobó expresamente sustituirla por la verificación final de 4.3 como excepción metodológica. Los resultados de 4.2 y 4.3 y los conteos de 2.2 conservan su alcance histórico.
 
 ## 2. Test en rojo
 
@@ -23,7 +23,8 @@
   - Resultado: cambian las dos URL; nada más en el archivo.
 - [x] 3.3 Comprobar con `grep -rn "subir-archivo" src/ tests/` que solo queda `src/public/js/admin.js:438` (fuera de alcance).
   - Resultado: Quedan admin.js:438 (fuera de alcance) y las menciones de tests/seguridad-imagenes-ruta.test.ts (CA-12, que llama a la ruta vieja a propósito para comprobar el 404). No hay otros usos en src/ ni en tests/.
-- [ ] 3.4 Commit `feat: imagenes-ruta (verde)`.
+- [x] 3.4 Commit `feat: imagenes-ruta (verde)`.
+  - Verificado en `65d0081bf8fa25da7b126a9fb78caec5c7f09890`, de Andrés Aguayo, integrado por el PR #132 en `cea26ec`. El diff cambia la ruta y su comentario, conserva el cuerpo del handler y sustituye las dos URL en `tests/seguridad.test.ts`.
 
 ## 4. Verificación final
 
@@ -33,4 +34,12 @@
   - Resultado: 193 tests, 193 pass, 0 fail. CA-1 a CA-12 y "no se aceptan archivos ejecutables ni se escribe fuera de uploads", en verde.
 - [x] 4.3 `docker compose exec app npm test`, `docker compose exec app npm run typecheck` y `docker compose exec app npm run check:security` (✔).
   - Resultado: `npm test` Node 298/298 y Vitest 27 archivos, 357/357 (incluye el CA-2 de infra-testing con el fixture en 17/45). `typecheck` rc=0. `check:security` ✔ 37/37 y 3 pendientes.
-- [ ] 4.4 Anotar en el PR que la subida desde el panel da 404 hasta que entre el PR de CSRF del panel de Valentina, que cambia `src/public/js/admin.js`.
+- [x] 4.4 Anotar en el PR que la subida desde el panel da 404 hasta que entre el PR de CSRF del panel de Valentina, que cambia `src/public/js/admin.js`.
+
+### Cotejo documental para el cierre
+
+La verificación de 4.3 acredita el `npm test` posterior a la implementación. La [acreditación integral de `43b1733`](../../../docs/base-testing.md#acreditación-integral-de-la-revisión-común) añade un verde posterior de 304/304 Node y 2172/2172 Vitest con salida 0. La batería de seguridad de esa revisión cerró con salida 0, incluido el complemento histórico cuyo [inventario aprobado](../../../scripts/testing/inventario-seguridad-aprobado.json) contiene `tests/seguridad-imagenes-ruta.test.ts`. Estas ejecuciones respaldan el marcado documental de 1.0 y 3.4 para la implementación existente.
+
+En `cea26ec`, el backend ya había retirado la ruta vieja mientras el panel todavía la invocaba en `src/public/js/admin.js:438`. El CA-12 acredita el 404 cuando la petición a esa ruta supera los controles de CSRF y rol. Esto corrobora la incompatibilidad temporal prevista en la propuesta. La integración posterior de cliente GraphQL y del panel consta en los PR #162 y #168. `eec4727` agregó la prueba que vincula el panel con el transporte. En `origin/dev` (`c2ce79f`), `src/public/js/graphql.js:92` apunta a `/api/admin/imagenes` y `tests/vitest/frontend-admin-imagenes.dom.vitest.test.ts:890` comprueba esa URL. Las únicas referencias a `subir-archivo` en `src/` y `tests/` pertenecen a la prueba de la ruta retirada. [Evidencia del panel](../../../docs/cierre-frontend-integrante-d.md)
+
+**4.4 completada.** Fabricio Maida confirmó que comprobó personalmente la anotación exigida sobre la incompatibilidad temporal en el [PR #132 original](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/132). La constancia de esa anotación procede de su confirmación humana.
