@@ -5,6 +5,7 @@
   - El diseño del PR #197 y la composición integrada en el PR #262 registran el uso del contrato compartido de usuarios, sesiones y conexiones por propósito.
 - [x] 1.3 Acordar la selección Node, delegación, modo efectivo y compatibilidad con el runner global.
 - [ ] 1.4 Coordinar con C los contratos de sesión, CSRF, hooks y ventanas exclusivas.
+  - Fabricio confirmó los contratos de sesión y CSRF, la compatibilidad de los hooks con las garantías de aislamiento, propiedad y limpieza, y las condiciones de las ventanas exclusivas y selecciones reservadas. [Mensaje completo de Fabricio](../migracion-tests-funcionales-tp4/tasks.md#constancia-de-coordinación-con-c).
 - [x] 1.5 Integrar la especificación aprobada en dev.
 
 ## 2. Acreditación y preparación

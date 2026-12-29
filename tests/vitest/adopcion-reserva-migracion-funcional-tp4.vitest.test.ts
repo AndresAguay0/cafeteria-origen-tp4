@@ -11,6 +11,9 @@ import {
   arrancarMigracionFuncionalReservada, type ReferenciaMigracionFuncional,
 } from '../adopcion-reserva-migracion-funcional-tp4';
 import { arrancarPedidosReservados } from '../adopcion-reserva-pedidos';
+import { conCasoMigracion, titulosMigracion } from '../migracion-funcional-recorrido';
+import { casosMigracion } from '../migracion-tests-funcionales-tp4.preparacion';
+import { entornoMigracion } from './helpers/migracion-funcional';
 
 // Aísla el módulo que contiene el validador real de mesa. La lectura se inyecta en delegarListado.
 vi.mock('../../src/services/pedidos.service', () => ({
@@ -269,6 +272,26 @@ it('CA-AM-2: acredita 20 activos y las mesas, conserva el previo y retira solo e
   }
   expect(f.escrituras).toEqual([{ comando: 'INSERT', id: 1000 }, { comando: 'DELETE', id: 1000 }]);
   expect([...f.filas.values()]).toEqual(f.registrosPrevios);
+  expect(f.retener).not.toHaveBeenCalled();
+});
+
+it('4.1 CA-3: restaura el catálogo preparado cuando falla la consulta pública', async () => {
+  const f = entornoSimulado([...referencia.slice(0, -1), anteriorInactivo]);
+  const recorrido = entornoMigracion({
+    async responder({ json: { query } }) {
+      if (!query.startsWith('query Productos')) throw new Error('Operación inesperada en CA-3.');
+      return { estado: 200, cuerpo: { data: { productos: [] }, errors: [{ message: 'Lectura parcial simulada.' }] },
+        setCookie: [] };
+    },
+  });
+  f.cargarSuite.mockImplementationOnce(() => conCasoMigracion(recorrido.puertos, casosMigracion[titulosMigracion[2]]));
+
+  expect(await arrancarMigracionFuncionalReservada(f.entrada, f.puertos)).toEqual(fallo);
+  await expect(f.cargarSuite.mock.results[0]?.value).rejects.toThrow('productos: la respuesta contiene errors');
+  expect(f.escrituras).toEqual([{ comando: 'INSERT', id: 1000 }, { comando: 'DELETE', id: 1000 }]);
+  expect([...f.filas.values()]).toEqual(f.registrosPrevios);
+  expect(recorrido.consulta).not.toHaveBeenCalled();
+  expect(recorrido.puertos.retener).not.toHaveBeenCalled();
   expect(f.retener).not.toHaveBeenCalled();
 });
 
