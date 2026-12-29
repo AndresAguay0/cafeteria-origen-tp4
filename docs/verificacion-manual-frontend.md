@@ -103,3 +103,36 @@ Valentina informó resultados satisfactorios para los cinco criterios.
 | CA-5 | La interfaz retiró de inmediato la información privada durante la verificación y mantuvo la protección ante el rechazo y las identidades inválidas. Una nueva verificación con identidad válida permitió recuperar la sesión. |
 
 La evidencia procede de la confirmación manual de Valentina. La simulación permite comprobar la respuesta del frontend sin acreditar la recuperación de sesión contra el backend real. La tarea 2.2 queda abierta como candidata a cierre hasta acreditar `npm test` integral con una base aislada.
+
+## Integración de sesión y reseñas del 29/12/2026
+
+La validación manual se informó sobre `aa398b6` en Docker privado, con la base exclusiva `origen_test` y la aplicación en el puerto local `3107`. El preflight aprobó **1/1** y la preparación con reset y seed aprobó **7/7**, según el informe de la ejecución. Se cotejó `aa398b6` con `8b43357` en Git. Entre ambos cortes solo cambiaron `docs/playwright-e2e.md` y `openspec/changes/playwright-e2e/tasks.md`, por lo que las entradas de la validación son equivalentes. La ejecución corresponde a `aa398b6`.
+
+### Evidencia observada en las capturas
+
+La siguiente transcripción se basa en el detalle aportado por Ailén sobre las capturas revisadas en ChatGPT. Las imágenes se conservan fuera del repositorio. Esta revisión documental utilizó el detalle aportado como fuente.
+
+| Punto | Observación visual comunicada |
+| --- | --- |
+| Consulta inicial | Solicitudes GraphQL con HTTP `200`. `ConsultarSesion` devolvió `{"data":{"yo":null}}`. |
+| Borrador y login | El borrador `Bien.` se mostró con el aviso de iniciar sesión para publicar. Tras el login se vio la identidad CLIENTE y se conservó el borrador. |
+| Publicación | `PublicarResena` envió únicamente `texto: "Bien."` y `puntaje: 5`. `crearResena` devolvió el ID textual `"1"`. La interfaz confirmó la publicación, limpió el formulario y mostró la reseña. La consulta posterior devolvió el autor **Cliente de prueba**, el texto `Bien.` y el puntaje `5`. |
+| CLIENTE y salida del panel | La barra mostró acceso restringido y el panel quedó limitado a cambiar la contraseña propia. Tras el logout, el panel volvió a mostrar el formulario de inicio de sesión. |
+| BARISTA | Se vieron la identidad, la cola con el pedido de prueba `1` de la mesa `4` y el botón «Comenzar preparación». |
+| ADMIN | Se vieron el rol ADMIN, el resumen administrativo y, en la barra, el pedido de prueba `1` pendiente y los controles de preparación. |
+
+### Comprobaciones manuales informadas
+
+Ailén informó estas comprobaciones del recorrido.
+
+- **Sesión entre páginas.** Se mantuvo la identidad de CLIENTE al navegar entre páginas.
+- **Continuidad pública.** Catálogo, filtros, carrito y seguimiento de pedidos siguieron operativos durante el recorrido de reseñas y sesión.
+- **MOZO.** Pudo consultar la cola. Los cambios de estado y la administración quedaron fuera de su acceso.
+- **Salida y error.** Al cerrar sesión se borró el borrador y se retiraron los datos privados. Un intento con contraseña incorrecta mostró el mensaje público esperado.
+- **Preparación y retiro.** MOZO y ADMIN se prepararon mediante `conUsuarioExclusivo`. Se informó la limpieza de ambas cuentas, el retiro del entorno privado, la conservación del volumen y el estado saludable del Compose habitual.
+
+### Estado de las tareas 7.1
+
+Ambas tareas siguen abiertas. Falta registrar la conformidad de B y E para la integración de sesión y la coordinación con E del alcance de Playwright para ambas tareas, reutilizando los recorridos existentes. La constancia de `npm test` sin Docker corresponde a `c899660` y la del checklist en Compose a `aa398b6`. Quedan pendientes las invocaciones exactas `docker compose exec app npm test` y `docker compose exec app npm run test:seguridad` en un perfil de testing autorizado. [Funcional sin Docker](base-testing.md#validación-integral-de-e-sobre-c899660) · [Checklist en Compose](playwright-e2e.md#continuidad-del-compose-habitual-en-aa398b6).
+
+La ejecución fue manual. Codex cotejó las revisiones y redactó esta constancia a partir de los resultados informados.
