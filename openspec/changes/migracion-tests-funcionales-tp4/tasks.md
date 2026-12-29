@@ -4,7 +4,7 @@
 
 - [x] 1.1 Esperar revisión, aprobación grupal e integración del PR de especificación. Revalidar las 28 filas de design.md sobre la revisión integrada, incluida la cobertura combinada de D3.
 - [x] 1.2 Obtener aprobación expresa del tratamiento de verdes iniciales y de la secuencia de commits. Sin acuerdo, detenerse. Conservar evidencia real y distinguir fallos funcionales, de infraestructura y de limpieza.
-- [ ] 1.3 Coordinar con C el estado de adaptacion-tests-tp4-csrf-graphql y migracion-csrf-token-graphql, los hooks y los turnos de uso exclusivo de la base. Cualquier modificación de auxiliares compartidos requiere coordinación previa con C y alcance aprobado por separado.
+- [x] 1.3 Coordinar con C el estado de adaptacion-tests-tp4-csrf-graphql y migracion-csrf-token-graphql, los hooks y los turnos de uso exclusivo de la base. Cualquier modificación de auxiliares compartidos requiere coordinación previa con C y alcance aprobado por separado.
 - [x] 1.4 Verificar la resolución independiente e integrada de la incidencia REST de pedidos CA-19 y CA-20 antes de cualquier ejecución afectada, directa o indirecta, incluida npm test. Mantener ambas regresiones y sus aserciones. No cerrar esta tarea por ausencia de colisiones.
 
 ## 2. Preparación segura de la fase posterior
@@ -26,9 +26,9 @@
 
 ## 4. Validación futura y acreditación
 
-- [ ] 4.1 Comprobar por caso ausencia de llamadas REST nuevas, ejecución efectiva sin omisiones, limpieza individual, sesiones retiradas e igualdad de filas previas tras éxito o fallo. Ante propiedad dudosa, detener y reportar sin borrar.
+- [x] 4.1 Comprobar por caso ausencia de llamadas REST nuevas, ejecución efectiva sin omisiones, limpieza individual, sesiones retiradas e igualdad de filas previas tras éxito o fallo. Ante propiedad dudosa, detener y reportar sin borrar.
 - [x] 4.2 Con los bloqueos resueltos y el entorno autorizado, verificar npm test, npm run test:seguridad, npm run check:security (✔), npm run typecheck y npm run codegen:check. Conservar el aislamiento de Vitest, las delegaciones aprobadas y la separación de test:db y E2E. No marcar tareas completas antes de npm test.
-- [ ] 4.3 Adjuntar evidencia por fila de las 17 equivalencias existentes, ocho filas complementadas por siete pruebas y tres contratos HTTP. Revisar permisos, privacidad, validación, errores, CSRF y compatibilidad REST por separado. Confirmar con C las dependencias históricas pendientes antes de cualquier retiro futuro.
+- [x] 4.3 Adjuntar evidencia por fila de las 17 equivalencias existentes, ocho filas complementadas por siete pruebas y tres contratos HTTP. Revisar permisos, privacidad, validación, errores, CSRF y compatibilidad REST por separado. Confirmar con C las dependencias históricas pendientes antes de cualquier retiro futuro.
 
 ## Evidencia de cierre documental
 
@@ -46,7 +46,7 @@
 
 ### Constancia de coordinación con C
 
-Mensaje completo de Fabricio Maida, integrante C, aportado para las tareas 1.3 y 4.3 de esta migración y 1.4 de [adopción reservada](../adopcion-reserva-migracion-funcional-tp4/tasks.md#1-revisión-y-aprobación).
+Mensaje completo de Fabricio Maida, integrante C, registrado en `1e6a447` y reutilizado para las tareas 1.3 y 4.3 de esta migración y 1.4 de [adopción reservada](../adopcion-reserva-migracion-funcional-tp4/tasks.md#1-revisión-y-aprobación).
 
 > Revisé migracion-tests-funcionales-tp4/design.md y las modificaciones incorporadas desde la revisión 43b1733.
 >
@@ -76,4 +76,4 @@ Sobre el árbol de `c2ce79f`, las verificaciones aisladas ejecutaron los cuerpos
 | CA-6 | Tras la lectura de CLIENTE, falla la lectura BARISTA del mismo pedido. Se comprueba la retirada de ambas fixtures y sesiones, además de la restitución de pedidos e ítems. [Prueba](../../../tests/vitest/usuario-exclusivo-reserva.vitest.test.ts#L279). |
 | CA-7 | La segunda lectura de facturación devuelve datos parciales con el alta aún presente. Después de limpiar el pedido y sus ítems, el caso vuelve a consultar y verifica los valores iniciales. Se retira la sesión ADMIN y se preserva el estado ajeno. [Prueba](../../../tests/vitest/usuario-exclusivo-reserva.vitest.test.ts#L296). |
 
-La corrida focalizada de los tres archivos enlazados, con `NODE_ENV=test`, el entorno de base filtrado y `--maxWorkers=1`, aprobó 59/59 pruebas con salida `0`, incluidas las ocho verificaciones nuevas. Pasaron `npm run typecheck`, `openspec validate --all --strict` (48/48) y `git diff --check`. El resultado inicial de las verificaciones nuevas fue verde. La casilla 4.1 queda pendiente del requisito formal de `npm test` para tildarla. [Flujo de OpenSpec](../../config.yaml#L27).
+La corrida focalizada de los tres archivos enlazados, con `NODE_ENV=test`, el entorno de base filtrado y `--maxWorkers=1`, aprobó 59/59 pruebas con salida `0`, incluidas las ocho verificaciones nuevas. Pasaron `npm run typecheck`, `openspec validate --all --strict` (48/48) y `git diff --check`. El resultado inicial de las verificaciones nuevas fue verde. El PR #290 integró esas verificaciones en `c899660` y la salida `0` de `npm test` en esa revisión completa el requisito formal de 4.1. [Flujo de OpenSpec](../../config.yaml#L27) · [Validación integral de E](../../../docs/base-testing.md#validación-integral-de-e-sobre-c899660).
