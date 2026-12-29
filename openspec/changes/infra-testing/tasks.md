@@ -4,7 +4,7 @@
 
 - [x] 1.1 Antes de instalar o modificar nada, ejecutar en el entorno de base autorizado y registrar en el PR el Node efectivo, el contexto/host autorizado (sin secretos), resultados y totales de `npm test`, `npm run test:seguridad`, `npm run check:security` y `npm run typecheck`. Si falla cualquiera, informar el fallo previo y detener el trabajo hasta acordar la línea de base; no atribuirlo a este cambio.
 - [x] 1.2 Verificar `node --version` en host y dentro de `node:22-alpine`. Registrar si ambos son `>=22.12.0`; presentar al equipo la decisión explícita entre elevar el mínimo efectivo desde `engines.node >=20` o cambiar Vitest. No modificar `engines` en este cambio sin aprobación.
-- [ ] 1.3 Resolver antes de abordar CA-12 el bloqueo de lifecycle de `crearApp`: revisar con el equipo una adaptación productiva aprobada que exponga teardown, incluida la instancia default que se crea al importar `src/app.ts`. No implementar esa adaptación dentro de este cambio de infraestructura; mantener bloqueadas las tareas Supertest hasta una decisión y spec aprobadas.
+- [x] 1.3 Resolver antes de abordar CA-12 el bloqueo de lifecycle de `crearApp`: revisar con el equipo una adaptación productiva aprobada que exponga teardown, incluida la instancia default que se crea al importar `src/app.ts`. No implementar esa adaptación dentro de este cambio de infraestructura; mantener bloqueadas las tareas Supertest hasta una decisión y spec aprobadas.
 
 ## 2. Descubrimiento y entornos Vitest
 
@@ -64,9 +64,9 @@
 
 ## 5. Helpers de Apollo y Express
 
-- [ ] 5.1 Test (rojo) — Agregar prueba CA-11 con SDL/resolvers pequeños y contexto explícito para `server.executeOperation`; un test separado CA-12 debe expresar que Supertest cierra la instancia de Apollo asociada. Ejecutar CA-11 como rojo funcional y comprobar estáticamente los tests nuevos con TypeScript estricto antes de cerrar el ciclo rojo; registrar para CA-12 la ausencia del lifecycle handle como bloqueo de alcance, no como error de dependencia/setup. Commit `test: infra-testing (rojo)`.
+- [x] 5.1 Test (rojo) — Agregar prueba CA-11 con SDL/resolvers pequeños y contexto explícito para `server.executeOperation`; un test separado CA-12 debe expresar que Supertest cierra la instancia de Apollo asociada. Ejecutar CA-11 como rojo funcional y comprobar estáticamente los tests nuevos con TypeScript estricto antes de cerrar el ciclo rojo; registrar para CA-12 la ausencia del lifecycle handle como bloqueo de alcance, no como error de dependencia/setup. Commit `test: infra-testing (rojo)`.
 - [x] 5.2 Implementación (verde) — Añadir helper directo reutilizable mediante `crearServidor`, con `server.stop()` en teardown y tipos estrictos, para pasar CA-11; commit `feat: infra-testing (verde)`. CA-12 permanece bloqueado: implementarla exige lifecycle seam productivo para la app de prueba y default creada al importar `src/app.ts`; no cambiar app/servidor en este cambio.
-- [ ] 5.3 Tras aprobar e integrar una spec separada para el lifecycle seam, completar CA-12 con helper Supertest y su propio ciclo rojo/verde/commits; comprobar teardown de todas las instancias Apollo sin socket abierto.
+- [x] 5.3 Tras aprobar e integrar una spec separada para el lifecycle seam, completar CA-12 con helper Supertest y su propio ciclo rojo/verde/commits; comprobar teardown de todas las instancias Apollo sin socket abierto.
 
 ## 6. Autoverificación e integración final
 
@@ -227,3 +227,10 @@ La selección de los cuatro archivos con `test:vitest`, `--pool=threads` y `--ma
 - **6.2.** El mismo GREEN acredita Node por defecto, jsdom selectivo y restauración de estado con CA-13. El README documenta convenciones, versiones y el perfil requerido por las baterías integrales. La corrida independiente de `0b57f3e` aprobó 2174/2174. El requisito integral sin Docker se satisface con el perfil privado de base-testing en WSL2, usado en `c899660`. [Infraestructura de testing](../../../README.md#infraestructura-de-testing) · [Validaciones informadas](../../../docs/base-testing.md#validación-integral-de-e-sobre-c899660).
 
 La salida `0` de `npm test` sobre `c899660`, que incluye ambos criterios, completa el requisito de validación para estas dos tareas. [Validación integral de E](../../../docs/base-testing.md#validación-integral-de-e-sobre-c899660).
+
+## Cierre de CA-12
+
+- **1.3.** La especificación de cierre de Apollo se aprobó en el PR #297. El PR #298 integró `detenerApollo()` para la app de prueba y la app por defecto en `6e00fee`, antes de iniciar CA-12. El mecanismo productivo pertenece a ese cambio separado.
+- **5.1.** Para CA-11 se reutiliza el RED `500681e` con dos fallos funcionales esperados y typecheck aprobado, junto con el GREEN `f594436` integrado por el PR #284. El RED separado de CA-12, `f0ee95e`, llegó a las dos aserciones y salió con código 1 por el centinela del helper pendiente. Las tres regresiones del teardown y ambos proyectos de TypeScript pasaron.
+- **5.3.** El GREEN implementa el helper de Supertest con `detenerApollo()` para ambas instancias y espera los dos cierres, incluso si falla el bloque de prueba. Con las pruebas RED intactas, pasaron los dos casos de CA-12 y las tres regresiones de teardown. CA-12 comprueba el POST JSON a `/graphql`, Helmet, CSRF, el contexto de la petición, los cierres efectivos de las dos instancias y que el listener transitorio de Supertest quede cerrado.
+- **Verificación del GREEN.** Pasaron los dos proyectos de `npm run typecheck`, `openspec validate --all --strict` (45/45) y `git diff --check`. La ejecución fue focalizada, sin Docker ni PostgreSQL real. **6.3** queda pendiente de la validación integral.
