@@ -64,11 +64,13 @@ test('Reset y seed en PostgreSQL dedicado', { skip: !habilitada }, async t => {
 
   // Usar el esquema real sin publicar el servidor ni enviar credenciales por HTTP.
   const escucha = t.mock.method(express.application, 'listen', () => undefined);
-  const arranque = t.mock.method(ApolloServer.prototype, 'startInBackgroundHandlingStartupErrorsByLoggingAndFailingAllRequests');
+  const arranque = t.mock.method(ApolloServer.prototype, 'start');
   await iniciarTesting(); // Valida entorno completo, identidad y privilegios antes de escuchar.
   assert.equal(escucha.mock.callCount(), 1);
   assert.equal(arranque.mock.callCount(), 1);
-  const servidor = arranque.mock.calls[0].this as ApolloServer<Contexto>;
+  const inicioApollo = arranque.mock.calls[0];
+  await inicioApollo.result;
+  const servidor = inicioApollo.this as ApolloServer<Contexto>;
 
   const contexto = {
     usuario: null, req: { headers: { 'x-test-token': token }, get: (k: string) =>

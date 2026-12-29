@@ -82,7 +82,7 @@ async function ejecutar(original: boolean | 'excepción' = false, falla?: Fallo,
   const prototipo = (ApolloServer<Contexto>).prototype;
   const ejecutarReal = prototipo.executeOperation;
   const detener = prototipo.stop;
-  const fabrica = vi.spyOn(await import('../../src/graphql/servidor'), 'crearServidor');
+  const fabrica = vi.spyOn(await import('../../src/graphql/servidor'), 'iniciarApolloParaExpress');
   vi.spyOn(prototipo, 'stop').mockImplementation(async function (this: ApolloServer<Contexto>) {
     eventos.push('Apollo');
     await detener.call(this);
@@ -118,8 +118,6 @@ async function ejecutar(original: boolean | 'excepción' = false, falla?: Fallo,
       mock,
       after(hook) { hooks.push(hook); },
       async test(nombre) {
-        // Dejar que Apollo complete el arranque en segundo plano.
-        if (!eventos.length) await new Promise<void>(resolve => setImmediate(resolve));
         eventos.push(nombre.split(':')[0]);
         // Un subtest fallido queda registrado por Node sin rechazar t.test().
         if (original && nombre.startsWith('CA-11:')) {
@@ -140,8 +138,11 @@ async function ejecutar(original: boolean | 'excepción' = false, falla?: Fallo,
     }
     // Liberar el servidor omitido sin atribuirle ese intento a la suite.
     if (!eventos.includes('Apollo')) {
-      const servidor = fabrica.mock.results.at(-1)?.value;
-      if (servidor) await detener.call(servidor);
+      const inicioApollo = fabrica.mock.results.at(-1)?.value;
+      if (inicioApollo) {
+        await inicioApollo.arranque;
+        await detener.call(inicioApollo.servidor);
+      }
     }
   }
   expect(eventos).toContain('CA-11');

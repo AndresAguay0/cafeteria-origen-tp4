@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import express from 'express';
-import type { ErrorRequestHandler, Express } from 'express';
+import type { ErrorRequestHandler, Express, RequestHandler } from 'express';
 import helmet from 'helmet';
 import { expressMiddleware } from '@apollo/server/express4';
 
@@ -17,7 +17,7 @@ import debugRoutes from './routes/debug.routes';
 import { crearContexto } from './graphql/contexto';
 import { resolvers } from './graphql/resolvers';
 import { errorConMensajeFijo } from './graphql/seguridad';
-import { crearServidor } from './graphql/servidor';
+import { iniciarApolloParaExpress } from './graphql/servidor';
 import type { ResolversGraphQL } from './graphql/servidor';
 
 /**
@@ -29,8 +29,17 @@ export interface OpcionesGraphQL {
   resolvers?: ResolversGraphQL;
 }
 
+interface AppConApollo extends Express {
+  detenerApollo(): Promise<void>;
+}
+
 /** Esquema real. La ruta es relativa a este archivo, no al directorio de trabajo. */
 const RUTA_ESQUEMA = path.join(__dirname, 'graphql', 'schema.graphql');
+const TIPOS_RESPUESTA_GRAPHQL = [
+  'application/json; charset=utf-8',
+  'application/graphql-response+json; charset=utf-8',
+  'application/json; callbackSpec=1.0; charset=utf-8',
+];
 
 // Montado en /graphql, donde la ruta relativa del endpoint es "/".
 const manejarExcesoGraphQL: ErrorRequestHandler = (err: unknown, req, res, next) => {
@@ -48,13 +57,29 @@ const manejarExcesoGraphQL: ErrorRequestHandler = (err: unknown, req, res, next)
 
 /**
  * Crea la app de Express con /graphql y las rutas REST (design, sección 1).
- * Es síncrona: Apollo arranca en segundo plano dentro de crearServidor.
+ * Es síncrona: el middleware espera el arranque de Apollo al recibir peticiones.
  */
-export function crearApp(opciones: OpcionesGraphQL = {}): Express {
+export function crearApp(opciones: OpcionesGraphQL = {}): AppConApollo {
   const typeDefs = opciones.typeDefs ?? fs.readFileSync(RUTA_ESQUEMA, 'utf8');
-  const servidor = crearServidor({ typeDefs, resolvers: opciones.resolvers ?? resolvers });
+  const { servidor, arranque } = iniciarApolloParaExpress({ typeDefs, resolvers: opciones.resolvers ?? resolvers });
+  const middlewareGraphQL = arranque.then(() => expressMiddleware(servidor, { context: crearContexto }));
+  void middlewareGraphQL.catch((error: unknown) => {
+    const detalle = error instanceof Error ? error.message : String(error);
+    servidor.logger.error(`No se pudo iniciar Apollo para Express. ${detalle}`);
+  });
+
+  const atenderGraphQL: RequestHandler = (req, res, next) => {
+    void middlewareGraphQL.then(
+      middleware => middleware(req, res, next),
+      () => {
+        const tipo = req.accepts(TIPOS_RESPUESTA_GRAPHQL) || TIPOS_RESPUESTA_GRAPHQL[0];
+        res.status(500).type(tipo).json({ errors: [errorConMensajeFijo('INTERNAL_SERVER_ERROR')] });
+      },
+    ).catch(next);
+  };
 
   const app = express();
+  let cierre: Promise<void> | undefined;
 
   /**
    * FALLA — Ajustes de configuración (OWASP A05:2021)
@@ -91,7 +116,7 @@ export function crearApp(opciones: OpcionesGraphQL = {}): Express {
     '/graphql',
     express.json({ limit: '100kb' }),
     manejarExcesoGraphQL,
-    expressMiddleware(servidor, { context: crearContexto })
+    atenderGraphQL
   );
 
   app.use(express.json({ limit: '1mb' }));
@@ -120,7 +145,11 @@ export function crearApp(opciones: OpcionesGraphQL = {}): Express {
 
   app.use(manejadorErrores);
 
-  return app;
+  return Object.assign(app, {
+    detenerApollo() {
+      return cierre ??= arranque.then(() => servidor.stop());
+    },
+  });
 }
 
 /** La app real: la usan src/server.ts y los tests. */
