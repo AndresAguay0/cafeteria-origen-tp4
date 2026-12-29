@@ -28,19 +28,11 @@ export interface OpcionesServidor {
   resolvers: ResolversGraphQL;
 }
 
-/**
- * Crea el servidor y lo arranca en segundo plano. `expressMiddleware` espera a
- * que termine el arranque antes de atender la primera petición. Si el arranque
- * falla, el detalle queda en el log y cada petición responde un error que pasa
- * por `formatError` (design, sección 1).
- *
- * Un error en el esquema o en los resolvers lo lanza el constructor, así que
- * se detecta al crear la app y no en la primera petición.
- */
-export function crearServidor({ typeDefs, resolvers }: OpcionesServidor): ApolloServer<Contexto> {
-  const servidor = new ApolloServer<Contexto>({
+function construirServidor({ typeDefs, resolvers }: OpcionesServidor, detenerConSenales?: boolean) {
+  return new ApolloServer<Contexto>({
     typeDefs,
     resolvers,
+    stopOnTerminationSignals: detenerConSenales,
     formatError, // dec. 30, 31 y 34
     csrfPrevention: true, // default en Apollo 4; explícito (falla 8)
     allowBatchedHttpRequests: false, // default en Apollo 4; explícito (CA-16)
@@ -55,7 +47,17 @@ export function crearServidor({ typeDefs, resolvers }: OpcionesServidor): Apollo
       maximoCosto(MAXIMO_COSTO), // dec. 49 (falla 28)
     ],
   });
+}
 
+/** Crea e inicia Apollo en segundo plano para los consumidores directos. */
+export function crearServidor(opciones: OpcionesServidor): ApolloServer<Contexto> {
+  const servidor = construirServidor(opciones);
   servidor.startInBackgroundHandlingStartupErrorsByLoggingAndFailingAllRequests();
   return servidor;
+}
+
+/** Conserva la promesa de arranque para coordinar el middleware y el cierre. */
+export function iniciarApolloParaExpress(opciones: OpcionesServidor) {
+  const servidor = construirServidor(opciones, false);
+  return { servidor, arranque: servidor.start() };
 }
