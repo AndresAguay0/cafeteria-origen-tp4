@@ -300,7 +300,7 @@
 
 **Resultado verificado** — Las ejecuciones originales de la auditoría previa (S09) registran 20/20 pruebas de autorización, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y typecheck correcto. Durante el intento bloqueado no se implementaron los nuevos tests, no se ejecutaron baterías ni se efectuaron escrituras. C confirmó después de la sesión que el grupo también había aprobado la excepción de verde inicial. Esa confirmación es personal y no implica que se hayan ejecutado los casos.
 
-**Evidencia** — [Autorización y aislamiento](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) · [Criterios](openspec/changes/archive/2026-12-28-verificacion-autorizacion-campos/specs/autorizacion/spec.md) integrados por PR #102 (`adaa0ef`, merge `b22f007`) · [Decisión 56](decisiones.md) · Al corte seguían pendientes las 22 tareas de [verificación](openspec/changes/archive/2026-12-28-verificacion-autorizacion-campos/tasks.md) y las 32 de [base-testing](openspec/changes/base-testing/tasks.md).
+**Evidencia** — [Autorización y aislamiento](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) · [Criterios](openspec/changes/archive/2026-12-28-verificacion-autorizacion-campos/specs/autorizacion/spec.md) integrados por PR #102 (`adaa0ef`, merge `b22f007`) · [Decisión 56](decisiones.md) · Al corte seguían pendientes las 22 tareas de [verificación](openspec/changes/archive/2026-12-28-verificacion-autorizacion-campos/tasks.md) y las 32 de [base-testing](openspec/changes/archive/2026-12-29-base-testing/tasks.md).
 
 ---
 
@@ -789,7 +789,7 @@ tratarse de una actualización exclusivamente documental.
 
 **Resultado verificado** — Se aprobaron 129/129 pruebas específicas de base-testing y 8/8 pruebas de integración mediante npm run test:db con activación explícita de reset y seed. Se verificaron atomicidad, rollback, idempotencia e invalidación de sesiones. La validación efectiva en Docker permanece pendiente.
 
-**Evidencia** — [Registro de tareas](openspec/changes/base-testing/tasks.md) · [Guía de testing](docs/base-testing.md).
+**Evidencia** — [Registro de tareas](openspec/changes/archive/2026-12-29-base-testing/tasks.md) · [Guía de testing](docs/base-testing.md).
 
 ---
 
@@ -818,7 +818,7 @@ El integrante C comunicó resultados favorables de la
 revalidación Docker de las correcciones, sin aportar salidas
 detalladas en esta instancia.
 
-**Evidencia** — [PR #149](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/149) · [Registro de tareas](openspec/changes/base-testing/tasks.md).
+**Evidencia** — [PR #149](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/149) · [Registro de tareas](openspec/changes/archive/2026-12-29-base-testing/tasks.md).
 
 ---
 
@@ -1446,7 +1446,7 @@ Los GREEN focalizados correspondientes finalizaron correctamente. Ambos proyecto
 
 **Alcance** — El registro cubre el perfil funcional local sobre esa revisión. Sigue pendiente acreditar la batería integral de seguridad.
 
-**Evidencia** — PR #236, registro `91398fc`, [acreditación operativa Linux](docs/base-testing.md#acreditación-operativa-de-ca-6-a-ca-8-del-24122026) y [criterios del runner](openspec/changes/integracion-runners-reserva/tasks.md).
+**Evidencia** — PR #236, registro `91398fc`, [acreditación operativa Linux](docs/base-testing.md#acreditación-operativa-de-ca-6-a-ca-8-del-24122026) y [criterios del runner](openspec/changes/archive/2026-12-29-integracion-runners-reserva/tasks.md).
 
 ### 2026-12-24 · Integrante E (Ailén Villalba) · Integraciones posteriores de seguridad
 

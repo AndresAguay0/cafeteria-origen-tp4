@@ -195,4 +195,4 @@ No se ejecutó nuevamente Docker desde el entorno local de E.
 - [x] 6.2 Abrir PR de implementación con evidencias de cada CA y revisión de seguridad.
 - [x] 6.3 Obtener aprobación e integrar según el flujo del equipo.
   - El PR #149 integró la implementación en `2168327`. La entrega se registra en esa revisión.
-- [ ] 6.4 Archivar el cambio mediante el proceso de documentación aprobado.
+- [x] 6.4 Archivar el cambio mediante el proceso de documentación aprobado.
