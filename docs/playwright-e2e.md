@@ -216,9 +216,9 @@ el código de salida. Guardar las salidas saneadas.
 | --- | --- | --- |
 | CA-13 | En Windows con Docker detenido, verificar el destino y la reserva según esta guía. Ejecutar los comandos de cliente, barista y suite completa, en ese orden y por separado. Los tres deben salir con código 0 y confirmar el cierre. | Windows local, `3fa198e`, con evidencia adicional de ejecución en orden inverso. |
 | CA-14 | En el entorno Compose habitual autorizado, ejecutar `docker compose up -d --build`, verificar los servicios con `docker compose ps` y consultar `/api/salud` en el puerto configurado. Confirmar que la aplicación y la base siguen operativas sin requerir Chromium. | Windows mediante WSL y Docker Desktop, `aa398b6`. |
-| CA-15 | Comparar los resultados de la matriz siguiente con la línea de base de la misma plataforma. Confirmar que los comandos generales excluyen Playwright y la preparación E2E, y verificar la guarda de PostgreSQL de Vitest. | Evidencia parcial por revisión en la [conciliación de OpenSpec](../openspec/changes/playwright-e2e/tasks.md#conciliación-de-evidencia-por-revisión). |
+| CA-15 | Comparar los resultados de la matriz común con la línea de base de la misma plataforma. Confirmar que los comandos generales excluyen Playwright y la preparación E2E, y verificar la guarda de PostgreSQL de Vitest. | Evidencia parcial por revisión en la [conciliación de OpenSpec](../openspec/changes/playwright-e2e/tasks.md#conciliación-de-evidencia-por-revisión). |
 
-Para CA-15, usar la [matriz de regresión de 4.1](../openspec/changes/playwright-e2e/tasks.md#matriz-de-regresión-de-41).
+Para CA-15, usar la [matriz común de regresión de 4.1](../openspec/changes/playwright-e2e/tasks.md#matriz-de-regresión-de-41).
 Registrar las invocaciones efectivas de los perfiles autorizados y sus salidas.
 El Compose habitual acredita su arranque y el checklist. El funcional y la
 seguridad se acreditan en los perfiles aprobados de reserva e integración.
