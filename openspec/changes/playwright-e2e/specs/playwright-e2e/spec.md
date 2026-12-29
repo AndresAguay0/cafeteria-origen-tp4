@@ -106,6 +106,6 @@ La suite SHALL funcionar en Windows local con Node ^22.22.2 y TypeScript ^5.7.2 
 
 #### Scenario: CA-15 No regresión
 
-- **GIVEN** la línea de base documentada por plataforma y comando, incluido el fallo previo de ping en Windows de CA-22 de `tests/administracion.test.ts`
-- **WHEN** se ejecutan los comandos de regresión enumerados en tasks.md
-- **THEN** se conservan cobertura y resultados sin regresiones nuevas, pasan tipos incluidos los E2E y Codegen, check:security termina en ✔ y los comandos generales no lanzan navegador ni reset o seed de testing. CA-22 se ejecuta sin cambios y se informa su resultado y código de salida real. Solo se clasifica como preexistente si coincide la causa documentada en Windows.
+- **GIVEN** la evidencia de línea de base disponible por plataforma y comando, con sus faltantes históricos explícitos y una referencia autorizada e identificada para el cotejo de los tramos sin constancia previa
+- **WHEN** se acredita la matriz de regresión de tasks.md en los perfiles autorizados, mediante sus entradas efectivas o evidencias equivalentes por caso y revisión
+- **THEN** se conservan cobertura y resultados sin regresiones nuevas, pasan tipos incluidos los E2E y Codegen, check:security termina en ✔ y los comandos generales no lanzan navegador ni reset o seed de testing. CA-22 se ejecuta sin cambios y se informa su resultado y código de salida real. Solo se clasifica como preexistente si coincide la causa documentada en Windows. Se registran las salidas reales y los cierres aplicables para las ejecuciones acreditadas.

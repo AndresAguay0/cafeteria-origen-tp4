@@ -206,6 +206,36 @@ La [conciliación de tareas OpenSpec](../openspec/changes/playwright-e2e/tasks.m
 detalla la regresión pendiente. Los recorridos con Chromium corresponden a
 la [validación en Windows local](sesiones/ailen-playwright-e2e-validacion-local-final.md).
 
+## Verificación de compatibilidad
+
+Usar la revisión que se quiere acreditar y conservar por ejecución el commit,
+la plataforma, las versiones, el comando exacto, el resultado por caso y
+el código de salida. Guardar las salidas saneadas.
+
+| Criterio | Procedimiento reproducible | Constancia disponible |
+| --- | --- | --- |
+| CA-13 | En Windows con Docker detenido, verificar el destino y la reserva según esta guía. Ejecutar los comandos de cliente, barista y suite completa, en ese orden y por separado. Los tres deben salir con código 0 y confirmar el cierre. | Windows local, `3fa198e`, con evidencia adicional de ejecución en orden inverso. |
+| CA-14 | En el entorno Compose habitual autorizado, ejecutar `docker compose up -d --build`, verificar los servicios con `docker compose ps` y consultar `/api/salud` en el puerto configurado. Confirmar que la aplicación y la base siguen operativas sin requerir Chromium. | Windows mediante WSL y Docker Desktop, `aa398b6`. |
+| CA-15 | Comparar los resultados de la matriz siguiente con la línea de base de la misma plataforma. Confirmar que los comandos generales excluyen Playwright y la preparación E2E, y verificar la guarda de PostgreSQL de Vitest. | Evidencia parcial por revisión en la [conciliación de OpenSpec](../openspec/changes/playwright-e2e/tasks.md#conciliación-de-evidencia-por-revisión). |
+
+Para CA-15, usar la [matriz de regresión de 4.1](../openspec/changes/playwright-e2e/tasks.md#matriz-de-regresión-de-41).
+Registrar las invocaciones efectivas de los perfiles autorizados y sus salidas.
+El Compose habitual acredita su arranque y el checklist. El funcional y la
+seguridad se acreditan en los perfiles aprobados de reserva e integración.
+
+Antes de cada invocación que pueda escribir, confirmar que el perfil y el
+destino efectivo están autorizados y que se dispone de la reserva que
+requiere ese perfil. Usar los [controles previos y de recuperación](base-testing.md#perfiles-preflight-y-recuperación).
+
+En Windows, conservar CA-22 de `tests/administracion.test.ts` y registrar
+el código de salida real del comando. Comparar el diagnóstico de ping con
+la línea de base y bloquear el cierre ante nuevas regresiones u omisiones.
+Las corridas acreditadas se documentan con su revisión y entorno. Los
+procedimientos de esta sección permiten reproducirlas y completar la
+matriz de CA-15. Registrar explícitamente los faltantes del corte rojo y de
+la línea de base previa, y conservar las constancias posteriores con su
+revisión y alcance.
+
 ## Evidencia
 
 - [Validación local](sesiones/ailen-playwright-e2e-validacion-local-final.md)

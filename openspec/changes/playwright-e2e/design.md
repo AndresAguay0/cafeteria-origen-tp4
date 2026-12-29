@@ -29,7 +29,7 @@ Demostrar dos resultados visibles y persistidos en Chromium con una aplicación 
 
 ## Regresión y línea de base
 
-Comparar por plataforma, versiones, comando y caso con la ejecución previa documentada. En Windows consta el fallo de CA-22 de `tests/administracion.test.ts` por ping. Conservar la prueba, su salida y el código de retorno. Informar por separado si persiste con la misma causa o se resuelve. Investigar cualquier diferencia y bloquear el cierre ante fallos nuevos, empeoramientos u omisiones.
+Comparar por plataforma, versiones, comando y caso con la evidencia previa disponible. Registrar las constancias históricas faltantes y usar una referencia autorizada e identificada para el cotejo posterior. Conservar CA-22 de `tests/administracion.test.ts`, el diagnóstico de ping en Windows y su salida real por revisión. Aplicar la matriz de 4.1 para acreditar los inventarios de regresión, sus perfiles, resultados y cierres. Investigar cualquier diferencia y bloquear el cierre ante fallos nuevos, empeoramientos u omisiones.
 
 ## Riesgos y decisiones pendientes de aprobación
 
