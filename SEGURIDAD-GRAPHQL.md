@@ -354,7 +354,7 @@ En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-con
 
 **Aislamiento.** La [decisión 56](decisiones.md) exige base PostgreSQL exclusiva y rol dedicado sin privilegios sobre desarrollo o producción. Hay que verificar la identidad efectiva antes de reset o seed. El [pool](src/db.ts) toma sus parámetros de configuración. El [Compose](docker-compose.yml) y el nombre del entorno por sí solos no acreditan aislamiento.
 
-El diagnóstico histórico de C detectó acceso a desarrollo sin aislamiento acreditado. Desde entonces E integró infraestructura dedicada y reserva compartida. [base-testing](openspec/changes/base-testing/tasks.md) registra 34/36 tareas y [limpieza-pedidos-test](openspec/changes/limpieza-pedidos-test/tasks.md) 16/16; esto no acredita las selecciones de C. [La evidencia de E](docs/base-testing.md) distingue su recorrido reservado de seguridad y las validaciones locales de las baterías integrales aún pendientes.
+El diagnóstico histórico de C detectó acceso a desarrollo sin aislamiento acreditado. Desde entonces E integró infraestructura dedicada y reserva compartida. [base-testing](openspec/changes/archive/2026-12-29-base-testing/tasks.md) registra 34/36 tareas y [limpieza-pedidos-test](openspec/changes/limpieza-pedidos-test/tasks.md) 16/16; esto no acredita las selecciones de C. [La evidencia de E](docs/base-testing.md) distingue su recorrido reservado de seguridad y las validaciones locales de las baterías integrales aún pendientes.
 
 ### 6.1. Actualización de C — 23/12/2026
 
@@ -385,7 +385,7 @@ Esta sección registra el estado de esa revisión. Las secciones 6.4 y 6.5 incor
 
 ### 6.4. Acreditación operativa incorporada por C — 26/12/2026
 
-El PR #225 integró los consumidores reservados de C en `8574fde`, incluida la revisión `ba02347`. El PR #256 (`951827b`) integró el despacho de las selecciones TP4 en los runners. E confirmó que la evidencia HTTP de CA-69 queda dentro del resultado de CA-71 y se contabiliza en ese recorrido. Las comprobaciones con dobles conservan su alcance aislado. [Integración de runners](openspec/changes/integracion-runners-reserva/tasks.md)
+El PR #225 integró los consumidores reservados de C en `8574fde`, incluida la revisión `ba02347`. El PR #256 (`951827b`) integró el despacho de las selecciones TP4 en los runners. E confirmó que la evidencia HTTP de CA-69 queda dentro del resultado de CA-71 y se contabiliza en ese recorrido. Las comprobaciones con dobles conservan su alcance aislado. [Integración de runners](openspec/changes/archive/2026-12-29-integracion-runners-reserva/tasks.md)
 
 E acreditó `npm run test:seguridad` en `a9d6c5bc6e5a76de603d1753f39608a459ec4859` (PR #260), con Docker Desktop, Ubuntu WSL2 y Node 22.24.0. Las cinco selecciones TP4 aprobaron 12/12 casos. Falla 30 aprobó 10/10 escenarios y emitió 12 registros, incluidos los padres CA-26 y CA-29. Los 20 archivos del complemento histórico aprobaron con salida 0. E informó seis reservas liberadas, cierre confirmado, salida general 0, registro persistente vacío y ausencia de contenedores, redes y volúmenes de los pilotos. [Acreditación de E](docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026)
 

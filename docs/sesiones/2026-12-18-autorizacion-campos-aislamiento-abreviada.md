@@ -133,4 +133,4 @@ La aprobación grupal comunicada por C permite aceptar un verde inicial si las p
 
 ## Referencias comprobadas posteriormente en Git
 
-Especificación `adaa0ef`, PR #102 integrado en `b22f007`. [Criterios](../../openspec/changes/verificacion-autorizacion-campos/specs/autorizacion/spec.md) · [Tareas](../../openspec/changes/verificacion-autorizacion-campos/tasks.md) · [Decisión 56](../../decisiones.md) · [Base de testing](../../openspec/changes/base-testing/tasks.md) · [Pruebas previas](../../tests/autorizacion.test.ts).
+Especificación `adaa0ef`, PR #102 integrado en `b22f007`. [Criterios](../../openspec/changes/verificacion-autorizacion-campos/specs/autorizacion/spec.md) · [Tareas](../../openspec/changes/verificacion-autorizacion-campos/tasks.md) · [Decisión 56](../../decisiones.md) · [Base de testing](../../openspec/changes/archive/2026-12-29-base-testing/tasks.md) · [Pruebas previas](../../tests/autorizacion.test.ts).
