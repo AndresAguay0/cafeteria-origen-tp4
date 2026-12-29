@@ -16,15 +16,15 @@ it.each(['development', 'production', undefined])(
   'CA-1: crearApp sin opciones excluye ambas mutaciones con NODE_ENV=%s',
   async (modo) => {
     const anterior = config.nodeEnv;
-    const fabrica = vi.spyOn(apollo, 'crearServidor');
+    const fabrica = vi.spyOn(apollo, 'iniciarApolloParaExpress');
     const conectar = vi.spyOn(pool, 'connect');
     const consultar = vi.spyOn(pool, 'query');
     try {
       vi.stubEnv('NODE_ENV', modo);
       config.nodeEnv = modo ?? 'development';
-      crearApp();
-      const servidor = fabrica.mock.results[0].value;
+      const app = crearApp();
       try {
+        const { servidor } = fabrica.mock.results[0].value;
         const [opciones] = fabrica.mock.calls[0];
         const campos = buildSchema(opciones.typeDefs).getMutationType()?.getFields();
         expect(campos).toBeDefined();
@@ -44,7 +44,7 @@ it.each(['development', 'production', undefined])(
         expect(conectar).not.toHaveBeenCalled();
         expect(consultar).not.toHaveBeenCalled();
       } finally {
-        await servidor.stop();
+        await app.detenerApollo();
       }
     } finally {
       config.nodeEnv = anterior;

@@ -30,7 +30,7 @@ const eventos: string[] = [];
 const escrituras: { sql: string; valores: readonly unknown[] }[] = [];
 const sesionesAlConfirmar: number[] = [];
 let fallo: 'identidad' | 'escritura' | 'commit' | undefined;
-let servidor: ReturnType<typeof apollo.crearServidor>;
+let servidor: ReturnType<typeof apollo.iniciarApolloParaExpress>['servidor'];
 let registros: string[];
 
 beforeEach(async () => {
@@ -47,7 +47,7 @@ beforeEach(async () => {
     });
   }
   vi.spyOn(express.application, 'listen').mockReturnValue(new Server());
-  const fabrica = vi.spyOn(apollo, 'crearServidor');
+  const fabrica = vi.spyOn(apollo, 'iniciarApolloParaExpress');
   const conexiones: { connect(): Promise<ClienteTesting> } = pool;
   vi.spyOn(conexiones, 'connect').mockImplementation(async () => {
     eventos.push('conectar');
@@ -75,7 +75,9 @@ beforeEach(async () => {
     };
   });
   await iniciarTesting();
-  servidor = fabrica.mock.results[0].value;
+  const inicioApollo = fabrica.mock.results[0].value;
+  await inicioApollo.arranque;
+  servidor = inicioApollo.servidor;
   eventos.length = escrituras.length = sesionesAlConfirmar.length = 0;
   const { req, res } = crearContextoMock();
   for (const id of [1, 2]) crearSesion(req, res, { id, username: 'u' + id, rol: 'cliente', nombre: null });

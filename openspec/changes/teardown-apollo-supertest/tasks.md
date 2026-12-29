@@ -24,8 +24,25 @@ En RED se ejecutó `node node_modules/vitest/vitest.mjs run tests/vitest/teardow
 
 La revisión del diff ubicó la implementación en `src/app.ts` y `src/graphql/servidor.ts`. Se conserva la creación síncrona de Express, el arranque en segundo plano de los consumidores directos de `crearServidor`, el contexto y la configuración de seguridad de Apollo. El fallo de arranque devuelve HTTP 500 con el error fijo. El cierre queda ligado a cada instancia. El título del commit GREEN solicitado para este cambio es `feat: implementar teardown de Apollo para Supertest`.
 
+## Correcciones y verificación focalizada posteriores a `3db0bcf`
+
+La ejecución integral informada para `3db0bcf` registró 304/304 en Node y 2119/2187 en Vitest, con salida `1` y registro de reservas vacío. De los 68 fallos de Vitest, 36 correspondían a espías del arranque anterior, 20 a la acreditación de grafos y runners, y 12 a `EACCES` al crear temporales en el checkout aislado de WSL.
+
+- Los espías de `base-testing` observan `iniciarApolloParaExpress` y capturan su instancia real de Apollo. La fixture de integración espera la promesa observada en `ApolloServer.start()`. Se conservaron las aserciones y las garantías de autorización, reset, seed y orden de cierre.
+- El cotejo estático con `c899660` confirmó que `src/app.ts` y `src/graphql/servidor.ts` conservan sus dependencias de ejecución. Se actualizaron solo sus dos huellas en el manifiesto TP4 y CA-31. Coinciden 79/79 fuentes. CA-26 y CA-27 mantienen los requisitos de autorización y acreditación operativa por selección. [Spec de adopción de seguridad](../adopcion-reserva-seguridad/specs/reserva-exclusiva-testing/spec.md#scenario-ca-26-acreditación-operativa-por-ejecución).
+
+| Pruebas focalizadas | Resultado |
+| --- | --- |
+| `base-testing-isolation`, `base-testing-limpieza` y `base-testing-reset-seed` | 139/139 |
+| `adopcion-reserva-seguridad-ca31`, `ca-6-8-runner-aggregation`, `integracion-seguridad-tp4` y `runner-seguridad-docker` | 60/61 |
+| **Total, con los resultados de las repeticiones** | **199/200** |
+
+Las pruebas usaron Vitest 5.0.5 y Node 22.23.3 en Windows, con PostgreSQL bloqueado y sin Docker. Se repitieron los archivos con subprocesos tras un error `uv_os_get_passwd` de `tsx` en el sandbox. CA-20/CA-66 siguió pendiente por `spawnSync node.exe ETIMEDOUT` en la corrida conjunta y al repetirlo por separado. Se conservó el límite original de seis segundos del subproceso y todas sus expectativas. Pasaron `npm run typecheck`, OpenSpec estricto para `adopcion-reserva-seguridad` y `git diff --check`.
+
 ## Verificaciones pendientes antes del PR
 
+- Verificar CA-20/CA-66 con su límite de seis segundos y sus expectativas vigentes.
+- Preparar un checkout de testing donde el usuario de Vitest pueda crear los temporales que produjeron `EACCES` en WSL.
 - Ejecutar la suite funcional completa con `npm test` en el entorno de testing autorizado.
 - Ejecutar `npm run test:seguridad` en ese entorno para verificar los contratos GraphQL con la batería existente.
 - Ejecutar `npm run check:security` y registrar el resultado del checklist de `AGENTS.md`.
