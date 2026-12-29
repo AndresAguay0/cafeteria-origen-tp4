@@ -66,6 +66,7 @@ El [cierre de cola-barra](../archive/2026-12-20-cola-barra/tasks.md) registrado 
 ## 7. Integración
 
 - [ ] 7.1 Verificar con B y E la implementación de consultar, endpoint, resolvers y sesión real entre páginas. Coordinar Playwright sin duplicarlo. Registrar npm test sin Docker y los tres comandos de AGENTS.md en Docker. Documentar validaciones, permisos y errores en el PR y conservar evidencia según la consigna.
+  - La validación manual del 29/12/2026 en Docker privado sobre `aa398b6`, con entradas equivalentes a `8b43357`, aporta evidencia de recuperación de sesión entre páginas, permisos por rol y cierre. La constancia distingue las observaciones en capturas de los resultados informados manualmente. Siguen pendientes la coordinación con B y E, el acuerdo sobre el alcance de Playwright y las dos invocaciones Docker de funcionales y seguridad. [Registro y pendientes](../../../docs/verificacion-manual-frontend.md#integración-de-sesión-y-reseñas-del-29122026).
 
 ## Actualización del 24/12/2026
 
