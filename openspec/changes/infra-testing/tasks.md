@@ -65,13 +65,13 @@
 ## 5. Helpers de Apollo y Express
 
 - [ ] 5.1 Test (rojo) — Agregar prueba CA-11 con SDL/resolvers pequeños y contexto explícito para `server.executeOperation`; un test separado CA-12 debe expresar que Supertest cierra la instancia de Apollo asociada. Ejecutar CA-11 como rojo funcional y comprobar estáticamente los tests nuevos con TypeScript estricto antes de cerrar el ciclo rojo; registrar para CA-12 la ausencia del lifecycle handle como bloqueo de alcance, no como error de dependencia/setup. Commit `test: infra-testing (rojo)`.
-- [ ] 5.2 Implementación (verde) — Añadir helper directo reutilizable mediante `crearServidor`, con `server.stop()` en teardown y tipos estrictos, para pasar CA-11; commit `feat: infra-testing (verde)`. CA-12 permanece bloqueado: implementarla exige lifecycle seam productivo para la app de prueba y default creada al importar `src/app.ts`; no cambiar app/servidor en este cambio.
+- [x] 5.2 Implementación (verde) — Añadir helper directo reutilizable mediante `crearServidor`, con `server.stop()` en teardown y tipos estrictos, para pasar CA-11; commit `feat: infra-testing (verde)`. CA-12 permanece bloqueado: implementarla exige lifecycle seam productivo para la app de prueba y default creada al importar `src/app.ts`; no cambiar app/servidor en este cambio.
 - [ ] 5.3 Tras aprobar e integrar una spec separada para el lifecycle seam, completar CA-12 con helper Supertest y su propio ciclo rojo/verde/commits; comprobar teardown de todas las instancias Apollo sin socket abierto.
 
 ## 6. Autoverificación e integración final
 
 - [ ] 6.1 Test (rojo) — Agregar prueba CA-13 que compruebe Node, DOM selectivo y restauración entre tests. Asegurar que la ejecución llega a aserciones de infraestructura, comprobar estáticamente los tests nuevos con TypeScript estricto antes de cerrar el ciclo rojo y registrar el rojo por comportamiento ausente, no por typecheck/setup. Commit `test: infra-testing (rojo)`.
-- [ ] 6.2 Implementación (verde) — Completar configuración/cleanup y documentación de convenciones, dependencias y requisito sin Docker pendiente; commit `feat: infra-testing (verde)` y pasar CA-13.
+- [x] 6.2 Implementación (verde) — Completar configuración/cleanup y documentación de convenciones, dependencias y requisito sin Docker pendiente; commit `feat: infra-testing (verde)` y pasar CA-13.
 - [ ] 6.3 Verificación conjunta — Ejecutar `npm run test:vitest`, `npm test`, `npm run test:todo`, `npm run test:seguridad`, `npm run check:security`, `npm run typecheck` y `tsc --noEmit -p tsconfig.vitest.json`; comparar contra la línea de base, no quitar ni debilitar aserciones, registrar el lifecycle CA-12 bloqueado y el estado de PostgreSQL. Confirmar Node >=22.12 en host y Docker.
 
 ## Workflow follow-up
@@ -220,3 +220,10 @@ Rama `fix/infra-testing-ca11-ca13` desde `8810700`. Entorno Windows con Node 22.
 - **CA-13 (6.1 y 6.2).** Las cinco pruebas existentes pasaron durante el RED de CA-11 y en el GREEN. Comprueban Node por defecto, DOM selectivo, restauración de mocks, temporizadores, globales y almacenamiento tras éxito y fallo, y conservación de la guarda de PostgreSQL. Se añadió CA-13 a sus títulos sin cambiar las aserciones. El comportamiento ya estaba implementado. [Node](../../../tests/vitest/ca-3-node-environment.vitest.test.ts) · [DOM](../../../tests/vitest/ca-4-dom-environment.dom.vitest.test.ts) · [Restauración](../../../tests/vitest/ca-10-state-restoration.vitest.test.ts).
 
 La selección de los cuatro archivos con `test:vitest`, `--pool=threads` y `--maxWorkers=1` terminó con 7/7 pruebas y salida `0`. Pasaron `npm run typecheck`, `openspec validate --all --strict` (48/48) y `git diff --check`. La evidencia es local y focalizada, sin Docker ni PostgreSQL. Las casillas de OpenSpec conservan su estado porque el flujo del proyecto requiere `npm test` antes de tildarlas y esta intervención excluyó las baterías integrales.
+
+## Cierre de 5.2 y 6.2 sobre la revisión común
+
+- **5.2.** El GREEN `f594436`, integrado por el PR #284, incluye el helper tipado con `crearServidor` y `server.stop()`. CA-11 verifica datos y errores públicos con contexto explícito, y el cierre de Apollo tanto en éxito como ante fallo. [Helper](../../../tests/vitest/helpers/apollo.ts) · [CA-11](../../../tests/vitest/ca-11-apollo.vitest.test.ts).
+- **6.2.** El mismo GREEN acredita Node por defecto, jsdom selectivo y restauración de estado con CA-13. El README documenta convenciones, versiones y el perfil requerido por las baterías integrales. La corrida independiente de `0b57f3e` aprobó 2174/2174. El requisito integral sin Docker se satisface con el perfil privado de base-testing en WSL2, usado en `c899660`. [Infraestructura de testing](../../../README.md#infraestructura-de-testing) · [Validaciones informadas](../../../docs/base-testing.md#validación-integral-de-e-sobre-c899660).
+
+La salida `0` de `npm test` sobre `c899660`, que incluye ambos criterios, completa el requisito de validación para estas dos tareas. [Validación integral de E](../../../docs/base-testing.md#validación-integral-de-e-sobre-c899660).

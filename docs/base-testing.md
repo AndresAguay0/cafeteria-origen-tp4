@@ -633,6 +633,28 @@ solo, no acredita el procedimiento. La constancia de esta revisión identifica
 ambas baterías y sus cierres. El checklist, `test:db` y los recorridos Playwright
 conservan sus resultados, revisiones y alcances propios.
 
+#### Validación integral de E sobre `c899660`
+
+E informó la ejecución de `npm test` sobre
+`c899660ed98b2a8bc8607733d8a8178ecdbcdb32` (PR #290), con PostgreSQL
+privado en WSL2, sin Docker.
+
+| Comprobación | Resultado informado |
+| --- | --- |
+| `npm test` | Salida `0`. |
+| Node Test Runner | 304/304 pruebas. |
+| Vitest | 2184/2184 pruebas en 130 archivos. |
+| Preflight de `test:db` | Modo solo lectura. |
+| Cierre | Reserva liberada y registro de reservas vacío. |
+
+El log informado es `origen-npm-test-c899660-20261229T020503Z.log`, con
+SHA-256 `ce5738a89704c4200cbb224ff1318241c5ed6a502b22d4ba2034763e9264dc9e`.
+La huella se registra según la constancia de E y queda sin cotejo independiente.
+
+En una ejecución independiente anterior sobre `0b57f3e` (PR #284),
+`npm run test:vitest` aprobó 2174/2174 pruebas con salida `0), en un solo
+proceso de Vitest con el pool predeterminado.
+
 #### Verificaciones estáticas con entradas equivalentes
 
 El cotejo se hizo contra `43b173378c80c696d127c4400b22a26439136839` desde
