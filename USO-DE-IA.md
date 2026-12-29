@@ -300,7 +300,7 @@
 
 **Resultado verificado** — Las ejecuciones originales de la auditoría previa (S09) registran 20/20 pruebas de autorización, 160/160 de seguridad, 481/481 funcionales, 37/37 controles críticos y typecheck correcto. Durante el intento bloqueado no se implementaron los nuevos tests, no se ejecutaron baterías ni se efectuaron escrituras. C confirmó después de la sesión que el grupo también había aprobado la excepción de verde inicial. Esa confirmación es personal y no implica que se hayan ejecutado los casos.
 
-**Evidencia** — [Autorización y aislamiento](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) · [Criterios](openspec/changes/verificacion-autorizacion-campos/specs/autorizacion/spec.md) integrados por PR #102 (`adaa0ef`, merge `b22f007`) · [Decisión 56](decisiones.md) · Al corte seguían pendientes las 22 tareas de [verificación](openspec/changes/verificacion-autorizacion-campos/tasks.md) y las 32 de [base-testing](openspec/changes/base-testing/tasks.md).
+**Evidencia** — [Autorización y aislamiento](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) · [Criterios](openspec/changes/archive/2026-12-28-verificacion-autorizacion-campos/specs/autorizacion/spec.md) integrados por PR #102 (`adaa0ef`, merge `b22f007`) · [Decisión 56](decisiones.md) · Al corte seguían pendientes las 22 tareas de [verificación](openspec/changes/archive/2026-12-28-verificacion-autorizacion-campos/tasks.md) y las 32 de [base-testing](openspec/changes/base-testing/tasks.md).
 
 ---
 
@@ -527,6 +527,12 @@ C solicitó el cierre documental sobre la base integrada en `b68c5d6`. Codex cot
 ### Comprobaciones aisladas de cierre de falla 30 (Fabricio Maida)
 
 Codex agregó dos pruebas del consumidor y la fixture reales con fachadas en memoria y transporte doble. El primer intento que alcanzó las aserciones reveló una consulta faltante en el doble SQL. La corrección se limitó al doble. El resultado final fue 2/2, salida 0, con typecheck de Vitest aprobado. Fabricio delimitó la intervención a las comprobaciones de drenaje, limpieza y retención de su consumidor. [Evidencia aislada](SEGURIDAD-GRAPHQL.md#68-comprobaciones-aisladas-del-consumidor-de-falla-30)
+
+### 2026-12-28 · Cierre y archivado de falla 30 (Fabricio Maida)
+
+Fabricio delimitó el cierre a 3.5, 5.3 y 5.5 y aportó el extracto y el manifiesto de E. Codex cotejó el SHA-256 del extracto, distinguió la huella informada del original bajo custodia de E y contrastó las dos pruebas aisladas del PR #286 con las condiciones pendientes. La evidencia de `npm test` en `c899660` acredita 304/304 pruebas Node, 130/130 archivos Vitest, las dos pruebas del consumidor y el registro de reservas vacío.
+
+Codex marcó las tres tareas, comprobó 22/22 y archivó el cambio mediante OpenSpec. Comparó el consolidado con los criterios históricos y actualizó los enlaces de C en el informe, la bitácora y las tareas archivadas. Las baterías operativas se acreditan con sus registros previos y el posterior de E. Los tres cambios de C suman 63/63 tareas archivadas. [Cierre y alcance de las evidencias](SEGURIDAD-GRAPHQL.md#69-cierre-definitivo-de-falla-30-sobre-c899660)
 
 ## Integrante D — Valentina Vitale
 
