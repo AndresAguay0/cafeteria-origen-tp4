@@ -188,14 +188,23 @@ secretos de su entorno.
 
 ## Docker
 
-Chromium no es un requisito para el arranque habitual
-de Docker Compose.
+### Continuidad del Compose habitual en `aa398b6`
 
-La validación real de estos recorridos se realizó en
-Windows local. La validación final de Compose queda
-pendiente de un entorno compatible.
+Constancia aportada por E para la revisión `aa398b6`, merge del PR #292
+en `dev`. La ejecución se realizó en Windows mediante WSL y Docker Desktop.
 
-No se acredita ejecución de Chromium en Docker.
+| Comprobación | Resultado informado |
+| --- | --- |
+| `docker compose up -d --build` | Completado correctamente. `origen_app` y `origen_db` quedaron saludables. |
+| Servicio HTTP | Puerto `8090`. `/api/salud` respondió `{"ok":true,"servicio":"cafeteria-origen"}`. |
+| Persistencia | Se conservó el volumen original `tp-4-cafeteria-origen_datos_origen`. |
+| Arranque habitual | Operativo sin Chromium. |
+| `docker compose exec app npm run check:security` | ✔ 37/37 controles críticos, salida `0`. Se registraron los tres avisos históricos `AUTH-13`, `AUTH-15` y `CFG-05`. |
+
+La constancia acredita **CA-14** y el checklist en Compose de **CA-15**.
+La [conciliación de tareas OpenSpec](../openspec/changes/playwright-e2e/tasks.md#conciliación-de-evidencia-por-revisión)
+detalla la regresión pendiente. Los recorridos con Chromium corresponden a
+la [validación en Windows local](sesiones/ailen-playwright-e2e-validacion-local-final.md).
 
 ## Evidencia
 
