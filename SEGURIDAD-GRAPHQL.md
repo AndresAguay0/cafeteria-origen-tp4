@@ -470,6 +470,14 @@ El PR #287 integró la capacidad base de imágenes (`99cd163`, merge `c461512`).
 
 La migración quedó archivada con 18/18 tareas. La spec de `sesion` incorpora los dos requisitos aprobados y CA-24 a CA-32, con el texto histórico de CA-1 a CA-23 y CA-66 a CA-71 intacto. El cierre reutiliza la evidencia selectiva de la sección 6.5 y las baterías integrales de la sección 6.6 en sus revisiones acreditadas. [Tareas y cotejo final](openspec/changes/archive/2026-12-28-migracion-csrf-token-graphql/tasks.md#cierre-del-28122026)
 
+### 6.8. Comprobaciones aisladas del consumidor de falla 30
+
+En `1453fec`, las dos pruebas aisladas del consumidor y la fixture reales terminaron con 2/2 aprobadas y salida 0. La primera entrega una respuesta parcial inesperada de CA-29 después de registrar el pedido. La aserción falla y se propaga. Mientras el trabajo asociado sigue pendiente se conservan todos los recursos. Tras confirmar el drenaje, se comprueba el orden de limpieza de pedido e ítems, producto, sesión y usuario, la ausencia de residuos propios y la preservación de recursos ajenos en memoria.
+
+La segunda prueba introduce una discordancia de propiedad tras el fallo de la aserción. Comprueba que se conservan ambos errores saneados, se comunica `propiedad-dudosa`, se invalida la vigencia y se preservan los recursos dudosos y ajenos. El primer intento que alcanzó las aserciones falló por una consulta de la fixture ausente del doble SQL. La corrección se limitó al doble y el incidente se clasifica como fallo de preparación, sin RED contractual.
+
+Estas pruebas usan fachadas en memoria y transporte doble. Complementan las acreditaciones operativas de `a9d6c5b` y `43b1733` con evidencia del camino de error, dentro del modelo aislado. [Pruebas del consumidor](tests/vitest/cierre-falla-30-consumidor.vitest.test.ts)
+
 ## 7. Reflexión final
 
 GraphQL permite que el cliente elija qué relaciones recorrer. Esa flexibilidad amplía el trabajo de revisión. Una operación válida puede resultar demasiado costosa, y una operación barata puede solicitar un dato privado. Validar la estructura, estimar recursos y autorizar cada campo responden a preguntas diferentes. El caso de la mesa muestra por qué un permiso en la raíz resulta insuficiente y cómo la nulabilidad determina qué información pública se conserva.
