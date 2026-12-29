@@ -42,7 +42,25 @@
 
 - **4.1.** El recorrido restringe las siete pruebas a `POST /graphql`. `0249f29` registra los siete resultados sin omisiones y el cierre supervisado. Las comprobaciones con dobles documentan las vías de fallo de los cuerpos reales por CA. [Recorrido](../../../tests/migracion-funcional-recorrido.ts#L94) · [Evidencia de fallo y respuesta parcial](#evidencia-de-fallo-y-respuesta-parcial-de-41).
 - **4.2.** Funcional y seguridad están acreditados en `43b1733`, con sus selecciones y cierres. El checklist se ejecutó en un árbol con entradas equivalentes y terminó con ✔ 37/37 críticos y salida `0`. Se reutilizan las aprobaciones de typecheck en `8edbf85` y de Codegen en `254b669`, tras cotejar las entradas de cada comando. Se mantiene la separación de Vitest, `test:db`, E2E y la selección propia de los siete casos. [Verificaciones estáticas](../../../docs/base-testing.md#verificaciones-estáticas-con-entradas-equivalentes) · [Acreditación de la revisión común](../../../docs/base-testing.md#acreditación-integral-de-la-revisión-común).
-- **4.3 y 1.3.** La matriz enlaza la evidencia por fila y deja identificados permisos, privacidad, validación y errores. Queda la confirmación con C de los consumidores indirectos de los auxiliares históricos, contrato CSRF, hooks y ventanas antes de cualquier retiro. La selección reservada de la migración y el retiro del GET transitorio tienen sus propios registros. [Trazabilidad y compatibilidad](design.md#revalidación-de-las-28-filas-sobre-la-revisión-integrada).
+- **4.3 y 1.3.** La matriz enlaza la evidencia por fila y deja identificados permisos, privacidad, validación y errores. Fabricio confirmó el inventario de consumidores indirectos, los contratos vigentes, los hooks y las condiciones de las ventanas exclusivas. La selección reservada de la migración y el retiro del GET transitorio tienen sus propios registros. [Trazabilidad y compatibilidad](design.md#revalidación-de-las-28-filas-sobre-la-revisión-integrada) · [Constancia de coordinación con C](#constancia-de-coordinación-con-c).
+
+### Constancia de coordinación con C
+
+Mensaje completo de Fabricio Maida, integrante C, aportado para las tareas 1.3 y 4.3 de esta migración y 1.4 de [adopción reservada](../adopcion-reserva-migracion-funcional-tp4/tasks.md#1-revisión-y-aprobación).
+
+> Revisé migracion-tests-funcionales-tp4/design.md y las modificaciones incorporadas desde la revisión 43b1733.
+>
+> Confirmo mi conformidad, como integrante C, con:
+>
+> - El inventario de consumidores indirectos de REST.
+> - Los contratos de sesión y CSRF, incluido el retiro del GET transitorio mediante el PR #280.
+> - La conservación de los contratos REST que todavía permanecen vigentes.
+> - La compatibilidad de los hooks compartidos con las garantías de aislamiento, propiedad y limpieza.
+> - Las condiciones de las ventanas exclusivas de ejecución y la coordinación de las selecciones reservadas.
+>
+> Podés registrar esta comunicación como constancia de coordinación con C para las tareas 1.3 y 4.3 de migración funcional TP4 y 1.4 de adopción reservada.
+>
+> No considero necesario repetir las validaciones ya acreditadas para esta coordinación. Cualquier retiro adicional de REST deberá respetar los contratos vigentes y los acuerdos correspondientes.
 
 ### Evidencia de fallo y respuesta parcial de 4.1
 
