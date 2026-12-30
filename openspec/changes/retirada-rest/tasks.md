@@ -10,10 +10,13 @@
 
 - [ ] 2.1 Rojo. Verificar servidor CA-2, CA-24 y CA-29 con el inventario de rutas y ambos agentes. Reutilizar `imagenes-ruta` CA-1 a CA-12 y sesión CA-30 a CA-32 para carga, protecciones, nombre anterior y token. Confirmar que CA-29 falla mientras exista una ruta de negocio.
   - RED iniciado. [Evidencia aislada de servidor](../../../docs/sesiones/retirada-rest-red.md#servidor).
-- [ ] 2.2 Verde. Retirar los montajes y conservar salud, subida, 404, estáticos, sesión y cabeceras. Verificar el conjunto de 2.1 y confirmar SDL sin cambios con el diff y `codegen:check`.
+- [x] 2.2 Verde. Retirar los montajes y conservar salud, subida, 404, estáticos, sesión y cabeceras. Verificar el conjunto de 2.1 y confirmar SDL sin cambios con el diff y `codegen:check`.
+  - GREEN sobre `d5f4dd7`. La misma selección RED pasó 294/294 con guarda PostgreSQL. La comprobación HTTP aislada verificó el sitio, panel, barra, cliente GraphQL, `/uploads`, salud y cabeceras Helmet. Pasaron `typecheck`, `codegen:check`, OpenSpec estricto y `git diff --check`. El diff de SDL está vacío.
+  - El chequeo HTTP temporal de `OPTIONS /api/admin/imagenes` pasó de esperar `200` con `Allow: POST` a verificar el `404` JSON común. El fallback se ejecuta antes del anuncio automático de métodos. Se verificó además `HEAD /api/salud` con `200` y Helmet. El registro ajustado respeta la [superficie HTTP aprobada](specs/servidor-graphql/spec.md#requirement-superficie-http-final) y el [diseño de la subida y del 404](design.md#superficie-final). Las pruebas RED se conservaron intactas. [Bitácora GREEN](../../../USO-DE-IA.md#retirada-rest-green-de-servidor-y-frontend).
 - [ ] 2.3 Rojo. Aplicar R1/R2 para servidor CA-30 y reproducir el fallo por `fetch` heredado. Conservar R3 a R6 y las aserciones de los dobles DOM indicados.
   - RED iniciado. [Evidencia aislada de frontend](../../../docs/sesiones/retirada-rest-red.md#frontend).
-- [ ] 2.4 Verde. Eliminar los helpers y sus ramas muertas en los dobles. Confirmar R1 a R6, cliente de imágenes y suites DOM de catálogo, carrito, sesión, reseñas, barra y administración.
+- [x] 2.4 Verde. Eliminar los helpers y sus ramas muertas en los dobles. Confirmar R1 a R6, cliente de imágenes y suites DOM de catálogo, carrito, sesión, reseñas, barra y administración.
+  - Pasaron las 702 regresiones aisladas complementarias, incluidos los DOM restantes de catálogo, carrito, sesión, reseñas, barra y administración, el cliente GraphQL y el cierre HTTP de Apollo. R1–R6 y el cliente de imágenes quedaron verdes en la selección del RED. La verificación se limitó a Vitest con la guarda PostgreSQL activa.
 
 ## 3. Cobertura funcional y limpieza
 

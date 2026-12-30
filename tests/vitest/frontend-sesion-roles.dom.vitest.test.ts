@@ -85,12 +85,7 @@ function preparar(pagina: 'admin' | 'index') {
   const leer = (ruta: string) => readFileSync(resolve('src/public', ruta), 'utf8');
   const dom = new DOMParser().parseFromString(leer(pagina + '.html'), 'text/html');
   const consultar = vi.fn<(query: string, variables?: object) => Promise<unknown>>();
-  const fetch = vi.fn<typeof globalThis.fetch>(async (url, opciones) => {
-    if (String(url) === '/api/comentarios' && (opciones?.method ?? 'GET') === 'GET') {
-      return Response.json({ comentarios: [{ autor: 'Sol', texto: 'Reseña pública', calificacion: 5 }] });
-    }
-    return new Promise<Response>(() => {});
-  });
+  const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error('Transporte inesperado.'));
   function cliente(...args: Parameters<typeof consultar>) {
     const operacion = getOperationAST(parse(args[0]));
     if (pagina === 'index' && operacion?.operation === 'query' && operacion.name?.value === 'ObtenerCatalogo') {

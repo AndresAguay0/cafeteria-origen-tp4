@@ -7,13 +7,9 @@ import { expressMiddleware } from '@apollo/server/express4';
 
 import config from './config';
 import { rutaNoEncontrada, manejadorErrores } from './middleware/errores';
-import authRoutes from './routes/auth.routes';
-import productosRoutes from './routes/productos.routes';
-import pedidosRoutes from './routes/pedidos.routes';
-import reportesRoutes from './routes/reportes.routes';
-import comentariosRoutes from './routes/comentarios.routes';
-import adminRoutes from './routes/admin.routes';
-import debugRoutes from './routes/debug.routes';
+import { requiereSesion, requiereRol } from './middleware/auth';
+import { proteccionCsrf } from './middleware/csrf';
+import { guardarImagen } from './routes/admin.routes';
 import { crearContexto } from './graphql/contexto';
 import { resolvers } from './graphql/resolvers';
 import { errorConMensajeFijo } from './graphql/seguridad';
@@ -56,7 +52,7 @@ const manejarExcesoGraphQL: ErrorRequestHandler = (err: unknown, req, res, next)
 };
 
 /**
- * Crea la app de Express con /graphql y las rutas REST (design, sección 1).
+ * Crea la app de Express con GraphQL, estáticos, salud y carga de imágenes.
  * Es síncrona: el middleware espera el arranque de Apollo al recibir peticiones.
  */
 export function crearApp(opciones: OpcionesGraphQL = {}): AppConApollo {
@@ -133,13 +129,14 @@ export function crearApp(opciones: OpcionesGraphQL = {}): AppConApollo {
     res.json({ ok: true, servicio: 'cafeteria-origen', hora: new Date().toISOString() });
   });
 
-  app.use('/api/auth', authRoutes);
-  app.use('/api/productos', productosRoutes);
-  app.use('/api/pedidos', pedidosRoutes);
-  app.use('/api/reportes', reportesRoutes);
-  app.use('/api/comentarios', comentariosRoutes);
-  app.use('/api/admin', adminRoutes);
-  app.use('/api/_diagnostico', debugRoutes);
+  app.post(
+    '/api/admin/imagenes',
+    proteccionCsrf,
+    requiereSesion,
+    requiereRol('admin'),
+    express.json({ limit: '8mb' }),
+    guardarImagen,
+  );
 
   app.use('/api', rutaNoEncontrada);
 

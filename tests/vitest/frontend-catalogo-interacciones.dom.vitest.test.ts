@@ -140,11 +140,8 @@ async function abrir(datos = new Map<string, string>()) {
       );
     }
 
-    if (url !== '/api/comentarios') {
-      operaciones.push(url);
-    }
-
-    return Response.json({ comentarios: [] });
+    operaciones.push(url);
+    throw new Error('Transporte inesperado.');
   }
 
   const contexto = createContext({

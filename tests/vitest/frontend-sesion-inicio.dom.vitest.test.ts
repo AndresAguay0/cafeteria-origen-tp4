@@ -59,10 +59,7 @@ function abrirDesde(dom: Document, selector: string) {
 async function preparar(pagina: Pagina) {
   const dom = documento(pagina);
   const consultar = vi.fn<Consultar>().mockResolvedValueOnce({ yo: null });
-  const fetch = vi.fn<typeof globalThis.fetch>(async url => {
-    if (String(url) === '/api/auth/login') return Response.json({ error: 'Login REST' }, { status: 401 });
-    return new Promise<Response>(() => {});
-  });
+  const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error('Transporte inesperado.'));
   const registros = vi.fn();
   const recargar = vi.fn();
   const escrituras = vi.spyOn(Storage.prototype, 'setItem');
