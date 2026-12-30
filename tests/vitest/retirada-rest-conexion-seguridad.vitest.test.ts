@@ -4,6 +4,7 @@ import { afterAll, afterEach, expect, test, vi } from 'vitest';
 import app from '../../src/app';
 import { sesiones } from '../../src/middleware/sesion';
 import { crearDobleConexionTp4 } from '../conexion-tp4-reservada';
+import { enviarGraphql } from '../transporte-csrf-tp4';
 
 const { spawn } = vi.hoisted(() => ({ spawn: vi.fn() }));
 
@@ -34,7 +35,10 @@ afterEach(() => {
 
 afterAll(() => app.detenerApollo());
 
-test.each(['fuera-de-lista.invalid', '127.0.0.2'])(
+const hostsRechazados = ['fuera-de-lista.invalid', '127.0.0.2'] as const;
+type HostDefensivo = '127.0.0.1' | typeof hostsRechazados[number];
+
+test.each(hostsRechazados)(
   'probarConexion rechaza un host inocuo fuera de la lista exacta (%s) sin invocar el ejecutor',
   async host => {
     abrirSesion();
@@ -45,11 +49,12 @@ test.each(['fuera-de-lista.invalid', '127.0.0.2'])(
       void doble.atenderConRegistro(trabajo => { trabajos.push(trabajo); }, async () => { app(req, res); });
     };
     const cliente = request(atender);
-    const probar = (valor: string) => cliente.post('/graphql')
-      .set('Cookie', 'sid=' + sid)
-      .send({ ...operacion, variables: { host: valor } })
-      .expect('Content-Type', /application\/json/)
-      .expect(200);
+    const probar = async (valor: HostDefensivo) => {
+      const respuesta = await enviarGraphql(cliente, { ...operacion, variables: { host: valor } }, 'sid=' + sid);
+      expect(respuesta.headers['content-type']).toMatch(/application\/json/);
+      expect(respuesta.status).toBe(200);
+      return respuesta;
+    };
 
     doble.iniciarCalibracion();
     const calibracion = await probar('127.0.0.1');
