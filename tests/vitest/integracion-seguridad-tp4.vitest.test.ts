@@ -620,7 +620,10 @@ describe('Integración reservada TP4', () => {
     },
   );
 
-  it.each(['completa', 'rechazada', 'sin cierre', 'duplicada', 'incompleta', 'falla 30 rechazada', 'resultado parcial de falla 30'])(
+  it.each([
+    'completa', 'rechazada', 'sin cierre', 'duplicada', 'incompleta', 'falla 30 rechazada',
+    'resultado parcial de falla 30', 'resultado reservado duplicado', 'cierre histórico incierto',
+  ])(
     'CA-1/CA-2/CA-4 y CA-17: batería %s', async estado => {
     const elegidas = selecciones.map(datos => ({ seleccion: seleccionDe(datos), vigenteHasta: '2099-01-01' }));
     const falla30 = { ...comunes, cambio: 'verificacion-autorizacion-campos', capacidades: ['autorizacion'],
@@ -634,11 +637,15 @@ describe('Integración reservada TP4', () => {
       cierre: estado === 'sin cierre' ? 'retenida' as const : 'liberada' as const,
       resultados: inventarioSeguridadDocker(seleccion)?.filter(caso => !(estado === 'resultado parcial de falla 30' &&
         caso.cambio === falla30.cambio && caso.criterio === 'CA-29' && caso.tipo === 'subcaso' && caso.rol === 'ADMIN'))
-        .map(caso => ({ caso, resultado: 'aprobado' as const })),
+        .map((caso, indice, inventario) => ({
+          caso: estado === 'resultado reservado duplicado' && seleccion.capacidades[0] === 'sesion' && indice === 1
+            ? inventario[0] : caso,
+          resultado: 'aprobado' as const,
+        })),
     }));
     const historico = vi.fn(async (argumentos: readonly string[]) => {
       expect(argumentos.filter(archivo => archivo === archivoFalla30)).toEqual([archivoFalla30]);
-      return { codigoSalida: 0 as const, cierre: 'confirmado' as const };
+      return { codigoSalida: 0 as const, cierre: estado === 'cierre histórico incierto' ? 'incierto' as const : 'confirmado' as const };
     });
     leerFuentesAcreditadas = true;
     try {
@@ -648,9 +655,10 @@ describe('Integración reservada TP4', () => {
     } finally {
       leerFuentesAcreditadas = false;
     }
-    expect(historico).toHaveBeenCalledTimes(estado === 'completa' ? 1 : 0);
-    const despachos = estado === 'completa' || estado === 'falla 30 rechazada' || estado === 'resultado parcial de falla 30' ? elegidas
-      : estado === 'rechazada' || estado === 'sin cierre' ? elegidas.slice(0, 1) : [];
+    const alcanzaHistorico = estado === 'completa' || estado === 'cierre histórico incierto';
+    expect(historico).toHaveBeenCalledTimes(alcanzaHistorico ? 1 : 0);
+    const despachos = alcanzaHistorico || estado === 'falla 30 rechazada' || estado === 'resultado parcial de falla 30' ? elegidas
+      : estado === 'rechazada' || estado === 'sin cierre' || estado === 'resultado reservado duplicado' ? elegidas.slice(0, 1) : [];
     expect(reservado.mock.calls.map(([autorizacion]) => autorizacion)).toEqual(despachos);
   });
 });
