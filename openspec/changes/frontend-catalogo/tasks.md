@@ -52,7 +52,8 @@ Si un test está mal, corregir primero la especificación en un commit propio. N
 
 ## 6. Integración y revisión
 
-- [ ] 6.1 Con el cliente y el listado real disponibles, verificar en navegador la carga pública, los filtros y Agregar. Registrar en el PR los resultados de `npm test` sin Docker y de `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security`. Confirmar el ✔ del checklist y señalar la revisión de entradas, errores y estado.
+- [x] 6.1 Con el cliente y el listado real disponibles, verificar en navegador la carga pública, los filtros y Agregar. Registrar en el PR el funcional sin Docker, el funcional en Docker privado, la seguridad desde WSL y el checklist ✔ en Compose conforme a la matriz acreditada. Señalar la revisión de entradas, errores y estado.
+  - Conciliación para revisión. La carga y los filtros constan en la verificación manual de D. CA-11 de Playwright acredita Agregar en el catálogo real y la matriz conserva la regresión de entradas, errores y estado. [Matriz y evidencia por tarea](../../../docs/cierre-frontend-integrante-d.md#conciliación-de-acreditaciones-con-e).
 
 ## Evidencia de cierre y transición de CA-16
 

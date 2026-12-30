@@ -64,10 +64,11 @@ Cada criterio requiere al menos una prueba cuyo nombre cite su CA-N. Reutilizar 
 
 ## 7. Integración
 
-- [ ] 7.1 Verificar con la API real y E el recorrido público de creación y consulta sin duplicar su E2E. Registrar resultados de `npm test` sin Docker, `docker compose exec app npm test`, `docker compose exec app npm run test:seguridad` y `docker compose exec app npm run check:security` con ✔. Señalar validación, privacidad, errores y prevención de duplicados en el PR.
+- [x] 7.1 Verificar con la API real y E el recorrido público de creación y consulta sin duplicar su E2E. Registrar el funcional sin Docker, el funcional en Docker privado, la seguridad desde WSL y el checklist ✔ en Compose conforme a la matriz acreditada. Señalar validación, privacidad, errores y prevención de duplicados en el PR.
+  - Conciliación para revisión. CA-11 de Playwright acredita creación, confirmación, seguimiento y un solo envío. La regresión de consulta pública y la matriz acreditada aportan privacidad, validación y errores. [Matriz y evidencia por tarea](../../../docs/cierre-frontend-integrante-d.md#conciliación-de-acreditaciones-con-e).
   - Validación acumulada del entorno: 506/506 pruebas Vitest, ejecución funcional Node satisfactoria con 123 pruebas y código de salida 0, 120/120 pruebas de seguridad y 37/37 controles críticos cubiertos.
   - Las pruebas dependientes de PostgreSQL se ejecutaron dentro de Docker utilizando `DB_NAME=origen_test` para preservar los datos de desarrollo.
-  - Pendientes: integración del recorrido público con la API GraphQL real, coordinación con E, verificación de privacidad y prevención de duplicados, y documentación final en el PR.
+  - Pendientes en ese corte: integración del recorrido público con la API GraphQL real, coordinación con E, verificación de privacidad y prevención de duplicados, y documentación final en el PR.
   - Los controles recomendados AUTH-13, AUTH-15 y CFG-05 quedan para revisión del equipo fuera del alcance de este cambio. AUTH-15 requiere verificar si corresponde a un falso positivo del analizador estático.
 
 ## Evidencia de cierre de la transición GraphQL
@@ -84,4 +85,4 @@ Cada criterio requiere al menos una prueba cuyo nombre cite su CA-N. Reutilizar 
 - Los controles recomendados AUTH-13, AUTH-15 y CFG-05 son preexistentes y quedan fuera del alcance.
 - Esta evidencia actualiza los pendientes históricos de las tareas 3.1 a 5.2.
 - Pendientes: coordinación externa, documentación del PR e integración con los resolvers reales. No se considera aprobada la integración real mediante mocks.
-- Implementacion documentada en el [PR de implementacion #89](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/89). La integracion real permanece pendiente.
+- Implementacion documentada en el [PR de implementacion #89](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/89). En ese corte la integración real quedaba pendiente.

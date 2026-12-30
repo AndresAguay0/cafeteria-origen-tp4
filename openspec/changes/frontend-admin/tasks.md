@@ -56,7 +56,8 @@ Cada prueba citará su CA-N. Separar commits de rojo real y verde. Conservar reg
 
 ## 11. Verificación
 
-- [ ] 11.1 Con E verificar integración y recorridos Playwright con roles y datos aislados. Ejecutar npm test, los comandos funcionales y de seguridad de AGENTS.md y la validación estricta. Registrar resultados, bloqueos y uso de IA según las reglas del equipo.
+- [ ] 11.1 Con E verificar integración y recorridos Playwright con roles y datos aislados. Registrar el funcional sin Docker, el funcional en Docker privado, la seguridad desde WSL y el checklist ✔ en Compose conforme a la matriz acreditada. Ejecutar la validación estricta. Registrar resultados, bloqueos y uso de IA según las reglas del equipo.
+  - Conciliación para revisión. Falta completar con E la comprobación en navegador contra la API real, con sesiones y datos aislados. Acreditar en red el resumen inicial único y la carga de una pestaña bajo demanda como ADMIN, la ausencia de operaciones y datos administrativos sin rol ADMIN, y el retiro de datos e invalidación de respuestas pendientes al perder acceso. Registrar con E cómo se cubre este tramo respecto de Playwright. [Evidencia y alcance](../../../docs/cierre-frontend-integrante-d.md#comprobación-mínima-pendiente-del-panel).
 
 
 ### Evidencia de ciclos TDD

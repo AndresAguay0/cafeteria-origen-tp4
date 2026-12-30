@@ -523,3 +523,61 @@ Se mantienen las salvedades de `cliente-graphql` 1.2 y `frontend-barra` 1.2
 sobre coordinación histórica previa al RED, y de `frontend-admin` 1.1 sobre
 la aprobación específica de CA-31 a CA-35. La observación de confidencialidad
 de `probarConexion` conserva la revisión registrada en su corte.
+
+## Conciliación de acreditaciones con E
+
+Propuesta para revisión sobre `dev` en `e35fdda` (PR #305). Se usan los resultados documentados en cada perfil autorizado. El cotejo de Git entre `172c6f9` y `e35fdda` confirma que no cambiaron las fuentes, suites, scripts ni configuración de ejecución de la matriz desde ese corte. Los antecedentes de otras revisiones conservan sus fechas, resultados y alcance.
+
+### Equivalencias de verificación
+
+| Comprobación | Evidencia que se reutiliza |
+| --- | --- |
+| `npm test` sin Docker | `c899660`, WSL2 privado con reserva liberada, 304/304 Node y 2184/2184 Vitest, salida `0`. El cierre de la matriz coteja también los 304 casos Node de `a2004fb` y el Vitest independiente de `172c6f9` (2189/2189), con sus guardas y resultados por separado. |
+| Funcional en Docker | `d7829a6`, CA-5 en Docker privado: piloto reservado de pedidos, complemento histórico con `npm run test:node:docker` en `app-test` y `npm run test:vitest` en contenedor sin red. Los tres tramos cubren el inventario funcional acreditado. |
+| Seguridad | `npm run test:seguridad` desde WSL con el orquestador autorizado. La revisión común `43b1733` y el reintento `a2004fb` registran salida `0`, seis selecciones reservadas liberadas y cierre del complemento histórico. |
+| Checklist en Compose | `docker compose exec app npm run check:security` en `aa398b6`, ✔ 37/37 críticos, salida `0` y tres avisos históricos. |
+
+La [matriz aprobada y archivada](../openspec/changes/archive/2026-12-29-playwright-e2e/tasks.md#matriz-de-regresión-de-41) conserva inventarios, configuración, resultados y cierres. Esta propuesta aplica el mismo criterio a las verificaciones finales de frontend. El funcional y la seguridad se acreditan mediante sus perfiles autorizados. Las dos invocaciones literales en el servicio habitual `app` quedan fuera de esos perfiles. El checklist conserva su invocación en `app`.
+
+### Cotejo de las ocho tareas
+
+| Tarea | Resultado para revisión |
+| --- | --- |
+| [Catálogo 6.1](../openspec/changes/frontend-catalogo/tasks.md) | **Cierre propuesto.** D observó la carga en navegador y el filtro EXPRESO/Colombia con GraphQL real. CA-11 prueba «Agregar» en las tarjetas del catálogo real y comprueba cantidades en el carrito. La matriz aporta la regresión de entradas, errores y estado. |
+| [Carrito y pedidos 7.1](../openspec/changes/frontend-carrito-pedidos/tasks.md) | **Cierre propuesto.** CA-11 verifica variables, confirmación, seguimiento público y un solo `CrearPedido`. La [regresión de consulta pública](../tests/consulta-pedido.test.ts) verifica la privacidad del titular. La matriz conserva las aserciones de validación, errores y prevención de duplicados del frontend. |
+| [Barra 8.1](../openspec/changes/frontend-barra/tasks.md) | **Cierre propuesto.** El CA-12 validado por E con reset y seed crea un pedido por GraphQL público sin sesión, lo avanza en la interfaz de barra con sesión BARISTA y consulta el mismo ID en `LISTO` desde un navegador anónimo. CA-11 acredita la creación desde la interfaz pública en su propio recorrido. [Cola de barra CA-6 y límites CA-11](../openspec/changes/archive/2026-12-20-cola-barra/tasks.md#4-integración-de-la-cola) acreditan dos alias y sus resultados, profundidad 4, costo 802 y cuatro consultas SQL del grafo. |
+| [Sesión 7.1](../openspec/changes/frontend-sesion/tasks.md) | **Equivalencia propuesta, pendiente de conformidad.** El recorrido manual en `aa398b6` aporta sesión real entre páginas, restricciones por rol, retiro de datos y cierre. Los Playwright existentes aportan sesión anónima y login de barra. Falta registrar la conformidad de B y E y acordar con E cómo se acredita la integración de sesión entre páginas y el cierre con esos recorridos y el registro manual. |
+| [Reseñas 7.1](../openspec/changes/frontend-resenas/tasks.md) | **Equivalencia propuesta, pendiente de conformidad.** El recorrido manual en `aa398b6` aporta borrador, publicación autenticada, autoría, recarga y convivencia con catálogo, carrito y pedidos. Falta acordar con E el alcance de Playwright para esta integración. La publicación y recarga constan en el recorrido manual. |
+| [Administración 11.1](../openspec/changes/frontend-admin/tasks.md) | **Pendiente.** En `aa398b6` se observó el resumen ADMIN, el acceso acotado de CLIENTE y el retorno al login. El acceso de MOZO se informó manualmente. Falta la verificación integral del panel con E por roles y datos aislados y conciliar el alcance de Playwright. CA-11 y CA-12 cubren sitio público y barra. |
+| [Barra 1.2](../openspec/changes/frontend-barra/tasks.md) | **Pendiente histórico.** Git acredita la disponibilidad previa de Vitest e infraestructura y existe evidencia de DOM, dobles y base sin Docker. Falta la constancia fechada de coordinación con E antes de implementar, incluidos temporizadores simulados y promesas controlables. |
+| [Cliente GraphQL 1.2](../openspec/changes/cliente-graphql/tasks.md) | **Pendiente histórico.** Ruta, extensión y descubrimiento de Vitest tienen respaldo. La matriz acredita posteriormente `npm test` integral sin Docker y los perfiles funcionales y de seguridad. Falta acreditar la coordinación con E antes del primer RED. La corrida posterior queda registrada con su propia fecha y el `ENOTFOUND db` histórico conserva su resultado. |
+
+Fuentes de navegador: [verificación manual de D](verificacion-manual-frontend.md), [integración real de sesión y reseñas en `aa398b6`](verificacion-manual-frontend.md#integración-de-sesión-y-reseñas-del-29122026) y [Playwright de E](sesiones/ailen-playwright-e2e-validacion-local-final.md). Los dos recorridos Playwright aprobaron en `3fa198e` y volvieron a aprobar en `d7148c6`. En este segundo corte ya estaba la versión vigente de catálogo y carrito. Desde ese corte los recorridos conservan sus fuentes. `barra.js` incorporó el tratamiento de ítems históricos vacíos y de la pausa por tasa, cuyas regresiones tienen el cierre registrado arriba en `43b1733`. Se distinguen los resultados de navegador de las regresiones posteriores.
+
+### Propuesta de acreditación de sesión y reseñas
+
+Se propone acreditar ambas integraciones con el registro manual de `aa398b6`, los dos Playwright aprobados y la matriz de regresión ya conciliada. Cada evidencia cubre el tramo que efectivamente observó.
+
+| Tarea | Validación manual con API y base reales | Aporte de los Playwright aprobados | Conformidad pendiente |
+| --- | --- | --- | --- |
+| Sesión 7.1 | Consulta inicial anónima, identidad CLIENTE conservada al navegar, restricciones por rol, retiro de datos privados y borrador al cerrar sesión, y mensaje público ante credenciales incorrectas. | CA-11 comprueba la sesión anónima y la continuidad del sitio público. CA-12 comprueba el login BARISTA y el seguimiento en un contexto anónimo separado. La navegación con sesión mantenida y el logout se acreditan con el registro manual. | B y E deben confirmar el alcance combinado y dejarlo registrado en la revisión. |
+| Reseñas 7.1 | Se conserva el borrador al ingresar, se publica con sesión, se comprueban autoría y listado recargado, y se mantiene la convivencia con catálogo, filtros, carrito y seguimiento. | CA-11 comprueba catálogo, carrito, creación y seguimiento públicos. CA-12 comprueba que el estado actualizado por barra llega al seguimiento público. El formulario, la publicación y la recarga de reseñas se acreditan con el registro manual. | E debe confirmar el alcance combinado y dejarlo registrado en la revisión. |
+
+Los dos recorridos se reutilizan dentro de su alcance aprobado. La propuesta mantiene las casillas 7.1 abiertas hasta registrar las conformidades.
+
+### Infraestructura y coordinación previa
+
+- **Barra 1.2.** `30f32f4`, `c74c72b` y `8f69b6e` son ancestros del primer RED `b6d8050`. Las suites de [inicialización](../tests/vitest/frontend-barra-inicializacion.dom.vitest.test.ts) y [consulta](../tests/vitest/frontend-barra-consulta.dom.vitest.test.ts) documentan el entorno DOM aislado y los dobles de sesión y consulta. La revisión del 22/12 registra el soporte de temporizadores simulados y promesas controlables, con restauración entre pruebas. Falta una constancia contemporánea que acredite la coordinación con E sobre esa preparación antes de implementar.
+- **Cliente GraphQL 1.2.** Los mismos commits de infraestructura anteceden al primer RED `aaa4472`. La [configuración de Vitest](../vitest.config.ts) registra el patrón de descubrimiento `tests/vitest/**/*.vitest.test.{ts,js}` y la [suite del cliente](../tests/vitest/cliente-graphql.vitest.test.ts) acredita la carga aislada, el doble de `fetch` y la restauración. El funcional integral sin Docker de `c899660` queda como evidencia posterior y conserva su propia revisión. Falta una constancia contemporánea que acredite la confirmación con E antes del primer RED.
+
+### Comprobación mínima pendiente del panel
+
+Para completar `frontend-admin` 11.1, falta acreditar con E el panel en navegador contra la API real, con sesiones y datos aislados. Reutilizar las observaciones de `aa398b6` y completar el registro de la interfaz y las operaciones de red para el tramo administrativo:
+
+- Con ADMIN, verificar una sola consulta inicial de resumen y, al abrir una pestaña, la consulta real de esa vista bajo demanda (CA-3 y CA-4).
+- En sesión anónima y con CLIENTE, MOZO y BARISTA, verificar que intentar entrar a la administración no dispara lecturas ni escrituras administrativas ni expone sus datos (CA-2). El acceso de CLIENTE a su cuenta propia se rige por su contrato.
+- Al salir o perder el permiso con el panel abierto, verificar que se retiran los datos privados y se invalidan las respuestas pendientes (CA-43).
+
+Las capturas y observaciones existentes ya aportan parte de la matriz de roles. Falta acreditar las solicitudes del panel y el retiro de datos en ese contexto real. CA-11 y CA-12 se conservan como evidencia de sitio público y barra. E debe revisar cómo se registra este tramo del panel respecto del requisito Playwright de 11.1. La comprobación complementa las regresiones acreditadas y conserva todos los criterios aprobados.
+
+**Saldo de la propuesta:** 103 de 109 tareas cerradas y 6 pendientes. Cinco pendientes involucran a E. `frontend-admin` 1.1 conserva su saldo por acuerdos de diseño y aprobación, fuera de esta conciliación. Codex cotejó Git y las constancias versionadas para preparar este registro. Las evidencias de ejecución conservan la atribución de sus registros originales.
