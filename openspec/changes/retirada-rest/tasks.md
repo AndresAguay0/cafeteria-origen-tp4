@@ -2,14 +2,17 @@
 
 ## 1. Aprobación
 
-- [ ] 1.1 Revisar el cambio en PR y registrar conformidad con el retiro de los contratos transitorios, incluida la cláusula de conservación de la decisión 45. Aprobar primero las expectativas y la matriz por caso. Verificar OpenSpec estricto y `git diff --check`.
+- [x] 1.1 Revisar el cambio en PR y registrar conformidad con el retiro de los contratos transitorios, incluida la cláusula de conservación de la decisión 45. Aprobar primero las expectativas y la matriz por caso. Verificar OpenSpec estricto y `git diff --check`.
+  - Conformidad registrada por indicación del usuario para el [PR #307](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/307), integrado en `origin/dev` por `fbd9022` con la spec y la matriz de `bf2ac35`. La aprobación abarca la sustitución de «Las rutas se mantienen» de la decisión 45 y conserva la protección contra la exposición de contraseñas y hashes. Se verificó el merge en Git y pasaron OpenSpec estricto y `git diff --check`.
 - [ ] 1.2 Confirmar con los responsables de frontend y testing las selecciones afectadas, perfiles autorizados y el alcance de R1 y R2. Registrar la base de verificación disponible y los fallos previos. Mantener la secuencia `spec:`, `test: … (rojo)`, `feat: … (verde)`.
 
 ## 2. Servidor y navegador
 
 - [ ] 2.1 Rojo. Verificar servidor CA-2, CA-24 y CA-29 con el inventario de rutas y ambos agentes. Reutilizar `imagenes-ruta` CA-1 a CA-12 y sesión CA-30 a CA-32 para carga, protecciones, nombre anterior y token. Confirmar que CA-29 falla mientras exista una ruta de negocio.
+  - RED iniciado. [Evidencia aislada de servidor](../../../docs/sesiones/retirada-rest-red.md#servidor).
 - [ ] 2.2 Verde. Retirar los montajes y conservar salud, subida, 404, estáticos, sesión y cabeceras. Verificar el conjunto de 2.1 y confirmar SDL sin cambios con el diff y `codegen:check`.
 - [ ] 2.3 Rojo. Aplicar R1/R2 para servidor CA-30 y reproducir el fallo por `fetch` heredado. Conservar R3 a R6 y las aserciones de los dobles DOM indicados.
+  - RED iniciado. [Evidencia aislada de frontend](../../../docs/sesiones/retirada-rest-red.md#frontend).
 - [ ] 2.4 Verde. Eliminar los helpers y sus ramas muertas en los dobles. Confirmar R1 a R6, cliente de imágenes y suites DOM de catálogo, carrito, sesión, reseñas, barra y administración.
 
 ## 3. Cobertura funcional y limpieza
