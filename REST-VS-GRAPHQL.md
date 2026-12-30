@@ -175,6 +175,18 @@ También se observan diferencias de representación entre ambas APIs:
 
 Estas diferencias no alteraron los pedidos ni los importes visibles durante la medición.
 
+### Caché HTTP
+
+En REST, las respuestas a GET se pueden reutilizar por URL según las directivas de `Cache-Control`. Con `ETag`, una petición condicional puede recibir un 304 y reutilizar el cuerpo guardado. En GraphQL, el panel envía las consultas por POST a `/graphql`, por lo que la caché HTTP convencional tiene menos posibilidades de reutilizarlas. Las consultas de lectura también pueden enviarse por GET y aprovechar la caché HTTP cuando las directivas lo permiten. La medición se hizo con la caché deshabilitada.
+
+### Códigos de estado HTTP
+
+REST expresa el resultado con estados HTTP como 200 para una lectura exitosa, 401 cuando se requiere iniciar sesión y 404 cuando el recurso no existe. En GraphQL, una operación ejecutada puede devolver HTTP 200 con `errors` y datos parciales. El cliente consulta `errors[].extensions.code` para distinguir errores como `UNAUTHENTICATED`. Los rechazos previos a la ejecución también pueden usar estados HTTP, como 400 para una consulta inválida.
+
+### Subida de archivos
+
+En REST, una ruta dedicada puede recibir archivos mediante `multipart/form-data`. GraphQL no define una subida de archivos nativa y requiere un mecanismo adicional. Cafetería Origen conserva `POST /api/admin/imagenes` para la subida. El endpoint recibe JSON con la imagen en Base64 y exige una sesión ADMIN y el encabezado `X-CSRF-Token`.
+
 ## Seguridad
 
 GraphQL requiere conservar las garantías de autenticación, autorización, validación de entradas, protección CSRF y consultas parametrizadas.
