@@ -2,7 +2,7 @@
 
 ## Motivo
 
-CA-12 de [`infra-testing`](../infra-testing/specs/testing-infrastructure/spec.md) queda bloqueado porque `crearApp` monta un servidor Apollo que el consumidor no puede detener. La misma limitación afecta a la aplicación por defecto que se crea al importar `src/app.ts`.
+CA-12 de [`infra-testing`](../2026-12-29-infra-testing/specs/testing-infrastructure/spec.md) queda bloqueado porque `crearApp` monta un servidor Apollo que el consumidor no puede detener. La misma limitación afecta a la aplicación por defecto que se crea al importar `src/app.ts`.
 
 ## Cambios
 

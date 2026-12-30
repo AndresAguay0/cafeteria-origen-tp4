@@ -974,7 +974,7 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 
 **Limitaciones** — No se modificó código de producción ni pruebas existentes. No se ejecutaron suites, PostgreSQL ni Docker. La implementación y las verificaciones operativas quedan condicionadas a las aprobaciones y garantías de aislamiento correspondientes.
 
-**Evidencia** — [Especificación de reserva exclusiva de testing](openspec/changes/reserva-exclusiva-testing/).
+**Evidencia** — [Especificación de reserva exclusiva de testing](openspec/changes/archive/2026-12-29-reserva-exclusiva-testing).
 
 **Sesión de Codex** — [Especificación SDD de reserva exclusiva de testing](docs/sesiones/ailen-spec-reserva-exclusiva-testing-abreviada.md).
 
@@ -1058,7 +1058,7 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 
 **Limitaciones** — Las pruebas aisladas no acreditan por sí mismas el ciclo operativo completo ni la adopción por las suites consumidoras.
 
-**Evidencia** — [Especificación](openspec/changes/reserva-exclusiva-testing/) · [Guía de testing](docs/base-testing.md) · Commits `c49a53b` y `77f5a26`.
+**Evidencia** — [Especificación](openspec/changes/archive/2026-12-29-reserva-exclusiva-testing) · [Guía de testing](docs/base-testing.md) · Commits `c49a53b` y `77f5a26`.
 
 ---
 
@@ -1593,7 +1593,7 @@ La usuaria aportó los resultados de la validación integral y autorizó dos cor
 
 **Intervención humana** — E autorizó reutilizar los registros existentes para cerrar las casillas acreditadas y conciliar los requisitos pendientes sin repetir pruebas ni modificar sus aserciones.
 
-**Uso de Codex con OpenSpec** — Sobre `51d73a5`, Codex cotejó los resultados y los PR por revisión, relacionó los 14 criterios de reserva con sus pruebas y revalidó las 28 filas de la migración funcional TP4, incluida la cobertura combinada de D3. La revisión distinguió el checklist de `d7148c6`, la corrida común de `43b1733` y la validación local de Playwright en Windows. No se ejecutaron suites operativas ni se archivaron cambios. [Trazabilidad de reserva](openspec/changes/reserva-exclusiva-testing/tasks.md#cotejo-de-34) · [Matriz TP4](openspec/changes/archive/2026-12-29-migracion-tests-funcionales-tp4/design.md#revalidación-de-las-28-filas-sobre-la-revisión-integrada).
+**Uso de Codex con OpenSpec** — Sobre `51d73a5`, Codex cotejó los resultados y los PR por revisión, relacionó los 14 criterios de reserva con sus pruebas y revalidó las 28 filas de la migración funcional TP4, incluida la cobertura combinada de D3. La revisión distinguió el checklist de `d7148c6`, la corrida común de `43b1733` y la validación local de Playwright en Windows. No se ejecutaron suites operativas ni se archivaron cambios. [Trazabilidad de reserva](openspec/changes/archive/2026-12-29-reserva-exclusiva-testing/tasks.md#cotejo-de-34) · [Matriz TP4](openspec/changes/archive/2026-12-29-migracion-tests-funcionales-tp4/design.md#revalidación-de-las-28-filas-sobre-la-revisión-integrada).
 
 ### Conciliación del checklist, TypeScript y Codegen
 
@@ -1605,7 +1605,7 @@ La usuaria aportó los resultados de la validación integral y autorizó dos cor
 
 **Intervención humana** — E acotó la implementación a CA-11 y CA-13, autorizó las verificaciones focalizadas y pidió preservar la spec de CA-11 y registrar su vínculo con las decisiones 30 y 31 en el diseño.
 
-**Uso de Codex con OpenSpec** — Codex cotejó los componentes y pruebas existentes, escribió el RED de CA-11 y reutilizó `crearServidor` y `crearContextoMock` para ejecutar Apollo directamente y garantizar su cierre. Corrigió la expectativa de `path` de acuerdo con el formateador público existente y vinculó CA-13 con las pruebas ya presentes de Node, DOM selectivo y restauración. Registró las salidas de Vitest, typecheck, OpenSpec estricto y `git diff --check`. [Evidencia focalizada](openspec/changes/infra-testing/tasks.md#verificación-focalizada-de-ca-11-y-ca-13).
+**Uso de Codex con OpenSpec** — Codex cotejó los componentes y pruebas existentes, escribió el RED de CA-11 y reutilizó `crearServidor` y `crearContextoMock` para ejecutar Apollo directamente y garantizar su cierre. Corrigió la expectativa de `path` de acuerdo con el formateador público existente y vinculó CA-13 con las pruebas ya presentes de Node, DOM selectivo y restauración. Registró las salidas de Vitest, typecheck, OpenSpec estricto y `git diff --check`. [Evidencia focalizada](openspec/changes/archive/2026-12-29-infra-testing/tasks.md#verificación-focalizada-de-ca-11-y-ca-13).
 
 ### 2026-12-28 · Integrante E · Vías de fallo de la migración funcional TP4
 
@@ -1617,24 +1617,24 @@ La usuaria aportó los resultados de la validación integral y autorizó dos cor
 
 **Intervención humana** — E aportó la validación integral de `c899660`, los datos del log y de la reserva, y el resultado de Vitest independiente sobre `0b57f3e`. Indicó reutilizar la confirmación de Fabricio registrada en `1e6a447` y limitar las comprobaciones de esta intervención a OpenSpec estricto y `git diff --check`. [Resultados informados](docs/base-testing.md#validación-integral-de-e-sobre-c899660).
 
-**Uso de Codex con OpenSpec** — Codex cotejó CA-11 y CA-13 con el GREEN integrado, las 28 filas de la matriz funcional, la evidencia por caso del recorrido reservado y la conformidad de Fabricio sobre sesión, CSRF, hooks y ventanas exclusivas. Cerró `infra-testing` 5.2 y 6.2, `migracion-tests-funcionales-tp4` 1.3, 4.1 y 4.3, y `adopcion-reserva-migracion-funcional-tp4` 1.4. [Evidencia de infraestructura](openspec/changes/infra-testing/tasks.md#cierre-de-52-y-62-sobre-la-revisión-común) · [Evidencia de migración](openspec/changes/archive/2026-12-29-migracion-tests-funcionales-tp4/tasks.md#conciliación-de-la-validación-final).
+**Uso de Codex con OpenSpec** — Codex cotejó CA-11 y CA-13 con el GREEN integrado, las 28 filas de la matriz funcional, la evidencia por caso del recorrido reservado y la conformidad de Fabricio sobre sesión, CSRF, hooks y ventanas exclusivas. Cerró `infra-testing` 5.2 y 6.2, `migracion-tests-funcionales-tp4` 1.3, 4.1 y 4.3, y `adopcion-reserva-migracion-funcional-tp4` 1.4. [Evidencia de infraestructura](openspec/changes/archive/2026-12-29-infra-testing/tasks.md#cierre-de-52-y-62-sobre-la-revisión-común) · [Evidencia de migración](openspec/changes/archive/2026-12-29-migracion-tests-funcionales-tp4/tasks.md#conciliación-de-la-validación-final).
 
 ### 2026-12-29 · Integrante E · Cierre de Apollo para Supertest
 
 **Intervención humana** — E indicó trabajar desde `origin/dev` con la spec aprobada en el PR #297. Autorizó primero el RED de CA-33, CA-34 y CA-35 y luego el GREEN, con verificaciones focalizadas, sin PostgreSQL ni Docker. Pidió reservar el helper de CA-12 para `infra-testing` y registrar los commits locales con coautoría de Codex.
 
-**Uso de Codex con OpenSpec** — Codex escribió las tres regresiones con Apollo real y la guarda de PostgreSQL de Vitest. El RED `4632f60` acreditó por separado el fallo por ausencia de `detenerApollo()`. En GREEN, Codex conservó el retorno síncrono de `crearApp` y coordinó el arranque y el cierre de cada instancia. Pasaron las tres pruebas con sus expectativas originales, typecheck, OpenSpec estricto y `git diff --check`. En `a2004fb` se ajustó la captura de Apollo en las fixtures y se cotejaron y renovaron las dos huellas modificadas del grafo. [Evidencia RED y GREEN](openspec/changes/teardown-apollo-supertest/tasks.md#evidencia-red-y-green).
+**Uso de Codex con OpenSpec** — Codex escribió las tres regresiones con Apollo real y la guarda de PostgreSQL de Vitest. El RED `4632f60` acreditó por separado el fallo por ausencia de `detenerApollo()`. En GREEN, Codex conservó el retorno síncrono de `crearApp` y coordinó el arranque y el cierre de cada instancia. Pasaron las tres pruebas con sus expectativas originales, typecheck, OpenSpec estricto y `git diff --check`. En `a2004fb` se ajustó la captura de Apollo en las fixtures y se cotejaron y renovaron las dos huellas modificadas del grafo. [Evidencia RED y GREEN](openspec/changes/archive/2026-12-29-teardown-apollo-supertest/tasks.md#evidencia-red-y-green).
 
-**Validación integral informada por E** — En `a2004fb` pasaron 304/304 pruebas Node, 2187/2187 Vitest y 37/37 controles críticos. El reintento de seguridad aprobó CA-73 y CA-74, liberó las seis selecciones y confirmó el complemento de 20 archivos con salida `0` y registro vacío. El intento anterior había fallado en CA-74 con cierre incierto. E autorizó el descarte del destino y la marca se recuperó mediante el supervisor. La causa de ese fallo quedó indeterminada. Codex registró ambos intentos y cerró 1.3 con la evidencia disponible. CA-12 sigue pendiente. [Validación integral y huella del log](openspec/changes/teardown-apollo-supertest/tasks.md#validación-integral-en-a2004fb).
+**Validación integral informada por E** — En `a2004fb` pasaron 304/304 pruebas Node, 2187/2187 Vitest y 37/37 controles críticos. El reintento de seguridad aprobó CA-73 y CA-74, liberó las seis selecciones y confirmó el complemento de 20 archivos con salida `0` y registro vacío. El intento anterior había fallado en CA-74 con cierre incierto. E autorizó el descarte del destino y la marca se recuperó mediante el supervisor. La causa de ese fallo quedó indeterminada. Codex registró ambos intentos y cerró 1.3 con la evidencia disponible. CA-12 sigue pendiente. [Validación integral y huella del log](openspec/changes/archive/2026-12-29-teardown-apollo-supertest/tasks.md#validación-integral-en-a2004fb).
 
 ### 2026-12-29 · Integrante E · Infra-testing CA-12
 
 **Intervención humana** — E pidió retomar solo CA-12 desde `origin/dev` tras el merge del PR #298, separar RED y GREEN y limitar la ejecución a pruebas focalizadas y verificaciones estáticas. Tras recibir el resultado del GREEN, autorizó el commit y solicitó registrar la coautoría de Codex.
 
-**Uso de Codex con OpenSpec** — Codex verificó la integración en `6e00fee` y trabajó en la rama y el worktree independientes de CA-12. En el RED `f0ee95e`, los dos casos fallaron por el helper pendiente. En GREEN implementó el helper de Supertest con el cierre de ambas instancias mediante `detenerApollo()`. Pasaron las cinco pruebas focalizadas, ambos proyectos de TypeScript, OpenSpec estricto (45/45) y `git diff --check`. El cierre de 5.1 reutilizó la evidencia del RED y GREEN de CA-11. La validación integral de 6.3 queda pendiente. [Evidencia RED y GREEN](openspec/changes/infra-testing/tasks.md#cierre-de-ca-12).
+**Uso de Codex con OpenSpec** — Codex verificó la integración en `6e00fee` y trabajó en la rama y el worktree independientes de CA-12. En el RED `f0ee95e`, los dos casos fallaron por el helper pendiente. En GREEN implementó el helper de Supertest con el cierre de ambas instancias mediante `detenerApollo()`. Pasaron las cinco pruebas focalizadas, ambos proyectos de TypeScript, OpenSpec estricto (45/45) y `git diff --check`. El cierre de 5.1 reutilizó la evidencia del RED y GREEN de CA-11. La validación integral de 6.3 queda pendiente. [Evidencia RED y GREEN](openspec/changes/archive/2026-12-29-infra-testing/tasks.md#cierre-de-ca-12).
 
 ### 2026-12-29 · Integrante E · Conciliación de las verificaciones finales de Playwright
 
 **Intervención humana** — E pidió formalizar la conciliación del equipo tras la integración de CA-12 de infra-testing en el PR #299. Indicó conservar los cambios locales, la cobertura y el aislamiento, registrar la evidencia histórica disponible y dejar abiertas las cinco tareas pendientes.
 
-**Uso de Codex con OpenSpec** — Codex cotejó el historial y las sesiones exportadas. Corrigió el cierre de 2.4 al comprobar que los rojos disponibles no acreditan CA-13 a CA-15. La propuesta registra los faltantes de 1.2 y 2.4 por separado de las validaciones posteriores y ajusta CA-15 y las tareas 3.4, 4.1 y 4.3 para acreditar la regresión por caso y revisión en los perfiles autorizados. El Compose habitual conserva la comprobación de arranque y el checklist. Las baterías que escriben conservan las reservas y los cierres previstos. La revisión de este ajuste usó OpenSpec estricto y `git diff --check`. Las cinco casillas siguen abiertas. [Matriz de regresión](openspec/changes/playwright-e2e/tasks.md#matriz-de-regresión-de-41).
+**Uso de Codex con OpenSpec** — Codex cotejó el historial y las sesiones exportadas. Corrigió el cierre de 2.4 al comprobar que los rojos disponibles no acreditan CA-13 a CA-15. La propuesta registra los faltantes de 1.2 y 2.4 por separado de las validaciones posteriores y ajusta CA-15 y las tareas 3.4, 4.1 y 4.3 para acreditar la regresión por caso y revisión en los perfiles autorizados. El Compose habitual conserva la comprobación de arranque y el checklist. Las baterías que escriben conservan las reservas y los cierres previstos. La revisión de este ajuste usó OpenSpec estricto y `git diff --check`. Las cinco casillas siguen abiertas. [Matriz de regresión](openspec/changes/archive/2026-12-29-playwright-e2e/tasks.md#matriz-de-regresión-de-41).

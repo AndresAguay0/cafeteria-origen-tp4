@@ -12,7 +12,7 @@
 
 ## Evidencia RED y GREEN
 
-El commit de especificación `1fd3868` quedó integrado en `origin/dev` mediante el PR #297, en `43c8960`. El RED `4632f60` agrega únicamente las [tres pruebas focalizadas](../../../tests/vitest/teardown-apollo-supertest.vitest.test.ts). Ambas fases usaron Node `v22.23.3`, Vitest `5.0.5`, Supertest y Apollo real, con la guarda de Vitest que bloquea PostgreSQL y sin Docker.
+El commit de especificación `1fd3868` quedó integrado en `origin/dev` mediante el PR #297, en `43c8960`. El RED `4632f60` agrega únicamente las [tres pruebas focalizadas](../../../../tests/vitest/teardown-apollo-supertest.vitest.test.ts). Ambas fases usaron Node `v22.23.3`, Vitest `5.0.5`, Supertest y Apollo real, con la guarda de Vitest que bloquea PostgreSQL y sin Docker.
 
 | Criterio | RED en `4632f60` | GREEN con las mismas expectativas |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ La revisión del diff ubicó la implementación en `src/app.ts` y `src/graphql/s
 La ejecución integral informada para `3db0bcf` registró 304/304 en Node y 2119/2187 en Vitest, con salida `1` y registro de reservas vacío. De los 68 fallos de Vitest, 36 correspondían a espías del arranque anterior, 20 a la acreditación de grafos y runners, y 12 a `EACCES` al crear temporales en el checkout aislado de WSL.
 
 - Los espías de `base-testing` observan `iniciarApolloParaExpress` y capturan su instancia real de Apollo. La fixture de integración espera la promesa observada en `ApolloServer.start()`. Se conservaron las aserciones y las garantías de autorización, reset, seed y orden de cierre.
-- El cotejo estático con `c899660` confirmó que `src/app.ts` y `src/graphql/servidor.ts` conservan sus dependencias de ejecución. Se actualizaron solo sus dos huellas en el manifiesto TP4 y CA-31. Coinciden 79/79 fuentes. CA-26 y CA-27 mantienen los requisitos de autorización y acreditación operativa por selección. [Spec de adopción de seguridad](../adopcion-reserva-seguridad/specs/reserva-exclusiva-testing/spec.md#scenario-ca-26-acreditación-operativa-por-ejecución).
+- El cotejo estático con `c899660` confirmó que `src/app.ts` y `src/graphql/servidor.ts` conservan sus dependencias de ejecución. Se actualizaron solo sus dos huellas en el manifiesto TP4 y CA-31. Coinciden 79/79 fuentes. CA-26 y CA-27 mantienen los requisitos de autorización y acreditación operativa por selección. [Spec de adopción de seguridad](../../adopcion-reserva-seguridad/specs/reserva-exclusiva-testing/spec.md#scenario-ca-26-acreditación-operativa-por-ejecución).
 
 | Pruebas focalizadas | Resultado |
 | --- | --- |

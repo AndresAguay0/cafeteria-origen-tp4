@@ -202,7 +202,7 @@ en `dev`. La ejecución se realizó en Windows mediante WSL y Docker Desktop.
 | `docker compose exec app npm run check:security` | ✔ 37/37 controles críticos, salida `0`. Se registraron los tres avisos históricos `AUTH-13`, `AUTH-15` y `CFG-05`. |
 
 La constancia acredita **CA-14** y el checklist en Compose de **CA-15**.
-La [conciliación de tareas OpenSpec](../openspec/changes/playwright-e2e/tasks.md#conciliación-de-evidencia-por-revisión)
+La [conciliación de tareas OpenSpec](../openspec/changes/archive/2026-12-29-playwright-e2e/tasks.md#conciliación-de-evidencia-por-revisión)
 detalla la regresión pendiente. Los recorridos con Chromium corresponden a
 la [validación en Windows local](sesiones/ailen-playwright-e2e-validacion-local-final.md).
 
@@ -216,9 +216,9 @@ el código de salida. Guardar las salidas saneadas.
 | --- | --- | --- |
 | CA-13 | En Windows con Docker detenido, verificar el destino y la reserva según esta guía. Ejecutar los comandos de cliente, barista y suite completa, en ese orden y por separado. Los tres deben salir con código 0 y confirmar el cierre. | Windows local, `3fa198e`, con evidencia adicional de ejecución en orden inverso. |
 | CA-14 | En el entorno Compose habitual autorizado, ejecutar `docker compose up -d --build`, verificar los servicios con `docker compose ps` y consultar `/api/salud` en el puerto configurado. Confirmar que la aplicación y la base siguen operativas sin requerir Chromium. | Windows mediante WSL y Docker Desktop, `aa398b6`. |
-| CA-15 | Comparar los resultados de la matriz común con la línea de base de la misma plataforma. Confirmar que los comandos generales excluyen Playwright y la preparación E2E, y verificar la guarda de PostgreSQL de Vitest. | Evidencia parcial por revisión en la [conciliación de OpenSpec](../openspec/changes/playwright-e2e/tasks.md#conciliación-de-evidencia-por-revisión). |
+| CA-15 | Comparar los resultados de la matriz común con la línea de base de la misma plataforma. Confirmar que los comandos generales excluyen Playwright y la preparación E2E, y verificar la guarda de PostgreSQL de Vitest. | Evidencia parcial por revisión en la [conciliación de OpenSpec](../openspec/changes/archive/2026-12-29-playwright-e2e/tasks.md#conciliación-de-evidencia-por-revisión). |
 
-Para CA-15, usar la [matriz común de regresión de 4.1](../openspec/changes/playwright-e2e/tasks.md#matriz-de-regresión-de-41).
+Para CA-15, usar la [matriz común de regresión de 4.1](../openspec/changes/archive/2026-12-29-playwright-e2e/tasks.md#matriz-de-regresión-de-41).
 Registrar las invocaciones efectivas de los perfiles autorizados y sus salidas.
 El Compose habitual acredita su arranque y el checklist. El funcional y la
 seguridad se acreditan en los perfiles aprobados de reserva e integración.
@@ -241,7 +241,7 @@ revisión y alcance.
 - [Validación local](sesiones/ailen-playwright-e2e-validacion-local-final.md)
 - [Supervisión de procesos](sesiones/ailen-playwright-e2e-ca6-arbol-verde.md)
 - [Validación de solo lectura](sesiones/ailen-playwright-e2e-lectura.md)
-- [Tareas OpenSpec](../openspec/changes/playwright-e2e/tasks.md)
+- [Tareas OpenSpec](../openspec/changes/archive/2026-12-29-playwright-e2e/tasks.md)
 
 La validación local de `3fa198e` acreditó los dos recorridos con Chromium y
 PostgreSQL de testing. El PR #164 integró la implementación. Se conserva el
