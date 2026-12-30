@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
-import { setImmediate } from 'node:timers/promises';
 import type { InstalacionProveedorReservado } from '../../src/testing/proveedor-conexiones-reservadas';
 import type { InventarioDocker } from '../../src/testing/reserva-exclusiva';
 import { vigenciaHttpReservada } from '../../src/testing/vigencia-http-reservada';
@@ -10,11 +9,13 @@ import { inventarioRecorridoSeguridadE, type HttpCasoSeguridad } from './admisio
 import { arrancarParticipante } from './bootstrap-reserva';
 import type { EntradaParticipante, CanalParticipante, SalidaBootstrap, SolicitudParticipante } from './bootstrap-reserva';
 import { confirmarDrenaje } from './ciclo-http-seguridad';
+import { credencialesGraphqlTp4, observarHttpTp4 } from './http-seguridad-tp4';
+import { cargarPrototipoApolloTp4 } from './participante-seguridad-tp4';
 import { conTransportePostgresReservado } from './transporte-postgres-reservado';
 import { abrirCasoSupertestSeguridad, type CasoTransporteHttp } from './transporte-http-seguridad';
 
 interface ClienteRecorridoE {
-  post(ruta: string): { send(datos: { username: string; password: string }): PromiseLike<unknown> };
+  post(ruta: string): { send(datos: ReturnType<typeof credencialesGraphqlTp4>): PromiseLike<unknown> };
 }
 
 export interface PuertosRecorridoSeguridadE {
@@ -22,7 +23,9 @@ export interface PuertosRecorridoSeguridadE {
   instalarProveedor(participante: SolicitudParticipante): Promise<void>;
   cargarAplicacion(): Promise<{
     readonly almacenSesiones: ReadonlyMap<string, Sesion>;
-    abrirCasoHttp(username: string, vigencia: AbortSignal): Promise<CasoTransporteHttp<ClienteRecorridoE>>;
+    abrirCasoHttp(
+      username: string, vigencia: AbortSignal, cuerpo: ReturnType<typeof credencialesGraphqlTp4>,
+    ): Promise<CasoTransporteHttp<ClienteRecorridoE>>;
   }>;
   conUsuarioExclusivo: typeof conUsuarioExclusivo;
 }
@@ -85,12 +88,13 @@ export async function ejecutarRecorridoSeguridadE(
           if (usuario.username !== username) throw new Error('No se acreditó el usuario del recorrido de E.');
           idPropio = usuario.id;
           vigenciaCaso.throwIfAborted();
-          http = await app.abrirCasoHttp(username, vigenciaCaso);
+          const cuerpo = credencialesGraphqlTp4(username, usuario.password);
+          http = await app.abrirCasoHttp(username, vigenciaCaso, cuerpo);
           if (http.almacenSesiones !== caso.almacenSesiones || admisionCerrada || vigenciaCaso.aborted) {
             throw new Error('No se acreditó el listener o el almacén de sesiones de E.');
           }
           try {
-            await http.cliente.post('/api/auth/login').send({ username, password: usuario.password });
+            await http.cliente.post('/graphql').send(cuerpo);
           } catch {
             // La propiedad se comprueba en el almacén efectivo después de acreditar el drenaje.
           }
@@ -127,12 +131,24 @@ export async function ejecutarRecorridoSeguridadEPostgres(
     ...instalacion, contexto: { ...instalacion.contexto, capacidades: ['preparacion', 'peticion', 'limpieza'] },
   }, async base => {
     let pool: (typeof import('../../src/db'))['pool'] | undefined;
+    let restaurarApollo: (() => boolean) | undefined;
+    const observador = observarHttpTp4('recorrido-e', canal.desconexion,
+      () => instalacion.puertos.retenerBarrera('limpieza-pendiente'));
     try {
       salida = await ejecutarRecorridoSeguridadE(entrada, {
         canal,
         async instalarProveedor() {
           const { instalarProveedorReservado } = await import('../../src/testing/proveedor-conexiones-reservadas');
-          instalarProveedorReservado({ ...base, proposito: 'peticion' });
+          instalarProveedorReservado({
+            ...base, proposito: 'peticion',
+            acreditarParticipante: async contexto =>
+              (!observador.enPeticion() || observador.permitePeticionSql()) && await base.acreditarParticipante(contexto),
+            puertos: { ...base.puertos, sesion: {
+              ...base.puertos.sesion,
+              comprobar: solicitud => solicitud.proposito === 'peticion' && !observador.permitePeticionSql()
+                ? Promise.resolve('denegado') : base.puertos.sesion.comprobar(solicitud),
+            } },
+          });
         },
         async conUsuarioExclusivo(...args) {
           const fixture = await import('../../tests/usuario-exclusivo');
@@ -140,31 +156,22 @@ export async function ejecutarRecorridoSeguridadEPostgres(
         },
         async cargarAplicacion() {
           const { default: supertest } = await import('supertest');
+          restaurarApollo = observador.observarApollo(await cargarPrototipoApolloTp4());
           pool = (await import('../../src/db')).pool;
           const { default: app } = await import('../../src/app');
           const { sesiones } = await import('../../src/middleware/sesion');
           return {
             almacenSesiones: sesiones,
-            async abrirCasoHttp(username, vigencia) {
+            async abrirCasoHttp(username, vigencia, cuerpo) {
               const caso = await abrirCasoSupertestSeguridad({ tipo: 'usuario-exclusivo', username }, vigencia, {
                 almacenSesiones: sesiones, crearServidor: createServer, crearAgente: destino => supertest.agent(destino),
-                async atender(req, res) {
-                  if (req.method !== 'POST' || req.url !== '/api/auth/login') throw new Error('Petición ajena al recorrido de E.');
-                  // El login existente termina su trabajo antes del envío de la respuesta.
-                  // Un cierre prematuro deja incierto ese límite y revoca la reserva.
-                  await new Promise<void>((resolve, reject) => {
-                    res.once('finish', resolve);
-                    res.once('close', () => {
-                      if (!res.writableFinished) {
-                        try {
-                          instalacion.puertos.retenerBarrera('limpieza-pendiente');
-                          reject(new Error('No se confirmó el fin del login.'));
-                        } catch (error) { reject(error); }
-                      }
-                    });
-                    app(req, res);
-                  });
-                  await setImmediate();
+                async atender(req, res, registrarTrabajo) {
+                  if (req.method !== 'POST' || req.url !== '/graphql' ||
+                      req.headers['content-type']?.split(';')[0] !== 'application/json' || req.headers.cookie !== undefined) {
+                    instalacion.puertos.retenerBarrera('limpieza-pendiente');
+                    throw new Error('Petición ajena al recorrido de E.');
+                  }
+                  await observador.atender({ req, res }, app, registrarTrabajo, cuerpo);
                 },
               }, async () => {});
               if (!caso) throw new Error('No se acreditó el listener de E.');
@@ -176,6 +183,12 @@ export async function ejecutarRecorridoSeguridadEPostgres(
     } finally {
       try { await pool?.end(); }
       catch (error) { instalacion.puertos.retenerBarrera('cierre'); throw error; }
+      finally {
+        if (restaurarApollo?.() === false) {
+          instalacion.puertos.retenerBarrera('cierre');
+          throw new Error('No se confirmó el cierre del observador GraphQL de E.');
+        }
+      }
     }
   });
   return salida;

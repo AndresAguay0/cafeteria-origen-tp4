@@ -1,3 +1,5 @@
+import { credencialesGraphqlTp4 } from '../scripts/testing/http-seguridad-tp4';
+
 type Cuerpo = Record<string, unknown>;
 type Metodo = 'post' | 'put' | 'patch' | 'delete';
 
@@ -132,9 +134,18 @@ export function crearSesionTp4<R extends Respuesta>(clienteSinCookies: ClienteTp
 
   return {
     async login(username: string, password: string) {
-      const respuesta = await enviarLoginRest(clienteSinCookies, username, password, cookie());
-      if (respuesta.status === 200) sesion = cookieDeRespuesta(respuesta);
-      else observar(respuesta);
+      const respuesta = await enviarGraphql(clienteSinCookies, credencialesGraphqlTp4(username, password), cookie(), origen);
+      const body = respuesta.body;
+      if (respuesta.status === 200 && respuesta.type === 'application/json' && esObjeto(body) &&
+          !Object.hasOwn(body, 'errors') && esObjeto(body.data) && esObjeto(body.data.login) &&
+          body.data.login.usuario === username) {
+        sesion = cookieDeRespuesta(respuesta);
+      } else observar(respuesta);
+      return respuesta;
+    },
+    async operar(cuerpo: Cuerpo) {
+      const respuesta = await enviarGraphql(clienteSinCookies, cuerpo, cookie(), origen);
+      observar(respuesta);
       return respuesta;
     },
     escribir(metodo: Metodo, ruta: string, cuerpo?: Cuerpo) {

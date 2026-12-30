@@ -62,8 +62,8 @@ const falla30 = {
   archivo: 'tests/seguridad-graphql.test.ts', bloque: 'bloque-simulado-falla-30', revision, perfil,
 };
 const csrfTp4 = {
-  cambio: 'adaptacion-tests-tp4-csrf-graphql', capacidades: ['sesion', 'crear-pedido'],
-  archivo: 'tests/seguridad.test.ts', bloque: 'bloque-simulado-csrf-tp4', revision, perfil,
+  cambio: 'adaptacion-tests-tp4-csrf-graphql', capacidades: ['sesion'],
+  archivo: 'tests/seguridad.test.ts', bloque: 'Seguridad · Token CSRF GraphQL reservado', revision, perfil,
 };
 const cookies = {
   cambio: 'adaptacion-tests-tp4-csrf-graphql', capacidades: ['sesion-cookies'],
@@ -95,7 +95,6 @@ const inventariosSimulados = new Map<string, readonly CasoSeguridad[]>([
   ]],
   [csrfTp4.archivo, [
     ...['CA-66', 'CA-67', 'CA-70', 'CA-71'].map(ca => ({ ...identidadCriterio(csrfTp4, 'sesion', ca), tipo: 'caso' as const })),
-    { ...identidadCriterio(csrfTp4, 'crear-pedido', 'CA-72'), tipo: 'caso' },
   ]],
   [cookies.archivo, ['CA-1', 'CA-2', 'CA-3'].map(ca => ({ ...identidadCriterio(cookies, 'sesion-cookies', ca), tipo: 'caso' as const }))],
 ]);
@@ -193,7 +192,7 @@ it.each(recorridos)('$criterio/CA-25: admite por su propia acreditación la sele
 
 const cambios: readonly (readonly [string, SeleccionCalificada])[] = [
   ['otro change', { ...csrfTp4, cambio: falla30.cambio }],
-  ['capacidad omitida', { ...csrfTp4, capacidades: ['sesion'] }],
+  ['capacidad omitida', { ...csrfTp4, capacidades: [] }],
   ['capacidad ampliada', { ...csrfTp4, capacidades: [...csrfTp4.capacidades, 'administracion'] }],
   ['capacidad duplicada', { ...csrfTp4, capacidades: [...csrfTp4.capacidades, 'sesion'] }],
   ['capacidad incompatible con el archivo', { ...csrfTp4, capacidades: cookies.capacidades }],

@@ -7,7 +7,7 @@ const origenes = ['observador-http', 'consumidor', 'fixture', 'proveedor', 'part
 const etapas = ['apertura', 'peticion', 'drenaje', 'preparacion', 'limpieza', 'cierre'] as const;
 const categorias = ['asercion', 'operacion-fallida', 'respuesta-incompleta', 'apollo-no-observado', 'apollo-fallido',
   'reserva-perdida', 'no-confirmado', 'propiedad-dudosa', 'escritura-incierta', 'sin-detalle'] as const;
-const variantes = ['vigente', 'ausente', 'destruida', 'con espacio', 'login-rest', 'sesion-graphql', 'pedidos-anonimos'] as const;
+const variantes = ['vigente', 'ausente', 'destruida', 'con espacio', 'login-repetido', 'sesion-graphql', 'pedidos-anonimos'] as const;
 
 export interface CausaRetencionTp4 {
   readonly origen: typeof origenes[number];

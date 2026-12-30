@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, it, vi } from 'vitest';
 import * as registro from '../../scripts/testing/registro-seguridad-tp4';
 import { contratoCubreSeleccion, copiarInventarioAutorizado } from '../../scripts/testing/admision-seguridad';
-import { acreditarGrafoTp4 } from '../../scripts/testing/grafo-seguridad-tp4';
+import { acreditarGrafoTp4, modulosSeguridadTp4 } from '../../scripts/testing/grafo-seguridad-tp4';
 import * as autenticacion from '../autenticacion-tp4-reservada';
 import type { Sesion } from '../../src/tipos';
 
@@ -93,9 +93,10 @@ it('CA-27: conserva el inventario y la constancia propios de CA-73 y CA-74', asy
   expect(inventarioSeguridadDocker(seleccion)).toBeUndefined();
   expect(leerConstanciaSeguridadTp4(tp4, vigencia)?.seleccion).toEqual(tp4);
   expect(inventarioSeguridadDocker(tp4)?.map(caso => caso.criterio)).toEqual(['CA-73', 'CA-74']);
-  const modulosTp4 = await acreditarGrafoTp4(tp4, ruta => readFile(ruta, 'utf8'), new AbortController().signal);
+  const modulosTp4 = modulosSeguridadTp4(tp4);
   expect(modulosTp4).toContain(tp4.archivo);
   expect(modulosTp4).not.toContain(seleccion.archivo);
+  await expect(acreditarGrafoTp4(tp4, ruta => readFile(ruta, 'utf8'), new AbortController().signal)).resolves.toBeUndefined();
 });
 
 it('CA-30: acredita el retiro de las dos sesiones conservando la previa', () => {

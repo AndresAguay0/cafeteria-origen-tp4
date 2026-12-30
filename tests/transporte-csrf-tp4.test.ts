@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { crearSesionTp4, datosGraphql, enviarGraphql, enviarLoginRest, escribirTp4, tokenCsrf } from './transporte-csrf-tp4';
+import { altaGraphqlTp4, credencialesGraphqlTp4, estadoGraphqlTp4 } from '../scripts/testing/http-seguridad-tp4';
+import { crearSesionTp4, datosGraphql, enviarGraphql, escribirTp4, tokenCsrf } from './transporte-csrf-tp4';
 import type { ClienteTp4 } from './transporte-csrf-tp4';
 
 type Metodo = keyof ClienteTp4;
@@ -18,7 +19,6 @@ interface Envio {
 const cookie = 'sid=sesion-del-doble';
 const token = 'token-del-doble';
 const autenticada = { modo: 'autenticado', cookie: () => cookie, origen: 'http://127.0.0.1:49152' } as const;
-const anonima = { modo: 'anónimo' } as const;
 const json = (body: unknown, status = 200) => ({ status, body, type: 'application/json' });
 
 function doble(responder: (envio: Envio) => Respuesta) {
@@ -63,7 +63,7 @@ describe('Adaptación TP4 · Transporte aislado', () => {
     for (const cookieEnviada of [undefined, cookie]) {
       const { cliente, envios } = doble(() => json({ data: { csrfToken: null } }));
       assert.equal(await tokenCsrf(cliente, cookieEnviada), null);
-      await assert.rejects(escribirTp4(cliente, 'post', '/api/pedidos', {
+      await assert.rejects(escribirTp4(cliente, 'post', '/api/admin/imagenes', {
         modo: 'autenticado', cookie: () => cookieEnviada,
       }), /requiere la misma sesión/);
       assert.deepEqual(envios, [consultaEsperada(cookieEnviada), consultaEsperada(cookieEnviada)]);
@@ -87,7 +87,7 @@ describe('Adaptación TP4 · Transporte aislado', () => {
   for (const [variante, responder] of respuestasInvalidas) {
     test(`CA-68: cancela ante ${variante}`, async () => {
       const { cliente, envios } = doble(responder);
-      await assert.rejects(escribirTp4(cliente, 'post', '/api/pedidos', autenticada), (error: unknown) => {
+      await assert.rejects(escribirTp4(cliente, 'post', '/api/admin/imagenes', autenticada), (error: unknown) => {
         assert.ok(error instanceof Error);
         assert.match(error.message, /GraphQL/);
         assert.ok(!error.message.includes(cookie) && !error.message.includes(token));
@@ -98,57 +98,61 @@ describe('Adaptación TP4 · Transporte aislado', () => {
     });
   }
 
-  for (const metodo of ['post', 'put', 'patch', 'delete'] as const) {
-    test(`CA-69: conserva la sesión y el transporte de ${metodo.toUpperCase()}`, async () => {
-      const ruta = '/api/pedidos/7?mesa=1&orden=asc';
-      const cuerpo = metodo === 'delete' ? undefined : { estado: 'preparando', datos: { id: 7 } };
-      const cuerpoEsperado = structuredClone(cuerpo);
-      const responder = (envio: Envio) => envio.ruta === '/graphql' ? json({ data: { csrfToken: token } }) : json({});
-      const { cliente, envios } = doble(responder);
-      await escribirTp4(cliente, metodo, ruta, autenticada, cuerpo);
-      assert.deepEqual(envios, [consultaEsperada(cookie, autenticada.origen), {
-        metodo, ruta, redirecciones: 0,
-        cabeceras: { Cookie: cookie, Origin: autenticada.origen, 'X-CSRF-Token': token },
-        ...(cuerpoEsperado === undefined ? {} : { cuerpo: cuerpoEsperado }),
-      }]);
+  test('CA-69: conserva la sesión y el transporte del POST de imágenes', async () => {
+    const ruta = '/api/admin/imagenes';
+    const cuerpo = { nombre: 'imagen.png', contenidoBase64: 'AA==' };
+    const cuerpoEsperado = structuredClone(cuerpo);
+    const responder = (envio: Envio) => envio.ruta === '/graphql' ? json({ data: { csrfToken: token } }) : json({});
+    const { cliente, envios } = doble(responder);
+    await escribirTp4(cliente, 'post', ruta, autenticada, cuerpo);
+    assert.deepEqual(envios, [consultaEsperada(cookie, autenticada.origen), {
+      metodo: 'post', ruta, redirecciones: 0,
+      cabeceras: { Cookie: cookie, Origin: autenticada.origen, 'X-CSRF-Token': token },
+      cuerpo: cuerpoEsperado,
+    }]);
 
-      for (const cookieFinal of [undefined, 'sid=otra-sesion', `${cookie}; sid=duplicada`]) {
-        let vigente: string | undefined = cookie;
-        const perdida = doble(envio => { vigente = cookieFinal; return responder(envio); });
-        await assert.rejects(escribirTp4(perdida.cliente, metodo, ruta, {
-          ...autenticada, cookie: () => vigente,
-        }, cuerpo), /requiere la misma sesión/);
-        assert.deepEqual(perdida.envios, [consultaEsperada(cookie, autenticada.origen)]);
-      }
-
-      const sinToken = doble(() => json({ data: { csrfToken: null } }));
-      await assert.rejects(escribirTp4(sinToken.cliente, metodo, ruta, autenticada, cuerpo), /requiere la misma sesión/);
-      assert.deepEqual(sinToken.envios, [consultaEsperada(cookie, autenticada.origen)]);
-    });
-  }
-
-  test('CA-70: envía directamente login REST inicial y repetido', async () => {
-    const { cliente, envios } = doble(() => json({}));
-    for (const cookieEnviada of [undefined, cookie]) {
-      assert.equal((await enviarLoginRest(cliente, 'usuario-doble', 'clave-doble', cookieEnviada)).status, 200);
+    for (const cookieFinal of [undefined, 'sid=otra-sesion', cookie + '; sid=duplicada']) {
+      let vigente: string | undefined = cookie;
+      const perdida = doble(envio => { vigente = cookieFinal; return responder(envio); });
+      await assert.rejects(escribirTp4(perdida.cliente, 'post', ruta, {
+        ...autenticada, cookie: () => vigente,
+      }, cuerpo), /requiere la misma sesión/);
+      assert.deepEqual(perdida.envios, [consultaEsperada(cookie, autenticada.origen)]);
     }
-    const esperado = {
-      metodo: 'post', ruta: '/api/auth/login', redirecciones: 0, cuerpo: { username: 'usuario-doble', password: 'clave-doble' },
-    };
-    assert.deepEqual(envios, [{ ...esperado, cabeceras: {} }, { ...esperado, cabeceras: { Cookie: cookie } }]);
+
+    const sinToken = doble(() => json({ data: { csrfToken: null } }));
+    await assert.rejects(escribirTp4(sinToken.cliente, 'post', ruta, autenticada, cuerpo), /requiere la misma sesión/);
+    assert.deepEqual(sinToken.envios, [consultaEsperada(cookie, autenticada.origen)]);
   });
 
-  test('CA-70: envía directamente alta y PATCH anónimos', async () => {
-    const alta = { mesa: '1', cliente: 'Doble', items: [{ productoId: 1, cantidad: 1 }] };
-    const cambio = { estado: 'preparando' };
-    const { cliente, envios } = doble(envio => envio.metodo === 'post' ? json({ id: 7 }, 201) : json(cambio));
-    const respuesta = await escribirTp4(cliente, 'post', '/api/pedidos', anonima, alta);
-    assert.equal(respuesta.status, 201);
-    assert.deepEqual(respuesta.body, { id: 7 });
-    assert.equal((await escribirTp4(cliente, 'patch', '/api/pedidos/7/estado', anonima, cambio)).status, 200);
+  test('CA-70: envía directamente el login GraphQL inicial y repetido', async () => {
+    const login = credencialesGraphqlTp4('usuario-doble', 'clave-doble');
+    const { cliente, envios } = doble(() => json({ data: { login: { usuario: 'usuario-doble' } } }));
+    for (const cookieEnviada of [undefined, cookie]) {
+      assert.equal((await enviarGraphql(cliente, login, cookieEnviada)).status, 200);
+    }
+    assert.deepEqual(envios, [undefined, cookie].map(sid => ({ ...consultaEsperada(sid), cuerpo: login })));
+  });
+
+  test('CA-70: el alta es pública y el cambio de estado requiere sesión', async () => {
+    const alta = altaGraphqlTp4({ mesaId: 1, cliente: 'Doble', items: [{ productoId: '1', cantidad: 1 }] });
+    const cambio = estadoGraphqlTp4(7, 'EN_PREPARACION');
+    const altaConfirmada = { crearPedido: { id: '7', estado: 'PENDIENTE' } };
+    const rechazo = { data: null, errors: [{ message: 'Necesitás iniciar sesión.', extensions: { code: 'UNAUTHENTICATED' } }] };
+    const cambioConfirmado = { cambiarEstadoPedido: { id: '7', estado: 'EN_PREPARACION' } };
+    const respuestas = [json({ data: altaConfirmada }), json(rechazo), json({ data: cambioConfirmado })];
+    const { cliente, envios } = doble(() => {
+      const respuesta = respuestas.shift();
+      assert.ok(respuesta);
+      return respuesta;
+    });
+    assert.deepEqual(datosGraphql(await enviarGraphql(cliente, alta)), altaConfirmada);
+    assert.deepEqual((await enviarGraphql(cliente, cambio)).body, rechazo);
+    assert.deepEqual(datosGraphql(await enviarGraphql(cliente, cambio, cookie)), cambioConfirmado);
     assert.deepEqual(envios, [
-      { metodo: 'post', ruta: '/api/pedidos', redirecciones: 0, cabeceras: {}, cuerpo: alta },
-      { metodo: 'patch', ruta: '/api/pedidos/7/estado', redirecciones: 0, cabeceras: {}, cuerpo: cambio },
+      { ...consultaEsperada(), cuerpo: alta },
+      { ...consultaEsperada(), cuerpo: cambio },
+      { ...consultaEsperada(cookie), cuerpo: cambio },
     ]);
   });
 
@@ -179,12 +183,12 @@ describe('Adaptación TP4 · Transporte aislado', () => {
       [`${cookie}; Path=/`, 'sid=duplicada; Path=/'],
     ];
     for (const cambios of bajas) {
-      const { cliente, envios } = doble(envio => envio.ruta === '/api/auth/login'
-        ? { ...json({}), headers: { 'set-cookie': [`${cookie}; Path=/; Secure; HttpOnly`] } }
+      const { cliente, envios } = doble(envio => envio.cuerpo?.operationName === 'LoginTp4'
+        ? { ...json({ data: { login: { usuario: 'usuario-doble' } } }), headers: { 'set-cookie': [`${cookie}; Path=/; Secure; HttpOnly`] } }
         : { ...json({ data: { csrfToken: token } }), headers: { 'set-cookie': cambios } });
       const sesion = crearSesionTp4(cliente, autenticada.origen);
       await sesion.login('usuario-doble', 'clave-doble');
-      await assert.rejects(sesion.escribir('post', '/api/pedidos', {}), /requiere la misma sesión/);
+      await assert.rejects(sesion.escribir('post', '/api/admin/imagenes', {}), /requiere la misma sesión/);
       assert.deepEqual(envios.slice(1), [consultaEsperada(cookie, autenticada.origen)]);
     }
   });
@@ -192,9 +196,15 @@ describe('Adaptación TP4 · Transporte aislado', () => {
   test('CA-70: conserva solo la identidad explícita entre login, escrituras y logout', async () => {
     const reemplazo = 'sid=sesion-reemplazada';
     const vencimiento = 'sid=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT';
-    const iniciar = (sid: string) => ({ ...json({}), headers: { 'set-cookie': [`${sid}; Path=/; Secure; HttpOnly`] } });
-    const respuestas = [iniciar(cookie), json({}, 401), iniciar(reemplazo), json({}, 201),
-      json({ data: { csrfToken: token } }), { ...json({}), headers: { 'set-cookie': [vencimiento] } },
+    const iniciar = (sid: string) => ({
+      ...json({ data: { login: { usuario: 'usuario-doble' } } }),
+      headers: { 'set-cookie': [sid + '; Path=/; Secure; HttpOnly'] },
+    });
+    const fallo = { data: null, errors: [{ extensions: { code: 'UNAUTHENTICATED' } }] };
+    const logout = { query: 'mutation Logout { logout }', operationName: 'Logout' };
+    const respuestas = [iniciar(cookie), json(fallo), iniciar(reemplazo),
+      json({ data: { csrfToken: token } }), json({}, 201),
+      { ...json({ data: { logout: true } }), headers: { 'set-cookie': [vencimiento] } },
       json({ data: { csrfToken: null } }),
     ];
     const { cliente, envios } = doble(() => {
@@ -204,21 +214,20 @@ describe('Adaptación TP4 · Transporte aislado', () => {
     });
     const sesion = crearSesionTp4(cliente, autenticada.origen);
     await sesion.login('usuario-doble', 'clave-doble');
-    assert.equal((await sesion.login('usuario-doble', 'incorrecta')).status, 401);
+    assert.deepEqual((await sesion.login('usuario-doble', 'incorrecta')).body, fallo);
     await sesion.login('usuario-doble', 'clave-doble');
-    await escribirTp4(cliente, 'post', '/api/pedidos', anonima, {});
-    await sesion.escribir('post', '/api/auth/logout', {});
-    await assert.rejects(sesion.escribir('post', '/api/pedidos', {}), /requiere la misma sesión/);
-    assert.deepEqual(envios.slice(0, 3).map(({ ruta, cabeceras }) => ({ ruta, cabeceras })), [
-      { ruta: '/api/auth/login', cabeceras: {} },
-      { ruta: '/api/auth/login', cabeceras: { Cookie: cookie } },
-      { ruta: '/api/auth/login', cabeceras: { Cookie: cookie } },
-    ]);
+    await sesion.escribir('post', '/api/admin/imagenes', {});
+    assert.deepEqual(datosGraphql(await sesion.operar(logout)), { logout: true });
+    await assert.rejects(sesion.escribir('post', '/api/admin/imagenes', {}), /requiere la misma sesión/);
+    const login = (clave: string, sid?: string) => ({
+      ...consultaEsperada(sid, autenticada.origen), cuerpo: credencialesGraphqlTp4('usuario-doble', clave),
+    });
+    assert.deepEqual(envios.slice(0, 3), [login('clave-doble'), login('incorrecta', cookie), login('clave-doble', cookie)]);
     assert.deepEqual(envios.slice(3), [
-      { metodo: 'post', ruta: '/api/pedidos', cabeceras: {}, redirecciones: 0, cuerpo: {} },
       consultaEsperada(reemplazo, autenticada.origen),
-      { metodo: 'post', ruta: '/api/auth/logout', cuerpo: {}, redirecciones: 0,
+      { metodo: 'post', ruta: '/api/admin/imagenes', cuerpo: {}, redirecciones: 0,
         cabeceras: { Cookie: reemplazo, Origin: autenticada.origen, 'X-CSRF-Token': token } },
+      { ...consultaEsperada(reemplazo, autenticada.origen), cuerpo: logout },
       consultaEsperada(undefined, autenticada.origen),
     ]);
   });

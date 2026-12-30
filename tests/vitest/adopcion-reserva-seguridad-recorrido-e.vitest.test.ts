@@ -228,9 +228,13 @@ it('CA-19/CA-20/CA-22/CA-25: el caso propio de E usa la fixture y acredita cierr
             almacenSesiones: sesiones,
             cliente: {
               post(rutaLogin) {
-                expect(rutaLogin).toBe('/api/auth/login');
+                expect(rutaLogin).toBe('/graphql');
                 return { async send(datos) {
-                  expect(datos).toEqual({ username: usuario.username, password: usuario.password });
+                  expect(datos).toEqual({
+                    query: 'mutation LoginTp4($usuario: String!, $contrasena: String!) { login(usuario: $usuario, contrasena: $contrasena) { id usuario rol } }',
+                    operationName: 'LoginTp4',
+                    variables: { usuario: usuario.username, contrasena: usuario.password },
+                  });
                   sesiones.set('propia', {
                     usuario: { id: usuario.id, username: usuario.username, nombre: null, rol: 'cliente' },
                     csrfToken: 'ficticio', creadaEn: 0, expiraEn: null,

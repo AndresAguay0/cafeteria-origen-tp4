@@ -61,7 +61,7 @@ export async function ejecutarParticipanteSeguridadTp4(
   if (!seleccion || !esperado || !recursos) return { codigoSalida: 1 };
   const capacidad = esperado.casos[0].caso.capacidad;
   const cookies = capacidad === 'sesion-cookies';
-  const pedidos = capacidad === 'sesion' || capacidad === 'crear-pedido';
+  const pedidos = capacidad === 'sesion';
   const admin = capacidad === 'administracion' || capacidad === 'imagenes-ruta';
   const requeridas = cookies ? ['escuchar'] : ['leer', 'preparar', 'escuchar'];
   if (entrada.solicitud.capacidades.length !== requeridas.length ||
@@ -180,7 +180,7 @@ export async function ejecutarParticipanteSeguridadTp4(
             listeners.add(cerrar);
             return { origen: listener.origen, cerrar };
           },
-          atender: (peticion, registrarTrabajo) => http.atender(peticion, app, registrarTrabajo),
+          atender: (peticion, registrarTrabajo, cuerpoGraphqlEsperado) => http.atender(peticion, app, registrarTrabajo, cuerpoGraphqlEsperado),
         }, instalacion.puertos, accesos, async () => {
           const eventos = await puertos.ejecutarRegistro(raiz, esperado.archivo, ambito);
           return observarRegistroSeguridad(raiz, esperado, eventos, resultados => { observados = resultados; });

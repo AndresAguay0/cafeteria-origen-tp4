@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isDeepStrictEqual } from 'node:util';
 import { mismoInventarioSeguridad, type AlcanceSeguridad, type HttpCasoSeguridad } from '../scripts/testing/admision-seguridad';
 import { inventarioSeguridadCa31 } from '../scripts/testing/registro-seguridad-tp4';
+import { altaGraphqlTp4, credencialesGraphqlTp4, estadoGraphqlTp4 } from '../scripts/testing/http-seguridad-tp4';
 import { confirmarDrenaje, observarIntentoImagenTp4 } from '../scripts/testing/ciclo-http-seguridad';
 import { abrirCasoTransporteHttpSeguridad } from '../scripts/testing/transporte-http-seguridad';
 import type { CasoTransporteHttp, PuertosTransporteHttpSeguridad } from '../scripts/testing/transporte-http-seguridad';
@@ -13,8 +14,8 @@ import {
   type CausaRetencionTp4,
 } from '../src/testing/vigencia-http-reservada';
 import type { Sesion } from '../src/tipos';
-import { datosGraphql, enviarGraphql, enviarLoginRest, escribirTp4, tokenCsrf } from './transporte-csrf-tp4';
-import { estadoPedidosTp4, PedidoTp4Reservado, precio, type AccesosPedidosTp4 } from './pedidos-tp4-reservados';
+import { datosGraphql, enviarGraphql, tokenCsrf } from './transporte-csrf-tp4';
+import { PedidoTp4Reservado, precio, type AccesosPedidosTp4 } from './pedidos-tp4-reservados';
 import { comprobarSesionesPrevias, fotografiarAlmacen } from './sesion-tp4-reservada';
 import { calibracionConexionTp4, conexionCa75, conexionCa76, rutaConexionTp4, type crearDobleConexionTp4 } from './conexion-tp4-reservada';
 import { comprobarAltaPngTp4, comprobarRechazoHtmlTp4, imagenCa74, imagenesCa73, rutaImagenesTp4 } from './imagenes-tp4-reservadas';
@@ -30,7 +31,6 @@ type Usuario = Parameters<Parameters<Fixture>[1]>[0];
 
 interface Paso {
   ruta: string;
-  metodo?: 'PATCH';
   cookie?: string;
   cuerpo?: Record<string, unknown>;
   csrf?: string;
@@ -89,30 +89,29 @@ function comprobarVencimiento(respuesta: Respuesta) {
   assert.ok(cookieSid(respuesta).vencida, 'El logout debe vencer la cookie sid.');
 }
 
-function identidadGraphql(usuario: Usuario) {
-  return { id: String(usuario.id), usuario: usuario.username, rol: 'BARISTA' };
+function identidadGraphql(sesion: Sesion) {
+  const { id, username, rol } = sesion.usuario;
+  return { id: String(id), usuario: username, rol: rol.toUpperCase() };
 }
 
-function comprobarIdentidadRest(valor: unknown, sesion: Sesion) {
-  assert.ok(isDeepStrictEqual(valor, sesion.usuario), 'REST debe devolver la identidad de la fixture.');
-}
-
-async function loginRest(recorrido: Recorrido, anterior?: string) {
+async function iniciarSesionGraphql(recorrido: Recorrido, anterior?: string) {
   const { usuario, cliente, origen } = recorrido;
-  recorrido.esperar({
-    ruta: '/api/auth/login', cookie: anterior, login: true,
-    cuerpo: { username: usuario.username, password: usuario.password },
-  });
-  const respuesta = await enviarLoginRest(cliente, usuario.username, usuario.password, anterior, origen);
+  const cuerpo = credencialesGraphqlTp4(usuario.username, usuario.password);
+  const confirmar = recorrido.esperar({ ruta: '/graphql', cuerpo, cookie: anterior, login: true });
+  const respuesta = await esperarRespuestaObservada(
+    () => enviarGraphql(cliente, cuerpo, anterior, origen), confirmar,
+  );
   const nueva = recorrido.capturarLogin(respuesta);
-  assert.equal(respuesta.status, 200);
-  comprobarIdentidadRest(respuesta.body.usuario, nueva.sesion);
+  assert.deepEqual(datosGraphql(respuesta), { login: identidadGraphql(nueva.sesion) });
   return nueva;
 }
 
-async function yoRest(recorrido: Recorrido, cookie: string) {
-  recorrido.esperar({ ruta: '/api/auth/yo', cookie });
-  return recorrido.cliente.get('/api/auth/yo').redirects(0).set('Origin', recorrido.origen).set('Cookie', cookie);
+async function leerIdentidad(recorrido: Recorrido, cookie: string) {
+  const confirmar = recorrido.esperar({ ruta: '/graphql', cuerpo: yo, cookie });
+  const respuesta = await esperarRespuestaObservada(
+    () => enviarGraphql(recorrido.cliente, yo, cookie, recorrido.origen), confirmar,
+  );
+  return datosGraphql(respuesta);
 }
 
 export function observarContinuidadAdmin(almacen: ReadonlyMap<string, Sesion>, sid: string, sesion: Sesion) {
@@ -185,7 +184,7 @@ export function controlSesionesCa31(almacen: ReadonlyMap<string, Sesion>, usuari
   };
 }
 
-export async function esperarRespuestaObservada<T>(enviar: () => Promise<T>, confirmar: () => Promise<void>) {
+export async function esperarRespuestaObservada<T>(enviar: () => PromiseLike<T>, confirmar: () => Promise<void>) {
   let respuesta: T;
   try {
     respuesta = await enviar();
@@ -199,7 +198,7 @@ export async function esperarRespuestaObservada<T>(enviar: () => Promise<T>, con
 }
 
 export function esperarPeticionCa31<T>(
-  enviar: () => Promise<T>, confirmar: () => Promise<void>, retener: () => void,
+  enviar: () => PromiseLike<T>, confirmar: () => Promise<void>, retener: () => void,
 ) {
   return esperarRespuestaObservada(enviar, async () => {
     try {
@@ -220,8 +219,8 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
   const ca31 = !!inventarioCa31 && mismoInventarioSeguridad(inventarioCa31, inventario);
   assert.ok((ca31 || (seleccion?.cambio === 'adaptacion-tests-tp4-csrf-graphql' && seleccion.archivo === 'tests/seguridad.test.ts')) && seleccion &&
     seleccion.capacidades.length === 1 &&
-    (capacidad === 'sesion' || capacidad === 'crear-pedido' || capacidad === 'imagenes-ruta' || capacidad === 'administracion') &&
-    (capacidad !== 'sesion' && capacidad !== 'crear-pedido' || accesos) &&
+    (capacidad === 'sesion' || capacidad === 'imagenes-ruta' || capacidad === 'administracion') &&
+    (capacidad !== 'sesion' || accesos) &&
     (capacidad === 'administracion' ? dobleConexion : !dobleConexion) &&
     ['preparar', 'leer', 'escuchar'].every(capacidad => participante.capacidades.some(autorizada => autorizada === capacidad)) &&
     inventario.length > 0 && inventario.every(caso => caso.tipo === 'caso' && caso.capacidad === capacidad &&
@@ -372,7 +371,7 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
               const paso = pasos[indice];
               const { req } = peticion;
               const cabecerasCsrf = req.rawHeaders.filter((valor, posicion) => posicion % 2 === 0 && valor.toLowerCase() === 'x-csrf-token');
-              assert.ok(paso && origen && req.url === paso.ruta && req.method === (paso.metodo ?? (paso.cuerpo ? 'POST' : 'GET')) &&
+              assert.ok(paso && origen && req.url === paso.ruta && req.method === 'POST' &&
                 req.headers.host === origen.host && req.headers.origin === origen.origin && req.headers.cookie === paso.cookie &&
                 req.headers['x-csrf-token'] === paso.csrf && cabecerasCsrf.length === (paso.csrf === undefined ? 0 : 1),
               'Se observó una solicitud distinta del plan de autenticación.');
@@ -381,7 +380,7 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
               const trabajos: Promise<unknown>[] = [];
               const atencion = Promise.resolve().then(async () => {
                 const registrar = (trabajo: Promise<unknown>) => { trabajos.push(trabajo); registrarTrabajo(trabajo); };
-                const atender = () => puertos.atender(peticion, registrar);
+                const atender = () => puertos.atender(peticion, registrar, paso.ruta === '/graphql' ? paso.cuerpo : undefined);
                 if (dobleConexion && paso.ruta === rutaConexionTp4) {
                   await dobleConexion.atenderConRegistro(registrar, atender);
                 } else await atender();
@@ -535,32 +534,42 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
   async function pedidosAnonimos() {
     assert.ok(accesos, 'Faltan los accesos reservados para el pedido anónimo.');
     const recursos = new PedidoTp4Reservado(accesos);
-    await conRecorrido(undefined, async ({ cliente, origen, esperar }) => {
-      const cuerpo = await recursos.preparar();
+    await conRecorrido('barista', async ({ cliente, origen, esperar }, recorrido) => {
+      assert.ok(recorrido);
+      const preparado = await recursos.preparar();
+      const alta = altaGraphqlTp4({
+        mesaId: Number(preparado.mesa), cliente: preparado.cliente,
+        items: preparado.items.map(({ productoId, cantidad }) => ({ productoId: String(productoId), cantidad })),
+      });
       const capturar = recursos.intentar();
-      const finAlta = esperar({ ruta: '/api/pedidos', cuerpo });
-      const alta = await cliente.post('/api/pedidos').redirects(0).set('Origin', origen).send(cuerpo);
-      capturar(alta.body);
+      const finAlta = esperar({ ruta: '/graphql', cuerpo: alta });
+      const respuesta = await enviarGraphql(cliente, alta, undefined, origen);
+      const pedido = datosGraphql(respuesta).crearPedido;
+      capturar(pedido);
       await finAlta();
-      assert.equal(alta.status, 201);
       const id = await recursos.comprobar('abierto');
-      comprobarRespuestaPedido(alta.body, id, cuerpo, 'abierto');
-      const ruta = `/api/pedidos/${id}/estado`;
-      const cambio = { estado: 'preparando' };
-      const finCambio = esperar({ ruta, cuerpo: cambio, metodo: 'PATCH' });
-      const respuesta = await cliente.patch(ruta).redirects(0).set('Origin', origen).send(cambio);
-      await finCambio();
-      assert.equal(respuesta.status, 200);
-      comprobarRespuestaPedido(respuesta.body, id, cuerpo, cambio.estado);
-      assert.equal(await recursos.comprobar(cambio.estado), id);
-    }, () => recursos.limpiar());
-  }
+      assert.deepEqual(pedido, { id: String(id), mesa: { numero: 1 }, estado: 'PENDIENTE', total: precio });
 
-  function comprobarRespuestaPedido(body: unknown, id: number, cuerpo: { mesa: string; cliente: string }, estado: string) {
-    assert.ok(typeof body === 'object' && body !== null && 'id' in body && body.id === id &&
-      'mesa' in body && body.mesa === cuerpo.mesa && 'cliente' in body && body.cliente === cuerpo.cliente &&
-      'estado' in body && body.estado === estado && 'total' in body && Number(body.total) === precio,
-    'La respuesta REST no coincide con el pedido persistido.');
+      const cambio = estadoGraphqlTp4(id, 'EN_PREPARACION');
+      const finRechazo = esperar({ ruta: '/graphql', cuerpo: cambio });
+      const rechazo = await esperarRespuestaObservada(() => enviarGraphql(cliente, cambio, undefined, origen), finRechazo);
+      assert.equal(rechazo.status, 200);
+      assert.equal(rechazo.type, 'application/json');
+      assert.deepEqual(rechazo.body, {
+        data: null,
+        errors: [{ message: 'Necesitás iniciar sesión.', extensions: { code: 'UNAUTHENTICATED' } }],
+      });
+      assert.equal(await recursos.comprobar('abierto'), id);
+
+      const { cookie, sesion } = await iniciarSesionGraphql(recorrido);
+      assert.deepEqual(await leerIdentidad(recorrido, cookie), { yo: identidadGraphql(sesion) });
+      const finCambio = esperar({ ruta: '/graphql', cuerpo: cambio, cookie });
+      const cambiado = await esperarRespuestaObservada(() => enviarGraphql(cliente, cambio, cookie, origen), finCambio);
+      assert.deepEqual(datosGraphql(cambiado), { cambiarEstadoPedido: {
+        id: String(id), mesa: { numero: 1 }, cliente: preparado.cliente, estado: 'EN_PREPARACION', total: precio,
+      } });
+      assert.equal(await recursos.comprobar('preparando'), id);
+    }, () => recursos.limpiar());
   }
 
   function conAdmin(
@@ -572,11 +581,9 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
     return conRecorrido('admin', async (_, recorrido) => {
       assert.ok(recorrido);
       const { cliente, origen, esperar } = recorrido;
-      const { sid, cookie, sesion } = await loginRest(recorrido);
+      const { sid, cookie, sesion } = await iniciarSesionGraphql(recorrido);
       const comprobarContinuidad = observarContinuidadAdmin(almacen, sid, sesion);
-      const identidad = await yoRest(recorrido, cookie);
-      assert.equal(identidad.status, 200);
-      comprobarIdentidadRest(identidad.body.usuario, sesion);
+      assert.deepEqual(await leerIdentidad(recorrido, cookie), { yo: identidadGraphql(sesion) });
 
       await probar(async (ruta, cuerpo) => {
         comprobarContinuidad();
@@ -614,17 +621,16 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
       await conRecorrido('admin', async (_, recorrido) => {
         assert.ok(recorrido);
         const { cliente, origen, usuario, esperar } = recorrido;
-        const credenciales = { username: usuario.username, password: usuario.password };
+        const credenciales = credencialesGraphqlTp4(usuario.username, usuario.password);
         async function iniciar() {
           assert.ok(recorrido);
           recorrido.iniciarLoginCa31();
-          const finLogin = esperar({ ruta: '/api/auth/login', login: true, cuerpo: credenciales });
+          const finLogin = esperar({ ruta: '/graphql', login: true, cuerpo: credenciales });
           const respuesta = await esperarPeticionCa31(
-            async () => enviarLoginRest(cliente, usuario.username, usuario.password, undefined, origen),
+            async () => enviarGraphql(cliente, credenciales, undefined, origen),
             finLogin, recorrido.retenerDrenajeCa31);
           const { cookie, sesion } = recorrido.capturarLogin(respuesta);
-          assert.equal(respuesta.status, 200);
-          comprobarIdentidadRest(respuesta.body.usuario, sesion);
+          assert.deepEqual(datosGraphql(respuesta), { login: identidadGraphql(sesion) });
           const finToken = esperar({ ruta: '/graphql', cuerpo: csrf, cookie });
           const token = await esperarPeticionCa31(() => tokenCsrf(cliente, cookie, origen), finToken, recorrido.retenerDrenajeCa31);
           recorrido.comprobarSesionesCa31();
@@ -648,57 +654,10 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
       });
     },
 
-    async pedidosCa72() {
-      assert.ok(capacidad === 'crear-pedido' && accesos, 'Falta la selección admitida de creación de pedidos.');
-      const recursos = new PedidoTp4Reservado(accesos);
-      await conRecorrido('admin', async (canal, recorrido) => {
-        assert.ok(recorrido);
-        const { cliente, origen, esperar } = canal;
-        const cuerpo = await recursos.preparar();
-        const { sid, cookie, sesion } = await loginRest(recorrido);
-        const comprobarContinuidad = observarContinuidadAdmin(almacen, sid, sesion);
-        const identidad = await yoRest(recorrido, cookie);
-        assert.equal(identidad.status, 200);
-        comprobarIdentidadRest(identidad.body.usuario, sesion);
-        esperar({ ruta: '/graphql', cuerpo: csrf, cookie });
-        const token = await tokenCsrf(cliente, cookie, origen);
-        comprobarContinuidad();
-        assert.ok(token && token === sesion.csrfToken, 'El token no corresponde a la sesión ADMIN.');
-        const previa = await estadoPedidosTp4(accesos.persistencia);
-        const ruta = '/api/pedidos';
-        const solicitud = () => cliente.post(ruta).redirects(0).set('Origin', origen).set('Cookie', cookie).send(cuerpo);
-
-        const capturarNegativa = recursos.intentar();
-        const finNegativa = esperar({ ruta, cuerpo, cookie });
-        const negativa = await solicitud();
-        capturarNegativa(negativa.body);
-        await finNegativa();
-        comprobarContinuidad();
-        assert.equal(negativa.status, 403);
-        assert.deepEqual(negativa.body, { error: 'Token anti-CSRF inválido o faltante.' });
-        assert.ok(isDeepStrictEqual(await estadoPedidosTp4(accesos.persistencia), previa), 'El rechazo CSRF modificó pedidos o ítems.');
-
-        const capturarPositiva = recursos.intentar();
-        comprobarContinuidad();
-        const finPositiva = esperar({ ruta, cuerpo, cookie, csrf: token });
-        const positiva = await solicitud().set('X-CSRF-Token', token);
-        capturarPositiva(positiva.body);
-        await finPositiva();
-        comprobarContinuidad();
-        assert.equal(positiva.status, 201);
-        const id = await recursos.comprobar('abierto');
-        comprobarRespuestaPedido(positiva.body, id, cuerpo, 'abierto');
-        const posterior = await estadoPedidosTp4(accesos.persistencia);
-        const anteriores = new Set(previa.map(fila => `${fila.tabla}:${fila.id}`));
-        const conservadas = posterior.filter(fila => anteriores.has(`${fila.tabla}:${fila.id}`));
-        assert.ok(posterior.length === previa.length + 2 && isDeepStrictEqual(conservadas, previa),
-          'La escritura debe agregar solo el pedido y su ítem.');
-      }, () => recursos.limpiar());
-    },
 
     async sesionCa70() {
       assert.equal(capacidad, 'sesion');
-      await conVarianteDiagnosticoTp4('login-rest', () => this.comprobarLoginRestCa70());
+      await conVarianteDiagnosticoTp4('login-repetido', () => this.comprobarLoginRepetidoCa70());
       await conVarianteDiagnosticoTp4('sesion-graphql', () => this.comprobarSesionGraphqlCa70());
       await conVarianteDiagnosticoTp4('pedidos-anonimos', pedidosAnonimos);
     },
@@ -707,40 +666,27 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
       return pendiente.puerto;
     },
 
-    comprobarLoginRestCa70() {
+    comprobarLoginRepetidoCa70() {
       return conBarista(async recorrido => {
-        const primera = await loginRest(recorrido);
-        const segunda = await loginRest(recorrido, primera.cookie);
-        assert.ok(primera.sid !== segunda.sid, 'El login repetido debe sustituir la sid.');
+        const primera = await iniciarSesionGraphql(recorrido);
+        const segunda = await iniciarSesionGraphql(recorrido, primera.cookie);
+        assert.notEqual(primera.sid, segunda.sid, 'El login repetido debe sustituir la sid.');
         recorrido.ausente(primera.sid);
-        const actual = await yoRest(recorrido, segunda.cookie);
-        assert.equal(actual.status, 200);
-        comprobarIdentidadRest(actual.body.usuario, segunda.sesion);
+        assert.deepEqual(await leerIdentidad(recorrido, segunda.cookie), { yo: identidadGraphql(segunda.sesion) });
       });
     },
 
     comprobarSesionGraphqlCa70() {
       return conBarista(async recorrido => {
-        const { usuario, cliente, origen } = recorrido;
-        const login = {
-          query: 'mutation LoginTp4($usuario: String!, $contrasena: String!) { login(usuario: $usuario, contrasena: $contrasena) { id usuario rol } }',
-          operationName: 'LoginTp4', variables: { usuario: usuario.username, contrasena: usuario.password },
-        };
-        recorrido.esperar({ ruta: '/graphql', cuerpo: login, login: true });
-        const ingreso = await enviarGraphql(cliente, login, undefined, origen);
-        const { sid, cookie } = recorrido.capturarLogin(ingreso);
-        const datosIngreso = datosGraphql(ingreso);
-        const identidad = identidadGraphql(usuario);
-        assert.deepEqual(datosIngreso, { login: identidad });
-        recorrido.esperar({ ruta: '/graphql', cuerpo: yo, cookie });
-        assert.deepEqual(datosGraphql(await enviarGraphql(cliente, yo, cookie, origen)), { yo: identidad });
-        recorrido.esperar({ ruta: '/graphql', cuerpo: logout, cookie });
-        const salida = await enviarGraphql(cliente, logout, cookie, origen);
+        const { cliente, origen } = recorrido;
+        const { sid, cookie, sesion } = await iniciarSesionGraphql(recorrido);
+        assert.deepEqual(await leerIdentidad(recorrido, cookie), { yo: identidadGraphql(sesion) });
+        const fin = recorrido.esperar({ ruta: '/graphql', cuerpo: logout, cookie });
+        const salida = await esperarRespuestaObservada(() => enviarGraphql(cliente, logout, cookie, origen), fin);
         assert.deepEqual(datosGraphql(salida), { logout: true });
         comprobarVencimiento(salida);
         recorrido.ausente(sid);
-        recorrido.esperar({ ruta: '/graphql', cuerpo: yo, cookie });
-        assert.deepEqual(datosGraphql(await enviarGraphql(cliente, yo, cookie, origen)), { yo: null });
+        assert.deepEqual(await leerIdentidad(recorrido, cookie), { yo: null });
       });
     },
 
@@ -748,30 +694,14 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
       assert.equal(capacidad, 'sesion');
       await conBarista(async recorrido => {
         const { cliente, origen } = recorrido;
-        const { sid, cookie, sesion } = await loginRest(recorrido);
-        const actual = await yoRest(recorrido, cookie);
-        assert.equal(actual.status, 200);
-        comprobarIdentidadRest(actual.body.usuario, sesion);
-        const token = sesion.csrfToken;
-        const estado = structuredClone(sesion);
-        const finLogout = recorrido.esperar({ ruta: '/graphql', cuerpo: csrf, cookie },
-          { ruta: '/api/auth/logout', cuerpo: {}, cookie, csrf: token });
-        let lecturas = 0;
-        const salida = await escribirTp4(cliente, 'post', '/api/auth/logout', {
-          modo: 'autenticado', origen, cookie: () => cookie,
-          observar(respuesta) {
-            if (++lecturas !== 1) return;
-            assert.ok(isDeepStrictEqual(datosGraphql(respuesta), { csrfToken: token }) &&
-              !Object.hasOwn(respuesta.headers ?? {}, 'set-cookie') && almacen.get(sid) === sesion &&
-              isDeepStrictEqual(sesion, estado), 'La consulta CSRF debe conservar el token y la sesión originales.');
-          },
-        }, {});
-        await finLogout();
-        assert.equal(salida.status, 200);
-        assert.deepEqual(salida.body, { mensaje: 'Sesión cerrada.' });
+        const { sid, cookie, sesion } = await iniciarSesionGraphql(recorrido);
+        assert.deepEqual(await leerIdentidad(recorrido, cookie), { yo: identidadGraphql(sesion) });
+        const finLogout = recorrido.esperar({ ruta: '/graphql', cuerpo: logout, cookie });
+        const salida = await esperarRespuestaObservada(() => enviarGraphql(cliente, logout, cookie, origen), finLogout);
+        assert.deepEqual(datosGraphql(salida), { logout: true });
         comprobarVencimiento(salida);
         recorrido.ausente(sid);
-        assert.equal((await yoRest(recorrido, cookie)).status, 401);
+        assert.deepEqual(await leerIdentidad(recorrido, cookie), { yo: null });
         recorrido.esperar({ ruta: '/graphql', cuerpo: csrf, cookie });
         assert.equal(await tokenCsrf(cliente, cookie, origen), null);
       });

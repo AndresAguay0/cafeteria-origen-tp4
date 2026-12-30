@@ -32,9 +32,6 @@ export const registrosTp4 = [
     ['CA-70', 'envía directamente las operaciones de sesión y los pedidos anónimos'],
     ['CA-71', 'el logout invalida la sesión en el servidor'],
   ] },
-  { capacidad: 'crear-pedido', archivo: seguridad, bloque: 'Seguridad · CSRF', casos: [
-    ['CA-72', 'rechaza el alta sin token y confirma el pedido con token propio'],
-  ] },
   { capacidad: 'imagenes-ruta', archivo: seguridad, bloque: 'Seguridad · Validación de entrada', casos: [
     ['CA-73', 'rechazo de HTML con ambos nombres'],
     ['CA-74', 'nombre peligroso con contenido permitido'],

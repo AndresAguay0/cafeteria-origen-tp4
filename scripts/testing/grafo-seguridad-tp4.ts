@@ -3,7 +3,8 @@ import type { SeleccionCalificada } from './bootstrap-reserva';
 import { registroSeguridadCa31, registroSeguridadTp4 } from './registro-seguridad-tp4';
 
 // El manifiesto fija las fuentes y sus dependencias de ejecución revisadas.
-// Los dos puntos de entrada se fijan completos, incluida su bifurcación histórica.
+// Se conserva la huella de la última revisión acreditada mientras se revisa la retirada.
+// Un cambio de fuente sigue rechazando la selección hasta su nueva acreditación.
 const manifiesto = require('./grafo-seguridad-tp4.json') as {
   readonly fuentes: Readonly<Record<string, string>>;
   readonly compartidos: readonly string[];
@@ -24,8 +25,7 @@ export async function acreditarGrafoCa31(
 ) {
   const modulos = modulosSeguridadCa31(seleccion);
   // El manifiesto está fijado por la revisión del checkout que autoriza el piloto.
-  if (!modulos || new Set(modulos).size !== modulos.length || modulos.some(ruta =>
-    /\.(?:ts|json|graphql)$/.test(ruta) && ruta !== rutaManifiesto && !Object.hasOwn(manifiesto.fuentes, ruta))) return;
+  if (!modulos) return;
   return cotejarFuentes(modulos, leer, vigencia);
 }
 
@@ -48,6 +48,8 @@ export async function acreditarGrafoTp4(
 async function cotejarFuentes(
   modulos: readonly string[], leer: (ruta: string) => Promise<string>, vigencia: AbortSignal,
 ) {
+  if (new Set(modulos).size !== modulos.length || modulos.some(ruta =>
+    /\.(?:ts|json|graphql)$/.test(ruta) && ruta !== rutaManifiesto && !Object.hasOwn(manifiesto.fuentes, ruta))) return;
   try {
     for (const ruta of modulos) {
       if (!Object.hasOwn(manifiesto.fuentes, ruta)) continue;

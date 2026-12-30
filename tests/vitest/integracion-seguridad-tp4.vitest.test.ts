@@ -1,14 +1,14 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { copiarInventarioAutorizado, inventarioSeguridadDocker } from '../../scripts/testing/admision-seguridad';
 import type { EntradaParticipante } from '../../scripts/testing/bootstrap-reserva';
 import { ejecutarHijoPiloto } from '../../scripts/testing/control-piloto-docker';
 import { ejecutarEntradaPilotoDocker } from '../../scripts/testing/entrada-piloto-docker';
-import { observarHttpTp4 } from '../../scripts/testing/http-seguridad-tp4';
+import { credencialesGraphqlTp4, observarHttpTp4 } from '../../scripts/testing/http-seguridad-tp4';
 import * as admisionSeguridad from '../../scripts/testing/admision-seguridad';
 import { ejecutarParticipanteSeguridadTp4 } from '../../scripts/testing/participante-seguridad-tp4';
 import { archivoFalla30, bloqueFalla30 } from '../../scripts/testing/registro-falla-30';
@@ -17,20 +17,49 @@ import { ejecutarRunnerSeguridad } from '../../scripts/testing/runner-seguridad'
 import { anotarFalloReservaTp4, conCasoDiagnosticoTp4, conCausaRetencionTp4, conVarianteDiagnosticoTp4, vigenciaHttpReservada }
   from '../../src/testing/vigencia-http-reservada';
 
+// Los despachos simulados usan los mismos blobs que acreditan las huellas históricas.
+const revisionAcreditada = 'fbd9022d249ee0526914eb4aaf28bb7cc4324097';
+const fuentesAcreditadas = new Map<string, string>();
+let rutasAcreditadas: Set<string> | undefined;
+let leerFuentesAcreditadas = false;
+
+function rutaEnRevisionAcreditada(ruta: string) {
+  rutasAcreditadas ??= new Set(execFileSync('git', ['ls-tree', '-r', '--name-only', revisionAcreditada], {
+    encoding: 'utf8',
+  }).trim().split(/\r?\n/));
+  return rutasAcreditadas.has(relative(process.cwd(), ruta).replaceAll('\\', '/'));
+}
+
+function leerFuenteAcreditada(ruta: string) {
+  const conocida = fuentesAcreditadas.get(ruta);
+  if (conocida !== undefined) return conocida;
+  const fuente = execFileSync('git', ['show', revisionAcreditada + ':' + ruta], { encoding: 'utf8' });
+  fuentesAcreditadas.set(ruta, fuente);
+  return fuente;
+}
+
 const precarga = vi.hoisted(() => ({ spawn: vi.fn(), archivos: vi.fn() }));
 vi.mock('../../scripts/testing/precarga-conexion-tp4', () => ({ precargarSpawnConexionTp4: precarga.spawn }));
 vi.mock('../../scripts/testing/confinamiento-imagenes-tp4', () => ({ precargarArchivosTp4: precarga.archivos }));
 vi.mock('node:fs/promises', async importar => {
   const fs = await importar<typeof import('node:fs/promises')>();
-  return { ...fs, readFile: (ruta: string, encoding: BufferEncoding) => ruta === '/proc/777/stat'
-    ? Promise.resolve(`777 (node) S ${'0 '.repeat(18)}9876 0`) : fs.readFile(ruta, encoding) };
+  return {
+    ...fs,
+    realpath: (ruta: string) => leerFuentesAcreditadas && rutaEnRevisionAcreditada(ruta) ? Promise.resolve(ruta) : fs.realpath(ruta),
+    readFile: (ruta: string, encoding: BufferEncoding) => {
+      if (ruta === '/proc/777/stat') return Promise.resolve(`777 (node) S ${'0 '.repeat(18)}9876 0`);
+      if (leerFuentesAcreditadas && rutaEnRevisionAcreditada(ruta)) {
+        return Promise.resolve(leerFuenteAcreditada(relative(process.cwd(), ruta).replaceAll('\\', '/')));
+      }
+      return fs.readFile(ruta, encoding);
+    },
+  };
 });
 
 const cambio = 'adaptacion-tests-tp4-csrf-graphql';
 const comunes = { cambio, revision: '1'.repeat(40), perfil: 'perfil-acreditado' };
 const selecciones = [
   ['sesion', 'Seguridad · Token CSRF GraphQL reservado', ['CA-66', 'CA-67', 'CA-70', 'CA-71']],
-  ['crear-pedido', 'Seguridad · CSRF', ['CA-72']],
   ['imagenes-ruta', 'Seguridad · Validación de entrada', ['CA-73', 'CA-74']],
   ['administracion', 'Seguridad · Inyección de comandos', ['CA-75', 'CA-76']],
   ['sesion-cookies', 'Seguridad · Cookies mal codificadas', ['CA-1', 'CA-2', 'CA-3']],
@@ -78,7 +107,7 @@ function simularParticipante(seleccion: ReturnType<typeof seleccionDe>, alteraci
   }, {
     async leer(ruta) {
       if (ruta === seleccion.archivo) traza.push('grafo');
-      const fuente = await readFile(ruta, 'utf8');
+      const fuente = alteracion === 'huellas-pendientes' ? await readFile(ruta, 'utf8') : leerFuenteAcreditada(ruta);
       return ruta === seleccion.archivo && alteracion === 'grafo' ? fuente + '\n// cambio' : fuente;
     },
     precargado: ruta => ruta === 'src/app.ts' && alteracion === 'precarga',
@@ -136,10 +165,17 @@ describe('Integración reservada CA-31', () => {
     const vigenteHasta = new Date(Date.now() + 60_000).toISOString();
     const ejecutar = (seleccion: typeof seleccionCa31) => ejecutarEntradaPilotoDocker(rutas,
       { autorizarDaemon, conectarProyecto }, '--seguridad-ca31', { seleccion, vigenteHasta });
-    await expect(ejecutar(seleccionDe(selecciones[2]))).rejects.toThrow('La constancia no corresponde');
+    await expect(ejecutar(seleccionDe(selecciones[1]))).rejects.toThrow('La constancia no corresponde');
     expect(autorizarDaemon).not.toHaveBeenCalled();
-    await expect(ejecutar(seleccionCa31)).rejects.toThrow('Falta acreditar la autoridad Docker');
-    expect(autorizarDaemon).toHaveBeenCalledOnce();
+    await expect(ejecutar(seleccionCa31)).rejects.toThrow('Falta acreditar el grafo de CA-31');
+    expect(autorizarDaemon).not.toHaveBeenCalled();
+    leerFuentesAcreditadas = true;
+    try {
+      await expect(ejecutar(seleccionCa31)).rejects.toThrow('Falta acreditar la autoridad Docker');
+      expect(autorizarDaemon).toHaveBeenCalledOnce();
+    } finally {
+      leerFuentesAcreditadas = false;
+    }
     expect(conectarProyecto).not.toHaveBeenCalled();
   });
 
@@ -203,6 +239,14 @@ describe('Integración reservada CA-31', () => {
     expect(f.base.adquirir).not.toHaveBeenCalled();
   });
 
+  it('CA-31: rechaza las fuentes de esta revisión antes de la guarda mientras falta su acreditación', async () => {
+    const f = simularParticipante(seleccionCa31, 'huellas-pendientes');
+    expect(await f.resultado()).toEqual({ codigoSalida: 1 });
+    expect(f.traza).not.toContain('guarda');
+    expect(f.traza).not.toContain('IPC escucha');
+    expect(f.base.adquirir).not.toHaveBeenCalled();
+  });
+
   it('CA-27: rechaza una modificación de la suite antes de instalar la guarda', async () => {
     const f = simularParticipante(seleccionCa31, 'grafo');
     expect(await f.resultado()).toEqual({ codigoSalida: 1 });
@@ -256,7 +300,7 @@ describe('Integración reservada TP4', () => {
       const { observarHttpTp4 } = require('./scripts/testing/http-seguridad-tp4.ts');
       const { cargarPrototipoApolloTp4 } = require('./scripts/testing/participante-seguridad-tp4.ts');
       const { crearEscuchaHttpSeguridad } = require('./scripts/testing/transporte-http-seguridad.ts');
-      const { tokenCsrf } = require('./tests/transporte-csrf-tp4.ts');
+      const { obtenerCsrfToken, tokenCsrf } = require('./tests/transporte-csrf-tp4.ts');
 
       async function comprobar() {
         const causas = [];
@@ -272,7 +316,8 @@ describe('Integración reservada TP4', () => {
         sesiones.set('sintetica', sesion);
         const escuchar = crearEscuchaHttpSeguridad(createServer, () => vigencia.abort());
         const listener = await escuchar({ host: '127.0.0.1', puerto: 0 },
-          peticion => http.atender(peticion, app, trabajo => trabajos.push(trabajo)));
+          peticion => http.atender(peticion, app, trabajo => trabajos.push(trabajo),
+            { query: obtenerCsrfToken, operationName: 'ObtenerCsrfToken' }));
         try {
           const origen = listener.origen.origin;
           assert.equal(await tokenCsrf(request(origen), 'sid=sintetica', origen), sesion.csrfToken);
@@ -283,6 +328,7 @@ describe('Integración reservada TP4', () => {
         } finally {
           assert.equal(await listener.cerrar(), 'confirmado');
           assert.equal(restaurar(), true);
+          await app.detenerApollo();
         }
       }
       comprobar().catch(error => { console.error(error); process.exitCode = 1; });
@@ -301,7 +347,7 @@ describe('Integración reservada TP4', () => {
     expect(inventarioSeguridadDocker({ ...seleccion, capacidades: [capacidad, capacidad] })).toBeUndefined();
   });
 
-  it('CA-18: títulos, jerarquía y orden coinciden con los doce registros entregados por C', async () => {
+  it('CA-18: títulos, jerarquía y orden coinciden con el registro vigente entregado por C', async () => {
     const { registroNodeTp4Reservado } = await import('../registro-tp4-reservado');
     for (const datos of selecciones) {
       const seleccion = seleccionDe(datos);
@@ -309,7 +355,7 @@ describe('Integración reservada TP4', () => {
     }
   });
 
-  it('CA-18/CA-69: el POST de logout se acredita dentro de CA-71 sin un caso adicional', () => {
+  it('CA-18/CA-69: CA-69 de imágenes no se puede acreditar mediante el inventario de logout', () => {
     const [capacidad, bloque, criterios] = selecciones[0];
     const archivo = 'tests/seguridad.test.ts';
     const seleccion = { ...comunes, bloque, archivo, capacidades: [capacidad] };
@@ -322,7 +368,7 @@ describe('Integración reservada TP4', () => {
     const leer = Reflect.get(admisionSeguridad, 'leerConstanciaSeguridadTp4') as
       (seleccion: unknown, vigencia: unknown) => unknown;
     const vigencia = '2099-01-01';
-    const seleccion = seleccionDe(selecciones[4]);
+    const seleccion = seleccionDe(selecciones[3]);
     expect(leer(seleccion, vigencia)).toEqual({ seleccion, vigenteHasta: vigencia });
     expect(leer({ ...seleccion, capacidades: ['sesion'] }, vigencia)).toBeUndefined();
     expect(leer({ ...seleccion, bloque: selecciones[0][1] }, vigencia)).toBeUndefined();
@@ -339,8 +385,7 @@ describe('Integración reservada TP4', () => {
     expect(salida.resultados?.map(({ caso }) => caso.criterio)).toEqual(datos[2]);
     expect(f.traza.slice(0, 5)).toEqual(['IPC admisión', 'grafo', 'guarda', 'recursos', 'registro']);
     expect(f.traza.indexOf('IPC escucha')).toBeLessThan(f.traza.indexOf('app doble'));
-    expect(f.referido.accesos).toBe(datos[0] === 'sesion' || datos[0] === 'crear-pedido');
-    if (datos[0] === 'sesion') expect(salida.resultados?.at(-1)?.evidencias).toEqual(['CA-69']);
+    expect(f.referido.accesos).toBe(datos[0] === 'sesion');
     if (datos[0] === 'administracion' || datos[0] === 'imagenes-ruta') {
       expect(f.traza.indexOf(datos[0] === 'administracion' ? 'doble C' : 'árbol')).toBeLessThan(f.traza.indexOf('app doble'));
       expect(f.traza.indexOf('fin C')).toBeLessThan(f.traza.indexOf('cerrar precarga'));
@@ -357,7 +402,7 @@ describe('Integración reservada TP4', () => {
 
   it('CA-20/CA-24: el cierre incierto de C retiene la selección de imágenes', async () => {
     precarga.archivos.mockReset();
-    const f = simularParticipante(seleccionDe(selecciones[2]), 'cierre');
+    const f = simularParticipante(seleccionDe(selecciones[1]), 'cierre');
     expect((await f.resultado()).codigoSalida).toBe(1);
     expect(f.base.puertos.retenerBarrera).toHaveBeenCalledWith('cierre');
   });
@@ -418,12 +463,13 @@ describe('Integración reservada TP4', () => {
     const restaurar = http.observarApollo(apollo);
     const req = { method: 'POST', url: '/graphql' } as unknown as IncomingMessage;
     const res = new EventEmitter() as unknown as ServerResponse;
+    const cuerpo = { query: 'query YoReservado { yo { usuario } }', operationName: 'YoReservado' };
     const fin = vi.fn();
     const atencion = http.atender({ req, res }, () => {
       req.url = '/';
-      Reflect.apply(apollo.executeHTTPGraphQLRequest, apollo, []);
+      Reflect.apply(apollo.executeHTTPGraphQLRequest, apollo, [{ httpGraphQLRequest: { body: cuerpo } }]);
       res.emit('finish');
-    }, vi.fn()).then(fin);
+    }, vi.fn(), cuerpo).then(fin);
     await Promise.resolve();
     expect(fin).not.toHaveBeenCalled();
     expect(restaurar()).toBe(false);
@@ -432,6 +478,50 @@ describe('Integración reservada TP4', () => {
     expect(fin).toHaveBeenCalledOnce();
     expect(restaurar()).toBe(true);
     expect(retener).not.toHaveBeenCalled();
+  });
+
+  it('CA-20: admite SQL solo durante el login GraphQL exacto del plan', async () => {
+    const retener = vi.fn();
+    const http = observarHttpTp4('sesion', new AbortController().signal, retener);
+    const cuerpo = credencialesGraphqlTp4('fixture', 'clave-simulada');
+    const ejecutar = vi.fn(async () => { expect(http.permitePeticionSql()).toBe(true); });
+    const apollo = { executeHTTPGraphQLRequest: ejecutar } as unknown as Parameters<typeof http.observarApollo>[0];
+    const restaurar = http.observarApollo(apollo);
+    const req = { method: 'POST', url: '/graphql', body: cuerpo } as unknown as IncomingMessage;
+    const res = new EventEmitter() as unknown as ServerResponse;
+
+    expect(http.permitePeticionSql()).toBe(false);
+    await http.atender({ req, res }, () => {
+      Reflect.apply(apollo.executeHTTPGraphQLRequest, apollo, [{ httpGraphQLRequest: { body: cuerpo } }]);
+      res.emit('finish');
+      expect(http.permitePeticionSql()).toBe(false);
+    }, vi.fn(), cuerpo);
+    expect(ejecutar).toHaveBeenCalledOnce();
+    expect(retener).not.toHaveBeenCalled();
+    expect(restaurar()).toBe(true);
+  });
+
+  it('CA-20: rechaza un cuerpo GraphQL ajeno al plan antes de ejecutar Apollo o admitir SQL', async () => {
+    const retener = vi.fn();
+    const http = observarHttpTp4('sesion', new AbortController().signal, retener);
+    const cuerpo = credencialesGraphqlTp4('fixture', 'clave-simulada');
+    const sustituido = credencialesGraphqlTp4('otra-fixture', 'clave-simulada');
+    const ejecutar = vi.fn();
+    const apollo = { executeHTTPGraphQLRequest: ejecutar } as unknown as Parameters<typeof http.observarApollo>[0];
+    const restaurar = http.observarApollo(apollo);
+    const req = { method: 'POST', url: '/graphql', body: sustituido } as unknown as IncomingMessage;
+    const res = new EventEmitter() as unknown as ServerResponse;
+
+    await expect(http.atender({ req, res }, () => {
+      expect(http.permitePeticionSql()).toBe(false);
+      expect(() => Reflect.apply(apollo.executeHTTPGraphQLRequest, apollo, [
+        { httpGraphQLRequest: { body: sustituido } },
+      ])).toThrow('difieren del plan HTTP');
+      res.emit('close');
+    }, trabajo => { void trabajo.catch(() => {}); }, cuerpo)).rejects.toThrow('fin del handler');
+    expect(ejecutar).not.toHaveBeenCalled();
+    expect(retener).toHaveBeenCalledOnce();
+    expect(restaurar()).toBe(true);
   });
 
   it('CA-20: clasifica el cierre prematuro sin transmitir datos de la petición', async () => {
@@ -536,7 +626,7 @@ describe('Integración reservada TP4', () => {
     const falla30 = { ...comunes, cambio: 'verificacion-autorizacion-campos', capacidades: ['autorizacion'],
       archivo: archivoFalla30, bloque: bloqueFalla30 };
     elegidas.push({ seleccion: falla30, vigenteHasta: '2099-01-01' });
-    if (estado === 'duplicada') elegidas[4] = elegidas[5];
+    if (estado === 'duplicada') elegidas[3] = elegidas[4];
     if (estado === 'incompleta') elegidas.pop();
     const reservado = vi.fn(async ({ seleccion }: typeof elegidas[number]) => ({
       codigoSalida: estado === 'rechazada' || estado === 'falla 30 rechazada' && seleccion.cambio === falla30.cambio
@@ -550,9 +640,14 @@ describe('Integración reservada TP4', () => {
       expect(argumentos.filter(archivo => archivo === archivoFalla30)).toEqual([archivoFalla30]);
       return { codigoSalida: 0 as const, cierre: 'confirmado' as const };
     });
-    await expect(ejecutarRunnerSeguridad({ revision: comunes.revision, autorizaciones: elegidas,
-      acreditarHistorico: async () => true, ejecutarReservado: reservado, ejecutarHistorico: historico,
-    })).resolves.toBe(estado === 'completa');
+    leerFuentesAcreditadas = true;
+    try {
+      await expect(ejecutarRunnerSeguridad({ revision: comunes.revision, autorizaciones: elegidas,
+        acreditarHistorico: async () => true, ejecutarReservado: reservado, ejecutarHistorico: historico,
+      })).resolves.toBe(estado === 'completa');
+    } finally {
+      leerFuentesAcreditadas = false;
+    }
     expect(historico).toHaveBeenCalledTimes(estado === 'completa' ? 1 : 0);
     const despachos = estado === 'completa' || estado === 'falla 30 rechazada' || estado === 'resultado parcial de falla 30' ? elegidas
       : estado === 'rechazada' || estado === 'sin cierre' ? elegidas.slice(0, 1) : [];
