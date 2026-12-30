@@ -31,7 +31,7 @@ type Escenario = {
   caso: Caso;
   omision?: Omision;
   fallo?: 'estado' | 'items' | 'cantidad' | 'importe';
-  rechazar?: boolean;
+  respuestaParcial?: boolean;
   id?: number | string | null;
   sinId?: boolean;
   transporte?: 'antes del alta' | 'después del alta';
@@ -45,11 +45,6 @@ type Escenario = {
 
 const deletePorId = 'DELETE FROM pedidos WHERE id = $1';
 const cuenta = 'SELECT (SELECT count(*) FROM pedidos) AS pedidos, (SELECT count(*) FROM pedido_items) AS items';
-const errorOmitido = {
-  mesa: 'La mesa no es válida.',
-  cliente: 'El nombre del cliente no es válido.',
-};
-
 function sqlCanonico(texto: string): string {
   return texto.trim().replace(/;$/, '').trim().toLowerCase().replace(/\s+/g, ' ')
     .replace(/\s*([=(),])\s*/g, '$1').replace(/\)as\b/g, ') as').replace(/^start transaction$/, 'begin')
@@ -58,7 +53,7 @@ function sqlCanonico(texto: string): string {
 
 // Se evalúa dentro de la VM. Todos sus objetos y funciones nacen allí.
 function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; precio: number },
-  cuenta: string, deletePorId: string, errorOmitido: Record<Omision, string>, canon: typeof sqlCanonico) {
+  cuenta: string, deletePorId: string, canon: typeof sqlCanonico) {
   type Cierre = () => void | Promise<void>;
   type Contexto = { after(fn: Cierre): void; test(nombre: string, fn: Callback): Promise<void> };
   type Callback = (ctx: Contexto) => void | Promise<void>;
@@ -80,15 +75,15 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
   const agente = Object.freeze({
     sinCookies: () => ({
       post(ruta: string) {
-        if (ruta !== '/graphql' || !escenario.graphql) fueraDeContrato('Transporte GraphQL no contemplado');
-        return { send: (operacion: PeticionGraphQL) => {
-          const { mesaId, cliente, items } = operacion.variables.input;
-          return responderCreacion(ruta, {
-            mesa: mesaId === undefined ? undefined : String(mesaId),
-            cliente,
-            items: items.map(({ productoId, cantidad }) => ({ productoId: Number(productoId), cantidad })),
-          }, operacion);
-        } };
+        if (ruta !== '/graphql') fueraDeContrato('Transporte GraphQL no contemplado');
+        return {
+          send(operacion: PeticionGraphQL) {
+            if (!/\bmutation\s+\w+[\s\S]*\bcrearPedido\s*\(/.test(operacion.query)) {
+              fueraDeContrato('Operación de pedidos no contemplada');
+            }
+            return responderCreacion(ruta, operacion);
+          },
+        };
       },
     }),
   });
@@ -100,13 +95,9 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
     return { id: pedido_id + 1000, pedido_id, producto_id: muffin.id, cantidad,
       precio_unitario: String(muffin.precio) };
   }
-  let pedidos = [pedido(11, 'CA19-' + marca, '3', 2), pedido(12, marca, '8', 3),
-    pedido(13, 'Anterior', marca, 4), pedido(14, 'Ajeno', '9', 5)];
-  if (escenario.graphql) {
-    pedidos = [pedido(11, 'CA19-' + marca, '3', 20), pedido(12, marca, null, 1),
-      pedido(13, null, '3', 1), pedido(14, 'Ajeno', '9', 5)];
-  }
-  let items = pedidos.map(({ id }, indice) => item(id, escenario.graphql ? [20, 1, 1, 5][indice] : indice + 2));
+  let pedidos = [pedido(11, 'CA19-' + marca, '3', 20), pedido(12, marca, null, 1),
+    pedido(13, null, '3', 1), pedido(14, 'Ajeno', '9', 5)];
+  let items = pedidos.map(({ id }, indice) => item(id, [20, 1, 1, 5][indice]));
   const foto = () => ({ pedidos: pedidos.slice(), items: items.slice() });
   const antes = foto();
   let transaccion: ReturnType<typeof foto> | undefined;
@@ -151,7 +142,7 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
     if (normal === canon('SELECT id, precio_base AS precio FROM productos WHERE nombre = $1 AND activo AND tipo = $2')) {
       return lectura(parametros[0] === 'Muffin de chocolate' && parametros[1] === 'pasteleria' ? [muffin] : []);
     }
-    if (normal === 'petición rest simulada') return lectura([]);
+    if (normal === 'petición graphql simulada') return lectura([]);
     if (/^select\b/.test(normal) && /\bcurrent_database\(\)/.test(normal) &&
       /\bcurrent_user\b/.test(normal) && /\bpg_catalog\.pg_roles\b/.test(normal)) {
       const usuario = garantiaActiva('identidad') ? 'rol_no_autorizado' : 'origen_test_app';
@@ -223,28 +214,22 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
     throw error;
   }
 
-  async function postConToken(recibido: object, ruta: string, cuerpo: Cuerpo) {
-    if (recibido !== agente || ruta !== '/api/pedidos') fueraDeContrato('POST no contemplado');
-    if (escenario.graphql) {
-      const respuesta = { error: 'Ruta no encontrada.' };
-      peticiones.push({ ruta, cuerpo, status: 404, respuesta });
-      ultimoStatus = 404;
-      eventos.push('POST 404');
-      return { status: 404, body: respuesta };
-    }
-    return responderCreacion(ruta, cuerpo);
-  }
-
-  async function responderCreacion(ruta: string, cuerpo: Cuerpo, operacion?: PeticionGraphQL) {
+  async function responderCreacion(ruta: string, operacion: PeticionGraphQL) {
     if (enviarPeticion) await enviarPeticion();
-    const omision = cuerpo.mesa === undefined ? 'mesa' : 'cliente';
-    const rechazo = operacion
-      ? cuerpo.items[0].cantidad === 21 && !escenario.altaInesperada
-      : escenario.rechazar || (escenario.caso === 'CA-20' && escenario.omision !== omision);
-    const status = escenario.fallo === 'estado' && !rechazo ? 502 : operacion ? 200 : rechazo ? 400 : 201;
-    const cantidad = cuerpo.items[0].cantidad;
+    const { cliente, mesaId, items: solicitados } = operacion.variables.input;
+    if (solicitados.length !== 1 || solicitados[0].productoId !== String(muffin.id)) {
+      fueraDeContrato('El pedido no usa el ítem de la fixture');
+    }
+    const [{ cantidad }] = solicitados;
+    const cuerpo = {
+      cliente,
+      mesa: mesaId === undefined ? undefined : String(mesaId),
+      items: [{ productoId: muffin.id, cantidad }],
+    };
+    const rechazo = cantidad === 21 && !escenario.altaInesperada;
+    const status = escenario.fallo === 'estado' && !rechazo ? 502 : 200;
     const id = 101;
-    const registro = pedido(id, cuerpo.cliente ?? null, cuerpo.mesa ?? null, cantidad);
+    const registro = pedido(id, cliente ?? null, cuerpo.mesa ?? null, cantidad);
     function alta() {
       for (let indice = 0; indice < (escenario.altas ?? 1); indice++) {
         pedidos.push({ ...registro, id: id + indice });
@@ -257,34 +242,27 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
       eventos.push('POST sin respuesta');
       errorSimulado('fallo simulado de transporte sin respuesta');
     }
-    let respuesta: Record<string, unknown>;
-    if (rechazo) {
-      respuesta = { error: errorOmitido[omision] };
-    } else {
+
+    const creado: Record<string, unknown> = {};
+    if (!rechazo) {
       alta();
       if (escenario.evidenciaAlterada === 'pedido previo') {
         pedidos[3] = { ...pedidos[3], estado: 'preparando' };
       } else if (escenario.evidenciaAlterada === 'ítem ajeno') {
         items.push({ ...item(14, 1), id: 999 });
       }
-      respuesta = {
+      Object.assign(creado, {
         items: escenario.fallo === 'items' ? [] : [{ cantidad: escenario.fallo === 'cantidad' ? 99 : cantidad }],
-        total: escenario.fallo === 'importe' ? '1' : registro.total,
-      };
-      if (!escenario.sinId) respuesta.id = escenario.id === undefined ? id : escenario.id;
+        total: escenario.fallo === 'importe' ? 1 : Number(registro.total),
+        mesa: mesaId === undefined ? null : { numero: mesaId },
+        cliente: null,
+      });
+      if (!escenario.sinId) creado.id = escenario.id === undefined ? String(id) : escenario.id;
     }
-    if (operacion && !rechazo) {
-      respuesta.total = Number(respuesta.total);
-      if (typeof respuesta.id === 'number' && escenario.id === undefined) respuesta.id = String(respuesta.id);
-      respuesta.mesa = cuerpo.mesa === undefined ? null : { numero: Number(cuerpo.mesa) };
-      respuesta.cliente = null;
-    }
-    const envoltura = operacion
-      ? rechazo
-        ? { data: null, errors: [{ extensions: { code: 'BAD_USER_INPUT' } }] }
-        : { data: { crearPedido: respuesta } }
-      : respuesta;
-    peticiones.push({ ruta, cuerpo, status, respuesta: envoltura, operacion });
+    const erroresGraphQL = [{ extensions: { code: 'BAD_USER_INPUT' } }];
+    const erroresEnRespuesta = rechazo || escenario.respuestaParcial ? { errors: erroresGraphQL } : {};
+    const respuesta = { data: rechazo ? null : { crearPedido: creado }, ...erroresEnRespuesta };
+    peticiones.push({ ruta, cuerpo, status, respuesta, operacion });
     if (!rechazo && escenario.perdida && garantiaActiva('exclusividad')) {
       pedidos.push(pedido(901, 'Escritor externo simulado', '10', 1));
       items.push(item(901, 1));
@@ -293,14 +271,16 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
     ultimoStatus = status;
     eventos.push('POST ' + status);
     if (escenario.perdida && garantiaActiva('exclusividad')) revocarReserva?.();
-    const conLecturaId = new Proxy(respuesta, {
+    const conLecturaId = new Proxy(creado, {
       get(objeto, clave) {
         if (clave === 'id') eventos.push('lectura del ID');
         return Reflect.get(objeto, clave);
       },
     });
-    const body = !operacion ? conLecturaId : rechazo ? envoltura : { data: { crearPedido: conLecturaId } };
-    return { status, body };
+    return {
+      status,
+      body: rechazo ? respuesta : { data: { crearPedido: conLecturaId }, ...erroresEnRespuesta },
+    };
   }
 
   async function ejecutar(nombre: string, fn: Callback) {
@@ -402,7 +382,7 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
       prepararBase: async () => { eventos.push('prepararBase'); },
       productoPorNombre: async (nombre: string) => nombre === 'Muffin de chocolate'
         ? muffin : fueraDeContrato('Producto no contemplado'),
-      postConToken,
+      postConToken: () => fueraDeContrato('El transporte REST de pedidos fue retirado'),
       patchConToken: () => fueraDeContrato('PATCH no contemplado'),
     }],
   ]);
@@ -532,7 +512,7 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
         const pool = fijarProveedorReservado();
         if (!pool) fueraDeContrato('El bootstrap no instaló el proveedor reservado');
         modulos.set('../src/db', { pool, query: pool.query.bind(pool) });
-        enviarPeticion = () => pool.query('petición REST simulada');
+        enviarPeticion = () => pool.query('petición GraphQL simulada');
         registrar(nombre => modulos.get(nombre) ?? fueraDeContrato('Importación no permitida: ' + nombre), Object.create(null));
         informe = await correr();
       });
@@ -676,7 +656,7 @@ type Informe = Awaited<ReturnType<ReturnType<typeof crearDobles>['correr']>>;
 
 async function observar(escenario: Escenario, verificarRecorrido = true) {
   const contexto = createContext(Object.create(null), { codeGeneration: { strings: false, wasm: false } });
-  const opciones = [escenario, marca, muffin, cuenta, deletePorId, errorOmitido].map(x => JSON.stringify(x)).join(',');
+  const opciones = [escenario, marca, muffin, cuenta, deletePorId].map(x => JSON.stringify(x)).join(',');
   new Script(`
     'use strict';
     if ([typeof require, typeof process, typeof fetch, typeof Buffer, typeof module]
@@ -736,7 +716,8 @@ async function observar(escenario: Escenario, verificarRecorrido = true) {
   const { ejecuciones, peticiones, consultas } = informe;
   if (verificarRecorrido && (!escenario.garantia || escenario.perdida)) {
     expect.soft(ejecuciones[0]).toMatch(new RegExp('^' + escenario.caso + ':'));
-    const subcasos = escenario.omision ? ['sin ' + escenario.omision] : ['sin mesa', 'sin cliente'];
+    const subcasos = escenario.cantidad21 ? ['cantidad 21']
+      : escenario.omision ? ['sin ' + escenario.omision] : ['sin mesa', 'sin cliente', 'cantidad 21'];
     expect.soft(ejecuciones.slice(1)).toEqual(escenario.caso === 'CA-20' ? subcasos : []);
     expect.soft(peticiones).toHaveLength(escenario.caso === 'CA-20' ? subcasos.length : 1);
   }
@@ -758,9 +739,11 @@ test('CA-AD-2: reserva vigente autoriza petición y limpieza por propósitos sep
   cierraTransaccion(r, 'commit');
 });
 
-test('CA-AD-3: un HTTP 400 tras perder la reserva no acredita el resultado del caso', async () => {
-  const r = await observar({ caso: 'CA-20', omision: 'mesa', rechazar: true, garantia: 'exclusividad', perdida: true }, false);
-  expect(r.peticiones[0]?.status).toBe(400);
+test('CA-AD-3: BAD_USER_INPUT tras perder la reserva no acredita el resultado del caso', async () => {
+  const r = await observar({ caso: 'CA-20', cantidad21: true, garantia: 'exclusividad', perdida: true }, false);
+  expect(r.peticiones[0]).toMatchObject({
+    status: 200, respuesta: { data: null, errors: [{ extensions: { code: 'BAD_USER_INPUT' } }] },
+  });
   expect(r.borrados).toEqual([]);
   expect(r.errores.join(' ')).toMatch(/reserva|exclusiv/i);
   expect(r.eventos).toContain('retener:escritura-incierta');
@@ -773,23 +756,35 @@ test('CA-AD-4: usa el mecanismo reservado antes de consultar el estado mediante 
   expect(r.eventos).toContain('autorizar:persistencia');
 });
 
-test('CA-AD-5: conserva las dos omisiones REST y prescinde de inicializar la base acreditada', async () => {
-  const r = await observar({ caso: 'CA-20', rechazar: true }, false);
-  expect(r.peticiones.map(({ cuerpo }) => cuerpo)).toEqual([
-    { cliente: marca, items: [{ productoId: muffin.id, cantidad: 1 }] },
-    { mesa: marca, items: [{ productoId: muffin.id, cantidad: 1 }] },
-  ]);
-  expect(r.borrados).toEqual([]);
-  expect(r.eventos).not.toContain('prepararBase');
+test('CA-AD-5: conserva las dos omisiones GraphQL y prescinde de inicializar la base acreditada', async () => {
+  for (const omision of omisiones) {
+    const r = await observar({ caso: 'CA-20', omision });
+    expect(r.peticiones.map(({ ruta, operacion }) => ({ ruta, input: operacion?.variables.input }))).toEqual([{
+      ruta: '/graphql',
+      input: {
+        ...(omision === 'mesa' ? { cliente: marca } : { mesaId: 3 }),
+        items: [{ productoId: String(muffin.id), cantidad: 1 }],
+      },
+    }]);
+    expect(r.peticiones[0].respuesta).toMatchObject({
+      data: { crearPedido: { id: '101', mesa: omision === 'mesa' ? null : { numero: 3 }, cliente: null } },
+    });
+    expect(r.lecturas.flatMap(({ filas }) => filas)).toContainEqual(expect.objectContaining({ id: 101, [omision]: null }));
+    expect(r.errores).toEqual([]);
+    expect(r.eventos).not.toContain('prepararBase');
+    borraSolo(r, 101);
+    cierraTransaccion(r, 'commit');
+    conserva(r);
+  }
 });
 
 test('CA-AD-5: el registro reservado excluye los casos históricos y sus hooks sin filtro del ejecutor', async () => {
-  const r = await observar({ caso: 'CA-20', rechazar: true, todosLosRegistrados: true }, false);
+  const r = await observar({ caso: 'CA-20', todosLosRegistrados: true }, false);
   expect.soft(r.eventos).not.toContain('prepararBase');
   expect.soft(r.ejecuciones).toEqual([
-    'CA-19: REST acepta 100 unidades y calcula el total',
-    'CA-20: REST exige mesa y cliente sin guardar pedidos incompletos',
-    'sin mesa', 'sin cliente',
+    'CA-19: GraphQL acepta 20 unidades y calcula el total',
+    'CA-20: GraphQL admite omisiones válidas y rechaza 21 unidades',
+    'sin mesa', 'sin cliente', 'cantidad 21',
   ]);
 });
 
@@ -846,16 +841,16 @@ function conserva(resultado: Observacion) {
   expect.soft(resultado.despues).toEqual(resultado.antes);
 }
 
-test('CA-4: alta de 100, captura temprana del ID y limpieza sin perder coincidencias', async () => {
+test('CA-4: alta de 20, captura temprana del ID y limpieza sin perder coincidencias', async () => {
   const resultado = await observar({ caso: 'CA-19' });
   expect(resultado.peticiones).toMatchObject([{
-    ruta: '/api/pedidos', status: 201,
-    cuerpo: { cliente: 'CA19-' + marca, mesa: '3', items: [{ productoId: muffin.id, cantidad: 100 }] },
+    ruta: '/graphql', status: 200,
+    cuerpo: { cliente: 'CA19-' + marca, mesa: '3', items: [{ productoId: muffin.id, cantidad: 20 }] },
   }]);
   expect.soft(resultado.aserciones.filter(a => a.coincide).map(a => a.esperado))
-    .toEqual(expect.arrayContaining([201, 1, 100, 100 * muffin.precio]));
+    .toEqual(expect.arrayContaining([200, 1, 20, 20 * muffin.precio]));
   expect.soft(resultado.errores).toEqual([]);
-  idTemprano(resultado, 201);
+  idTemprano(resultado, 200);
   borraSolo(resultado, 101);
   cierraTransaccion(resultado, 'commit');
   conserva(resultado);
@@ -864,43 +859,55 @@ test('CA-4: alta de 100, captura temprana del ID y limpieza sin perder coinciden
 test.each(['estado', 'items', 'cantidad', 'importe'] as const)(
   'CA-5: conserva el fallo original de %s y retira el alta propia', async fallo => {
     const resultado = await observar({ caso: 'CA-19', fallo });
-    idTemprano(resultado, fallo === 'estado' ? 502 : 201);
+    idTemprano(resultado, fallo === 'estado' ? 502 : 200);
     expect.soft(resultado.errores).toContain('aserción original 0');
     borraSolo(resultado, 101);
     conserva(resultado);
   },
 );
 
-test('CA-6: verifica los dos rechazos y ambos conteos sin intentar borrados', async () => {
-  const resultado = await observar({ caso: 'CA-20', rechazar: true });
-  expect(resultado.peticiones).toEqual([
-    { ruta: '/api/pedidos', status: 400, cuerpo: { cliente: marca, items: [{ productoId: muffin.id, cantidad: 1 }] },
-      respuesta: { error: errorOmitido.mesa } },
-    { ruta: '/api/pedidos', status: 400, cuerpo: { mesa: marca, items: [{ productoId: muffin.id, cantidad: 1 }] },
-      respuesta: { error: errorOmitido.cliente } },
-  ]);
+test('CA-6: verifica el rechazo de 21 y ambos conteos sin intentar borrados', async () => {
+  const resultado = await observar({ caso: 'CA-20', cantidad21: true });
+  expect(resultado.peticiones).toEqual([{
+    ruta: '/graphql', status: 200,
+    cuerpo: { mesa: '3', cliente: marca, items: [{ productoId: muffin.id, cantidad: 21 }] },
+    operacion: {
+      query: expect.stringMatching(/\bmutation\s+CrearPedido\b/),
+      variables: { input: { mesaId: 3, cliente: marca, items: [{ productoId: String(muffin.id), cantidad: 21 }] } },
+    },
+    respuesta: { data: null, errors: [{ extensions: { code: 'BAD_USER_INPUT' } }] },
+  }]);
   const previo = { pedidos: '4', items: '4' };
   const conteos = resultado.lecturas.filter(({ filas }) => filas.some(fila => 'pedidos' in fila && 'items' in fila));
   const comparaciones = conteos.map(({ peticiones, filas }) => [peticiones, filas]);
-  for (const paso of [0, 1, 2]) expect.soft(comparaciones).toContainEqual([paso, [previo]]);
+  for (const paso of [0, 1]) expect.soft(comparaciones).toContainEqual([paso, [previo]]);
   expect.soft(resultado.aserciones.filter(a => a.coincide).map(a => a.esperado)).toEqual(expect.arrayContaining(
-    [400, { error: errorOmitido.mesa }, { error: errorOmitido.cliente }, previo],
+    [200, null, ['BAD_USER_INPUT'], previo],
   ));
   expect.soft(resultado.errores).toEqual([]);
   expect.soft(resultado.borrados, JSON.stringify(resultado.borrados)).toEqual([]);
   conserva(resultado);
 });
 
-test.each(omisiones)('CA-7: alta inesperada sin %s, limpia por ID y mantiene fallos', async omision => {
-  const resultado = await observar({ caso: 'CA-20', omision });
-  expect.soft(resultado.peticiones[0]).toMatchObject({ status: 201, respuesta: { id: 101 } });
-  idTemprano(resultado, 201);
+test.each([
+  { respuestaParcial: false, nombre: 'respuesta exitosa inesperada' },
+  { respuestaParcial: true, nombre: 'respuesta parcial con ID y BAD_USER_INPUT' },
+])('CA-7: alta inesperada de 21 con $nombre, limpia por ID y mantiene fallos', async ({ respuestaParcial }) => {
+  const resultado = await observar({ caso: 'CA-20', cantidad21: true, altaInesperada: true, respuestaParcial });
+  expect.soft(resultado.peticiones[0]).toMatchObject({
+    status: 200, respuesta: { data: { crearPedido: { id: '101' } } },
+  });
+  idTemprano(resultado, 200);
   const primerBorrado = resultado.borrados[0]?.orden ?? Infinity;
   expect.soft(resultado.lecturas.filter(lectura => lectura.orden < primerBorrado))
     .toContainEqual(expect.objectContaining({ peticiones: 1, filas: [{ pedidos: '5', items: '5' }] }));
+  const esperadosFallidos = [null, { pedidos: '4', items: '4' }];
   expect.soft(resultado.aserciones.filter(a => !a.coincide).map(a => a.esperado)).toEqual(
-    expect.arrayContaining([400, { error: errorOmitido[omision] }, { pedidos: '4', items: '4' }]),
+    expect.arrayContaining(respuestaParcial ? esperadosFallidos : [...esperadosFallidos, ['BAD_USER_INPUT']]),
   );
+  if (respuestaParcial) {
+    expect.soft(resultado.aserciones.filter(a => a.coincide).map(a => a.esperado)).toContainEqual(['BAD_USER_INPUT']);
+  }
   conservaFallosFuncionales(resultado);
   borraSolo(resultado, 101);
   conserva(resultado);
@@ -914,21 +921,22 @@ const situaciones = [
 
 const evidenciaInsuficiente = [
   { nombre: 'ID ausente', sinId: true },
-  { nombre: 'ID como texto', id: '101' },
+  { nombre: 'ID numérico en lugar de una cadena', id: 101 },
   { nombre: 'ID nulo', id: null },
-  { nombre: 'ID cero', id: 0 },
-  { nombre: 'ID negativo', id: -1 },
-  { nombre: 'ID fraccionario', id: 1.5 },
-  { nombre: 'ID fuera de INTEGER', id: 2147483648 },
-  { nombre: 'ID anterior', id: 11 },
-  { nombre: 'ID ajeno al alta', id: 999 },
+  { nombre: 'ID cero', id: '0' },
+  { nombre: 'ID negativo', id: '-1' },
+  { nombre: 'ID fraccionario', id: '1.5' },
+  { nombre: 'ID fuera de INTEGER', id: '2147483648' },
+  { nombre: 'ID anterior', id: '11' },
+  { nombre: 'ID ajeno al alta', id: '999' },
   { nombre: 'dos altas posibles', altas: 2 },
   { nombre: 'un pedido previo modificado por otro escritor', evidenciaAlterada: 'pedido previo' },
   { nombre: 'un ítem nuevo vinculado a un pedido ajeno', evidenciaAlterada: 'ítem ajeno' },
 ] satisfies (Partial<Escenario> & { nombre: string })[];
 
 test.each(situaciones.flatMap(situacion => evidenciaInsuficiente.map(evidencia => ({
-  ...situacion, ...evidencia, descripcion: situacion.caso === 'CA-19' ? 'CA-19' : 'CA-20 sin ' + situacion.omision,
+  ...situacion, ...evidencia, fallo: situacion.caso === 'CA-20' ? 'importe' as const : undefined,
+  descripcion: situacion.caso === 'CA-19' ? 'CA-19' : 'CA-20 sin ' + situacion.omision,
 }))))('CA-8: $descripcion con $nombre conserva los registros y comunica el residuo', async escenario => {
   const resultado = await observar(escenario);
   expect.soft(resultado.borrados).toEqual([]);
@@ -966,7 +974,7 @@ test.each(situaciones.flatMap(situacion => momentosTransporte.map(transporte => 
 const fallosLimpieza = ['error SQL', 'cero filas', 'dos filas', 'residuo', 'rollback'] as const;
 test.each(situaciones.flatMap(situacion => {
   const descripcion = situacion.caso === 'CA-19' ? 'CA-19' : 'CA-20 sin ' + situacion.omision;
-  const fallos: Escenario['fallo'][] = situacion.caso === 'CA-19' ? [undefined, 'estado'] : [undefined];
+  const fallos: Escenario['fallo'][] = situacion.caso === 'CA-19' ? [undefined, 'estado'] : ['importe'];
   return fallosLimpieza.flatMap(limpieza => fallos.map(fallo => ({ ...situacion, limpieza, descripcion, fallo })));
 }))('CA-9: $descripcion con $limpieza y fallo de estado $fallo', async escenario => {
   const resultado = await observar(escenario);
@@ -991,7 +999,8 @@ test.each(situaciones.flatMap(situacion => {
 
 const garantias = ['exclusividad', 'identidad', 'privilegios'] as const;
 test.each(situaciones.flatMap(situacion => garantias.flatMap(garantia => [false, true].map(perdida => ({
-  ...situacion, garantia, perdida, descripcion: situacion.caso === 'CA-19' ? 'CA-19' : 'CA-20 sin ' + situacion.omision,
+  ...situacion, garantia, perdida, fallo: perdida && situacion.caso === 'CA-20' ? 'importe' as const : undefined,
+  descripcion: situacion.caso === 'CA-19' ? 'CA-19' : 'CA-20 sin ' + situacion.omision,
 })))))('CA-10: $descripcion bloquea escrituras sin $garantia (pérdida posterior: $perdida)', async escenario => {
   const resultado = await observar(escenario);
   expect.soft(resultado.borrados).toEqual([]);

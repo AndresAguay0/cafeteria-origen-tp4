@@ -29,18 +29,35 @@ function propagarErrores(errores: unknown[], mensaje: string): void {
   if (errores.length > 1) throw new AggregateError(errores, mensaje);
 }
 
-export async function limpiarPedidoPropio(
-  reserva: { limpieza: { connect(): Promise<Conexion> }; verificar(): Promise<void>; retener(motivo: 'escritura-incierta'): void },
-  id: number, antes: EstadoPedidos, despues: EstadoPedidos,
+type AccesoLimpieza = { connect(): Promise<Conexion> };
+type ReservaLimpieza = {
+  limpieza: AccesoLimpieza;
+  verificar(): Promise<void>;
+  retener(motivo: 'escritura-incierta'): void;
+};
+
+export function limpiarPedidoPropio(reserva: ReservaLimpieza, id: number, antes: EstadoPedidos, despues: EstadoPedidos) {
+  return limpiarAlta(reserva.limpieza, id, antes, despues, reserva);
+}
+
+export function limpiarPedidoHistorico(pool: AccesoLimpieza, id: number, antes: EstadoPedidos, despues: EstadoPedidos) {
+  return limpiarAlta(pool, id, antes, despues);
+}
+
+async function limpiarAlta(pool: AccesoLimpieza, id: number, antes: EstadoPedidos, despues: EstadoPedidos,
+  reserva?: ReservaLimpieza,
 ): Promise<void> {
-  const cliente = await reserva.limpieza.connect();
+  const cliente = await pool.connect();
   const errores: unknown[] = [];
   let transaccion = false;
   let descartar = true;
   try {
     await cliente.query('BEGIN');
     transaccion = true;
-    await reserva.verificar();
+    if (!reserva) {
+      await cliente.query('LOCK TABLE pedidos, pedido_items IN SHARE ROW EXCLUSIVE MODE');
+    }
+    await reserva?.verificar();
     const { rows } = await cliente.query('SELECT * FROM pedidos WHERE id = $1 FOR UPDATE', [id]);
     const actual = await leerEstadoPedidos(cliente);
     const propio = altaPropia(antes, actual, id);
@@ -48,15 +65,15 @@ export async function limpiarPedidoPropio(
       !mismoEstado(actual, despues)) {
       throw new Error('Cambió la evidencia de propiedad antes de la limpieza.');
     }
-    await reserva.verificar();
+    await reserva?.verificar();
     const borrado = await cliente.query('DELETE FROM pedidos WHERE id = $1', [id]);
     if (borrado.rowCount !== 1 || !mismoEstado(await leerEstadoPedidos(cliente), antes)) {
       throw new Error('El borrado no restituyó el estado previo de pedidos e ítems.');
     }
-    await reserva.verificar();
+    await reserva?.verificar();
     await cliente.query('COMMIT');
     transaccion = false;
-    await reserva.verificar();
+    await reserva?.verificar();
     descartar = false;
   } catch (error) {
     errores.push(error);
@@ -64,7 +81,7 @@ export async function limpiarPedidoPropio(
       try { await cliente.query('ROLLBACK'); }
       catch (reversion) { errores.push(reversion); }
     }
-    try { reserva.retener('escritura-incierta'); }
+    try { reserva?.retener('escritura-incierta'); }
     catch (retencion) { errores.push(retencion); }
   } finally {
     try { cliente.release(descartar); }

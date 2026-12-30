@@ -36,7 +36,7 @@ function sustituir(ruta: string, exports: object) {
 }
 
 const casos: string[] = [];
-const pedidos = [{ id: 1 }];
+const pedidos: { id: number; mesa?: string | null; cliente?: string | null }[] = [{ id: 1 }];
 const items = [{ id: 1, pedido_id: 1 }];
 const cierres: string[] = [];
 let preparado = false;
@@ -54,7 +54,7 @@ async function query(sql: string, parametros: unknown[] = []) {
   if (sql.startsWith('SELECT id, precio_base')) return { rows: [{ id: 42, precio: '2500.00' }] };
   if (sql === 'SELECT * FROM pedidos ORDER BY id') return { rows: [...pedidos] };
   if (sql === 'SELECT * FROM pedido_items ORDER BY id') return { rows: [...items] };
-  if (sql.startsWith('SELECT (SELECT count(*)')) {
+  if (sql.trimStart().startsWith('SELECT (SELECT count(*)')) {
     return { rows: [{ pedidos: String(pedidos.length), items: String(items.length) }] };
   }
   if (sql.endsWith('FOR UPDATE')) return { rows: pedidos.filter(p => p.id === parametros[0]) };
@@ -73,27 +73,36 @@ sustituir('../../../src/db', {
   pool: { async end() { cierres.push('peticion'); } },
 });
 
-function responderPedido(ruta: string, datos: {
-  mesa?: string; cliente?: string; items: { productoId: number; cantidad: number }[];
+function responderPedido(ruta: string, operacion: {
+  query: string;
+  variables: { input: { mesaId?: number; cliente?: string; items: { productoId: string; cantidad: number }[] } };
 }) {
-  assert.equal(ruta, '/api/pedidos');
-  if (!datos.mesa) {
-    casos.push('sin mesa');
-    assert.deepEqual(datos.items, [{ productoId: 42, cantidad: 1 }]);
-    return { status: 400, body: { error: 'La mesa no es válida.' } };
+  assert.equal(ruta, '/graphql');
+  assert.match(operacion.query, /\bmutation CrearPedido\b[\s\S]*\bcrearPedido\s*\(/);
+  const { cliente, mesaId, items: lineas } = operacion.variables.input;
+  assert.equal(lineas.length, 1);
+  const [{ productoId, cantidad }] = lineas;
+  assert.equal(productoId, '42');
+  if (cantidad === 21) {
+    casos.push('cantidad 21');
+    assert.equal(mesaId, 3);
+    return { status: 200, body: { data: null, errors: [{ extensions: { code: 'BAD_USER_INPUT' } }] } };
   }
-  if (!datos.cliente) {
-    casos.push('sin cliente');
-    assert.deepEqual(datos.items, [{ productoId: 42, cantidad: 1 }]);
-    return { status: 400, body: { error: 'El nombre del cliente no es válido.' } };
+  if (cantidad === 20) {
+    casos.push('CA-19');
+    assert.match(cliente ?? '', /^CA19-[a-f0-9]{20}$/);
+    assert.equal(mesaId, 3);
+  } else {
+    assert.equal(cantidad, 1);
+    casos.push(mesaId === undefined ? 'sin mesa' : 'sin cliente');
+    assert.equal(mesaId === undefined, cliente !== undefined);
   }
-  casos.push('CA-19');
-  assert.match(datos.cliente, /^CA19-[a-f0-9]{20}$/);
-  assert.equal(datos.mesa, '3');
-  assert.deepEqual(datos.items, [{ productoId: 42, cantidad: 100 }]);
-  pedidos.push({ id: 2 });
+  pedidos.push({ id: 2, mesa: mesaId === undefined ? null : String(mesaId), cliente: cliente ?? null });
   items.push({ id: 2, pedido_id: 2 });
-  return { status: 201, body: { id: 2, items: [{ cantidad: 100 }], total: 250000 } };
+  return { status: 200, body: { data: { crearPedido: {
+    id: '2', mesa: mesaId === undefined ? null : { numero: mesaId }, cliente: null,
+    items: [{ cantidad }], total: cantidad * 2500,
+  } } } };
 }
 
 async function ejecutar() {
@@ -111,8 +120,9 @@ async function ejecutar() {
     sustituir('../../helpers', {
       prepararBase() { historicos.push('prepararBase'); assert.fail(); },
       productoPorNombre() { historicos.push('productoPorNombre'); assert.fail(); },
-      agente: () => ({}),
-      postConToken: async (_agente: object, ...argumentos: Parameters<typeof responderPedido>) => responderPedido(...argumentos),
+      agente: () => ({ sinCookies: () => ({ post: (ruta: string) => ({
+        send: async (operacion: Parameters<typeof responderPedido>[1]) => responderPedido(ruta, operacion),
+      }) }) }),
     });
     const { ejecutarCasosPedidos } = await import('../../../scripts/testing/participante-pedidos');
     await ejecutarCasosPedidos(signal);
@@ -145,14 +155,9 @@ async function ejecutar() {
         callback: (error: null, respuesta: object) => void) {
         const ruta = new URL(this.url).pathname;
         solicitudes.push(`${this.method} ${ruta}`);
-        if (this.method === 'GET') {
-          assert.equal(ruta, '/api/csrf-token');
-          queueMicrotask(() => callback(null, { status: 200, body: { token: 'csrf' } }));
-        } else {
-          assert.equal(this.method, 'POST');
-          const respuesta = responderPedido(ruta, this._data);
-          queueMicrotask(() => callback(null, respuesta));
-        }
+        assert.equal(this.method, 'POST');
+        const respuesta = responderPedido(ruta, this._data);
+        queueMicrotask(() => callback(null, respuesta));
       },
     });
     sustituir('../../../src/app', { __esModule: true, default: () => assert.fail('No se ejecuta la app.') });
@@ -198,16 +203,16 @@ async function ejecutar() {
     assert.deepEqual(historicos, ['after']);
     assert.deepEqual(cierres, ['peticion', 'peticion', 'preparacion', 'persistencia', 'limpieza']);
     assert.equal(preparado, false);
-    assert.deepEqual(solicitudes, Array(3).fill('POST /api/pedidos'),
-      'CA-70: las altas anónimas se envían directamente, sin consultar el token.');
+    assert.deepEqual(solicitudes, Array(4).fill('POST /graphql'),
+      'Las mutaciones se envían directamente, sin consultar el token.');
     assert.equal(escuchas, solicitudes.length);
     assert.equal(cerrados, escuchas);
     process.disconnect?.();
   }
-  assert.deepEqual(casos, ['CA-19', 'sin mesa', 'sin cliente']);
+  assert.deepEqual(casos, ['CA-19', 'sin mesa', 'sin cliente', 'cantidad 21']);
   assert.deepEqual(pedidos, [{ id: 1 }]);
   assert.deepEqual(items, [{ id: 1, pedido_id: 1 }]);
-  console.log('CA-19, CA-20: dos casos y dos subcasos; grupo histórico omitido');
+  console.log('CA-19, CA-20: dos casos y tres subcasos; grupo histórico omitido');
 }
 
 void ejecutar().catch(error => {

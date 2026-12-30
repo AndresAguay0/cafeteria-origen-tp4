@@ -14,7 +14,6 @@ let productoId: number | undefined;
 const pedidos: number[] = [];
 let ausente: number;
 let fecha: string;
-let itemId: number;
 
 before(async () => {
   const alta = await query<{ id: number }>(
@@ -28,13 +27,12 @@ before(async () => {
       ['3', cliente, 600]
     );
     pedidos.push(pedido.id);
-    const linea = await query<{ id: number }>(
+    await query(
       `INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unitario)
-       VALUES ($1, $2, $3, $4) RETURNING id`, [pedido.id, productoId, 2, 300]
+       VALUES ($1, $2, $3, $4)`, [pedido.id, productoId, 2, 300]
     );
     if (cliente !== null) {
       fecha = pedido.creado_en.toISOString();
-      itemId = linea.rows[0].id;
     }
   }
   // Reservar un ID de la secuencia sin crear una fila ni borrar pedidos ajenos.
@@ -122,18 +120,26 @@ test('CA-8: fallo de cabecera devuelve null y un error interno sanitizado', asyn
   });
 });
 
-test('CA-18: GET /api/pedidos/:id conserva el detalle REST, 400 y 404', async () => {
-  const res = await request(app).get(`/api/pedidos/${pedidos[0]}`).expect(200);
-  const { id, mesa, estado, total, creado_en, items } = res.body;
-  assert.deepEqual({ id, mesa, estado, total, creado_en, items }, {
-    id: pedidos[0], mesa: '3', estado: 'abierto', total: '600.00', creado_en: fecha,
-    items: [{
-      id: itemId, pedido_id: pedidos[0], producto_id: productoId, producto_nombre: producto,
-      cantidad: 2, precio_unitario: '300.00',
-    }],
-  });
-  await request(app).get('/api/pedidos/abc').expect(400);
-  await request(app).get(`/api/pedidos/${ausente}`).expect(404);
+test('CA-18: pedido(id) conserva el detalle público y devuelve null para identificadores no resueltos', async () => {
+  const documento = `query DetallePublico($id: ID!) {
+    pedido(id: $id) {
+      id mesa { numero } estado total creadoEn
+      items { producto { id nombre } cantidad subtotal }
+    }
+  }`;
+  const detalle = (id: string) => request(app).post('/graphql').send({
+    query: documento, variables: { id },
+  }).expect(200);
+
+  const res = await detalle(String(pedidos[0]));
+  assert.deepEqual(res.body, { data: { pedido: {
+    id: String(pedidos[0]), mesa: { numero: 3 }, estado: 'PENDIENTE', total: 600, creadoEn: fecha,
+    items: [{ producto: { id: String(productoId), nombre: producto }, cantidad: 2, subtotal: 600 }],
+  } } });
+
+  for (const id of ['abc', String(ausente)]) {
+    assert.deepEqual((await detalle(id)).body, { data: { pedido: null } });
+  }
 });
 
 async function privacidad(rol: Rol | null) {

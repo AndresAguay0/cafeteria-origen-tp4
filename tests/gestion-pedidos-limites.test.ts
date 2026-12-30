@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, mock, test } from 'node:test';
 import { Client, type PoolClient } from 'pg';
 import request from 'supertest';
-import app, { crearApp } from '../src/app';
+import { crearApp } from '../src/app';
 import { pool } from '../src/db';
 import type { DependenciasPedidos, ListarPedidos } from '../src/graphql/resolvers/dependenciasPedidos';
 import { crearResolversMesa } from '../src/graphql/resolvers/mesa';
@@ -185,21 +185,4 @@ test('CA-14: ambos listados ocultan un estado persistido desconocido', async t =
   const errors = [{ message: 'Error interno.', extensions: { code: 'INTERNAL_SERVER_ERROR' } }];
   assert.deepEqual(raiz, { data: null, errors });
   assert.deepEqual(mesa, { data: { pedido: { mesa: null } }, errors });
-});
-
-test('CA-27: GET REST sin límite implícito y PATCH de abierto a preparando', async () => {
-  const cookie = `sid=${sid}`;
-  const todos = await request(app).get('/api/pedidos').set('Cookie', cookie).expect(200);
-  const mesa = await request(app).get('/api/pedidos').query({ mesa: 7 }).set('Cookie', cookie).expect(200);
-  const { rows } = await conexion.query<FilaPedido>('SELECT * FROM pedidos ORDER BY id DESC');
-  const formato = ({ id, mesa, estado, total, creado_en }: FilaPedido) =>
-    ({ id, mesa, estado, total, creado_en });
-  const previos = rows.map(fila => ({ ...formato(fila), creado_en: fila.creado_en.toISOString() }));
-  assert.deepEqual(todos.body.pedidos.map(formato), previos);
-  assert.deepEqual(mesa.body.pedidos.map(formato), previos.filter(fila => fila.mesa === '7'));
-  const cambio = await request(app).patch('/api/pedidos/1109/estado')
-    .set('Cookie', cookie).set('x-csrf-token', csrf).send({ estado: 'preparando' }).expect(200);
-  const anterior = previos.find(fila => fila.id === 1109);
-  assert.equal(anterior?.estado, 'abierto');
-  assert.deepEqual(formato(cambio.body), { ...anterior, estado: 'preparando' });
 });

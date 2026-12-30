@@ -6,7 +6,7 @@ import request from 'supertest';
 import { pool, query } from '../src/db';
 import type { Pedido } from '../src/tipos';
 import { cerrarSesionesDe } from '../src/middleware/sesion';
-import { app, cookieCruda, crearUsuarioDePrueba, prepararBase, productoPorNombre } from './helpers';
+import { app, cookieCruda, crearUsuarioDePrueba, prepararBase, productoFuncionalPorNombre } from './helpers';
 
 before(prepararBase);
 
@@ -375,8 +375,8 @@ test('CA-17: rechaza una unidad de un producto inactivo sin guardar el pedido', 
 });
 
 test('CA-21: otra conexión ve el pedido confirmado con dos cafés y un muffin', async () => {
-  const cafe = await productoPorNombre('Espresso Pocillo Brasil');
-  const muffin = await productoPorNombre('Muffin de chocolate');
+  const cafe = await productoFuncionalPorNombre('Espresso Pocillo Brasil');
+  const muffin = await productoFuncionalPorNombre('Muffin de chocolate');
   const cliente = `CA-21-${randomUUID()}`;
   const items = [
     { productoId: String(cafe.id), cantidad: 2 },
@@ -423,8 +423,8 @@ test('CA-21: otra conexión ve el pedido confirmado con dos cafés y un muffin',
       cantidad: fila.cantidad,
       precio: Number(fila.precio_unitario),
     })), [
-      { productoId: cafe.id, cantidad: 2, precio: 5020 },
-      { productoId: muffin.id, cantidad: 1, precio: 2500 },
+      { productoId: Number(cafe.id), cantidad: 2, precio: 5020 },
+      { productoId: Number(muffin.id), cantidad: 1, precio: 2500 },
     ]);
   } finally {
     try {
@@ -493,7 +493,7 @@ async function verificarRenglones(
 }
 
 test('CA-18: conserva dos renglones del mismo muffin con cantidades 20 y 1', async () => {
-  const muffin = await productoPorNombre('Muffin de chocolate');
+  const muffin = await productoFuncionalPorNombre('Muffin de chocolate');
   const producto = { id: String(muffin.id), precio: 2500 };
   await verificarRenglones([
     { producto, cantidad: 20, subtotal: 50000 },
@@ -515,8 +515,8 @@ test('CA-6: guarda 20 renglones de 20 unidades con 20 productos activos', async 
 });
 
 test('CA-22: revierte cabecera e ítems si falla la segunda inserción', async t => {
-  const cafe = await productoPorNombre('Espresso Pocillo Brasil');
-  const muffin = await productoPorNombre('Muffin de chocolate');
+  const cafe = await productoFuncionalPorNombre('Espresso Pocillo Brasil');
+  const muffin = await productoFuncionalPorNombre('Muffin de chocolate');
   const cliente = `CA-22-${randomUUID()}`;
   const items = [
     { productoId: String(cafe.id), cantidad: 1 },

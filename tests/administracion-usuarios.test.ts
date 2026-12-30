@@ -8,7 +8,7 @@ import app from '../src/app';
 import * as db from '../src/db';
 import { sesiones } from '../src/middleware/sesion';
 import type { Rol } from '../src/tipos';
-import { agente, login, prepararBase } from './helpers';
+import { prepararBase } from './helpers';
 
 /**
  * Tests funcionales de los usuarios por GraphQL (change administracion-usuarios): cambio de la
@@ -130,10 +130,15 @@ async function claveGuardada(id: number, clave: string): Promise<boolean> {
   return bcrypt.compare(clave, password);
 }
 
-/** Inicia sesión por REST. Solo se usa cuando se espera que funcione (dec. 35). */
+/** Inicia sesión por GraphQL cuando se espera que la contraseña nueva funcione. */
 async function puedeEntrar(username: string, clave: string): Promise<boolean> {
-  const res = await login(agente(), username, clave);
-  return res.status === 200;
+  const res = await request(app).post('/graphql').send({
+    query: `mutation ComprobarClave($usuario: String!, $contrasena: String!) {
+      login(usuario: $usuario, contrasena: $contrasena) { usuario }
+    }`,
+    variables: { usuario: username, contrasena: clave },
+  });
+  return res.status === 200 && res.body.errors === undefined && res.body.data?.login?.usuario === username;
 }
 
 /** Indica si la cookie sigue teniendo sesión, según `yo`. */
@@ -239,14 +244,7 @@ describe('Usuarios', () => {
     });
 
     assert.equal(res.body.data.cambiarMiContrasena.id, String(usuario.id));
-    const rest: Record<string, number> = {};
-    for (const [nombre, cookie] of Object.entries(cookies)) {
-      rest[nombre] = (await request(app).get('/api/auth/yo').set('Cookie', cookie)).status;
-    }
-    assert.deepEqual(
-      { graphql: await estadoSesiones(cookies), rest },
-      { graphql: { primera: false, segunda: false }, rest: { primera: 401, segunda: 401 } }
-    );
+    assert.deepEqual(await estadoSesiones(cookies), { primera: false, segunda: false });
     assert.equal(await sesionActiva(cookieOtro), true, 'la sesión del otro usuario sigue');
   });
 

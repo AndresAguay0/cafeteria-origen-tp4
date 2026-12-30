@@ -13,7 +13,7 @@ import { prepararBase } from './helpers';
 /**
  * Tests funcionales de los productos (change administracion-productos): alta, nombre recortado,
  * edición parcial, null en los campos opcionales, reactivación, baja lógica, pedidos con un
- * producto dado de baja y edición parcial en el REST. Los rechazos están en
+ * producto dado de baja y edición parcial por GraphQL. Los rechazos están en
  * tests/seguridad-administracion-productos.test.ts.
  *
  * Usan la app real y la misma base que la app. Cada test trabaja con productos, usuarios y
@@ -432,17 +432,13 @@ describe('Productos', () => {
     assert.equal((await leerProducto(producto.id)).activo, false);
   });
 
-  // ---------- REST ----------
-
-  test('CA-22: PUT /api/admin/productos/:id no pisa los campos omitidos', async () => {
+  test('CA-22: la edición parcial del precio conserva los campos omitidos y la baja lógica', async () => {
     const producto = await insertarProducto('ca22x1', false);
+    const data = await ejecutarSinErrores(cookieAdmin, ACTUALIZAR_PRODUCTO, {
+      id: String(producto.id), input: { precioBase: 3000 },
+    });
 
-    const res = await request(app)
-      .put(`/api/admin/productos/${producto.id}`)
-      .set('Cookie', cookieAdmin)
-      .send({ precio_base: 3000, _csrf: TOKEN_CSRF });
-
-    assert.equal(res.status, 200);
+    assert.ok(data.actualizarProducto);
     assert.deepEqual(await leerProducto(producto.id), { ...producto, precio_base: '3000.00' });
   });
 });
