@@ -689,6 +689,6 @@ autorizada para esa marca y destino puede levantarla, tras acreditar el cierre y
 conciliar los recursos propios o confirmar el descarte del destino privado. Los
 procedimientos preparados para incidentes concretos conservan el estado de
 evidencia que registraron.
-[CA-13 de reserva exclusiva](../openspec/changes/reserva-exclusiva-testing/specs/reserva-exclusiva-testing/spec.md#scenario-ca-13-descendiente-o-conexión-sin-cierre-acreditado)
+[CA-13 de reserva exclusiva](../openspec/changes/archive/2026-12-29-reserva-exclusiva-testing/specs/reserva-exclusiva-testing/spec.md#scenario-ca-13-descendiente-o-conexión-sin-cierre-acreditado)
 · [Recuperación local TP4](recuperacion-marca-migracion-funcional-tp4.md)
 · [Recuperación Docker de CA-31](recuperacion-marca-ca31.md).
