@@ -6,7 +6,7 @@ import request from 'supertest';
 import { pool, query } from '../src/db';
 import type { Pedido } from '../src/tipos';
 import { cerrarSesionesDe } from '../src/middleware/sesion';
-import { app, cookieCruda, crearUsuarioDePrueba, prepararBase, productoFuncionalPorNombre } from './helpers';
+import { app, cookieCruda, crearUsuarioFuncionalDePrueba, prepararBase, productoFuncionalPorNombre } from './helpers';
 
 before(prepararBase);
 
@@ -279,7 +279,7 @@ async function verificarRetiro(id: string, cliente: string | null) {
 
 test('CA-3: ADMIN puede leer el cliente de 100 caracteres sin indicar mesa', async t => {
   const enviar = await prepararPedidoConCliente(t);
-  const admin = await crearUsuarioDePrueba(`ca3_${randomUUID()}`, randomUUID(), 'admin');
+  const admin = await crearUsuarioFuncionalDePrueba(`ca3_${randomUUID()}`, randomUUID(), 'admin');
   const id = admin.id;
   assert.ok(id);
   t.after(() => cerrarSesionesDe(id));

@@ -6,7 +6,7 @@ import request from 'supertest';
 
 import { query } from '../src/db';
 import { cerrarSesionesDe } from '../src/middleware/sesion';
-import { app, borrarUsuarioDePrueba, cookieCruda, crearUsuarioDePrueba } from './helpers';
+import { app, borrarUsuarioDePrueba, cookieCruda, crearUsuarioFuncionalDePrueba } from './helpers';
 
 const campos = `
   id estado
@@ -25,7 +25,7 @@ const operacion = `mutation CambiarDosPedidos($primero: ID!, $segundo: ID!) {
 test('CA-14: dos cambios en una solicitud conservan la primera respuesta y actualizan las tres listas', async t => {
   const marca = `ca14_${randomUUID()}`;
   t.after(() => borrarUsuarioDePrueba(marca));
-  const { id, res } = await crearUsuarioDePrueba(marca, randomUUID(), 'barista');
+  const { id, res } = await crearUsuarioFuncionalDePrueba(marca, randomUUID(), 'barista');
   assert.ok(id);
   t.after(() => cerrarSesionesDe(id));
   assert.equal(res.status, 200);

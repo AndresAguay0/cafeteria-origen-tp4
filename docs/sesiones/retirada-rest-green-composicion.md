@@ -35,3 +35,9 @@ La [matriz aprobada](../../openspec/changes/retirada-rest/design.md#matriz-de-se
 Pasaron **44/44 pruebas** de la selección RED con la guarda PostgreSQL activa. Fueron 28 de composición local y complemento simulado, seis de inventarios, descubrimiento y guarda, y diez de admisión y cierre de seguridad. Se conservaron las cuatro suites modificadas en el RED de 5.1. Se verificaron los tres archivos históricos contra sus originales. Las comprobaciones finales del agregador y la admisión volvieron a pasar en 15 pruebas, 14 de ellas repetidas de la selección RED.
 
 Pasaron `typecheck`, OpenSpec estricto y `git diff --check`. Las pruebas usaron fixtures locales y puertos simulados. La verificación real de 5.3 sigue pendiente.
+
+### Revisión posterior del grafo TP4
+
+Tras la corrida local sobre 24d0bdb, cuatro regresiones aisladas quedaron bloqueadas en la admisión, antes del despacho de seguridad. Se cotejaron las dependencias añadidas y se actualizaron 13 huellas específicas de TP4. Se conservaron las 73 huellas históricas, los inventarios, la separación de CA-31 y los rechazos por fuentes alteradas. Los despachos simulados TP4 usan el árbol actual. CA-31 sigue cotejando su revisión histórica.
+
+Pasaron 27 pruebas seleccionadas en cuatro archivos con la guarda de PostgreSQL, incluidas las cuatro regresiones pendientes. La evidencia es aislada. Las acreditaciones de CA-75/76 y los perfiles reales siguen abiertas, así como el fallo de ping en Windows observado en la corrida local.

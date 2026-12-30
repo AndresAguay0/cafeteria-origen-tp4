@@ -96,7 +96,12 @@ it('CA-27: conserva el inventario y la constancia propios de CA-73 y CA-74', asy
   const modulosTp4 = modulosSeguridadTp4(tp4);
   expect(modulosTp4).toContain(tp4.archivo);
   expect(modulosTp4).not.toContain(seleccion.archivo);
-  await expect(acreditarGrafoTp4(tp4, ruta => readFile(ruta, 'utf8'), new AbortController().signal)).resolves.toBeUndefined();
+  const vigenciaGrafo = new AbortController().signal;
+  await expect(acreditarGrafoTp4(tp4, ruta => readFile(ruta, 'utf8'), vigenciaGrafo)).resolves.toEqual(modulosTp4);
+  await expect(acreditarGrafoTp4(tp4, async ruta => {
+    const fuente = await readFile(ruta, 'utf8');
+    return ruta === tp4.archivo ? fuente + '\n// fuente alterada' : fuente;
+  }, vigenciaGrafo)).resolves.toBeUndefined();
 });
 
 it('CA-30: acredita el retiro de las dos sesiones conservando la previa', () => {

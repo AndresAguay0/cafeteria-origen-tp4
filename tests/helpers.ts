@@ -9,7 +9,8 @@ import app from '../src/app';
 import * as db from '../src/db';
 import { inicializarBase } from '../src/inicializar';
 import type { ProductoConPrecio, Rol } from '../src/tipos';
-import { crearSesionTp4, enviarLoginRest, escribirTp4 } from './transporte-csrf-tp4';
+import { crearSesionTp4, datosGraphql, enviarGraphql, enviarLoginRest, escribirTp4 } from './transporte-csrf-tp4';
+import { credencialesGraphqlTp4 } from '../scripts/testing/http-seguridad-tp4';
 
 export { app };
 
@@ -67,6 +68,13 @@ export async function login(agenteHttp: ReturnType<typeof request.agent>, userna
   return enviarLoginRest(agenteHttp, username, password);
 }
 
+export async function loginFuncional(agenteHttp: ReturnType<typeof request.agent>, usuario: string, contrasena: string) {
+  const res = await enviarGraphql(agenteHttp, credencialesGraphqlTp4(usuario, contrasena));
+  const datos = datosGraphql(res);
+  assert.ok(datos.login && typeof datos.login === 'object', 'El login GraphQL debe devolver el usuario.');
+  return res;
+}
+
 /**
  * Busca un producto del catálogo por nombre y devuelve su id y su precio.
  * Se usa en los tests para no depender de los ids concretos.
@@ -93,7 +101,17 @@ export async function productoPorNombre(nombre: string): Promise<ProductoConPrec
  *
  * En el resultado, `hash` indica si la aplicación guarda las contraseñas hasheadas.
  */
-export async function crearUsuarioDePrueba(username: string, password: string, rol: Rol = 'barista') {
+export function crearUsuarioDePrueba(username: string, password: string, rol: Rol = 'barista') {
+  return crearUsuarioConLogin(username, password, rol, login);
+}
+
+export function crearUsuarioFuncionalDePrueba(username: string, password: string, rol: Rol = 'barista') {
+  return crearUsuarioConLogin(username, password, rol, loginFuncional);
+}
+
+async function crearUsuarioConLogin(
+  username: string, password: string, rol: Rol, autenticar: typeof login,
+) {
   const { rows: muestra } = await db.query(
     "SELECT password FROM usuarios WHERE password LIKE '$2%' LIMIT 1"
   );
@@ -111,7 +129,7 @@ export async function crearUsuarioDePrueba(username: string, password: string, r
     [username, valor, rol, 'Usuario de prueba']
   );
 
-  const res = await login(agente(), username, password);
+  const res = await autenticar(agente(), username, password);
   const { rows } = await db.query('SELECT id FROM usuarios WHERE username = $1', [username]);
 
   const id: number | null = rows[0] ? rows[0].id : null;

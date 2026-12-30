@@ -1676,3 +1676,12 @@ La usuaria aportó los resultados de la validación integral y autorizó dos cor
 **Resultado verificado** — Pasaron **44/44 pruebas** de la selección RED con la guarda de PostgreSQL activa. Los **2 subcasos adicionales de Reportes CA-1** pasaron en su primera ejecución. Las diez solicitudes de las cinco consultas con sid desconocida o sesión ADMIN vencida devolvieron `UNAUTHENTICATED` sin datos. El almacén eliminó las cinco sesiones vencidas. También pasaron `typecheck`, OpenSpec estricto y `git diff --check`. Se conservaron las pruebas RED.
 
 **Pendientes** — CA-75/76 y las acreditaciones de fuentes, persistencia, perfiles reales y cierre siguen pendientes. Estas verificaciones se realizaron sin Docker ni PostgreSQL real. [Seguimiento de CA-75/76](docs/sesiones/retirada-rest-green-seguridad.md#seguimiento-de-ca-75-y-ca-76)
+
+
+### Retirada REST: correcciones de la batería aislada sobre 24d0bdb
+
+**Correcciones revisadas** — Cinco casos históricos de Node todavía preparaban la sesión mediante el login REST retirado. Se migró esa preparación al transporte GraphQL, conservando la cookie y las aserciones de los casos. La verificación de test:todo ahora distingue el patrón de exclusión entrecomillado de los archivos y comprueba ambos. El inventario de falla 30 dejó de exigir los seis routers retirados. Se cotejaron las dependencias añadidas de TP4 y se actualizaron 13 huellas específicas de esa selección. Las 73 huellas históricas, el grafo de CA-31, los inventarios y los rechazos ante fuentes alteradas se conservaron.
+
+**Evidencia** — Pasaron 24 pruebas focalizadas de inventario, falla 30, sesión y los dos casos que antes habían agotado el plazo. Pasaron después 27 pruebas focalizadas de admisión de seguridad. En la corrida completa y válida, npm run test:vitest terminó con salida 0, 2254/2254 pruebas y 137/137 archivos, con Node 22.23.3 y un worker en Windows. Se usó la guarda PostgreSQL, sin variables de destinos reales ni Docker. El intento inicial mediante el binario directo de Vitest no aportó evidencia válida para las suites que requieren npm_execpath. La ejecución mediante npm corrigió la entrada sin modificar esas pruebas.
+
+**Alcance** — Pasaron typecheck y git diff --check. La ejecución completa de Node contra PostgreSQL, las acreditaciones reales y CA-75/76 siguen pendientes. El fallo de ping en Windows permanece separado. No se repitieron auditorías ni se ejecutó npm test. [Detalle del grafo y las comprobaciones aisladas](docs/sesiones/retirada-rest-green-composicion.md#revisión-posterior-del-grafo-tp4)

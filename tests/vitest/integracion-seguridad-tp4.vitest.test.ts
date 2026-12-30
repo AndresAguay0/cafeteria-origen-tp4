@@ -17,7 +17,7 @@ import { ejecutarRunnerSeguridad } from '../../scripts/testing/runner-seguridad'
 import { anotarFalloReservaTp4, conCasoDiagnosticoTp4, conCausaRetencionTp4, conVarianteDiagnosticoTp4, vigenciaHttpReservada }
   from '../../src/testing/vigencia-http-reservada';
 
-// Los despachos simulados usan los mismos blobs que acreditan las huellas históricas.
+// Los despachos simulados de CA-31 conservan su propia revisión histórica.
 const revisionAcreditada = 'fbd9022d249ee0526914eb4aaf28bb7cc4324097';
 const fuentesAcreditadas = new Map<string, string>();
 let rutasAcreditadas: Set<string> | undefined;
@@ -107,7 +107,8 @@ function simularParticipante(seleccion: ReturnType<typeof seleccionDe>, alteraci
   }, {
     async leer(ruta) {
       if (ruta === seleccion.archivo) traza.push('grafo');
-      const fuente = alteracion === 'huellas-pendientes' ? await readFile(ruta, 'utf8') : leerFuenteAcreditada(ruta);
+      const usaRevisionHistorica = seleccion.cambio === cambioCa31 && alteracion !== 'huellas-pendientes';
+      const fuente = usaRevisionHistorica ? leerFuenteAcreditada(ruta) : await readFile(ruta, 'utf8');
       return ruta === seleccion.archivo && alteracion === 'grafo' ? fuente + '\n// cambio' : fuente;
     },
     precargado: ruta => ruta === 'src/app.ts' && alteracion === 'precarga',
@@ -647,14 +648,9 @@ describe('Integración reservada TP4', () => {
       expect(argumentos.filter(archivo => archivo === archivoFalla30)).toEqual([archivoFalla30]);
       return { codigoSalida: 0 as const, cierre: estado === 'cierre histórico incierto' ? 'incierto' as const : 'confirmado' as const };
     });
-    leerFuentesAcreditadas = true;
-    try {
-      await expect(ejecutarRunnerSeguridad({ revision: comunes.revision, autorizaciones: elegidas,
-        acreditarHistorico: async () => true, ejecutarReservado: reservado, ejecutarHistorico: historico,
-      })).resolves.toBe(estado === 'completa');
-    } finally {
-      leerFuentesAcreditadas = false;
-    }
+    await expect(ejecutarRunnerSeguridad({ revision: comunes.revision, autorizaciones: elegidas,
+      acreditarHistorico: async () => true, ejecutarReservado: reservado, ejecutarHistorico: historico,
+    })).resolves.toBe(estado === 'completa');
     const alcanzaHistorico = estado === 'completa' || estado === 'cierre histórico incierto';
     expect(historico).toHaveBeenCalledTimes(alcanzaHistorico ? 1 : 0);
     const despachos = alcanzaHistorico || estado === 'falla 30 rechazada' || estado === 'resultado parcial de falla 30' ? elegidas

@@ -64,15 +64,18 @@ function environmentWithoutDatabase(markerPath: string): NodeJS.ProcessEnv {
   return environment;
 }
 
-function selectedFiles(command: string): string[] {
+function parseSelection(command: string): { files: string[]; options: string[] } {
   const marker = '--test-concurrency=1';
   const markerIndex = command.indexOf(marker);
-  if (markerIndex < 0) return [];
+  if (markerIndex < 0) return { files: [], options: [] };
 
   const selection = command.slice(markerIndex + marker.length);
-  return (selection.match(/"[^"]+"|'[^']+'|\S+/g) ?? []).map((token) =>
-    token.replace(/^['"]|['"]$/g, '')
-  );
+  const tokens = (selection.match(/(?:[^"'\s]+|"[^"]*"|'[^']*')+/g) ?? [])
+    .map(token => token.replace(/"([^"]*)"|'([^']*)'/g, (_, double, single) => double ?? single));
+  return {
+    files: tokens.filter(token => !token.startsWith('--')),
+    options: tokens.filter(token => token.startsWith('--')),
+  };
 }
 
 function actualRootInventory(projectRoot: string): string[] {
@@ -108,7 +111,8 @@ function verifyNodeSelection(
   ) as PackageManifest;
   const scripts = manifest.scripts ?? {};
   const command = commandForSelection(scripts, scriptName);
-  const selected = selectedFiles(command);
+  const { files: selected, options } = parseSelection(command);
+  expect(options).toEqual(scriptName === 'test:node:todo' ? ['--test-skip-pattern=^Pedidos reservados$'] : []);
   const expectedSelection =
     scriptName === 'test:node'
       ? reference.functional
@@ -167,7 +171,7 @@ function verifyNodeSelection(
 
     const result = spawnSync(
       process.execPath,
-      ['--test', '--test-concurrency=1', ...fixtureArguments],
+      ['--test', '--test-concurrency=1', ...options, ...fixtureArguments],
       {
         cwd: workspace,
         encoding: 'utf8',

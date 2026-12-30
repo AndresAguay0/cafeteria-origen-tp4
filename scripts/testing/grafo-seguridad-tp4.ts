@@ -3,16 +3,18 @@ import type { SeleccionCalificada } from './bootstrap-reserva';
 import { registroSeguridadCa31, registroSeguridadTp4 } from './registro-seguridad-tp4';
 
 // El manifiesto fija las fuentes y sus dependencias de ejecución revisadas.
-// Se conserva la huella de la última revisión acreditada mientras se revisa la retirada.
+// CA-31 conserva las huellas históricas. TP4 añade las fuentes revisadas para retirada-rest.
 // Un cambio de fuente sigue rechazando la selección hasta su nueva acreditación.
 const manifiesto = require('./grafo-seguridad-tp4.json') as {
   readonly fuentes: Readonly<Record<string, string>>;
+  readonly fuentesTp4: Readonly<Record<string, string>>;
   readonly compartidos: readonly string[];
   readonly persistentes: readonly string[];
   readonly recursos: Readonly<Record<string, readonly string[]>>;
   readonly ca31: readonly string[];
 };
 const rutaManifiesto = 'scripts/testing/grafo-seguridad-tp4.json';
+const fuentesTp4 = Object.freeze({ ...manifiesto.fuentes, ...manifiesto.fuentesTp4 });
 
 export function modulosSeguridadCa31(seleccion: SeleccionCalificada): readonly string[] | undefined {
   if (!registroSeguridadCa31(seleccion)) return;
@@ -26,7 +28,7 @@ export async function acreditarGrafoCa31(
   const modulos = modulosSeguridadCa31(seleccion);
   // El manifiesto está fijado por la revisión del checkout que autoriza el piloto.
   if (!modulos) return;
-  return cotejarFuentes(modulos, leer, vigencia);
+  return cotejarFuentes(modulos, manifiesto.fuentes, leer, vigencia);
 }
 
 export function modulosSeguridadTp4(seleccion: SeleccionCalificada): readonly string[] | undefined {
@@ -42,20 +44,21 @@ export async function acreditarGrafoTp4(
 ) {
   const modulos = modulosSeguridadTp4(seleccion);
   if (!modulos) return;
-  return cotejarFuentes(modulos, leer, vigencia);
+  return cotejarFuentes(modulos, fuentesTp4, leer, vigencia);
 }
 
 async function cotejarFuentes(
-  modulos: readonly string[], leer: (ruta: string) => Promise<string>, vigencia: AbortSignal,
+  modulos: readonly string[], fuentes: Readonly<Record<string, string>>,
+  leer: (ruta: string) => Promise<string>, vigencia: AbortSignal,
 ) {
   if (new Set(modulos).size !== modulos.length || modulos.some(ruta =>
-    /\.(?:ts|json|graphql)$/.test(ruta) && ruta !== rutaManifiesto && !Object.hasOwn(manifiesto.fuentes, ruta))) return;
+    /\.(?:ts|json|graphql)$/.test(ruta) && ruta !== rutaManifiesto && !Object.hasOwn(fuentes, ruta))) return;
   try {
     for (const ruta of modulos) {
-      if (!Object.hasOwn(manifiesto.fuentes, ruta)) continue;
+      if (!Object.hasOwn(fuentes, ruta)) continue;
       vigencia.throwIfAborted();
       const fuente = (await leer(ruta)).replace(/\r\n/g, '\n');
-      if (createHash('sha256').update(fuente).digest('hex') !== manifiesto.fuentes[ruta]) return;
+      if (createHash('sha256').update(fuente).digest('hex') !== fuentes[ruta]) return;
     }
     if (!vigencia.aborted) return Object.freeze(modulos);
   } catch {
