@@ -21,8 +21,10 @@
 ## 3. Cobertura funcional y limpieza
 
 - [ ] 3.1 Rojo. Conciliar línea por línea la matriz funcional con las suites destino. Verificar catálogo, sesión, detalle y reportes. Incorporar los faltantes concretos, incluidos administración de productos CA-21 y reportes CA-12 sin REST, y comprobar que los casos de datos no se satisfacen con respuestas vacías.
+  - RED preparado. [Conciliación por caso y ejecución pendiente de CA-21 y CA-12](../../../docs/sesiones/retirada-rest-red-funcional-limpieza.md#matriz-funcional-por-caso).
 - [ ] 3.2 Verde. Ajustar fixtures y transporte para conservar las aserciones aplicables. Registrar el equivalente o motivo de cada retiro antes de eliminar el caso obsoleto. Verificar la selección funcional aprobada y la prueba de estáticos y salud.
 - [ ] 3.3 Rojo. Reusar los casos de limpieza CA-1 a CA-11 y CA-AD-1 a CA-AD-6 en puertos aislados. Cubrir el nuevo máximo y ambos campos opcionales, el rechazo de 21, altas ambiguas, fallos de limpieza y pérdida de vigencia.
+  - RED reproducido en puertos aislados. [Evidencia de CA-19/20 e impedimento de acreditación real](../../../docs/sesiones/retirada-rest-red-funcional-limpieza.md#red-aislado-de-limpieza).
 - [ ] 3.4 Verde. Adaptar los participantes, selección y registro de pedidos a GraphQL. Conservar la limpieza por ID acreditado y probar que las suites aisladas rechazan una selección alterada y permiten solo el alcance revisado. Mantener separados los CA-AM-1 a CA-AM-10 de migración funcional.
 
 ## 4. Seguridad y admisión

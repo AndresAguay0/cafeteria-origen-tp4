@@ -16,7 +16,18 @@ type Caso = 'CA-19' | 'CA-20';
 type Omision = typeof omisiones[number];
 type Garantia = 'exclusividad' | 'identidad' | 'privilegios';
 type Cuerpo = { cliente?: string; mesa?: string; items: { productoId: number; cantidad: number }[] };
+type PeticionGraphQL = {
+  query: string;
+  variables: { input: {
+    mesaId?: number;
+    cliente?: string;
+    items: { productoId: string; cantidad: number }[];
+  } };
+};
 type Escenario = {
+  graphql?: boolean;
+  cantidad21?: boolean;
+  altaInesperada?: boolean;
   caso: Caso;
   omision?: Omision;
   fallo?: 'estado' | 'items' | 'cantidad' | 'importe';
@@ -57,7 +68,7 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
   let grupoActual = raiz;
   const registrados: { nombre: string; fn: Callback; grupo: Grupo }[] = [];
   const problemas: string[] = [];
-  const peticiones: { ruta: string; cuerpo: Cuerpo; status?: number; respuesta?: object }[] = [];
+  const peticiones: { ruta: string; cuerpo: Cuerpo; status?: number; respuesta?: object; operacion?: PeticionGraphQL }[] = [];
   const consultas: { sql: string; parametros: unknown[]; cliente?: number; status?: number; orden: number }[] = [];
   const lecturas: { sql: string; filas: object[]; peticiones: number; orden: number }[] = [];
   const ejecuciones: string[] = [];
@@ -66,7 +77,21 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
   const fallosAsercion: Error[] = [];
   const errores: unknown[] = [];
   const otrosErrores = new Map<unknown, string>();
-  const agente = Object.freeze({});
+  const agente = Object.freeze({
+    sinCookies: () => ({
+      post(ruta: string) {
+        if (ruta !== '/graphql' || !escenario.graphql) fueraDeContrato('Transporte GraphQL no contemplado');
+        return { send: (operacion: PeticionGraphQL) => {
+          const { mesaId, cliente, items } = operacion.variables.input;
+          return responderCreacion(ruta, {
+            mesa: mesaId === undefined ? undefined : String(mesaId),
+            cliente,
+            items: items.map(({ productoId, cantidad }) => ({ productoId: Number(productoId), cantidad })),
+          }, operacion);
+        } };
+      },
+    }),
+  });
 
   function pedido(id: number, cliente: string | null, mesa: string | null, cantidad: number) {
     return { id, cliente, mesa, estado: 'abierto', total: String(cantidad * muffin.precio) };
@@ -77,7 +102,11 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
   }
   let pedidos = [pedido(11, 'CA19-' + marca, '3', 2), pedido(12, marca, '8', 3),
     pedido(13, 'Anterior', marca, 4), pedido(14, 'Ajeno', '9', 5)];
-  let items = pedidos.map(({ id }, indice) => item(id, indice + 2));
+  if (escenario.graphql) {
+    pedidos = [pedido(11, 'CA19-' + marca, '3', 20), pedido(12, marca, null, 1),
+      pedido(13, null, '3', 1), pedido(14, 'Ajeno', '9', 5)];
+  }
+  let items = pedidos.map(({ id }, indice) => item(id, escenario.graphql ? [20, 1, 1, 5][indice] : indice + 2));
   const foto = () => ({ pedidos: pedidos.slice(), items: items.slice() });
   const antes = foto();
   let transaccion: ReturnType<typeof foto> | undefined;
@@ -196,10 +225,23 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
 
   async function postConToken(recibido: object, ruta: string, cuerpo: Cuerpo) {
     if (recibido !== agente || ruta !== '/api/pedidos') fueraDeContrato('POST no contemplado');
+    if (escenario.graphql) {
+      const respuesta = { error: 'Ruta no encontrada.' };
+      peticiones.push({ ruta, cuerpo, status: 404, respuesta });
+      ultimoStatus = 404;
+      eventos.push('POST 404');
+      return { status: 404, body: respuesta };
+    }
+    return responderCreacion(ruta, cuerpo);
+  }
+
+  async function responderCreacion(ruta: string, cuerpo: Cuerpo, operacion?: PeticionGraphQL) {
     if (enviarPeticion) await enviarPeticion();
     const omision = cuerpo.mesa === undefined ? 'mesa' : 'cliente';
-    const rechazo = escenario.rechazar || (escenario.caso === 'CA-20' && escenario.omision !== omision);
-    const status = rechazo ? 400 : escenario.fallo === 'estado' ? 502 : 201;
+    const rechazo = operacion
+      ? cuerpo.items[0].cantidad === 21 && !escenario.altaInesperada
+      : escenario.rechazar || (escenario.caso === 'CA-20' && escenario.omision !== omision);
+    const status = escenario.fallo === 'estado' && !rechazo ? 502 : operacion ? 200 : rechazo ? 400 : 201;
     const cantidad = cuerpo.items[0].cantidad;
     const id = 101;
     const registro = pedido(id, cuerpo.cliente ?? null, cuerpo.mesa ?? null, cantidad);
@@ -211,7 +253,7 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
     }
     if (!rechazo && escenario.transporte) {
       if (escenario.transporte === 'después del alta') alta();
-      peticiones.push({ ruta, cuerpo });
+      peticiones.push({ ruta, cuerpo, operacion });
       eventos.push('POST sin respuesta');
       errorSimulado('fallo simulado de transporte sin respuesta');
     }
@@ -231,7 +273,18 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
       };
       if (!escenario.sinId) respuesta.id = escenario.id === undefined ? id : escenario.id;
     }
-    peticiones.push({ ruta, cuerpo, status, respuesta });
+    if (operacion && !rechazo) {
+      respuesta.total = Number(respuesta.total);
+      if (typeof respuesta.id === 'number' && escenario.id === undefined) respuesta.id = String(respuesta.id);
+      respuesta.mesa = cuerpo.mesa === undefined ? null : { numero: Number(cuerpo.mesa) };
+      respuesta.cliente = null;
+    }
+    const envoltura = operacion
+      ? rechazo
+        ? { data: null, errors: [{ extensions: { code: 'BAD_USER_INPUT' } }] }
+        : { data: { crearPedido: respuesta } }
+      : respuesta;
+    peticiones.push({ ruta, cuerpo, status, respuesta: envoltura, operacion });
     if (!rechazo && escenario.perdida && garantiaActiva('exclusividad')) {
       pedidos.push(pedido(901, 'Escritor externo simulado', '10', 1));
       items.push(item(901, 1));
@@ -240,15 +293,14 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
     ultimoStatus = status;
     eventos.push('POST ' + status);
     if (escenario.perdida && garantiaActiva('exclusividad')) revocarReserva?.();
-    return {
-      status,
-      body: new Proxy(respuesta, {
-        get(objeto, clave) {
-          if (clave === 'id') eventos.push('lectura del ID');
-          return Reflect.get(objeto, clave);
-        },
-      }),
-    };
+    const conLecturaId = new Proxy(respuesta, {
+      get(objeto, clave) {
+        if (clave === 'id') eventos.push('lectura del ID');
+        return Reflect.get(objeto, clave);
+      },
+    });
+    const body = !operacion ? conLecturaId : rechazo ? envoltura : { data: { crearPedido: conLecturaId } };
+    return { status, body };
   }
 
   async function ejecutar(nombre: string, fn: Callback) {
@@ -259,7 +311,9 @@ function crearDobles(escenario: Escenario, marca: string, muffin: { id: number; 
         after: cierre => cierres.push(cierre),
         async test(subcaso, callback) {
           // Como un filtro de nombres del runner: se ejecuta el callback original elegido.
-          if (!escenario.omision || subcaso === 'sin ' + escenario.omision) await ejecutar(subcaso, callback);
+          const seleccionado = escenario.cantidad21 ? subcaso === 'cantidad 21'
+            : !escenario.omision || subcaso === 'sin ' + escenario.omision;
+          if (seleccionado) await ejecutar(subcaso, callback);
         },
       });
     } catch (error) {
@@ -950,4 +1004,112 @@ test.each(situaciones.flatMap(situacion => garantias.flatMap(garantia => [false,
     expect.soft(resultado.peticiones.length).toBeGreaterThan(0);
     conservaFallosFuncionales(resultado);
   }
+});
+
+
+async function observarGraphQL(escenario: Escenario) {
+  const resultado = await observar({ ...escenario, graphql: true }, false);
+  expect(resultado.peticiones.map(({ ruta }) => ruta), 'Las escrituras reservadas deben usar GraphQL')
+    .toEqual(['/graphql']);
+  const peticion = resultado.peticiones[0];
+  expect(peticion.operacion?.query).toMatch(/\bmutation\s+\w+[\s\S]*\bcrearPedido\s*\(/);
+  return { resultado, peticion };
+}
+
+test('CA-4/CA-AD-5 RED: admite 20 unidades por GraphQL y limpia solo el alta acreditada', async () => {
+  const { resultado, peticion } = await observarGraphQL({ caso: 'CA-19' });
+  expect(peticion.operacion?.variables.input).toEqual({
+    mesaId: 3, cliente: 'CA19-' + marca, items: [{ productoId: String(muffin.id), cantidad: 20 }],
+  });
+  expect(peticion).toMatchObject({
+    status: 200,
+    respuesta: { data: { crearPedido: { id: '101', total: 20 * muffin.precio, items: [{ cantidad: 20 }] } } },
+  });
+  expect(resultado.errores).toEqual([]);
+  idTemprano(resultado, 200);
+  borraSolo(resultado, 101);
+  cierraTransaccion(resultado, 'commit');
+  conserva(resultado);
+});
+
+test.each(omisiones)('CA-6 RED: admite omitir %s por GraphQL y restituye el estado previo', async omision => {
+  const { resultado, peticion } = await observarGraphQL({ caso: 'CA-20', omision });
+  expect(peticion.operacion?.variables.input).toEqual({
+    ...(omision === 'mesa' ? { cliente: marca } : { mesaId: expect.any(Number) }),
+    items: [{ productoId: String(muffin.id), cantidad: 1 }],
+  });
+  expect(peticion).toMatchObject({ status: 200, respuesta: { data: { crearPedido: { id: '101' } } } });
+  expect(resultado.lecturas.flatMap(({ filas }) => filas)).toContainEqual(expect.objectContaining({
+    id: 101, [omision]: null,
+  }));
+  expect(resultado.errores).toEqual([]);
+  borraSolo(resultado, 101);
+  conserva(resultado);
+});
+
+test('CA-6 RED: 21 unidades da BAD_USER_INPUT sin alta ni borrado', async () => {
+  const { resultado, peticion } = await observarGraphQL({ caso: 'CA-20', cantidad21: true });
+  expect(peticion.operacion?.variables.input.items).toEqual([{ productoId: String(muffin.id), cantidad: 21 }]);
+  expect(peticion).toMatchObject({
+    status: 200, respuesta: { data: null, errors: [{ extensions: { code: 'BAD_USER_INPUT' } }] },
+  });
+  expect(resultado.lecturas.filter(({ filas }) => filas.some(fila => 'pedidos' in fila && 'items' in fila)))
+    .toEqual(expect.arrayContaining([0, 1].map(peticiones => expect.objectContaining({
+      peticiones, filas: [{ pedidos: '4', items: '4' }],
+    }))));
+  expect(resultado.errores).toEqual([]);
+  expect(resultado.borrados).toEqual([]);
+  conserva(resultado);
+});
+
+test('CA-7 RED: un alta inesperada con 21 unidades falla y limpia solo su ID acreditado', async () => {
+  const { resultado } = await observarGraphQL({ caso: 'CA-20', cantidad21: true, altaInesperada: true });
+  idTemprano(resultado, 200);
+  expect(resultado.aserciones.some(asercion => !asercion.coincide)).toBe(true);
+  conservaFallosFuncionales(resultado);
+  borraSolo(resultado, 101);
+  conserva(resultado);
+});
+
+test('CA-5/CA-9 RED: conserva el fallo de la respuesta y el de limpieza', async () => {
+  const { resultado } = await observarGraphQL({ caso: 'CA-19', fallo: 'importe', limpieza: 'error SQL' });
+  idTemprano(resultado, 200);
+  borraSolo(resultado, 101);
+  cierraTransaccion(resultado, 'rollback');
+  expect(resultado.aserciones.some(asercion => !asercion.coincide)).toBe(true);
+  conservaFallosFuncionales(resultado);
+  expect(resultado.errores).toContain('fallo simulado del DELETE');
+  expect(resultado.despues.pedidos).toEqual(expect.arrayContaining(resultado.antes.pedidos));
+  expect(resultado.despues.items).toEqual(expect.arrayContaining(resultado.antes.items));
+});
+
+test.each([
+  { nombre: 'ID ausente', sinId: true },
+  { nombre: 'ID anterior', id: '11' },
+  { nombre: 'varias altas posibles', altas: 2 },
+  { nombre: 'pérdida de vigencia', garantia: 'exclusividad', perdida: true },
+] as const)('CA-8/CA-10 RED: $nombre impide borrar después de la petición', async ({ nombre, ...escenario }) => {
+  const { resultado } = await observarGraphQL({ caso: 'CA-19', ...escenario });
+  expect(resultado.borrados).toEqual([]);
+  expect(resultado.despues.pedidos).toEqual(expect.arrayContaining(resultado.antes.pedidos));
+  expect(resultado.despues.items).toEqual(expect.arrayContaining(resultado.antes.items));
+  if (nombre !== 'pérdida de vigencia') {
+    expect(resultado.errores.join(' ')).toMatch(/propiedad|residu/i);
+    expect(resultado.despues.pedidos).toHaveLength(resultado.antes.pedidos.length + (nombre === 'varias altas posibles' ? 2 : 1));
+  } else {
+    expect(resultado.errores.join(' ')).toMatch(/reserva|exclusiv/i);
+    expect(resultado.eventos).toContain('retener:escritura-incierta');
+  }
+});
+
+test('CA-11/CA-AD-5 RED: la selección reservada registra CA-19 y los tres subcasos de CA-20', async () => {
+  const resultado = await observar({ caso: 'CA-20', graphql: true, todosLosRegistrados: true }, false);
+
+  const casos = resultado.ejecuciones.map(titulo => titulo.split(':')[0]);
+  expect(casos).toEqual(['CA-19', 'CA-20', 'sin mesa', 'sin cliente', 'cantidad 21']);
+  expect(resultado.peticiones.map(({ ruta }) => ruta)).toEqual(Array(4).fill('/graphql'));
+  expect(resultado.errores).toEqual([]);
+  expect(resultado.borrados).toHaveLength(3);
+  expect(resultado.eventos).not.toContain('prepararBase');
+  conserva(resultado);
 });
