@@ -354,7 +354,7 @@ En [archive](openspec/changes/archive/) figuran `servidor-graphql`, `limites-con
 
 **Aislamiento.** La [decisión 56](decisiones.md) exige base PostgreSQL exclusiva y rol dedicado sin privilegios sobre desarrollo o producción. Hay que verificar la identidad efectiva antes de reset o seed. El [pool](src/db.ts) toma sus parámetros de configuración. El [Compose](docker-compose.yml) y el nombre del entorno por sí solos no acreditan aislamiento.
 
-El diagnóstico histórico de C detectó acceso a desarrollo sin aislamiento acreditado. Desde entonces E integró infraestructura dedicada y reserva compartida. [base-testing](openspec/changes/archive/2026-12-29-base-testing/tasks.md) registra 34/36 tareas y [limpieza-pedidos-test](openspec/changes/limpieza-pedidos-test/tasks.md) 16/16; esto no acredita las selecciones de C. [La evidencia de E](docs/base-testing.md) distingue su recorrido reservado de seguridad y las validaciones locales de las baterías integrales aún pendientes.
+El diagnóstico histórico de C detectó acceso a desarrollo sin aislamiento acreditado. Desde entonces E integró infraestructura dedicada y reserva compartida. [base-testing](openspec/changes/archive/2026-12-29-base-testing/tasks.md) registra 34/36 tareas y [limpieza-pedidos-test](openspec/changes/archive/2026-12-29-limpieza-pedidos-test/tasks.md) 16/16; esto no acredita las selecciones de C. [La evidencia de E](docs/base-testing.md) distingue su recorrido reservado de seguridad y las validaciones locales de las baterías integrales aún pendientes.
 
 ### 6.1. Actualización de C — 23/12/2026
 
