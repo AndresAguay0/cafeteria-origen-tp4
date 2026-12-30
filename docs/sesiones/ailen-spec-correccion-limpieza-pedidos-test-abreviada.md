@@ -177,12 +177,12 @@ No se constató pérdida efectiva de datos.
 
 ### 2. Archivos generados
 
-Dentro de `openspec/changes/correccion-limpieza-pedidos-test/`:
+Archivos de la especificación archivada.
 
-- [proposal.md](openspec/changes/correccion-limpieza-pedidos-test/proposal.md)
-- [design.md](openspec/changes/correccion-limpieza-pedidos-test/design.md)
-- [tasks.md](openspec/changes/correccion-limpieza-pedidos-test/tasks.md)
-- [specs/limpieza-pedidos-test/spec.md](openspec/changes/correccion-limpieza-pedidos-test/specs/limpieza-pedidos-test/spec.md)
+- [proposal.md](../../openspec/changes/archive/2026-12-29-correccion-limpieza-pedidos-test/proposal.md)
+- [design.md](../../openspec/changes/archive/2026-12-29-correccion-limpieza-pedidos-test/design.md)
+- [tasks.md](../../openspec/changes/archive/2026-12-29-correccion-limpieza-pedidos-test/tasks.md)
+- [specs/limpieza-pedidos-test/spec.md](../../openspec/changes/archive/2026-12-29-correccion-limpieza-pedidos-test/specs/limpieza-pedidos-test/spec.md)
 - `.openspec.yaml`, generado automáticamente por OpenSpec.
 
 Se reutilizó la capability `limpieza-pedidos-test`, cuyo contrato original permanece en `openspec/changes/`. Se documentó el orden de sincronización futura.

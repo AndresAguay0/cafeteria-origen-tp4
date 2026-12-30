@@ -18,7 +18,7 @@ Ninguna.
 
 ### Capacidades modificadas
 
-- `limpieza-pedidos-test` incorpora la conducta ante rechazos, respuestas anómalas y fallos en los dos casos REST. El contrato integrado permanece en `openspec/changes/limpieza-pedidos-test/specs/limpieza-pedidos-test/spec.md`. El delta agrega un requisito específico sin repetir CA-1 a CA-3.
+- `limpieza-pedidos-test` incorpora la conducta ante rechazos, respuestas anómalas y fallos en los dos casos REST. El contrato integrado permanece en la [especificación principal](../../../specs/limpieza-pedidos-test/spec.md). El delta agrega un requisito específico sin repetir CA-1 a CA-3.
 
 ## Impacto
 

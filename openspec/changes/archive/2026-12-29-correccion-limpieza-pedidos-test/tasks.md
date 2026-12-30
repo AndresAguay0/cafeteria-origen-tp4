@@ -30,14 +30,14 @@ No marcar tareas antes de completar `npm test` en condiciones autorizadas. Conse
 ## Evidencia de cierre documental
 
 - **1.1–1.2 y 2.1–2.5.** El PR #174 integró la especificación antes del RED `c035873`, que registró las regresiones de selector, omisiones y limpieza de CA-19 y CA-20 con dobles. El acuerdo de alcance conservó los casos REST y sus aserciones.
-- **3.1–3.3 y 4.1–4.2.** El PR #196 integró las correcciones y la adopción de reserva. El piloto `05eb5e6` acreditó CA-19 y CA-20, con salida `0` y registro vacío. El PR #224 integró la corrección de la delegación y sus regresiones de limpieza, y CA-5 de `integracion-runners-reserva` registró la ejecución de los casos históricos y los hijos sobre `d7829a6`. [Piloto reservado de pedidos](../../../docs/base-testing.md#piloto-reservado-de-pedidos-en-ubuntu-wsl-2) · [Validación funcional Docker](../../../docs/base-testing.md#resultado-de-la-validación-funcional-docker--23122026).
+- **3.1–3.3 y 4.1–4.2.** El PR #196 integró las correcciones y la adopción de reserva. El piloto `05eb5e6` acreditó CA-19 y CA-20, con salida `0` y registro vacío. El PR #224 integró la corrección de la delegación y sus regresiones de limpieza, y CA-5 de `integracion-runners-reserva` registró la ejecución de los casos históricos y los hijos sobre `d7829a6`. [Piloto reservado de pedidos](../../../../docs/base-testing.md#piloto-reservado-de-pedidos-en-ubuntu-wsl-2) · [Validación funcional Docker](../../../../docs/base-testing.md#resultado-de-la-validación-funcional-docker--23122026).
 
 ### Conciliación de 4.3
 
 | Comprobación | Registro existente |
 | --- | --- |
-| `npm run check:security` | ✔ 37/37 críticos, tres avisos y salida `0` en Windows, con entradas equivalentes a `43b1733`. Se conserva el 37/37 histórico de `d7148c6` como antecedente. [Verificaciones estáticas](../../../docs/base-testing.md#verificaciones-estáticas-con-entradas-equivalentes). |
-| Typecheck | Se reutiliza la aprobación de los dos proyectos de `8edbf85`, con entradas equivalentes a `43b1733`. [Registro de la corrección](../../../USO-DE-IA.md#2026-12-28--regresiones-de-la-validación-integral). |
-| Funcional y seguridad | En `43b1733`, `npm test` aprobó 304/304 Node y 2172/2172 Vitest. `npm run test:seguridad` aprobó las seis selecciones y el complemento de 20 archivos. Ambos terminaron con salida `0` y sus cierres quedaron confirmados. [Acreditación de la revisión común](../../../docs/base-testing.md#acreditación-integral-de-la-revisión-común). |
+| `npm run check:security` | ✔ 37/37 críticos, tres avisos y salida `0` en Windows, con entradas equivalentes a `43b1733`. Se conserva el 37/37 histórico de `d7148c6` como antecedente. [Verificaciones estáticas](../../../../docs/base-testing.md#verificaciones-estáticas-con-entradas-equivalentes). |
+| Typecheck | Se reutiliza la aprobación de los dos proyectos de `8edbf85`, con entradas equivalentes a `43b1733`. [Registro de la corrección](../../../../USO-DE-IA.md#2026-12-28--regresiones-de-la-validación-integral). |
+| Funcional y seguridad | En `43b1733`, `npm test` aprobó 304/304 Node y 2172/2172 Vitest. `npm run test:seguridad` aprobó las seis selecciones y el complemento de 20 archivos. Ambos terminaron con salida `0` y sus cierres quedaron confirmados. [Acreditación de la revisión común](../../../../docs/base-testing.md#acreditación-integral-de-la-revisión-común). |
 
 **4.3 acreditada.** Los cuatro resultados quedan vinculados con la revisión común y sus entradas equivalentes. La incidencia de pedidos de `migracion-tests-funcionales-tp4` 1.4 conserva la acreditación de su propio recorrido.

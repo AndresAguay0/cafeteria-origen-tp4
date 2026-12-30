@@ -950,7 +950,7 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 
 **Limitaciones** — No se ejecutaron pruebas funcionales ni de seguridad, no se accedió a PostgreSQL, no se utilizó Docker y no se modificó código de producción ni tests existentes. La implementación y las verificaciones reales quedan condicionadas a la aprobación e integración de la especificación y a la acreditación de las garantías de aislamiento.
 
-**Evidencia** — [Especificación de corrección de limpieza de pedidos](openspec/changes/correccion-limpieza-pedidos-test/).
+**Evidencia** — [Especificación de corrección de limpieza de pedidos](openspec/changes/archive/2026-12-29-correccion-limpieza-pedidos-test/).
 
 **Sesión de Codex** — [Especificación SDD de corrección de limpieza de pedidos](docs/sesiones/ailen-spec-correccion-limpieza-pedidos-test-abreviada.md).
 
