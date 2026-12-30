@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import request from 'supertest';
 
-import app from '../src/app';
-import { sesiones } from '../src/middleware/sesion';
-import type { Rol } from '../src/tipos';
-import { prepararBase } from './helpers';
+import app from '../../src/app';
+import { sesiones } from '../../src/middleware/sesion';
+import type { Rol } from '../../src/tipos';
+import { prepararBase } from '../helpers';
 
 /**
  * Tests de seguridad de los reportes por REST (change autorizacion-reportes-rest, falla 18,

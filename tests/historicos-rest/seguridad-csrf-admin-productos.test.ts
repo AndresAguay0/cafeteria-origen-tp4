@@ -4,11 +4,11 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
 
-import app from '../src/app';
-import * as db from '../src/db';
-import { sesiones } from '../src/middleware/sesion';
-import type { Rol } from '../src/tipos';
-import { prepararBase } from './helpers';
+import app from '../../src/app';
+import * as db from '../../src/db';
+import { sesiones } from '../../src/middleware/sesion';
+import type { Rol } from '../../src/tipos';
+import { prepararBase } from '../helpers';
 
 /**
  * Tests de seguridad del control anti-CSRF en las rutas REST de escritura de productos del panel

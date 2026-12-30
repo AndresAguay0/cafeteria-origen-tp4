@@ -218,8 +218,8 @@ En REST, el [middleware de CSRF](src/middleware/csrf.ts) se aplica a los método
 |---|---|
 | Mutaciones GraphQL | [servidor-graphql, CA-5 a CA-7](tests/seguridad-graphql.test.ts): `text/plain`, formularios y GET |
 | `logout` por GraphQL | [sesion, CA-15 y CA-16](tests/seguridad-sesion-graphql.test.ts): petición simple y GET |
-| Productos del panel | [csrf-admin-productos, CA-1 a CA-15](tests/seguridad-csrf-admin-productos.test.ts): sin token, token incorrecto, token de otra sesión, `Origin` y `Referer` ajenos |
-| Borrado de reseñas | [resenas-rest, CA-5](tests/seguridad-resenas-rest.test.ts): ADMIN sin token |
+| Productos del panel | [csrf-admin-productos, CA-1 a CA-15](tests/historicos-rest/seguridad-csrf-admin-productos.test.ts): sin token, token incorrecto, token de otra sesión, `Origin` y `Referer` ajenos |
+| Borrado de reseñas | [resenas-rest, CA-5](tests/historicos-rest/seguridad-resenas-rest.test.ts): ADMIN sin token |
 | Pedidos | [Batería del TP4](tests/seguridad.test.ts), «existe un token anti-CSRF y las peticiones sin token se rechazan» |
 
 La [especificación de csrf-admin-productos](openspec/changes/csrf-admin-productos/) sigue en `openspec/changes/`. Sus tests arman la sesión y el token en el servidor, así que no dependen del front. El test del TP4 solo prueba `POST /api/pedidos` y acepta cualquier estado mayor o igual a 400.
@@ -252,8 +252,8 @@ En GraphQL, cada resolver de administración, reportes y borrado de reseñas lla
 | Mutaciones de productos | [administracion-productos, CA-1 y CA-2](tests/seguridad-administracion-productos.test.ts) |
 | Reportes GraphQL | [reportes, CA-1 y CA-2](tests/seguridad-reportes-graphql.test.ts) |
 | `eliminarResena` | [resenas, CA-21 y CA-22](tests/seguridad-resenas-graphql.test.ts) |
-| Cinco rutas GET de `/api/reportes` | [autorizacion-reportes-rest, CA-1 a CA-3](tests/seguridad-reportes-rest.test.ts) |
-| `DELETE /api/comentarios/:id` | [resenas-rest, CA-1 a CA-3](tests/seguridad-resenas-rest.test.ts) |
+| Cinco rutas GET de `/api/reportes` | [autorizacion-reportes-rest, CA-1 a CA-3](tests/historicos-rest/seguridad-reportes-rest.test.ts) |
+| `DELETE /api/comentarios/:id` | [resenas-rest, CA-1 a CA-3](tests/historicos-rest/seguridad-resenas-rest.test.ts) |
 
 La última brecha cerrada fue la de los reportes REST, que respondían sin sesión. La [especificación](openspec/specs/autorizacion-reportes-rest/spec.md) pide 401 sin sesión, o con sesión vencida o desconocida, y 403 para CLIENTE, MOZO y BARISTA, sin datos de los reportes en el rechazo. Al commit rojo `9b0d35c`, con CA-1 y CA-2 fallando por estado 200, siguió el verde `c4fd561`. PR #136 lo integró. CA-3, la lectura de un ADMIN, pasó desde el principio. El [registro de tareas](openspec/changes/archive/2026-12-19-autorizacion-reportes-rest/tasks.md) anota la comprobación sobre el servidor real (401 sin cookie) y el panel de un ADMIN con datos.
 
