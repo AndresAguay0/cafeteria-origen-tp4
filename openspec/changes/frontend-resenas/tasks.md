@@ -49,8 +49,8 @@ El [balance del 23/12](../../../docs/cierre-frontend-integrante-d.md#balance-del
 
 ## 7. Integración
 
-- [ ] 7.1 Verificar con endpoint, resolvers, consultar y sesion.js reales la convivencia con catálogo, carrito y pedidos. Coordinar con E el recorrido Playwright sin duplicarlo. Registrar npm test sin Docker y los tres comandos de AGENTS.md en Docker. Documentar validación, permisos, errores y evidencia de IA en la revisión.
-  - La validación manual del 29/12/2026 en Docker privado sobre `aa398b6`, con entradas equivalentes a `8b43357`, aporta evidencia de publicación autenticada, autoría, recarga del listado y continuidad pública. La constancia distingue las observaciones en capturas de los resultados informados manualmente. Siguen pendientes la coordinación de Playwright con E y las dos invocaciones Docker de funcionales y seguridad. [Registro y pendientes](../../../docs/verificacion-manual-frontend.md#integración-de-sesión-y-reseñas-del-29122026).
+- [ ] 7.1 Verificar con endpoint, resolvers, consultar y sesion.js reales la convivencia con catálogo, carrito y pedidos. Coordinar con E el recorrido Playwright sin duplicarlo. Registrar el funcional sin Docker, el funcional en Docker privado, la seguridad desde WSL y el checklist ✔ en Compose conforme a la matriz acreditada. Documentar validación, permisos, errores y evidencia de IA en la revisión.
+  - Conciliación para revisión. Se propone acreditar 7.1 con la validación manual del 29/12 en `aa398b6`, con entradas equivalentes a `8b43357`, y los dos Playwright aprobados. La publicación, autoría y recarga constan en el registro manual. CA-11 y CA-12 aportan la continuidad de los recorridos públicos y de barra. Queda abierta hasta registrar la conformidad de E. [Evidencia y alcance](../../../docs/cierre-frontend-integrante-d.md#propuesta-de-acreditación-de-sesión-y-reseñas).
 
 ### Validación de integración — 2026-12-21
 

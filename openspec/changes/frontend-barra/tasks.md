@@ -9,6 +9,7 @@ Cada CA-N debe tener al menos una prueba cuyo nombre lo cite. Mantener las regre
   - Confirmar la disponibilidad de orden: OrdenPedido en Query.pedidos según la decisión 50 y el cambio cola-barra.
   - Actualización documental del 22/12/2026: A confirmó la decisión 50 y el contrato de PR #124/#150: FIFO por ID ASC en ambos alias de barra; DESC predeterminado en `Query.pedidos` y fijo para `Mesa.pedidos`; 50 por estado; dos alias independientes sin garantía de instantánea común; cuatro consultas SQL, profundidad 4 y costo 802; ítems vacíos admitidos; transiciones generales PENDIENTE→CANCELADO y LISTO→ENTREGADO, mientras la barra solo expone PENDIENTE→EN_PREPARACION→LISTO. La aprobación de acuerdos de recuperación por límite de tasa con C sigue pendiente; no se cierra 1.1. La confirmación actual no se retrodata como acuerdo previo al RED.
 - [ ] 1.2 Antes de implementar, disponer con E de Vitest y DOM aislado, temporizadores simulados y promesas controlables. Registrar la línea de base sin Docker y simular solo los contratos de consultar y sesión. No duplicar pruebas de transporte, autenticación, SQL, DataLoader ni autorización del backend.
+  - Conciliación para revisión. `30f32f4`, `c74c72b` y `8f69b6e` anteceden a `b6d8050`. Las suites documentan el DOM aislado y los dobles de sesión y consulta. La confirmación del 22/12 registra soporte de temporizadores simulados y promesas controlables con restauración. Falta constancia de coordinación con E antes de implementar. [Evidencia y alcance](../../../docs/cierre-frontend-integrante-d.md#infraestructura-y-coordinación-previa).
   - Revisión documental del 22/12/2026: Permanece abierta por el requisito temporal «Antes de implementar, disponer con E». La confirmación del 22/12 es posterior a la implementación y no acredita esa coordinación previa. Se reconocen Vitest, DOM aislado, restauración de temporizadores, dobles de consulta/sesión y línea de base común; los antecedentes de pruebas se conservan. La confirmación general tampoco documenta expresamente el acuerdo previo sobre promesas controlables. No se modifica retrospectivamente el orden de preparación y RED. Confirmación de Ailén Villalba (E) a las 01:28; ampliación a las 03:44, comunicadas por Valentina en esta revisión. Es una confirmación posterior a los ciclos RED, no una coordinación previa. Véanse las fuentes y los límites en [Preparación y coordinación](../../../docs/cierre-frontend-integrante-d.md#preparación-y-coordinación).
   - Ampliación actual del 22/12/2026: E confirma que temporizadores simulados y promesas controlables forman parte de la infraestructura aprobada, con restauración entre pruebas. Esto acredita el soporte actual, pero no el requisito «antes de implementar»; 1.2 permanece pendiente.
 
@@ -59,7 +60,8 @@ Las regresiones posteriores cubren los casos de listas, tiempos, destino manipul
 
 ## 8. Integración
 
-- [ ] 8.1 Verificar endpoint, resolvers, cliente GraphQL y sesión reales con costo y consistencia de alias. Coordinar con E Playwright con reset y seed desde creación pública hasta LISTO. Registrar npm test sin Docker, los tres comandos de AGENTS.md en Docker y el recorrido E2E. Documentar validaciones, permisos, errores y evidencia de IA.
+- [x] 8.1 Verificar endpoint, resolvers, cliente GraphQL y sesión reales con costo y consistencia de alias. Coordinar con E Playwright con reset y seed desde creación pública hasta LISTO. Registrar el funcional sin Docker, el funcional en Docker privado, la seguridad desde WSL, el checklist ✔ en Compose y el recorrido E2E conforme a la matriz acreditada. Documentar validaciones, permisos, errores y evidencia de IA.
+  - Conciliación para revisión. CA-12 de Playwright, validado por E, sigue el mismo ID desde su creación pública por GraphQL hasta LISTO. Las constancias de cola y límites acreditan el costo y los resultados por alias. [Matriz y evidencia por tarea](../../../docs/cierre-frontend-integrante-d.md#conciliación-de-acreditaciones-con-e).
 
 ## Actualización del 24/12/2026
 
@@ -107,5 +109,5 @@ y la integración 8.1.
 
 Las tareas **3.1, 6.1 y 7.1** quedan acreditadas con esa cobertura focalizada
 y el `npm test` de `43b1733` (304/304 Node y 2172/2172 Vitest, salida `0`).
-La integración real de **8.1** y la salvedad histórica de **1.2** siguen
+En ese corte la integración real de **8.1** y la salvedad histórica de **1.2** seguían
 abiertas. [Cierre de D](../../../docs/cierre-frontend-integrante-d.md#cierre-documental-de-cinco-regresiones-con-la-revisión-común).
