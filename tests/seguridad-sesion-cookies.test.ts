@@ -200,10 +200,10 @@ function registrarHistoricos() {
       const { cookie } = abrirSesion(`prueba ${crypto.randomUUID()}`);
       assert.match(cookie, /%20/, 'la cookie tiene que llevar el espacio codificado');
 
-      const res = await obtener('/api/auth/yo', cookie);
+      const res = await graphql(cookie, YO);
 
       assert.equal(res.status, 200);
-      assert.equal(res.body.usuario?.username, USUARIO_PRUEBA);
+      assert.deepEqual(res.body, { data: { yo: { usuario: USUARIO_PRUEBA } } });
     });
 
     test('CA-4: login por GraphQL funciona con una cookie mal codificada', async () => {
@@ -330,21 +330,26 @@ function registrarHistoricos() {
       assert.deepEqual(obtenido, esperado);
     });
 
-    test('CA-9: una cookie mal codificada no saltea el control anti-CSRF del logout por REST', async () => {
+    test('CA-9: una petición simple de logout con una cookie mal codificada es rechazada por Apollo', async () => {
       const { sid, cookie } = abrirSesion();
       const obtenido: Resultados = {};
       const esperado: Resultados = {};
 
       for (const { orden, cabecera } of ordenes(cookie)) {
-        const res = await logoutRest(cabecera);
+        const res = await request(app).post('/graphql')
+          .set('Cookie', cabecera)
+          .type('text/plain')
+          .send(JSON.stringify({ query: LOGOUT }));
         obtenido[orden] = {
           estado: res.status,
           cuerpo: res.body,
+          venceSid: venceSid(res),
           laSesionSigue: sesiones.has(sid),
         };
         esperado[orden] = {
-          estado: 403,
-          cuerpo: { error: 'Token anti-CSRF inválido o faltante.' },
+          estado: 400,
+          cuerpo: { errors: [{ message: 'Los datos enviados no son válidos.', extensions: { code: 'BAD_USER_INPUT' } }] },
+          venceSid: false,
           laSesionSigue: true,
         };
       }

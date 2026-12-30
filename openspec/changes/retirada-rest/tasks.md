@@ -32,8 +32,10 @@
 ## 4. Seguridad y admisión
 
 - [ ] 4.1 Rojo. Trasladar las aserciones enumeradas en la matriz de seguridad a los casos vigentes. Verificar sesión CA-69/70/71, cookies CA-1 a CA-9 aplicables, administración CA-75/76, imágenes CA-31/73/74, falla 30 por rol y servidor CA-29/31. Cubrir retorno sin hash, dos variantes de login inválido, recuperación tras el límite y los dos perfiles del diagnóstico retirado con sus agentes respectivos.
+  - RED preparado. [Matriz por caso, equivalentes GraphQL y acreditaciones reales pendientes](../../../docs/sesiones/retirada-rest-red-seguridad.md#correcciones-de-la-consigna).
 - [ ] 4.2 Verde. Adaptar helpers, registros, selección, exclusiones, grafo, transporte y recorrido E. Confirmar con Vitest el rechazo antes de efectos, el drenaje y la limpieza, ausencia de dobles permisivos y conservación del confinamiento de uploads. Actualizar la justificación individual por caso de seguridad retirado.
 - [ ] 4.3 Rojo. Verificar servidor CA-29/31 en el checklist con la ruta retirada, con una ruta de diagnóstico presente en una fixture y con controles de sesión, CSRF y validación ausentes en fixtures de comprobación.
+  - RED reproducido con nueve fallos esperados. [Fixtures estáticas y selección aislada](../../../docs/sesiones/retirada-rest-red-seguridad.md#evidencia-aislada).
 - [ ] 4.4 Verde. Trasladar los controles del checklist a las ubicaciones vigentes. Comprobar que el resultado falla si falta un control, además de verificar que `npm run check:security` termina en ✔ en el perfil aprobado.
 
 ## 5. Composición y evidencias

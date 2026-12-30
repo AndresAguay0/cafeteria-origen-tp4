@@ -10,11 +10,11 @@ import * as db from '../src/db';
 import { sesiones } from '../src/middleware/sesion';
 import { ejecutarComando } from '../src/services/conexion.service';
 import type { Rol } from '../src/tipos';
-import { agente, login, prepararBase } from './helpers';
+import { prepararBase } from './helpers';
 
 /**
  * Tests de seguridad de la administración (change administracion): permisos, validación de la
- * entrada, corte del ping y respuestas REST sin el hash de la contraseña.
+ * entrada, corte del ping y respuestas GraphQL sin el hash de la contraseña.
  *
  * Usan la app real, con el esquema y los resolvers reales. La base es la misma que usa la
  * app, así que cada test trabaja con usuarios propios, que se borran al terminar. Nunca se
@@ -36,8 +36,12 @@ const HASH_BCRYPT = /\$2[aby]\$\d{2}\$/;
 /** Valor de `_csrf` de las sesiones de prueba. */
 const TOKEN_CSRF = 'token-prueba';
 
-/** Campos de un usuario en las respuestas REST, en orden alfabético. */
-const CAMPOS_REST = ['creado_en', 'id', 'nombre', 'rol', 'username'];
+/** Campos de un usuario en las respuestas GraphQL, en orden alfabético. */
+const CAMPOS_PUBLICOS = ['id', 'nombre', 'rol', 'usuario'];
+
+const LOGIN = `mutation Login($usuario: String!, $contrasena: String!) {
+  login(usuario: $usuario, contrasena: $contrasena) { id nombre }
+}`;
 
 const YO = '{ yo { id rol } }';
 
@@ -364,63 +368,72 @@ describe('Seguridad · Administración', () => {
     assert.ok(!error.includes(marca), 'error no tiene que contener el texto de stderr');
   });
 
-  // ---------- REST: respuestas sin el hash ----------
+  // ---------- GraphQL: respuestas públicas de usuarios ----------
 
-  test('CA-26: GET /api/admin/usuarios no devuelve el hash', async () => {
-    const res = await request(app).get('/api/admin/usuarios').set('Cookie', cookieAdmin);
-
+  test('CA-26: usuarios devuelve campos públicos sin hash', async () => {
+    const res = await ejecutar(cookieAdmin, USUARIOS);
     assert.equal(res.status, 200);
-    const usuarios: Record<string, unknown>[] = res.body.usuarios;
-    assert.ok(usuarios.some((u) => u.id === admin.id), 'tiene que incluir al ADMIN de prueba');
-    for (const usuario of usuarios) assert.deepEqual(Object.keys(usuario).sort(), CAMPOS_REST);
+    assert.equal(res.body.errors, undefined);
+    const usuarios: Record<string, unknown>[] = res.body.data.usuarios;
+    assert.ok(usuarios.some(usuario => usuario.id === String(admin.id)), 'tiene que incluir al ADMIN de prueba');
+    for (const usuario of usuarios) assert.deepEqual(Object.keys(usuario).sort(), CAMPOS_PUBLICOS);
     assert.doesNotMatch(res.text, HASH_BCRYPT);
   });
 
-  test('CA-27: PUT /api/admin/usuarios/:id no devuelve el hash', async () => {
+  test('CA-27: actualizarUsuario devuelve campos públicos sin hash', async () => {
     const otro = await insertarUsuario('ca27', 'mozo');
     const clave = 'Clave_Nueva_27_2026!';
+    const consulta = `mutation ActualizarUsuario($id: ID!, $input: ActualizarUsuarioInput!) {
+      actualizarUsuario(id: $id, input: $input) { id usuario nombre rol }
+    }`;
+    const id = String(otro.id);
 
-    for (const cambios of [{ nombre: 'Nombre nuevo' }, { password: clave }]) {
-      const res = await request(app)
-        .put(`/api/admin/usuarios/${otro.id}`)
-        .set('Cookie', cookieAdmin)
-        .send({ ...cambios, _csrf: TOKEN_CSRF });
-
-      const caso = Object.keys(cambios)[0];
+    for (const input of [{ nombre: 'Nombre nuevo' }, { contrasena: clave }]) {
+      const res = await ejecutar(cookieAdmin, consulta, { id, input });
+      const caso = Object.keys(input)[0];
       assert.equal(res.status, 200, caso);
-      assert.deepEqual(Object.keys(res.body).sort(), CAMPOS_REST, caso);
-      assert.equal(res.body.id, otro.id, caso);
-      assert.equal(res.body.nombre, 'Nombre nuevo', caso);
+      assert.deepEqual(res.body, {
+        data: { actualizarUsuario: { id, usuario: otro.username, nombre: 'Nombre nuevo', rol: 'MOZO' } },
+      }, caso);
       assert.doesNotMatch(res.text, HASH_BCRYPT, caso);
     }
 
-    const ingreso = await login(agente(), otro.username, clave);
-    assert.equal(ingreso.status, 200, 'tiene que poder iniciar sesión con la contraseña nueva');
+    const noPublico = await ejecutar(cookieAdmin, consulta.replace('nombre rol', 'nombre rol password'), {
+      id, input: { nombre: 'Nombre no aplicado' },
+    });
+    assert.deepEqual(noPublico.body, { errors: ENTRADA_INVALIDA });
+    assert.doesNotMatch(noPublico.text, HASH_BCRYPT);
+
+    const ingreso = await ejecutar(null, LOGIN, { usuario: otro.username, contrasena: clave });
+    assert.equal(ingreso.status, 200);
+    assert.deepEqual(ingreso.body, { data: { login: { id, nombre: 'Nombre nuevo' } } });
   });
 
-  test('CA-28: POST /api/admin/cambiar-contrasena no devuelve el hash', async () => {
+  test('CA-28: cambiarMiContrasena devuelve campos públicos y conserva el hash solo en la base', async () => {
     const otroAdmin = await insertarUsuario('ca28', 'admin');
     const clave = 'Clave_Nueva_28_2026!';
+    const consulta = `mutation CambiarMiContrasena($nueva: String!) {
+      cambiarMiContrasena(nueva: $nueva) { id usuario nombre rol }
+    }`;
+    const cookie = abrirSesion(otroAdmin);
+    const noPublico = await ejecutar(cookie, consulta.replace('nombre rol', 'nombre rol password'), { nueva: clave });
+    assert.deepEqual(noPublico.body, { errors: ENTRADA_INVALIDA });
+    assert.doesNotMatch(noPublico.text, HASH_BCRYPT);
 
-    const res = await request(app)
-      .post('/api/admin/cambiar-contrasena')
-      .set('Cookie', abrirSesion(otroAdmin))
-      .send({ nueva: clave, _csrf: TOKEN_CSRF });
-
+    const res = await ejecutar(cookie, consulta, { nueva: clave });
     assert.equal(res.status, 200);
-    assert.deepEqual(Object.keys(res.body).sort(), ['mensaje', 'usuario']);
-    assert.equal(res.body.mensaje, 'Contraseña actualizada.');
-    assert.deepEqual(Object.keys(res.body.usuario).sort(), CAMPOS_REST);
-    assert.equal(res.body.usuario.id, otroAdmin.id);
+    assert.deepEqual(res.body, { data: { cambiarMiContrasena: {
+      id: String(otroAdmin.id), usuario: otroAdmin.username, nombre: otroAdmin.nombre, rol: 'ADMIN',
+    } } });
     assert.doesNotMatch(res.text, HASH_BCRYPT);
 
     const { rows } = await db.query<{ password: string }>(
-      'SELECT password FROM usuarios WHERE id = $1',
-      [otroAdmin.id]
+      'SELECT password FROM usuarios WHERE id = $1', [otroAdmin.id],
     );
     assert.match(rows[0].password, HASH_BCRYPT);
     assert.ok(await bcrypt.compare(clave, rows[0].password), 'el hash es de la contraseña nueva');
-    const ingreso = await login(agente(), otroAdmin.username, clave);
-    assert.equal(ingreso.status, 200, 'tiene que poder iniciar sesión con la contraseña nueva');
+    const ingreso = await ejecutar(null, LOGIN, { usuario: otroAdmin.username, contrasena: clave });
+    assert.equal(ingreso.status, 200);
+    assert.deepEqual(ingreso.body, { data: { login: { id: String(otroAdmin.id), nombre: otroAdmin.nombre } } });
   });
 });
