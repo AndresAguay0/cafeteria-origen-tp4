@@ -1,6 +1,6 @@
 # RED de conservación de seguridad y del checklist
 
-Base `109b6bb`. Alcance de 4.1 y 4.3 de `retirada-rest`. La matriz registra los destinos y las condiciones pendientes por caso. La revisión aislada solo acredita los controles que ejercita. [Matriz aprobada](../../openspec/changes/retirada-rest/design.md#matriz-de-seguridad-y-de-transporte) · [Superficie HTTP aprobada](../../openspec/changes/retirada-rest/specs/servidor-graphql/spec.md#requirement-superficie-http-final)
+Base `109b6bb`. Alcance de 4.1 y 4.3 de `retirada-rest`. La matriz registra los destinos y las condiciones pendientes por caso. La revisión aislada solo acredita los controles que ejercita. [Matriz aprobada](../../openspec/changes/archive/2026-12-31-retirada-rest/design.md#matriz-de-seguridad-y-de-transporte) · [Superficie HTTP aprobada](../../openspec/changes/archive/2026-12-31-retirada-rest/specs/servidor-graphql/spec.md#requirement-superficie-http-final)
 
 ## Correcciones de la consigna
 

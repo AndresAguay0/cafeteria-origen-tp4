@@ -78,7 +78,7 @@ Los pedidos de cualquier estado MUST sumar en los cuatro reportes, también los 
 - **THEN** `facturacion` trae `facturado` 0 y `pedidos` 0, `ticketPromedio` es 0, `cantidadVendidaPorTipo` es una lista vacía y `masVendido` es `null`
 - **AND** la respuesta no tiene errores
 
-### Requirement: Período de los reportes
+### Requirement: Período y resultados sin filtros
 En los cuatro reportes, `desde` y `hasta` SHALL ser fechas existentes con formato `AAAA-MM-DD`, interpretadas en hora de Argentina (`America/Argentina/Buenos_Aires`), y filtrar por la fecha de creación del pedido con los dos días completos incluidos (dec. 10, 27 y 53). Omitidas o `null`, ese extremo no se limita. Una fecha inválida, o `desde` posterior a `hasta`, MUST rechazarse con `extensions.code` `BAD_USER_INPUT`.
 
 #### Scenario: CA-10 el período incluye los dos días completos en hora de Argentina
@@ -96,11 +96,10 @@ En los cuatro reportes, `desde` y `hasta` SHALL ser fechas existentes con format
 - **AND** la segunda cuenta todos los pedidos de la base, menos los del primer día
 - **AND** enviar `null` en el otro extremo da el mismo resultado que omitirlo
 
-#### Scenario: CA-12 sin filtros, los reportes coinciden con el REST, salvo el desempate de masVendido
-- **GIVEN** un ADMIN con sesión y pedidos en la base
-- **WHEN** consulta los cuatro reportes sin `desde` ni `hasta`, y las cuatro rutas equivalentes de `/api/reportes`
-- **THEN** `facturacion`, `cantidadVendidaPorTipo` y `ticketPromedio` coinciden con el REST, con los importes redondeados al entero más cercano
-- **AND** `masVendido` tiene las mismas `unidades` que el REST; el producto solo puede ser otro si hay un empate, que se resuelve como en CA-6
+#### Scenario: CA-12 resultados sin filtros sobre un conjunto conocido
+- **GIVEN** un ADMIN con sesión y una fixture aislada de pedidos e ítems con importes, tipos, cantidades y empate de producto conocidos
+- **WHEN** consulta los cuatro reportes por GraphQL sin `desde` ni `hasta`
+- **THEN** los resultados completos coinciden con los importes redondeados, las unidades agrupadas, el ticket promedio y el desempate de menor ID calculados independientemente a partir de la fixture
 
 #### Scenario: CA-13 rechaza fechas inválidas con BAD_USER_INPUT
 - **GIVEN** un ADMIN con sesión

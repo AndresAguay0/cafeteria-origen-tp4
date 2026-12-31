@@ -121,7 +121,7 @@ En `crearProducto` y `actualizarProducto`, el `nombre` recortado MUST NOT ser ig
 - **THEN** la respuesta no tiene errores
 - **AND** el producto vuelve a aparecer en `productos`
 
-### Requirement: Baja lógica
+### Requirement: Baja lógica y consulta de pedidos históricos
 `eliminarProducto` SHALL dejar `activo = false` y devolver `true`, sin borrar la fila. Sobre un producto que ya está inactivo MUST devolver `true` sin cambiar nada. Un id inexistente MUST responder `NOT_FOUND`. Los pedidos que incluyen un producto dado de baja MUST seguir consultándose con ese producto.
 
 #### Scenario: CA-17 eliminarProducto da de baja el producto
@@ -147,36 +147,8 @@ En `crearProducto` y `actualizarProducto`, el `nombre` recortado MUST NOT ser ig
 - **WHEN** ejecuta `actualizarProducto` con un `input` válido y `eliminarProducto`, con un `id` mal formado: `abc`, `0`, `-1`, `1.5`, `1e1`, vacío y `2147483648`
 - **THEN** cada respuesta tiene un error con `extensions.code` `BAD_USER_INPUT` y no trae datos
 
-#### Scenario: CA-21 un pedido con un producto dado de baja se sigue consultando por GET /api/pedidos/:id
+#### Scenario: CA-21 un pedido con un producto dado de baja se sigue consultando por GraphQL
 - **GIVEN** un pedido con un ítem de un producto, y un ADMIN con sesión
 - **WHEN** el ADMIN ejecuta `eliminarProducto` sobre ese producto
-- **AND** se consulta `GET /api/pedidos/:id` de ese pedido, sin sesión
-- **THEN** la respuesta es 200 y devuelve el ítem con su producto, su cantidad y su total sin cambios
-
-### Requirement: Reglas, conflicto y edición parcial en el REST
-Mientras exista el REST, `POST /api/admin/productos` y `PUT /api/admin/productos/:id` SHALL aplicar las mismas reglas de datos, porque usan el mismo service (dec. 55). Además, `tipo` MUST ser `espresso`, `filtrado` o `pasteleria`. El `PUT` MUST guardar solo los campos presentes en el cuerpo: deja de pisar los omitidos, `activo` incluido. Un nombre repetido, también si solo cambian las mayúsculas, MUST responder 409. Cualquier otro rechazo MUST responder 400. Ningún rechazo cambia datos.
-
-#### Scenario: CA-22 PUT /api/admin/productos/:id no pisa los campos omitidos
-- **GIVEN** un ADMIN con sesión y token anti-CSRF válido, y un producto inactivo con todos sus campos cargados
-- **WHEN** envía un `PUT` solo con `precio_base`
-- **THEN** la respuesta tiene estado 200
-- **AND** la base conserva el resto de los campos, y el producto sigue inactivo
-
-#### Scenario: CA-23 POST y PUT de /api/admin/productos rechazan datos fuera de regla con 400
-- **GIVEN** un ADMIN con sesión y token anti-CSRF válido, y un producto existente
-- **WHEN** envía un `POST` y un `PUT`, en un caso por cada valor:
-  - `nombre` vacío
-  - `precio_base` 0 y 2500.5
-  - `precio_por_gramo` -1
-  - `gramos` -1
-  - `tipo` `bebida` y `EXPRESO`
-  - `variedad` `Kenia`
-- **AND** envía un `PUT` con un cuerpo sin campos
-- **THEN** cada respuesta tiene estado 400
-- **AND** no se crea ningún producto y el existente no cambia
-
-#### Scenario: CA-24 POST y PUT de /api/admin/productos rechazan un nombre repetido con 409
-- **GIVEN** un ADMIN con sesión y token anti-CSRF válido, y dos productos existentes
-- **WHEN** envía un `POST` con el nombre del primero, otro con ese nombre con otras mayúsculas, y un `PUT` sobre el segundo con el nombre del primero con otras mayúsculas
-- **THEN** cada respuesta tiene estado 409
-- **AND** no se crea ningún producto y ninguno cambia
+- **AND** se consulta `pedido(id)` de ese pedido por GraphQL, sin sesión
+- **THEN** la respuesta es HTTP 200 sin errores, con los mismos producto, cantidad, subtotal y total del pedido

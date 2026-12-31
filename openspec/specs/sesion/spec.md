@@ -52,7 +52,7 @@ Si las credenciales no son válidas, `login` MUST rechazar la petición con `ext
 - **AND** no se crea ninguna sesión en el servidor
 
 ### Requirement: Validación de la entrada del login
-Si `usuario` o `contrasena` llegan vacíos, `login` MUST rechazar la petición con `extensions.code` `BAD_USER_INPUT`, con un mensaje que no repite la entrada (dec. 30). La entrada vacía MUST sumar un intento fallido al límite de intentos compartido con el REST (dec. 35).
+Si `usuario` o `contrasena` llegan vacíos, `login` MUST rechazar la petición con `extensions.code` `BAD_USER_INPUT`, con un mensaje que no repite la entrada (dec. 30). La entrada vacía MUST sumar un intento fallido al límite de intentos (dec. 35).
 
 #### Scenario: CA-7 rechaza usuario o contraseña vacíos con BAD_USER_INPUT y suma un intento fallido
 - **GIVEN** un visitante sin sesión
@@ -62,8 +62,8 @@ Si `usuario` o `contrasena` llegan vacíos, `login` MUST rechazar la petición c
 - **AND** la entrada suma un intento fallido al límite compartido (dec. 35)
 - **AND** no setea la cookie `sid`
 
-### Requirement: Límite de intentos de login compartido con el REST
-La API SHALL limitar los intentos fallidos de login a 5 cada 15 minutos por IP, con un solo contador para `login` de GraphQL y `POST /api/auth/login` del REST. Superado el límite, `login` MUST responder `extensions.code` `TOO_MANY_REQUESTS`, aunque las credenciales sean válidas. Los logins exitosos no MUST contar para el límite. Origen: VUL-14 en `VULNERABILIDADES.md`.
+### Requirement: Límite de intentos de login
+La API SHALL limitar los intentos fallidos de login a 5 cada 15 minutos por IP, para `login` de GraphQL. Superado el límite, `login` MUST responder `extensions.code` `TOO_MANY_REQUESTS`, aunque las credenciales sean válidas. Los logins exitosos no MUST contar para el límite. Origen: VUL-14 en `VULNERABILIDADES.md`.
 
 #### Scenario: CA-8 el sexto intento fallido responde TOO_MANY_REQUESTS
 - **GIVEN** 5 intentos de login fallidos desde la misma IP en los últimos 15 minutos
@@ -132,26 +132,6 @@ La API MUST rechazar un `logout` enviado como petición simple (`Content-Type` `
 - **AND** `logout` no se ejecuta
 - **AND** `yo` con la misma cookie `sid` sigue devolviendo el usuario
 
-### Requirement: Cookie de sesión compartida con el TP4
-GraphQL y `/api/auth/*` SHALL usar la misma cookie `sid` y el mismo almacén de sesiones. Una sesión iniciada por cualquiera de los dos MUST reconocerse en el otro, y un logout por GraphQL MUST cerrarla también para el REST.
-
-#### Scenario: CA-17 el REST reconoce un login hecho por GraphQL
-- **GIVEN** un usuario que ejecutó `login` por GraphQL con credenciales válidas
-- **WHEN** pide `GET /api/auth/yo` con la cookie `sid` que recibió
-- **THEN** la respuesta tiene estado 200
-- **AND** incluye el mismo usuario
-
-#### Scenario: CA-18 GraphQL reconoce un login hecho por el REST
-- **GIVEN** un usuario que inició sesión con `POST /api/auth/login` con credenciales válidas
-- **WHEN** consulta `yo` por GraphQL con la cookie `sid` que recibió
-- **THEN** la respuesta no tiene errores
-- **AND** `yo` devuelve el mismo usuario
-
-#### Scenario: CA-19 un logout por GraphQL cierra la sesión para el REST
-- **GIVEN** un usuario con sesión activa
-- **WHEN** ejecuta `logout` por GraphQL con su cookie `sid`
-- **THEN** `GET /api/auth/yo` con la misma cookie `sid` responde 401
-
 ### Requirement: yo devuelve el usuario de la sesión o null
 La query `yo` SHALL devolver el usuario de la sesión, con `rol` en mayúsculas. Si no hay sesión, si la sesión venció o si la cookie `sid` no corresponde a ninguna sesión, MUST devolver `null` sin errores (dec. 6).
 
@@ -202,29 +182,6 @@ query ObtenerCsrfToken {
 - **GIVEN** por separado error de transporte, estado distinto de 200, cuerpo ilegible, errors incluso con datos, data ausente o null, campo ausente, tipo distinto de cadena o null, cadena vacía o en blanco
 - **WHEN** se intenta preparar una escritura autenticada con cada respuesta simulada
 - **THEN** cada intento falla explícitamente sin revelar secretos, sin devolver null, sin otra búsqueda y sin enviar la escritura
-
-### Requirement: Transporte de las operaciones TP4
-El caso SHALL elegir explícitamente el recorrido autenticado o anónimo antes de adquirir el token. El auxiliar autenticado MUST NOT pasar al recorrido anónimo ante null o pérdida de la cookie. Las pruebas negativas deliberadas MUST poder omitir o alterar el token sin que el auxiliar lo reponga. GraphQL MUST conservar csrfPrevention de Apollo sin exigir el token REST.
-
-#### Scenario: CA-69 cuatro verbos con sesión
-- **GIVEN** un agente con sesión vigente y token obtenido según CA-66
-- **WHEN** se observa cada auxiliar protegido POST, PUT, PATCH y DELETE
-- **THEN** cada escritura lleva la misma sid y el token propio únicamente en X-CSRF-Token, conserva URL, parámetros y cuerpo de negocio y no agrega _csrf ni expone el token en registros
-- **AND** si antes del envío se pierde la sid o falta un token válido, el auxiliar autenticado falla y no envía ninguna escritura, incluso en rutas que aceptan anónimos
-
-#### Scenario: CA-70 flujos sin adquisición previa
-- **GIVEN** login REST inicial o repetido, alta y cambio de estado de pedido elegidos explícitamente como anónimos con agente sin sesión, y operaciones GraphQL JSON válidas de sesión
-- **WHEN** se observan las solicitudes de cada flujo
-- **THEN** se envían directamente sin búsqueda previa ni token REST, conservando cookies aplicables y las respuestas originales para datos válidos, login 200, alta 201, cambio 200 y GraphQL 200 sin errors
-
-### Requirement: Logout REST autenticado del TP4
-La regresión SHALL acreditar el cierre efectivo en servidor y cliente.
-
-#### Scenario: CA-71 cierre y reutilización de sid
-- **GIVEN** BARISTA con login 200, sid activa, GET /api/auth/yo 200 con su identidad y token propio según CA-66
-- **WHEN** envía POST /api/auth/logout del mismo origen con esa sesión y X-CSRF-Token
-- **THEN** recibe 200 con `{"mensaje":"Sesión cerrada."}` y Set-Cookie que vence sid en Path=/, y la entrada original desaparece del almacén
-- **AND** al reenviar explícitamente la sid original GET /api/auth/yo responde 401 y ObtenerCsrfToken responde HTTP 200 con data.csrfToken presente y null sin errors
 
 ### Requirement: Consulta del token CSRF propio
 
@@ -280,3 +237,21 @@ El panel SHALL usar la consulta nombrada mediante el cliente común para la subi
 - **GIVEN** el panel y las pruebas migrados
 - **WHEN** se solicita GET /api/auth/csrf-token con y sin sesión
 - **THEN** ambos pedidos reciben 404 con `Ruta no encontrada.` sin token y la consulta GraphQL sigue cumpliendo CA-24 y CA-25
+
+### Requirement: Transporte de sesión y de la subida protegida
+El auxiliar SHALL enviar `POST /api/admin/imagenes` con token propio leído según CA-66 a CA-68. MUST preservar las peticiones negativas deliberadas y el rechazo ante pérdida de sesión. Las operaciones GraphQL MUST conservar la prevención de CSRF de Apollo y usar el transporte JSON aprobado.
+
+#### Scenario: CA-69 el único POST REST autenticado conserva las protecciones de imágenes
+- **GIVEN** una sesión ADMIN verificada y el auxiliar de subida
+- **WHEN** se prepara una carga válida y se prueban por separado el token omitido y el token de otra sesión
+- **THEN** la escritura válida usa el token propio, y cada rechazo se observa sin que el auxiliar reponga el token ni escriba archivos, según `imagenes-ruta` y CA-31
+
+#### Scenario: CA-70 sesión y pedidos usan GraphQL directamente
+- **GIVEN** los casos de login inicial y repetido y de alta de pedido pública, con agentes aislados y el rol aprobado para cualquier cambio de estado
+- **WHEN** el participante envía `login`, `crearPedido` y `cambiarEstadoPedido` con sus variables válidas
+- **THEN** cada operación se envía solamente a `POST /graphql` JSON con cookies aplicables, sin lectura previa de token, y confirma HTTP 200, datos esperados y ausencia de errores
+
+#### Scenario: CA-71 cierre y reutilización de sid
+- **GIVEN** un BARISTA que inició sesión por GraphQL y cuya identidad y token propio fueron comprobados
+- **WHEN** ejecuta `logout` por GraphQL y vuelve a presentar la sid original
+- **THEN** el cierre devuelve `true` sin errores y vence la cookie; `yo` y `csrfToken` devuelven campos presentes con valor null sin errores y el almacén confirma la invalidación

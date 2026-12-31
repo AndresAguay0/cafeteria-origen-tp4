@@ -126,22 +126,6 @@ El sistema SHALL aceptar solo productos activos y conservar los renglones repeti
 - **WHEN** se envían dos renglones del mismo ID con cantidades 20 y 1
 - **THEN** se guardan y devuelven dos renglones con esas cantidades, subtotales 50000 y 2500 y total 52500.
 
-### Requirement: Compatibilidad REST transitoria
-
-El sistema SHALL preservar el contrato de POST /api/pedidos hasta completar la migración general.
-
-#### Scenario: CA-19 límite previo de REST
-
-- **GIVEN** una petición REST válida con mesa y cliente
-- **WHEN** se solicitan 100 unidades de un producto activo
-- **THEN** REST devuelve HTTP 201 y conserva la cantidad y el total calculado.
-
-#### Scenario: CA-20 obligatoriedad previa de REST
-
-- **GIVEN** una petición REST con ítems válidos
-- **WHEN** se omite mesa o se omite cliente
-- **THEN** REST devuelve HTTP 400 sin crear filas y mantiene su formato de error HTTP.
-
 ### Requirement: Cálculo y persistencia atómica
 
 El sistema SHALL usar calcularPrecio y confirmar la cabecera y sus ítems en una única transacción o revertir todas las escrituras.
@@ -157,12 +141,3 @@ El sistema SHALL usar calcularPrecio y confirmar la cabecera y sus ítems en una
 - **GIVEN** dos renglones válidos y un fallo inesperado simulado al insertar el segundo
 - **WHEN** se ejecuta crearPedido
 - **THEN** se revierte la transacción, otra conexión no encuentra cabecera ni ítems nuevos y se recibe extensions.code = INTERNAL_SERVER_ERROR con «Error interno.» sin SQL ni trazas.
-
-### Requirement: Efecto de CSRF sobre el alta REST del TP4
-Mientras exista POST /api/pedidos la regresión SHALL variar únicamente la cabecera anti-CSRF y comprobar persistencia en ambos pasos.
-
-#### Scenario: CA-72 rechazo y alta real
-- **GIVEN** un ADMIN autenticado, token de su sesión obtenido por GraphQL, mismo origen y cuerpo válido con mesa "1", cliente de prueba y una unidad de un producto activo existente
-- **WHEN** envía el POST sin token en ningún canal
-- **THEN** recibe 403 con error `Token anti-CSRF inválido o faltante.` y pedidos y pedido_items quedan sin cambios
-- **AND** al repetir con la misma sesión y cuerpo agregando solo X-CSRF-Token correcto recibe 201 con id nuevo y al releer hay exactamente un pedido adicional con ese id, mesa y cliente y un único ítem asociado del producto y cantidad enviados

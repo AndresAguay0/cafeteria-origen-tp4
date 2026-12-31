@@ -178,18 +178,12 @@ El sistema SHALL aplicar atómicamente solo los cuatro cambios permitidos y cons
 - **WHEN** se observa la transición autorizada y se simula un fallo después de actualizar y antes de confirmar
 - **THEN** ID y estado se ligan como parámetros SQL. Se devuelve extensions.code INTERNAL_SERVER_ERROR y el pedido sigue PENDIENTE sin bloqueos pendientes.
 
-### Requirement: Errores y migración
+### Requirement: Errores seguros en gestión de pedidos
 
-El sistema SHALL sanear los errores de GraphQL y preservar transitoriamente el contrato REST.
+El sistema SHALL sanear los errores de GraphQL.
 
 #### Scenario: CA-26 Mensajes seguros
 
 - **GIVEN** errores de permisos, entrada, ausencia e internos
 - **WHEN** se inspeccionan las respuestas GraphQL
 - **THEN** cada extensions.code conserva el mensaje fijo en castellano definido en el diseño sin entrada reflejada, SQL ni trazas.
-
-#### Scenario: CA-27 Compatibilidad REST
-
-- **GIVEN** más de 100 pedidos y uno abierto
-- **WHEN** el front consulta GET /api/pedidos con y sin mesa y PATCH /api/pedidos/:id/estado con preparando
-- **THEN** se conservan formato, estados HTTP y orden del listado anterior sin límite GraphQL implícito. El cambio válido sigue devolviendo preparando.

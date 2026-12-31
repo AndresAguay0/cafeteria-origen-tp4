@@ -1,6 +1,6 @@
 # Complemento histórico de seguridad de retirada REST
 
-Base local `0235494`. Aplicación de la [matriz de seguridad y transporte](../../openspec/changes/retirada-rest/design.md#matriz-de-seguridad-y-de-transporte) y de servidor CA-29/31. Se conservan los 17 archivos del inventario y su orden.
+Base local `0235494`. Aplicación de la [matriz de seguridad y transporte](../../openspec/changes/archive/2026-12-31-retirada-rest/design.md#matriz-de-seguridad-y-de-transporte) y de servidor CA-29/31. Se conservan los 17 archivos del inventario y su orden.
 
 ## Equivalencias y retiros por caso
 
