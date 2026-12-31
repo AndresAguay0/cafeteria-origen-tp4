@@ -581,3 +581,64 @@ Para completar `frontend-admin` 11.1, falta acreditar con E el panel en navegado
 Las capturas y observaciones existentes ya aportan parte de la matriz de roles. Falta acreditar las solicitudes del panel y el retiro de datos en ese contexto real. CA-11 y CA-12 se conservan como evidencia de sitio público y barra. E debe revisar cómo se registra este tramo del panel respecto del requisito Playwright de 11.1. La comprobación complementa las regresiones acreditadas y conserva todos los criterios aprobados.
 
 **Saldo de la propuesta:** 103 de 109 tareas cerradas y 6 pendientes. Cinco pendientes involucran a E. `frontend-admin` 1.1 conserva su saldo por acuerdos de diseño y aprobación, fuera de esta conciliación. Codex cotejó Git y las constancias versionadas para preparar este registro. Las evidencias de ejecución conservan la atribución de sus registros originales.
+
+## Cierre de implementación del integrante D — 31/12/2026
+
+Se completa la revisión final del frontend sobre dev en 8aec419.
+
+### Validaciones finales
+
+- OpenSpec estricto: 43/43 aprobadas.
+- TypeScript principal y Vitest: sin errores.
+- git diff --check: sin errores.
+- Sin diferencias respecto de d500ac5 en las fuentes,
+  scripts, pruebas y dependencias comparadas.
+- Regresión compartida acreditada por E:
+  302/302 Node y 2257/2257 Vitest.
+- Checklist compartido: 39/39 controles críticos aprobados.
+
+### Verificación del panel
+
+Se comprobó el acceso anónimo al panel y la respuesta
+GraphQL yo: null, sin exposición de datos administrativos.
+
+La verificación autenticada quedó limitada por las
+credenciales antiguas de la base local, incompatibles
+con la autenticación actual mediante bcrypt.
+
+No se modificaron usuarios, contraseñas ni volúmenes.
+
+### Balance final
+
+Implementación del integrante D finalizada, sin cambios
+adicionales de código identificados.
+
+Se conservan las evidencias compartidas y las salvedades
+de coordinación y acreditación previamente documentadas.
+
+Saldo formal de OpenSpec: 103/109 tareas acreditadas.
+
+La IA asistió en el diagnóstico del entorno, el cotejo
+de evidencias y la preparación del cierre documental.
+Las comprobaciones locales fueron ejecutadas por Valentina.
+
+
+### Verificación adicional del 31/12/2026
+
+- PostgreSQL aislado origen_test: CA-5 aprobado (1/1).
+- Reset y seed: 7/7 pruebas aprobadas.
+- Aplicación y PostgreSQL saludables.
+- Endpoint de salud: respuesta satisfactoria.
+- CLIENTE y BARISTA: acceso limitado visualmente a la cuenta propia, sin controles administrativos.
+- ADMIN y MOZO: se conserva la evidencia manual del 29/12.
+- No se modificaron los usuarios ni los datos del entorno habitual.
+
+Queda pendiente completar la inspección de las operaciones GraphQL administrativas y acreditar la coordinación formal con E.
+
+### Inspección de red del 31/12/2026
+
+- CLIENTE: únicamente ConsultarSesion al recargar el panel.
+- BARISTA: únicamente ConsultarSesion al recargar el panel.
+- Sin solicitudes administrativas observadas en ambos roles.
+- Se conserva la evidencia previa de ADMIN y MOZO del 29/12.
+- No se repitió la comprobación de carga diferida ni de respuestas pendientes con ADMIN.
