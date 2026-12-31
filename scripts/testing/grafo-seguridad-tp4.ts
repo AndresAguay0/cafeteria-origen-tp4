@@ -3,10 +3,11 @@ import type { SeleccionCalificada } from './bootstrap-reserva';
 import { registroSeguridadCa31, registroSeguridadTp4 } from './registro-seguridad-tp4';
 
 // El manifiesto fija las fuentes y sus dependencias de ejecución revisadas.
-// CA-31 conserva las huellas históricas. TP4 añade las fuentes revisadas para retirada-rest.
+// Cada selección incorpora sus propias huellas revisadas para retirada-rest.
 // Un cambio de fuente sigue rechazando la selección hasta su nueva acreditación.
 const manifiesto = require('./grafo-seguridad-tp4.json') as {
   readonly fuentes: Readonly<Record<string, string>>;
+  readonly fuentesCa31: Readonly<Record<string, string>>;
   readonly fuentesTp4: Readonly<Record<string, string>>;
   readonly compartidos: readonly string[];
   readonly persistentes: readonly string[];
@@ -14,6 +15,7 @@ const manifiesto = require('./grafo-seguridad-tp4.json') as {
   readonly ca31: readonly string[];
 };
 const rutaManifiesto = 'scripts/testing/grafo-seguridad-tp4.json';
+const fuentesCa31 = Object.freeze({ ...manifiesto.fuentes, ...manifiesto.fuentesCa31 });
 const fuentesTp4 = Object.freeze({ ...manifiesto.fuentes, ...manifiesto.fuentesTp4 });
 
 export function modulosSeguridadCa31(seleccion: SeleccionCalificada): readonly string[] | undefined {
@@ -28,7 +30,7 @@ export async function acreditarGrafoCa31(
   const modulos = modulosSeguridadCa31(seleccion);
   // El manifiesto está fijado por la revisión del checkout que autoriza el piloto.
   if (!modulos) return;
-  return cotejarFuentes(modulos, manifiesto.fuentes, leer, vigencia);
+  return cotejarFuentes(modulos, fuentesCa31, leer, vigencia);
 }
 
 export function modulosSeguridadTp4(seleccion: SeleccionCalificada): readonly string[] | undefined {

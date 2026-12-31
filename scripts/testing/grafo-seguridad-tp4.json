@@ -74,6 +74,24 @@
     "tests/usuario-exclusivo.ts": "521a5d038d57d5122deebe86af66affaf95c9410db26bfa041dd292a9a8fd8f4",
     "tsconfig.json": "1dc5c3f4d78fbad461da53e201a634d89fe7b4a15a92a5a0a3bd5568abd29c02"
   },
+  "fuentesCa31": {
+    "package.json": "ce3ab2dc0c51250b54d564d0913467939548fc644dd5bfb359e0ff6c62af7c6a",
+    "scripts/testing/admision-seguridad.ts": "b067a347f53ef7abf510e7f59ebdf35a3a8ee11155d1cbbad6efcf5decc33dbb",
+    "scripts/testing/grafo-seguridad-tp4.ts": "453e540886078542ef1265f20a5ec527adbc0cba7f5efd67eeb5b78d122c49c1",
+    "scripts/testing/http-seguridad-tp4.ts": "f114d0f7b3bd770a4243fbfd45dab42101e3602b773f71842934a500f44d3cbd",
+    "scripts/testing/participante-seguridad-tp4.ts": "bcdf3c5059359ef3ca148a222ec4f9771c2f1e35a45ecb0970419da154459a91",
+    "scripts/testing/registro-seguridad-tp4.ts": "5ac8473b44e6f1b57c4f78cefa2f12d27ffac67042f6658e3089ba51d3f1416e",
+    "scripts/testing/transporte-http-seguridad.ts": "635c6de2927477feb47583e8a0d7c5b343c8b8e3c2ecdd01e6e97aa75225002b",
+    "src/app.ts": "d6acd2e23aef527a27db03f9910332f73e3d8a6843f9a5facb8a6ac9a46d78e7",
+    "src/routes/admin.routes.ts": "a541cb50a8bea73a2d74f7d7029d399044f2d4e21cb0517dde3641fcba7df16e",
+    "src/testing/vigencia-http-reservada.ts": "a03dc0aa273f32ae2f9d8c563cb31af3d9c380e45a5d9966d225b770dbd0f923",
+    "tests/autenticacion-tp4-reservada.ts": "eb08f74272cc3f22e35550716ee958d0a35c196ef43732571240e1960afe6e8c",
+    "tests/conexion-tp4-reservada.ts": "198fdefd4b7666c1de462d588e01e786deebb3c3b35a4d42b886a247823c925c",
+    "tests/pedidos-tp4-reservados.ts": "7b198053f6fc174a3f2e0978b9b8c2c6dc35e0c4bdc28834c9d3389b0e5759ba",
+    "tests/registro-tp4-reservado.ts": "1db669b33c487b7ea5e7af8c402ada40d6685df43de2d7838573359f56c97ca5",
+    "tests/sesion-tp4-reservada.ts": "c039b0e0c67920dc662795ce399d31f999943a90344c2ef51b794493e747ff17",
+    "tests/transporte-csrf-tp4.ts": "21be7da5d936e74c9d535cda6f135140470f3985dae1cb2bcc8d1615beb7a6b7"
+  },
   "fuentesTp4": {
     "scripts/testing/admision-seguridad.ts": "b067a347f53ef7abf510e7f59ebdf35a3a8ee11155d1cbbad6efcf5decc33dbb",
     "scripts/testing/http-seguridad-tp4.ts": "f114d0f7b3bd770a4243fbfd45dab42101e3602b773f71842934a500f44d3cbd",
