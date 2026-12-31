@@ -509,3 +509,7 @@ La migración también mantiene responsabilidades del TP4. Una selección acotad
 SDD permitió precisar qué debía observar el cliente. En la falla 32, TDD distinguió un rechazo de tamaño ya operativo de un formato de error incorrecto. En la 25, una regresión inicialmente verde documentó una protección existente. En la 30, una prueba que crea pedidos podría alterar los reportes de desarrollo, incluso si todas sus aserciones pasan. El aislamiento es parte de la calidad de la evidencia.
 
 La revisión humana del trabajo generado por agentes debe contrastar cada afirmación con el SDL, el código, las aserciones y el entorno efectivo. Una lista vacía puede satisfacer el tipo y ocultar que falta el historial. Detectar esa diferencia evita dar por cerrada una integración a partir de un resultado parcial.
+
+## 8. Validación de retirada REST (31/12/2026)
+
+En `d500ac5` se acreditaron las cinco selecciones de seguridad, CA-75/76 incluidos, el complemento histórico de 17 archivos, el CA-31 independiente y el checklist de 39/39 críticos. Se conservan las correcciones GraphQL, las protecciones de imágenes y el 404 de diagnóstico y negocio retirado. Las constancias anteriores conservan su revisión y alcance. Véanse las [equivalencias por caso](docs/sesiones/retirada-rest-complemento-seguridad.md) y el [registro final de perfiles, resultados, huellas y cierres](docs/sesiones/retirada-rest-validacion-final-d500ac5.md).

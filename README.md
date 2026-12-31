@@ -67,8 +67,8 @@ El proyecto dispone de diferentes niveles de pruebas y verificaciones.
 
 | Comando | Alcance |
 |---|---|
-| `npm test` | Suite funcional de Node Test y Vitest en paralelo |
-| `npm run test:node` | Suite funcional de Node Test |
+| `npm test` | Batería funcional del perfil local autorizado (Node y Vitest) |
+| `npm run test:node` | Selección funcional de Node Test según su perfil |
 | `npm run test:vitest` | Pruebas aisladas de Vitest |
 | `npm run test:seguridad` | Batería de regresión de seguridad |
 | `npm run test:todo` | Todas las suites Node Test seleccionadas y Vitest |
@@ -90,6 +90,8 @@ Las suites que realizan escrituras sobre PostgreSQL requieren un entorno de test
 | Ubuntu WSL2 con systemd y PostgreSQL privado, `b774ed2` (24/12/2026) | CA-6 a CA-8 de `integracion-runners-reserva`. `npm test` sin Docker terminó con salida 0 (304/304 Node y 2025/2025 Vitest en 115 archivos) y cierre confirmado. CA-7 se comprobó con pruebas aisladas y CA-8 con una recuperación autorizada tras una retención real. |
 
 En la revisión común `43b173378c80c696d127c4400b22a26439136839`, E informó `npm test` con 304/304 pruebas de Node y 2172/2172 de Vitest, salida `0` y reserva liberada. `npm run test:seguridad` terminó con salida `0`, las seis selecciones aprobadas y liberadas y el cierre confirmado del complemento histórico de 20 archivos. Ambos registros de reservas quedaron vacíos. La recuperación supervisada CA-13 se registra por separado. [Acreditación de la revisión común](docs/base-testing.md#acreditación-integral-de-la-revisión-común).
+
+En `d500ac5`, la [validación final de retirada REST](docs/sesiones/retirada-rest-validacion-final-d500ac5.md) registró Node 302/302 y Vitest 2257/2257 en ambos perfiles funcionales, piloto aprobado y liberado, seguridad con cinco selecciones liberadas y complemento histórico de 17 archivos, CA-31 aprobado y checklist 39/39. Las cifras previas se conservan como historial.
 
 Consultar:
 
@@ -197,7 +199,18 @@ cafeteria-origen/
 ---
 
 ## 4. API
-### API REST
+### API REST vigente
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/salud` | Healthcheck |
+| POST | `/api/admin/imagenes` | Subida protegida, con sesión ADMIN, origen y token CSRF propios |
+
+Las demás rutas de negocio, autenticación y diagnóstico bajo `/api` fueron retiradas y responden el 404 JSON común. Las operaciones de negocio se realizan por GraphQL.
+
+### API REST histórica (TP4, retirada)
+
+La tabla se conserva como referencia de la migración, no como documentación de endpoints disponibles.
 
 | Método | Ruta | Descripción |
 |---|---|---|
@@ -503,7 +516,7 @@ El catálogo son **20 productos**: 9 espressos + 9 filtrados + 2 de pastelería.
 ## 5. Las fallas que hay que encontrar
 
 Están alineadas con las planillas de seguridad del apunte y con OWASP Top 10.
-La tabla es un resumen; el **inventario detallado con archivo y línea** está en
+La tabla es un resumen histórico de las fallas del TP4, con algunas ubicaciones anteriores al retiro. Sus destinos vigentes y la evidencia de las regresiones se documentan en el [cierre de retirada REST](docs/sesiones/retirada-rest-validacion-final-d500ac5.md). El **inventario detallado con archivo y línea** está en
 [`VULNERABILIDADES.md`](VULNERABILIDADES.md).
 
 | # | Falla | Dónde | Control del checklist |
@@ -583,3 +596,4 @@ Las pruebas E2E requieren una base descartable y una reserva explícitamente aut
 - [Especificaciones OpenSpec](openspec/).
 - [Bitácora de uso de inteligencia artificial](USO-DE-IA.md).
 - [Registros de sesiones con agentes](docs/sesiones/).
+- [Validación final de retirada REST: revisión, perfiles y evidencias](docs/sesiones/retirada-rest-validacion-final-d500ac5.md).
