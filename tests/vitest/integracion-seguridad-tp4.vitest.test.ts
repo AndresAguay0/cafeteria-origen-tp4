@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { relative, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { copiarInventarioAutorizado, inventarioSeguridadDocker } from '../../scripts/testing/admision-seguridad';
 import type { EntradaParticipante } from '../../scripts/testing/bootstrap-reserva';
@@ -19,7 +20,9 @@ import { ejecutarRunnerSeguridad } from '../../scripts/testing/runner-seguridad'
 import { anotarFalloReservaTp4, conCasoDiagnosticoTp4, conCausaRetencionTp4, conVarianteDiagnosticoTp4, vigenciaHttpReservada }
   from '../../src/testing/vigencia-http-reservada';
 
-// Las simulaciones conservan las fuentes exactas de la revisión histórica.
+const manifiesto = require('../../scripts/testing/grafo-seguridad-tp4.json') as {
+  fuentes: Record<string, string>;
+};
 const revisionAcreditada = 'fbd9022d249ee0526914eb4aaf28bb7cc4324097';
 const fixture = JSON.parse(gunzipSync(readFileSync(
   resolve(process.cwd(), 'tests/vitest/fixtures/ca31-fuentes-fbd9022.json.gz')
@@ -28,22 +31,8 @@ const fixture = JSON.parse(gunzipSync(readFileSync(
   fuentes: Record<string, string>;
 };
 
-if (fixture.revision !== revisionAcreditada) {
-  throw new Error('Revisión histórica de CA-31 inválida.');
-}
-
-const fuentesAcreditadas = new Map(Object.entries(fixture.fuentes));
-let leerFuentesAcreditadas = false;
-
-function rutaEnRevisionAcreditada(ruta: string) {
-  return fuentesAcreditadas.has(relative(process.cwd(), ruta).split(String.fromCharCode(92)).join('/'));
-}
-
-function leerFuenteAcreditada(ruta: string) {
-  const fuente = fuentesAcreditadas.get(ruta);
-  if (fuente === undefined) throw new Error('Fuente histórica ausente: ' + ruta);
-  return fuente;
-}
+const fuenteTransitivaCa31 = 'scripts/testing/http-seguridad-tp4.ts';
+let usarFuenteHistorica = false;
 
 const precarga = vi.hoisted(() => ({ spawn: vi.fn(), archivos: vi.fn() }));
 vi.mock('../../scripts/testing/precarga-conexion-tp4', () => ({ precargarSpawnConexionTp4: precarga.spawn }));
@@ -52,11 +41,10 @@ vi.mock('node:fs/promises', async importar => {
   const fs = await importar<typeof import('node:fs/promises')>();
   return {
     ...fs,
-    realpath: (ruta: string) => leerFuentesAcreditadas && rutaEnRevisionAcreditada(ruta) ? Promise.resolve(ruta) : fs.realpath(ruta),
     readFile: (ruta: string, encoding: BufferEncoding) => {
       if (ruta === '/proc/777/stat') return Promise.resolve(`777 (node) S ${'0 '.repeat(18)}9876 0`);
-      if (leerFuentesAcreditadas && rutaEnRevisionAcreditada(ruta)) {
-        return Promise.resolve(leerFuenteAcreditada(relative(process.cwd(), ruta).replaceAll('\\', '/')));
+      if (usarFuenteHistorica && ruta === resolve(fuenteTransitivaCa31)) {
+        return Promise.resolve(fixture.fuentes[fuenteTransitivaCa31]);
       }
       return fs.readFile(ruta, encoding);
     },
@@ -114,8 +102,11 @@ function simularParticipante(seleccion: ReturnType<typeof seleccionDe>, alteraci
   }, {
     async leer(ruta) {
       if (ruta === seleccion.archivo) traza.push('grafo');
-      const usaRevisionHistorica = seleccion.cambio === cambioCa31 && alteracion !== 'huellas-pendientes';
-      const fuente = usaRevisionHistorica ? leerFuenteAcreditada(ruta) : await readFile(ruta, 'utf8');
+      const fuente = await readFile(ruta, 'utf8');
+      if (ruta === fuenteTransitivaCa31 && alteracion === 'fuente-transitiva') {
+        traza.push('fuente transitiva alterada');
+        return fuente + '\n// cambio';
+      }
       return ruta === seleccion.archivo && alteracion === 'grafo' ? fuente + '\n// cambio' : fuente;
     },
     precargado: ruta => ruta === 'src/app.ts' && alteracion === 'precarga',
@@ -165,6 +156,13 @@ const seleccionCa31 = { ...comunes, cambio: cambioCa31, archivo: archivoCa31, bl
   capacidades: ['imagenes-ruta'] };
 
 describe('Integración reservada CA-31', () => {
+  it('CA-27: conserva las huellas de la fixture histórica de CA-31', () => {
+    expect(fixture.revision).toBe(revisionAcreditada);
+    for (const [ruta, fuente] of Object.entries(fixture.fuentes)) {
+      expect(createHash('sha256').update(fuente.replace(/\r\n/g, '\n')).digest('hex'), ruta).toBe(manifiesto.fuentes[ruta]);
+    }
+  });
+
   it('CA-27: la entrada exige la constancia propia de CA-31 antes de consultar la autoridad', async () => {
     const autorizarDaemon = vi.fn(async () => false);
     const conectarProyecto = vi.fn();
@@ -175,15 +173,15 @@ describe('Integración reservada CA-31', () => {
       { autorizarDaemon, conectarProyecto }, '--seguridad-ca31', { seleccion, vigenteHasta });
     await expect(ejecutar(seleccionDe(selecciones[1]))).rejects.toThrow('La constancia no corresponde');
     expect(autorizarDaemon).not.toHaveBeenCalled();
-    await expect(ejecutar(seleccionCa31)).rejects.toThrow('Falta acreditar el grafo de CA-31');
-    expect(autorizarDaemon).not.toHaveBeenCalled();
-    leerFuentesAcreditadas = true;
+    usarFuenteHistorica = true;
     try {
-      await expect(ejecutar(seleccionCa31)).rejects.toThrow('Falta acreditar la autoridad Docker');
-      expect(autorizarDaemon).toHaveBeenCalledOnce();
+      await expect(ejecutar(seleccionCa31)).rejects.toThrow('Falta acreditar el grafo de CA-31');
+      expect(autorizarDaemon).not.toHaveBeenCalled();
     } finally {
-      leerFuentesAcreditadas = false;
+      usarFuenteHistorica = false;
     }
+    await expect(ejecutar(seleccionCa31)).rejects.toThrow('Falta acreditar la autoridad Docker');
+    expect(autorizarDaemon).toHaveBeenCalledOnce();
     expect(conectarProyecto).not.toHaveBeenCalled();
   });
 
@@ -247,9 +245,10 @@ describe('Integración reservada CA-31', () => {
     expect(f.base.adquirir).not.toHaveBeenCalled();
   });
 
-  it('CA-31: rechaza las fuentes de esta revisión antes de la guarda mientras falta su acreditación', async () => {
-    const f = simularParticipante(seleccionCa31, 'huellas-pendientes');
+  it('CA-27: rechaza una fuente transitiva modificada antes de la guarda y la escucha de CA-31', async () => {
+    const f = simularParticipante(seleccionCa31, 'fuente-transitiva');
     expect(await f.resultado()).toEqual({ codigoSalida: 1 });
+    expect(f.traza).toContain('fuente transitiva alterada');
     expect(f.traza).not.toContain('guarda');
     expect(f.traza).not.toContain('IPC escucha');
     expect(f.base.adquirir).not.toHaveBeenCalled();
