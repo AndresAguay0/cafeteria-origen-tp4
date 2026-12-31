@@ -1,4 +1,6 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -17,24 +19,29 @@ import { ejecutarRunnerSeguridad } from '../../scripts/testing/runner-seguridad'
 import { anotarFalloReservaTp4, conCasoDiagnosticoTp4, conCausaRetencionTp4, conVarianteDiagnosticoTp4, vigenciaHttpReservada }
   from '../../src/testing/vigencia-http-reservada';
 
-// Los despachos simulados de CA-31 conservan su propia revisión histórica.
+// Las simulaciones conservan las fuentes exactas de la revisión histórica.
 const revisionAcreditada = 'fbd9022d249ee0526914eb4aaf28bb7cc4324097';
-const fuentesAcreditadas = new Map<string, string>();
-let rutasAcreditadas: Set<string> | undefined;
+const fixture = JSON.parse(gunzipSync(readFileSync(
+  resolve(process.cwd(), 'tests/vitest/fixtures/ca31-fuentes-fbd9022.json.gz')
+)).toString('utf8')) as {
+  revision: string;
+  fuentes: Record<string, string>;
+};
+
+if (fixture.revision !== revisionAcreditada) {
+  throw new Error('Revisión histórica de CA-31 inválida.');
+}
+
+const fuentesAcreditadas = new Map(Object.entries(fixture.fuentes));
 let leerFuentesAcreditadas = false;
 
 function rutaEnRevisionAcreditada(ruta: string) {
-  rutasAcreditadas ??= new Set(execFileSync('git', ['ls-tree', '-r', '--name-only', revisionAcreditada], {
-    encoding: 'utf8',
-  }).trim().split(/\r?\n/));
-  return rutasAcreditadas.has(relative(process.cwd(), ruta).replaceAll('\\', '/'));
+  return fuentesAcreditadas.has(relative(process.cwd(), ruta).split(String.fromCharCode(92)).join('/'));
 }
 
 function leerFuenteAcreditada(ruta: string) {
-  const conocida = fuentesAcreditadas.get(ruta);
-  if (conocida !== undefined) return conocida;
-  const fuente = execFileSync('git', ['show', revisionAcreditada + ':' + ruta], { encoding: 'utf8' });
-  fuentesAcreditadas.set(ruta, fuente);
+  const fuente = fuentesAcreditadas.get(ruta);
+  if (fuente === undefined) throw new Error('Fuente histórica ausente: ' + ruta);
   return fuente;
 }
 
