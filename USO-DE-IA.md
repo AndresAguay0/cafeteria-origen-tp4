@@ -1240,7 +1240,7 @@ El original completo se conserva localmente. La versión abreviada omite los blo
 
 **Limitaciones** — El seguimiento de OpenSpec permanece en 6/14 tareas. CA-1 conserva evidencia aislada y queda pendiente de verificación integral con PostgreSQL. No hubo escrituras en PostgreSQL.
 
-**Evidencia** — [Seguimiento de catálogo de variedades](openspec/changes/catalogo-variedades/tasks.md).
+**Evidencia** — [Seguimiento de catálogo de variedades](openspec/changes/archive/2026-12-31-catalogo-variedades/tasks.md).
 
 **Sesión de Codex** — [Implementación parcial SDD/TDD de catálogo de variedades](docs/sesiones/2026-12-21-implementacion-sdd-tdd-catalogo-variedades-abreviada.md).
 
@@ -1482,7 +1482,7 @@ Los GREEN focalizados correspondientes finalizaron correctamente. Ambos proyecto
 
 **Limitaciones** — OpenSpec registra 11/14 tareas completas. Siguen pendientes 4.1, 4.2 y 5.2. `npm test` y `npm run test:seguridad` permanecen bloqueados hasta la coordinación y autorización de las corridas generales.
 
-**Evidencia** — [Seguimiento de catálogo de variedades](openspec/changes/catalogo-variedades/tasks.md) · [Sesión abreviada de Codex](docs/sesiones/2026-12-23-verificacion-operativa-catalogo-variedades-abreviada.md).
+**Evidencia** — [Seguimiento de catálogo de variedades](openspec/changes/archive/2026-12-31-catalogo-variedades/tasks.md) · [Sesión abreviada de Codex](docs/sesiones/2026-12-23-verificacion-operativa-catalogo-variedades-abreviada.md).
 
 El original de 9171 líneas se conserva localmente fuera del repositorio. La sesión abreviada contiene 495 líneas, conserva los nueve prompts completos en orden cronológico y reduce el volumen en un 94,60 %.
 
@@ -1704,11 +1704,11 @@ La usuaria aportó los resultados de la validación integral y autorizó dos cor
 
 ## 2026-12-31 · Integrante A (Alesio Fabián Cragno) · Cierre documental de catálogo de variedades
 
-**Intervención humana** — Conforme al acuerdo con E, se reutilizó su regresión general del 31/12 ejecutada sobre `d500ac5`. La ejecución individual reservada de CA-1 conserva su acreditación del 23/12 en `5f7aedd`. Se preservaron el RED original, las salvedades históricas y la justificación aprobada para retirar la comprobación del formato REST transitorio de variedades. [Registro operativo de E](docs/sesiones/retirada-rest-validacion-final-d500ac5.md) · [Evidencia de CA-1 a CA-5](openspec/changes/catalogo-variedades/tasks.md#evidencia-por-criterio)
+**Intervención humana** — Conforme al acuerdo con E, se reutilizó su regresión general del 31/12 ejecutada sobre `d500ac5`. La ejecución individual reservada de CA-1 conserva su acreditación del 23/12 en `5f7aedd`. Se preservaron el RED original, las salvedades históricas y la justificación aprobada para retirar la comprobación del formato REST transitorio de variedades. [Registro operativo de E](docs/sesiones/retirada-rest-validacion-final-d500ac5.md) · [Evidencia de CA-1 a CA-5](openspec/changes/archive/2026-12-31-catalogo-variedades/tasks.md#evidencia-por-criterio)
 
 **Uso de Codex** — Codex comprobó con Git que `d500ac5` es ancestro de `dev` en `f780676`, merge del PR #308. Entre ambos árboles solo cambiaron siete archivos documentales. Coinciden las fuentes de catálogo GraphQL, autorización y panel, las pruebas y la configuración de ejecución. Las corridas acreditadas corresponden a `d500ac5`.
 
-**Resultado** — La tarea **4.1** se cerró con `npm test` de E en WSL2 privado, con **302/302 pruebas Node y 2257/2257 Vitest en 138 archivos**, salida `0`, más el complemento Node y Vitest aislado en Docker con los mismos totales. La tarea **4.2** se cerró con `npm run test:seguridad`, salida `0`, cinco selecciones liberadas y el cierre confirmado del complemento histórico de 17 archivos. El checklist de Compose acreditó **✔ 39/39 controles críticos** y conservó los avisos AUTH-13 y CFG-05. La tarea **5.2** se cerró con la revisión del alcance y la consolidación de CA-1 a CA-5. `openspec validate catalogo-variedades --strict` y `git diff --check` terminaron con salida `0`. Quedaron **14/14 tareas completas**, con revisión manual del equipo pendiente antes del archivo. [Archivo de tareas y evidencia del cierre](openspec/changes/catalogo-variedades/tasks.md#cierre-documental-con-la-evidencia-del-31122026)
+**Resultado** — La tarea **4.1** se cerró con `npm test` de E en WSL2 privado, con **302/302 pruebas Node y 2257/2257 Vitest en 138 archivos**, salida `0`, más el complemento Node y Vitest aislado en Docker con los mismos totales. La tarea **4.2** se cerró con `npm run test:seguridad`, salida `0`, cinco selecciones liberadas y el cierre confirmado del complemento histórico de 17 archivos. El checklist de Compose acreditó **✔ 39/39 controles críticos** y conservó los avisos AUTH-13 y CFG-05. La tarea **5.2** se cerró con la revisión del alcance y la consolidación de CA-1 a CA-5. `openspec validate catalogo-variedades --strict` y `git diff --check` terminaron con salida `0`. Quedaron **14/14 tareas completas**, con revisión manual del equipo pendiente antes del archivo. [Archivo de tareas y evidencia del cierre](openspec/changes/archive/2026-12-31-catalogo-variedades/tasks.md#cierre-documental-con-la-evidencia-del-31122026)
 
 **Alcance** — El cierre fue documental. No se repitieron las baterías ni CA-1, no se accedió a PostgreSQL y no se modificaron funcionalidades, código ni pruebas.
 
