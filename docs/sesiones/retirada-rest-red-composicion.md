@@ -1,6 +1,6 @@
 # RED de composición de pruebas de retirada REST
 
-Base `d022e62`. Alcance de 5.1. Se conservaron las expectativas de las suites existentes y se ampliaron sus fixtures para contrastar el contrato de [servidor CA-31](../../openspec/changes/retirada-rest/specs/servidor-graphql/spec.md#scenario-ca-31-la-retirada-conserva-la-cobertura-y-la-evidencia-operativa) y [CA-1 a CA-8 de integración](../../openspec/specs/integracion-runners-reserva/spec.md).
+Base `d022e62`. Alcance de 5.1. Se conservaron las expectativas de las suites existentes y se ampliaron sus fixtures para contrastar el contrato de [servidor CA-31](../../openspec/changes/archive/2026-12-31-retirada-rest/specs/servidor-graphql/spec.md#scenario-ca-31-la-retirada-conserva-la-cobertura-y-la-evidencia-operativa) y [CA-1 a CA-8 de integración](../../openspec/specs/integracion-runners-reserva/spec.md).
 
 ## Fallos esperados
 

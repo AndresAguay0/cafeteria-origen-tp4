@@ -30,7 +30,7 @@ docs/base-testing.md
 
 docs/sesiones/retirada-rest-validacion-final-d500ac5.md
 
-openspec/changes/retirada-rest/tasks.md
+openspec/changes/archive/2026-12-31-retirada-rest/tasks.md
 
 docs/cierre-frontend-integrante-d.md
 

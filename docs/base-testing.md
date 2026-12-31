@@ -467,20 +467,19 @@ privado y ventanas acreditadas por el equipo según CA-26.
    y el registro persistente existente del perfil, privado y con modo
    `0700`. Usar rutas absolutas y canónicas del sistema de archivos de
    Linux.
-2. Colocar en el directorio siete constancias vigentes e independientes de
+2. Colocar en el directorio seis constancias vigentes e independientes de
    modo `0600`, propiedad del custodio. Usar el formato de autoridad del
    piloto con `contexto`, `daemonId`, `endpoint`, `uidSocket`,
    `gidSocket`, `referencia`, `custodios`, `vigenteHasta`,
    `alcance: "custodia-daemon-y-credenciales"` y el objeto `seleccion`.
    Cada selección lleva `cambio`, `archivo`, `bloque`, `capacidades`
    (un elemento), `revision` (SHA completo de `HEAD`) y `perfil`.
-   Los siete archivos comparten daemon, endpoint, propietario y grupo del
+   Los seis archivos comparten daemon, endpoint, propietario y grupo del
    socket, revisión y perfil. Las constancias no contienen credenciales.
 
 | Constancia | Cambio | Archivo | Bloque | Capacidad |
 | --- | --- | --- | --- | --- |
 | `sesion.json` | `adaptacion-tests-tp4-csrf-graphql` | `tests/seguridad.test.ts` | Seguridad · Token CSRF GraphQL reservado | `sesion` |
-| `crear-pedido.json` | `adaptacion-tests-tp4-csrf-graphql` | `tests/seguridad.test.ts` | Seguridad · CSRF | `crear-pedido` |
 | `imagenes-ruta.json` | `adaptacion-tests-tp4-csrf-graphql` | `tests/seguridad.test.ts` | Seguridad · Validación de entrada | `imagenes-ruta` |
 | `administracion.json` | `adaptacion-tests-tp4-csrf-graphql` | `tests/seguridad.test.ts` | Seguridad · Inyección de comandos | `administracion` |
 | `sesion-cookies.json` | `adaptacion-tests-tp4-csrf-graphql` | `tests/seguridad-sesion-cookies.test.ts` | Seguridad · Cookies mal codificadas | `sesion-cookies` |
@@ -497,15 +496,15 @@ privado y ventanas acreditadas por el equipo según CA-26.
    ```
 
 El runner acredita el proyecto del complemento mediante inspección y
-sonda de solo lectura. Después despacha en serie las seis reservas
+sonda de solo lectura. Después despacha en serie las cinco reservas
 independientes y exige el resultado completo y el cierre positivo de
-cada una. Sesión y pedidos reciben los accesos de preparación,
-persistencia y limpieza para recursos propios, incluido el producto
-exclusivo de CA-72. Imágenes usa un árbol temporal privado. Administración
+cada una. Sesión recibe los accesos de preparación, persistencia y limpieza
+para sus recursos propios. CA-72 y su constancia crear-pedido.json
+ya no corresponden al inventario vigente tras retirada-rest. Imágenes usa un árbol temporal privado. Administración
 conserva el doble de procesos. Cookies solo recibe permiso de escucha.
 
 Tras verificar otra vez el mismo destino histórico, el runner ejecuta
-los 20 archivos en Node serial, con las ocho exclusiones precisas. Las
+los 17 archivos en Node serial, con las exclusiones aprobadas por caso. Las
 delegaciones a `development` quedan en el mismo contenedor y red interna,
 con credenciales dedicadas y destino `db-test/origen_test` cuando necesitan
 base. La salida 0 requiere también el cierre del complemento. Ante
@@ -696,3 +695,7 @@ evidencia que registraron.
 ### Validación final de retirada REST (31/12/2026)
 
 La revisión `d500ac5` acreditó el perfil funcional local PostgreSQL privado de Ubuntu WSL2 (302/302 Node, 2257/2257 Vitest), los tres tramos CA-5 en Docker (piloto liberado, 302/302 Node y 2257/2257 Vitest aislado), la batería de seguridad con cinco selecciones y 17 archivos históricos, y CA-31 independiente. Las reservas se liberaron y los cierres se confirmaron según cada perfil. Compose reconstruido y checklist 39/39 críticos. Se reutiliza la evidencia Playwright de `0dd20cc` sin atribuirle otra revisión. [Registro por selección, fallos previos, autorizaciones y huellas](sesiones/retirada-rest-validacion-final-d500ac5.md).
+
+### Revalidación común del 31/12/2026
+
+Consultar las [evidencias de la revisión 8f745b0 y del archivado](sesiones/retirada-rest-validacion-comun-8f745b0.md).

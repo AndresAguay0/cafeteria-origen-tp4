@@ -111,6 +111,12 @@ servidor HTTP.
 No ampliar la lista mediante variables de entorno ni
 argumentos. No versionar la reserva local habilitada.
 
+El 31/12/2026 se acreditó la suite completa sobre `8f745b0`,
+en PostgreSQL privado de Windows, puerto 55433. CA-5 de solo
+lectura y los recorridos de cliente y barra terminaron con salida 0.
+Se restauró la reserva deshabilitada y se confirmó la ausencia de
+la marca de ejecución y de conexiones residuales.
+
 ## Ejecutar los recorridos
 
 Recorrido de cliente:

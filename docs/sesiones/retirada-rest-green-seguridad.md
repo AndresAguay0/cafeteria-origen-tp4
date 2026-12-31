@@ -30,7 +30,7 @@ CFG-03 comprueba que falta el montaje del diagnóstico y que existe el 404 JSON 
 
 ## Seguimiento de CA-75 y CA-76
 
-El traslado del transporte reservado corresponde a 4.2. La verificación estática del rol, la lista exacta y la llamada sin shell corresponde a 4.4. La especificación conserva dos escenarios distintos, cada uno con su entrada original, sesión ADMIN, calibración del contador y cero invocaciones al ejecutor tras el rechazo. [Especificación aprobada](../../openspec/changes/retirada-rest/specs/administracion/spec.md#requirement-validación-graphql-de-host-en-las-regresiones-tp4)
+El traslado del transporte reservado corresponde a 4.2. La verificación estática del rol, la lista exacta y la llamada sin shell corresponde a 4.4. La especificación conserva dos escenarios distintos, cada uno con su entrada original, sesión ADMIN, calibración del contador y cero invocaciones al ejecutor tras el rechazo. [Especificación aprobada](../../openspec/changes/archive/2026-12-31-retirada-rest/specs/administracion/spec.md#requirement-validación-graphql-de-host-en-las-regresiones-tp4)
 
 La regresión HTTP aislada comprueba que la ruta anterior devuelve el 404 JSON con sesión ADMIN y que GraphQL calibra con una llamada al proceso simulado usando argumentos separados y `shell: false`. Después comprueba `BAD_USER_INPUT` con mensaje fijo, sin reflejar la entrada y sin llamadas, trabajos pendientes ni cambios de identidad para dos hosts inocuos fuera de la lista. CMD-03 ahora exige los dos hosts permitidos por la decisión 43 y rechaza entradas adicionales en la lista. Esta evidencia cubre el contrato defensivo aislado y la precarga.
 

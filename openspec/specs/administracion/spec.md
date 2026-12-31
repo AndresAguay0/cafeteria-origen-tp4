@@ -180,36 +180,15 @@ La mutación `probarConexion` SHALL ejecutar el ping sin shell y solo contra los
 - **THEN** el proceso se termina
 - **AND** la respuesta no tiene errores, y `error` de `ResultadoPing` indica que se superó el tiempo máximo
 
-### Requirement: Respuestas REST de usuarios sin hash
-`GET /api/admin/usuarios`, `PUT /api/admin/usuarios/:id` y `POST /api/admin/cambiar-contrasena` MUST NOT devolver la contraseña ni su hash (dec. 45). Los demás campos y el estado HTTP SHALL seguir igual. Origen: falla 11.
-
-#### Scenario: CA-26 GET /api/admin/usuarios no devuelve el hash
-- **GIVEN** un ADMIN con sesión
-- **WHEN** consulta `GET /api/admin/usuarios`
-- **THEN** la respuesta tiene estado 200, y cada usuario trae `id`, `username`, `rol`, `nombre` y `creado_en`
-- **AND** ninguno trae `password`, y la respuesta no contiene ningún hash de bcrypt
-
-#### Scenario: CA-27 PUT /api/admin/usuarios/:id no devuelve el hash
-- **GIVEN** un ADMIN con sesión y otro usuario
-- **WHEN** le cambia el nombre, y después la contraseña, por `PUT /api/admin/usuarios/:id`
-- **THEN** las dos respuestas tienen estado 200 y los mismos campos que en CA-26, sin `password` ni ningún hash
-- **AND** el usuario puede iniciar sesión con la contraseña nueva
-
-#### Scenario: CA-28 POST /api/admin/cambiar-contrasena no devuelve el hash
-- **GIVEN** un ADMIN con sesión
-- **WHEN** cambia su contraseña por `POST /api/admin/cambiar-contrasena`
-- **THEN** la respuesta tiene estado 200, con `mensaje` y `usuario`, sin `password` ni ningún hash
-- **AND** la base guarda la contraseña nueva con bcrypt, y el usuario puede iniciar sesión con ella
-
-### Requirement: Validación REST de host en las regresiones TP4
-Cada prueba SHALL usar POST /api/admin/probar-conexion con sesión ADMIN verificada, mismo origen y X-CSRF-Token propio obtenido por GraphQL. MUST observar el spawn efectivo de la ruta sin ejecutar procesos reales en estos casos.
+### Requirement: Validación GraphQL de host en las regresiones TP4
+Cada prueba SHALL usar `probarConexion` por POST /graphql JSON con sesión ADMIN verificada, bajo reserva cuando corresponda. MUST observar en la misma aplicación la ausencia de invocaciones al ejecutor de ping, con el doble de proceso ya aprobado.
 
 #### Scenario: CA-75 separador de comandos
 - **GIVEN** el contador de invocaciones verificado y en cero
-- **WHEN** se presenta el host heredado `127.0.0.1; echo INYECCION_DETECTADA`
-- **THEN** recibe HTTP 400 con error `El servidor indicado no es válido.`, sin INYECCION_DETECTADA en salida ni error y con cero llamadas a spawn
+- **WHEN** se presenta por GraphQL el mismo valor de prueba del caso reservado original
+- **THEN** se rechaza con `extensions.code` `BAD_USER_INPUT`, mensaje fijo y ninguna invocación al ejecutor
 
 #### Scenario: CA-76 encadenamiento de comandos
 - **GIVEN** el contador de invocaciones verificado y en cero
-- **WHEN** se presenta el host heredado `127.0.0.1 && id`
-- **THEN** recibe HTTP 400 con error `El servidor indicado no es válido.`, sin `uid=` en salida ni error y con cero llamadas a spawn
+- **WHEN** se presenta por GraphQL el mismo valor de prueba del caso reservado original
+- **THEN** se rechaza con `extensions.code` `BAD_USER_INPUT`, mensaje fijo y ninguna invocación al ejecutor
