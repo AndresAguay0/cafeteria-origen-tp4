@@ -85,7 +85,7 @@ validate=0 diff-check=0 equivalencia=0 conservacion=0
 
 ### Evidencia del archivo de tareas
 
-Extracto de openspec/changes/catalogo-variedades/tasks.md. Los resultados operativos pertenecen a las revisiones acreditadas por E. Las comprobaciones de OpenSpec y Git corresponden al cierre documental.
+Extracto del [archivo de tareas de catálogo de variedades](../../openspec/changes/archive/2026-12-31-catalogo-variedades/tasks.md). Los resultados operativos pertenecen a las revisiones acreditadas por E. Las comprobaciones de OpenSpec y Git corresponden al cierre documental.
 
 ### Cierre documental con la evidencia del 31/12/2026
 
