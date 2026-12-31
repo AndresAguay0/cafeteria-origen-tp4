@@ -42,9 +42,9 @@ test('Regresión CA-75/76: el doble de precarga registra el mismo trabajo que dr
     await trabajos[0];
     doble.comprobarCalibracionYReiniciar({
       status: 200,
-      body: { comando: 'ping -c 3 127.0.0.1', salida: 'Respuesta simulada de ping\n', error: null },
+      body: { data: { probarConexion: { comando: 'ping -c 3 127.0.0.1', salida: 'Respuesta simulada de ping\n', error: null } } },
     });
-    doble.comprobarRechazo(ca, { status: 400, body: { error: 'El servidor indicado no es válido.' } });
+    doble.comprobarRechazo(ca, { status: 200, body: { data: null, errors: [{ message: 'Los datos enviados no son válidos.', extensions: { code: 'BAD_USER_INPUT' } }] } });
   }
 });
 
@@ -70,9 +70,9 @@ test('Regresión TP4: el inventario físico fija dos casos directos por bloque A
 });
 
 const respuestaValida = {
-  status: 200, body: { comando: 'ping -c 3 127.0.0.1', salida: 'Respuesta simulada de ping\n', error: null },
+  status: 200, body: { data: { probarConexion: { comando: 'ping -c 3 127.0.0.1', salida: 'Respuesta simulada de ping\n', error: null } } },
 };
-const respuestaRechazo = { status: 400, body: { error: 'El servidor indicado no es válido.' } };
+const respuestaRechazo = { status: 200, body: { data: null, errors: [{ message: 'Los datos enviados no son válidos.', extensions: { code: 'BAD_USER_INPUT' } }] } };
 
 function iniciarCalibracion(doble: ReturnType<typeof crearDobleConexionTp4>) {
   doble.spawn('ping', ['-c', '3', '127.0.0.1'], { shell: false });
