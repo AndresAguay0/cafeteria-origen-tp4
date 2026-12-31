@@ -64,7 +64,7 @@ test.each(hostsRechazados)(
     expect(trabajos).toHaveLength(1);
     await Promise.all(trabajos);
     doble.comprobarCalibracionYReiniciar({
-      status: calibracion.status, body: calibracion.body.data.probarConexion,
+      status: calibracion.status, body: calibracion.body,
     });
     expect(spawn).toHaveBeenCalledExactlyOnceWith('ping', ['-c', '3', '127.0.0.1'], { shell: false });
     spawn.mockClear();

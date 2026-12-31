@@ -17,7 +17,7 @@ import type { Sesion } from '../src/tipos';
 import { datosGraphql, enviarGraphql, tokenCsrf } from './transporte-csrf-tp4';
 import { PedidoTp4Reservado, precio, type AccesosPedidosTp4 } from './pedidos-tp4-reservados';
 import { comprobarSesionesPrevias, fotografiarAlmacen } from './sesion-tp4-reservada';
-import { calibracionConexionTp4, conexionCa75, conexionCa76, rutaConexionTp4, type crearDobleConexionTp4 } from './conexion-tp4-reservada';
+import { calibracionConexionTp4, conexionCa75, conexionCa76, rutaConexionTp4, operacionConexionTp4, type crearDobleConexionTp4 } from './conexion-tp4-reservada';
 import { comprobarAltaPngTp4, comprobarRechazoHtmlTp4, imagenCa74, imagenesCa73, rutaImagenesTp4 } from './imagenes-tp4-reservadas';
 
 type Cliente = ReturnType<typeof import('supertest')>;
@@ -381,7 +381,9 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
               const atencion = Promise.resolve().then(async () => {
                 const registrar = (trabajo: Promise<unknown>) => { trabajos.push(trabajo); registrarTrabajo(trabajo); };
                 const atender = () => puertos.atender(peticion, registrar, paso.ruta === '/graphql' ? paso.cuerpo : undefined);
-                if (dobleConexion && paso.ruta === rutaConexionTp4) {
+                if (dobleConexion && paso.ruta === rutaConexionTp4 &&
+                    paso.cuerpo?.operationName === operacionConexionTp4.operationName &&
+                    paso.cuerpo?.query === operacionConexionTp4.query) {
                   await dobleConexion.atenderConRegistro(registrar, atender);
                 } else await atender();
                 await Promise.all(trabajos);
@@ -587,6 +589,16 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
 
       await probar(async (ruta, cuerpo) => {
         comprobarContinuidad();
+        if (ruta === rutaConexionTp4) {
+          return async () => {
+            comprobarContinuidad();
+            const fin = esperar({ ruta, cookie, cuerpo });
+            const respuesta = await esperarRespuestaObservada(
+              () => enviarGraphql(cliente, cuerpo, cookie, origen), fin);
+            assert.equal(respuesta.type, 'application/json');
+            return respuesta;
+          };
+        }
         const finToken = esperar({ ruta: '/graphql', cuerpo: csrf, cookie });
         const token = await esperarRespuestaObservada(() => tokenCsrf(cliente, cookie, origen, respuesta => {
           assert.ok(!Object.hasOwn(respuesta.headers ?? {}, 'set-cookie'), 'La lectura CSRF emitió una cookie.');
@@ -740,10 +752,10 @@ export function prepararAutenticacionTp4Reservada(alcance: AlcanceSeguridad, pue
       assert.ok(capacidad === 'administracion' && dobleConexion, 'Falta el doble precargado de conexión TP4.');
       return conAdmin(async (prepararPost, comprobarContinuidad) => {
         dobleConexion.iniciarCalibracion();
-        const calibrar = await prepararPost(rutaConexionTp4, calibracionConexionTp4);
+        const calibrar = await prepararPost(rutaConexionTp4, { ...operacionConexionTp4, variables: calibracionConexionTp4 });
         dobleConexion.comprobarCalibracionYReiniciar(await calibrar());
         comprobarContinuidad();
-        const rechazar = await prepararPost(rutaConexionTp4, criterio === 'CA-75' ? conexionCa75 : conexionCa76);
+        const rechazar = await prepararPost(rutaConexionTp4, { ...operacionConexionTp4, variables: criterio === 'CA-75' ? conexionCa75 : conexionCa76 });
         dobleConexion.comprobarRechazo(criterio, await rechazar());
         comprobarContinuidad();
       });

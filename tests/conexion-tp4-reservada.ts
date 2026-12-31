@@ -4,7 +4,11 @@ import { EventEmitter, once } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { isDeepStrictEqual } from 'node:util';
 
-export const rutaConexionTp4 = '/api/admin/probar-conexion';
+export const rutaConexionTp4 = '/graphql';
+export const operacionConexionTp4 = {
+  operationName: 'ProbarConexion',
+  query: 'mutation ProbarConexion($host: String!) { probarConexion(host: $host) { comando salida error } }',
+};
 export const calibracionConexionTp4 = { host: '127.0.0.1' } as const;
 export const conexionCa75 = { host: '127.0.0.1; echo INYECCION_DETECTADA' } as const;
 export const conexionCa76 = { host: '127.0.0.1 && id' } as const;
@@ -63,7 +67,9 @@ export function crearDobleConexionTp4(exigirSeguimiento = false) {
       calibrado = false;
       assert.equal(respuesta.status, 200);
       assert.ok(isDeepStrictEqual(respuesta.body, {
-        comando: 'ping -c 3 127.0.0.1', salida: salidaSimulada, error: null,
+        data: { probarConexion: {
+          comando: 'ping -c 3 127.0.0.1', salida: salidaSimulada, error: null,
+        } },
       }), 'La ruta no devolvió el resultado del proceso simulado.');
       assert.ok(isDeepStrictEqual(llamadas, [['ping', ['-c', '3', '127.0.0.1'], { shell: false }]]),
         'La calibración debe observar exactamente una llamada con los argumentos esperados.');
@@ -77,8 +83,11 @@ export function crearDobleConexionTp4(exigirSeguimiento = false) {
       assert.ok(calibrado, 'Falta una calibración exitosa disponible para el rechazo.');
       calibrado = false;
       const marcador = criterio === 'CA-75' ? 'INYECCION_DETECTADA' : 'uid=';
-      assert.equal(respuesta.status, 400);
-      assert.ok(isDeepStrictEqual(respuesta.body, { error: 'El servidor indicado no es válido.' }),
+      assert.equal(respuesta.status, 200);
+      assert.ok(isDeepStrictEqual(respuesta.body, {
+        data: null,
+        errors: [{ message: 'Los datos enviados no son válidos.', extensions: { code: 'BAD_USER_INPUT' } }],
+      }),
         'La respuesta no corresponde a la validación del host.');
       assert.ok(!JSON.stringify(respuesta.body).includes(marcador), 'La respuesta contiene el marcador prohibido.');
       assert.ok(llamadas.length === 0 && cierres === 0 && pendientes.size === 0,
