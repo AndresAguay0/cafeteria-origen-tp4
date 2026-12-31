@@ -95,3 +95,5 @@ Regresiones adicionales:
 - Subida de imágenes: 35/35 pruebas aprobadas.
 - Pendientes: CA-31 a CA-35 y verificación integral
   contra el servidor real, seguridad y Playwright.
+
+**Actualización 31/12/2026 — tarea 1.1:** B confirma CA-31 a CA-35 mediante el PR #38 del 23/12 a las 13:59. Se conserva la salvedad temporal respecto de los RED y la revisión pendiente de C.

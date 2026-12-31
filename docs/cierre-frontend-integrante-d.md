@@ -642,3 +642,28 @@ Queda pendiente completar la inspección de las operaciones GraphQL administrati
 - Sin solicitudes administrativas observadas en ambos roles.
 - Se conserva la evidencia previa de ADMIN y MOZO del 29/12.
 - No se repitió la comprobación de carga diferida ni de respuestas pendientes con ADMIN.
+
+### Actualización de cierre — 31/12/2026
+
+El integrante B confirma:
+
+- CA-29: el campo error de probarConexion devuelve un mensaje fijo.
+- El campo salida conserva stdout completo.
+- La garantía general de confidencialidad permanece pendiente del integrante C, quien ya fue notificado.
+- Frontend-admin 1.1: confirmación de CA-31 a CA-35 registrada en el PR #38, el 23/12 a las 13:59.
+- No se acredita aprobación anterior a los RED 6dddcb1 y fa4ed5c.
+- Permanece pendiente la revisión de C sobre costo, archivos y mensajes.
+- No se identifican cambios adicionales de implementación frontend derivados de esta comunicación.
+
+### Decisión final de entrega — 31/12/2026
+
+Valentina Vitale da por finalizada su entrega de implementación
+del integrante D sobre la base de las evidencias técnicas
+y regresiones compartidas disponibles.
+
+Las salvedades de coordinación histórica, aprobación y
+verificación pendientes quedan expresamente documentadas.
+No se atribuyen aprobaciones retroactivas ni pruebas no ejecutadas.
+
+No se identifican cambios adicionales de implementación
+necesarios dentro del alcance revisado.
