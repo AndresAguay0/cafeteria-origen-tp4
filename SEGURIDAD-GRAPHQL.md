@@ -257,7 +257,7 @@ En GraphQL, cada resolver de administración, reportes y borrado de reseñas lla
 
 La última brecha cerrada fue la de los reportes REST, que respondían sin sesión. La [especificación](openspec/specs/autorizacion-reportes-rest/spec.md) pide 401 sin sesión, o con sesión vencida o desconocida, y 403 para CLIENTE, MOZO y BARISTA, sin datos de los reportes en el rechazo. Al commit rojo `9b0d35c`, con CA-1 y CA-2 fallando por estado 200, siguió el verde `c4fd561`. PR #136 lo integró. CA-3, la lectura de un ADMIN, pasó desde el principio. El [registro de tareas](openspec/changes/archive/2026-12-19-autorizacion-reportes-rest/tasks.md) anota la comprobación sobre el servidor real (401 sin cookie) y el panel de un ADMIN con datos.
 
-Quedan pendientes de la migración dos rutas REST sin el control que exige la consigna. `GET /api/pedidos`, `GET /api/pedidos/:id` y `PATCH /api/pedidos/:id/estado` no exigen sesión ni rol, aunque por GraphQL consultar la mesa requiere personal y cambiar el estado, BARISTA o ADMIN. Publicar reseñas por `POST /api/comentarios` no exige sesión, aunque `crearResena` la exige (decisión 41). El front todavía usa esas rutas. Cuando pase a GraphQL, deben retirarse o protegerse con el mismo rol que la operación equivalente.
+`GET /api/pedidos`, `GET /api/pedidos/:id`, `PATCH /api/pedidos/:id/estado` y `POST /api/comentarios` no tenían el control que exige la consigna. Se retiraron en `cf480e1` y responden 404. El front usa las operaciones GraphQL, donde consultar la mesa requiere personal, cambiar el estado, BARISTA o ADMIN, y `crearResena`, una sesión (decisión 41).
 
 ### 4.4. Falla 19 — Escalada de privilegios por cambio de rol
 
@@ -269,7 +269,7 @@ En GraphQL hay una sola vía para cambiar un rol. El [SDL](src/graphql/schema.gr
 - [administracion-usuarios, CA-14](tests/seguridad-administracion-usuarios.test.ts) comprueba que `actualizarUsuario` no acepta `rol`.
 - Los [funcionales de administración](tests/administracion.test.ts), CA-11 y CA-12, comprueban que un cambio cierra las sesiones del afectado y no las de otros usuarios.
 
-En REST, [PUT /api/admin/usuarios/:id](src/routes/admin.routes.ts) acepta `rol` con una lista blanca de valores y queda detrás de `requiereRol('admin')`, así que un CLIENTE no puede usarlo. Quedan dos diferencias con GraphQL:
+En REST, `PUT /api/admin/usuarios/:id` se retiró en `cf480e1` y responde 404. Aceptaba `rol` con una lista blanca de valores y quedaba detrás de `requiereRol('admin')`, así que un CLIENTE no podía usarlo. En el código anterior al retiro había dos diferencias con GraphQL:
 - No compara el id de la ruta con el de la sesión, así que un ADMIN puede cambiarse su propio rol.
 - Un cambio de solo `rol` no cierra sesiones: el afectado conserva el rol anterior hasta que su sesión vence, a los 30 minutos.
 
@@ -287,11 +287,13 @@ En GraphQL, [probarConexion](src/graphql/resolvers/mutation.ts) exige ADMIN y va
 - [probar-conexion-sin-shell, CA-1](tests/seguridad-probar-conexion.test.ts) espía `child_process.spawn` y comprueba una sola llamada a `ping` con `['-c', '3', '127.0.0.1']` y sin shell. La [especificación](openspec/changes/probar-conexion-sin-shell/) sigue en `openspec/changes/`, con 9/9 tareas. El test nació verde porque protege un control existente. Para probar que detecta la falla, se cambió `shell: false` por `shell: true` sin commitear: fallaron solo este CA-1 y CA-25 de administración (192/194). Al revertir, la batería volvió a 194/194.
 - El control CMD-01 del [checklist](scripts/check-security.ts) busca `exec(` o `shell: true` en `src/`.
 
-[POST /api/admin/probar-conexion](src/routes/admin.routes.ts) sigue activo para el panel. Exige ADMIN y token anti-CSRF, y también usa `spawn` sin shell con el host como argumento. La [batería del TP4](tests/seguridad.test.ts) comprueba que no se ejecute un comando inyectado ni uno encadenado. En cambio, solo valida el formato del host, no la lista blanca, y no tiene tiempo máximo. Un ADMIN puede hacer ping a cualquier nombre válido, incluidos los hosts internos que la decisión 43 excluye en GraphQL. No hay inyección de comandos, pero queda una vía de reconocimiento de la red interna hasta que el panel use la mutación.
+`POST /api/admin/probar-conexion` se retiró en `cf480e1` y responde 404. El panel usa la mutación. La ruta exigía ADMIN y token anti-CSRF, y también usaba `spawn` sin shell con el host como argumento. La [batería del TP4](tests/seguridad.test.ts) comprobaba que no se ejecutara un comando inyectado ni uno encadenado. En cambio, solo validaba el formato del host, no la lista blanca, y no tenía tiempo máximo. Un ADMIN podía hacer ping a cualquier nombre válido, incluidos los hosts internos que la decisión 43 excluye en GraphQL. No había inyección de comandos, pero quedaba una vía de reconocimiento de la red interna, que se cerró con el retiro.
+
+probarConexion no expone la salida de error del proceso: el campo error devuelve un mensaje fijo (CA-29). Verificado sobre 8aec419 el 31/12/2026 con check:security (39/39 críticos) y test:seguridad directo (181/181).
 
 ## 5. Evidencias y resultados de testing
 
-Los comandos definidos en [package.json](package.json) separan funcionales, seguridad, chequeo estático y tipos. Cada fila corresponde a su propia etapa. La última fila recoge la ejecución histórica de B en el contenedor sobre `00766e5` (PR #139 de documentación).
+Los comandos definidos en [package.json](package.json) separan funcionales, seguridad, chequeo estático y tipos. Cada fila corresponde a su propia etapa. La fila de `00766e5` recoge la ejecución histórica de B en el contenedor (PR #139 de documentación) y la de `8aec419`, las corridas del 31/12/2026.
 
 | Fuente y etapa | Archivo específico | Seguridad | Funcionales | Críticos | Typecheck |
 |---|---|---|---|---|---|
@@ -302,6 +304,9 @@ Los comandos definidos en [package.json](package.json) separan funcionales, segu
 | [28, costo (S08)](docs/sesiones/2026-12-18-auditoria-costo-graphql-abreviada.md) | seguridad-limites-consulta 16/16 | 160/160 | 481/481 | 37/37 | Sin errores |
 | [30, autorización (S09)](docs/sesiones/2026-12-18-autorizacion-campos-aislamiento-abreviada.md) | autorizacion 20/20 | 160/160 | 481/481 | 37/37 | Sin errores |
 | Fallas 8 y 17 a 20, corrida sobre `00766e5` | Suites de 4.1 a 4.5 en verde | 197/197 | 655/655 | 37/37 | Sin errores |
+| Corridas del 31/12/2026 sobre `8aec419` | — | 181/181 (`test:seguridad` directo) | Node 302/302 (`test:node:docker`) | 39/39 | — |
+
+Las filas anteriores a la de `8aec419` no se revisaron el 31/12/2026.
 
 Para la falla 32, los funcionales suman 172 de Node y 300 de Vitest. Para la 25 suman 181 y 300. C comunicó la actualización de la imagen de Docker. La imagen anterior omitía archivos y había fallos de Vitest. La base actualizada en `c98de81` se tomó antes de incorporar los cuatro casos, verdes desde el primer intento. La especificación `b3bc0c7` se integró por PR #99 y la regresión `4c96a19` por PR #101 (`d497732`). El archivo de 25 casos incluye las comprobaciones de alias, batching, sugerencias y tamaño.
 
@@ -317,7 +322,7 @@ Después de esas validaciones C confirmó CA-5 en solo lectura: 1/1, salida 0, r
 
 La ejecución actual sustituye la proyección histórica de 207 para este cierre. No modifica los resultados de ejecuciones anteriores. `npm run test:todo` no se ejecutó.
 
-El [checklist estático](scripts/check-security.ts) aprobó 37/37 controles críticos. Mantuvo las recomendaciones AUTH-13, AUTH-15 y CFG-05 como advertencias no bloqueantes del análisis estático. No se consideran vulnerabilidades confirmadas únicamente por esos avisos.
+El [checklist estático](scripts/check-security.ts) aprobó 39/39 controles críticos sobre `8aec419` el 31/12/2026. Mantuvo las recomendaciones AUTH-13 y CFG-05 como advertencias no bloqueantes del análisis estático. No se consideran vulnerabilidades confirmadas únicamente por esos avisos.
 
 ### Validación externa del PR #182 · CA-18 de cliente-graphql
 
@@ -365,7 +370,7 @@ El diagnóstico histórico de C detectó acceso a desarrollo sin aislamiento acr
 
 ### 6.2. Revisión estática del frontend administrativo y barra
 
-Sobre el ZIP de la revisión indicada, C revisó las operaciones administrativas y su compatibilidad con límites de costo 1000, profundidad 6 y aliases 5. El transporte CSRF y las restricciones de archivos son compatibles estáticamente; la acreditación integral sigue pendiente. El renderizado mediante texto evita interpretar las salidas como HTML, pero `src/services/conexion.service.ts:48–66` devuelve stdout y stderr. La confidencialidad de esas salidas queda por acreditar conforme a la decisión 21 de [frontend-admin](openspec/changes/frontend-admin/design.md). No se demuestra una fuga efectiva.
+Sobre el ZIP de la revisión indicada, C revisó las operaciones administrativas y su compatibilidad con límites de costo 1000, profundidad 6 y aliases 5. El transporte CSRF y las restricciones de archivos son compatibles estáticamente; la acreditación integral sigue pendiente. El renderizado mediante texto evita interpretar las salidas como HTML, pero `src/services/conexion.service.ts:48–66` devuelve stdout en la salida del servicio y, en el campo `error`, un mensaje fijo (CA-29). La confidencialidad de esas salidas queda por acreditar conforme a la decisión 21 de [frontend-admin](openspec/changes/frontend-admin/design.md). No se demuestra una fuga efectiva.
 
 Para barra, la lectura conjunta cuesta 802, profundidad 4, dos aliases y limit 50 por estado. C considera favorable la política CA-24 de pausa por TOO_MANY_REQUESTS, sin reenvío automático de mutaciones, con recuperación manual y reactivación solo después de lectura válida. `src/public/js/barra.js:632–637` inicia el reloj antes de confirmar esa lectura; un fallo de red o interno puede dejarlo activo. La línea 208 rechaza ítems vacíos pese al contrato documentado por A. Son observaciones para D, no correcciones implementadas por C. No se acredita recepción ni cierre de tareas de D.
 
