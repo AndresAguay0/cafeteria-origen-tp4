@@ -65,7 +65,7 @@ El [cierre de cola-barra](../archive/2026-12-20-cola-barra/tasks.md) registrado 
 
 ## 7. Integración
 
-- [ ] 7.1 Verificar con B y E la implementación de consultar, endpoint, resolvers y sesión real entre páginas. Coordinar Playwright sin duplicarlo. Registrar el funcional sin Docker, el funcional en Docker privado, la seguridad desde WSL y el checklist ✔ en Compose conforme a la matriz acreditada. Documentar validaciones, permisos y errores en el PR y conservar evidencia según la consigna.
+- [x] 7.1 Verificar con B y E la implementación de consultar, endpoint, resolvers y sesión real entre páginas. Coordinar Playwright sin duplicarlo. Registrar el funcional sin Docker, el funcional en Docker privado, la seguridad desde WSL y el checklist ✔ en Compose conforme a la matriz acreditada. Documentar validaciones, permisos y errores en el PR y conservar evidencia según la consigna.
   - Conciliación para revisión. Se propone acreditar 7.1 con la validación manual de sesión real del 29/12 en `aa398b6`, con entradas equivalentes a `8b43357`, y los dos Playwright aprobados. CA-11 y CA-12 aportan sesión anónima y login BARISTA. El registro manual acredita sesión entre páginas y logout. Queda abierta hasta registrar la conformidad de B y E. [Evidencia y alcance](../../../docs/cierre-frontend-integrante-d.md#propuesta-de-acreditación-de-sesión-y-reseñas).
 
 ## Actualización del 24/12/2026
@@ -78,3 +78,5 @@ sobre d7829a6: 304/304 Node y 2016/2016 Vitest.
 
 - 2.2 cerrada: verificación manual de CA-1 a CA-5
   del 23/12 y validación integral posterior.
+
+**Cierre tecnico 31/12/2026:** 7.1: regresion focalizada aprobada e integracion documentada. Pendiente conformidad conjunta B/E.

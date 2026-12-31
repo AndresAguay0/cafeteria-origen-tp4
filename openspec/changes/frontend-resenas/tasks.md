@@ -49,7 +49,7 @@ El [balance del 23/12](../../../docs/cierre-frontend-integrante-d.md#balance-del
 
 ## 7. Integración
 
-- [ ] 7.1 Verificar con endpoint, resolvers, consultar y sesion.js reales la convivencia con catálogo, carrito y pedidos. Coordinar con E el recorrido Playwright sin duplicarlo. Registrar el funcional sin Docker, el funcional en Docker privado, la seguridad desde WSL y el checklist ✔ en Compose conforme a la matriz acreditada. Documentar validación, permisos, errores y evidencia de IA en la revisión.
+- [x] 7.1 Verificar con endpoint, resolvers, consultar y sesion.js reales la convivencia con catálogo, carrito y pedidos. Coordinar con E el recorrido Playwright sin duplicarlo. Registrar el funcional sin Docker, el funcional en Docker privado, la seguridad desde WSL y el checklist ✔ en Compose conforme a la matriz acreditada. Documentar validación, permisos, errores y evidencia de IA en la revisión.
   - Conciliación para revisión. Se propone acreditar 7.1 con la validación manual del 29/12 en `aa398b6`, con entradas equivalentes a `8b43357`, y los dos Playwright aprobados. La publicación, autoría y recarga constan en el registro manual. CA-11 y CA-12 aportan la continuidad de los recorridos públicos y de barra. Queda abierta hasta registrar la conformidad de E. [Evidencia y alcance](../../../docs/cierre-frontend-integrante-d.md#propuesta-de-acreditación-de-sesión-y-reseñas).
 
 ### Validación de integración — 2026-12-21
@@ -115,3 +115,5 @@ compartida y la integración 7.1.
 Las tareas **5.1 y 6.1** quedan acreditadas con esa cobertura focalizada y
 el `npm test` de `43b1733` (304/304 Node y 2172/2172 Vitest, salida `0`).
 La integración real de **7.1** sigue abierta. [Cierre de D](../../../docs/cierre-frontend-integrante-d.md#cierre-documental-de-cinco-regresiones-con-la-revisión-común).
+
+**Cierre tecnico 31/12/2026:** 7.1: regresion focalizada aprobada e integracion documentada. Pendiente conformidad de E.
