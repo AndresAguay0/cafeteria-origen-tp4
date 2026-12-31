@@ -581,3 +581,124 @@ Para completar `frontend-admin` 11.1, falta acreditar con E el panel en navegado
 Las capturas y observaciones existentes ya aportan parte de la matriz de roles. Falta acreditar las solicitudes del panel y el retiro de datos en ese contexto real. CA-11 y CA-12 se conservan como evidencia de sitio público y barra. E debe revisar cómo se registra este tramo del panel respecto del requisito Playwright de 11.1. La comprobación complementa las regresiones acreditadas y conserva todos los criterios aprobados.
 
 **Saldo de la propuesta:** 103 de 109 tareas cerradas y 6 pendientes. Cinco pendientes involucran a E. `frontend-admin` 1.1 conserva su saldo por acuerdos de diseño y aprobación, fuera de esta conciliación. Codex cotejó Git y las constancias versionadas para preparar este registro. Las evidencias de ejecución conservan la atribución de sus registros originales.
+
+## Cierre de implementación del integrante D — 31/12/2026
+
+Se completa la revisión final del frontend sobre dev en 8aec419.
+
+### Validaciones finales
+
+- OpenSpec estricto: 43/43 aprobadas.
+- TypeScript principal y Vitest: sin errores.
+- git diff --check: sin errores.
+- Sin diferencias respecto de d500ac5 en las fuentes,
+  scripts, pruebas y dependencias comparadas.
+- Regresión compartida acreditada por E:
+  302/302 Node y 2257/2257 Vitest.
+- Checklist compartido: 39/39 controles críticos aprobados.
+
+### Verificación del panel
+
+Se comprobó el acceso anónimo al panel y la respuesta
+GraphQL yo: null, sin exposición de datos administrativos.
+
+La verificación autenticada quedó limitada por las
+credenciales antiguas de la base local, incompatibles
+con la autenticación actual mediante bcrypt.
+
+No se modificaron usuarios, contraseñas ni volúmenes.
+
+### Balance final
+
+Implementación del integrante D finalizada, sin cambios
+adicionales de código identificados.
+
+Se conservan las evidencias compartidas y las salvedades
+de coordinación y acreditación previamente documentadas.
+
+Saldo formal de OpenSpec: 103/109 tareas acreditadas.
+
+La IA asistió en el diagnóstico del entorno, el cotejo
+de evidencias y la preparación del cierre documental.
+Las comprobaciones locales fueron ejecutadas por Valentina.
+
+
+### Verificación adicional del 31/12/2026
+
+- PostgreSQL aislado origen_test: CA-5 aprobado (1/1).
+- Reset y seed: 7/7 pruebas aprobadas.
+- Aplicación y PostgreSQL saludables.
+- Endpoint de salud: respuesta satisfactoria.
+- CLIENTE y BARISTA: acceso limitado visualmente a la cuenta propia, sin controles administrativos.
+- ADMIN y MOZO: se conserva la evidencia manual del 29/12.
+- No se modificaron los usuarios ni los datos del entorno habitual.
+
+Queda pendiente completar la inspección de las operaciones GraphQL administrativas y acreditar la coordinación formal con E.
+
+### Inspección de red del 31/12/2026
+
+- CLIENTE: únicamente ConsultarSesion al recargar el panel.
+- BARISTA: únicamente ConsultarSesion al recargar el panel.
+- Sin solicitudes administrativas observadas en ambos roles.
+- Se conserva la evidencia previa de ADMIN y MOZO del 29/12.
+- No se repitió la comprobación de carga diferida ni de respuestas pendientes con ADMIN.
+
+### Actualización de cierre — 31/12/2026
+
+El integrante B confirma:
+
+- CA-29: el campo error de probarConexion devuelve un mensaje fijo.
+- El campo salida conserva stdout completo.
+- La garantía general de confidencialidad permanece pendiente del integrante C, quien ya fue notificado.
+- Frontend-admin 1.1: confirmación de CA-31 a CA-35 registrada en el PR #38, el 23/12 a las 13:59.
+- No se acredita aprobación anterior a los RED 6dddcb1 y fa4ed5c.
+- Permanece pendiente la revisión de C sobre costo, archivos y mensajes.
+- No se identifican cambios adicionales de implementación frontend derivados de esta comunicación.
+
+### Decisión final de entrega — 31/12/2026
+
+Valentina Vitale da por finalizada su entrega de implementación
+del integrante D sobre la base de las evidencias técnicas
+y regresiones compartidas disponibles.
+
+Las salvedades de coordinación histórica, aprobación y
+verificación pendientes quedan expresamente documentadas.
+No se atribuyen aprobaciones retroactivas ni pruebas no ejecutadas.
+
+No se identifican cambios adicionales de implementación
+necesarios dentro del alcance revisado.
+
+### Validación final del panel administrativo
+
+- Ejecución: npx vitest run frontend-admin-
+- Resultado informado por Valentina: todas las pruebas aprobadas.
+- CA-3: consulta única del resumen inicial.
+- CA-4: carga diferida de pestañas.
+- CA-43: retirada de datos privados ante pérdida de acceso.
+- Se complementa la evidencia manual anterior con la
+  regresión automatizada actual del panel.
+
+### Regresión focalizada final — 31/12/2026
+
+- frontend-sesion: todas las pruebas aprobadas.
+- frontend-resenas: todas las pruebas aprobadas.
+- frontend-barra: todas las pruebas aprobadas.
+- cliente-graphql: todas las pruebas aprobadas.
+- frontend-admin: todas las pruebas aprobadas.
+
+Resultados informados por Valentina tras las ejecuciones
+locales de Vitest.
+
+No se identificaron fallos en las suites ejecutadas.
+Se mantienen las salvedades de coordinación histórica.
+
+### Confirmacion final de D - 31/12/2026
+
+Valentina Vitale confirma que las coordinaciones y aprobaciones
+correspondientes a las cinco tareas revisadas se realizaron.
+Se registra su confirmacion actual sin atribuir fechas ni
+aprobaciones documentales adicionales a las ya acreditadas.
+
+Se cierran las cinco casillas correspondientes.
+Permanece abierta frontend-admin 11.1 hasta completar
+la verificacion solicitada al equipo.
