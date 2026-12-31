@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 function ejecutar(
-  variante: 'completa' | 'incompleta' | 'duplicada',
+  variante: 'completa' | 'incompleta' | 'duplicada' | 'incompatible',
 ) {
   const raiz = process.cwd();
 
@@ -48,6 +48,10 @@ function ejecutar(
     if (variante === 'duplicada') {
       paquete.scripts['test:node'] =
         `${comando} ${archivo}`;
+    }
+
+    if (variante === 'incompatible') {
+      paquete.scripts['test:node'] = comando.replace(' ' + archivo, ' tests/seleccion-ajena.test.ts');
     }
 
     writeFileSync(
@@ -130,7 +134,7 @@ describe('CA-1: selección funcional completa y sin duplicaciones', () => {
     });
   }, 35000);
 
-  it.each(['incompleta', 'duplicada'] as const)(
+  it.each(['incompleta', 'duplicada', 'incompatible'] as const)(
     'rechaza una selección %s sin ejecutar Node',
     variante => {
       expect(ejecutar(variante)).toEqual({

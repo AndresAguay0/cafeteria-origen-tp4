@@ -6,7 +6,7 @@ import request from 'supertest';
 
 import { query } from '../src/db';
 import { cerrarSesionesDe } from '../src/middleware/sesion';
-import { app, borrarUsuarioDePrueba, cookieCruda, crearUsuarioDePrueba } from './helpers';
+import { app, borrarUsuarioDePrueba, cookieCruda, crearUsuarioFuncionalDePrueba } from './helpers';
 
 const operacion = `query MedirPedidos {
   pedidos(limit: 20) {
@@ -19,11 +19,11 @@ const operacion = `query MedirPedidos {
 async function autenticar(t: TestContext) {
   const usuario = `ca13_${randomUUID()}`;
   t.after(() => borrarUsuarioDePrueba(usuario));
-  const { id, res } = await crearUsuarioDePrueba(usuario, randomUUID(), 'barista');
+  const { id, res } = await crearUsuarioFuncionalDePrueba(usuario, randomUUID(), 'barista');
   assert.ok(id);
   t.after(() => cerrarSesionesDe(id));
   assert.equal(res.status, 200);
-  assert.equal(res.body.usuario.rol, 'barista');
+  assert.equal(res.body.data?.login?.rol, 'BARISTA');
   const cookie = cookieCruda(res).split(';')[0];
   assert.match(cookie, /^sid=.+/);
   return cookie;

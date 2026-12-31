@@ -166,7 +166,7 @@ function createFixtureProject(autorizarSeguridad = false): FixtureProject {
       "import { join } from 'node:path';",
       "import { test } from 'node:test';",
       `test(${JSON.stringify(`fixture ${name}`)}, () => {`,
-      `  writeFileSync(${marker}, JSON.stringify({ nodeEnv: process.env.NODE_ENV, dbSentinel: process.env.DB_CA68_SENTINEL }));`,
+      `  writeFileSync(${marker}, JSON.stringify({ nodeEnv: process.env.NODE_ENV, dbSentinel: process.env.DB_CA68_SENTINEL }), { flag: 'wx' });`,
       `  if (${failing}) throw new Error('CA68_NODE_FAILURE');`,
       '});',
       '',
@@ -309,12 +309,73 @@ describe('CA-6: npm test combina Node Test Runner y Vitest', () => {
   }, 70_000);
 });
 
+describe('CA-31 y CA-1: inventarios de prueba tras la retirada REST', () => {
+  const retiradas = [
+    'tests/seguridad-reportes-rest.test.ts',
+    'tests/seguridad-resenas-rest.test.ts',
+    'tests/seguridad-csrf-admin-productos.test.ts',
+  ];
+
+  it('el inventario funcional, el de seguridad y el descubrimiento raíz coinciden con su fixture sin duplicados', () => {
+    const esperado = readApprovedSelections(process.cwd());
+    const funcional: unknown = JSON.parse(readFileSync('scripts/testing/inventario-funcional-aprobado.json', 'utf8'));
+    const seguridad: unknown = JSON.parse(readFileSync('scripts/testing/inventario-seguridad-aprobado.json', 'utf8'));
+    expect(isStringArray(funcional)).toBe(true);
+    expect(isStringArray(seguridad)).toBe(true);
+    if (!isStringArray(funcional) || !isStringArray(seguridad)) return;
+    const raiz = readdirSync('tests', { withFileTypes: true })
+      .filter(entrada => entrada.isFile() && entrada.name.endsWith('.test.ts'))
+      .map(entrada => 'tests/' + entrada.name);
+    expect([...funcional].sort()).toEqual([...esperado.functional].sort());
+    expect([...seguridad].sort()).toEqual([...esperado.security].sort());
+    expect([...raiz].sort()).toEqual([...esperado.root].sort());
+    for (const rutas of [funcional, seguridad, raiz]) {
+      expect(new Set(rutas).size).toBe(rutas.length);
+      expect(rutas).not.toContain('tests/reservados/seguridad-csrf-ca31.test.ts');
+    }
+  });
+
+  it('el comando de seguridad y su inventario excluyen las suites exclusivas del REST retirado', () => {
+    const paquete = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+    const inventario: unknown = JSON.parse(readFileSync('scripts/testing/inventario-seguridad-aprobado.json', 'utf8'));
+    expect(isStringArray(inventario)).toBe(true);
+    if (!isStringArray(inventario)) return;
+    const comando = paquete.scripts['test:seguridad'].split(/\s+/);
+    expect.soft(comando.filter(archivo => retiradas.includes(archivo)), 'script de seguridad').toEqual([]);
+    expect.soft(inventario.filter(archivo => retiradas.includes(archivo)), 'inventario de seguridad').toEqual([]);
+    for (const archivo of ['tests/seguridad-reportes-graphql.test.ts', 'tests/seguridad-resenas-graphql.test.ts',
+      'tests/seguridad-administracion-productos.test.ts', 'tests/seguridad-imagenes-ruta.test.ts']) {
+      expect(comando).toContain(archivo);
+      expect(inventario).toContain(archivo);
+    }
+  });
+
+  it('la fixture de descubrimiento raíz deja fuera las suites retiradas y conserva los destinos vigentes', () => {
+    const { root } = readApprovedSelections(process.cwd());
+    expect(root.filter(archivo => retiradas.includes(archivo))).toEqual([]);
+    for (const archivo of ['tests/seguridad-reportes-graphql.test.ts', 'tests/seguridad-resenas-graphql.test.ts',
+      'tests/seguridad-administracion-productos.test.ts', 'tests/seguridad-imagenes-ruta.test.ts']) {
+      expect(root).toContain(archivo);
+    }
+  });
+});
+
 describe('CA-7: los comandos de uso diario preservan su selección', () => {
-  it('test:todo descubre fixtures de raíz y Vitest, y excluye subdirectorios Node', () => {
+  it('CA-31: test:todo descubre una vez las fixtures ordinarias y no ejecuta bloques reservados', () => {
     const fixture = createFixtureProject();
     const nestedDirectory = join(fixture.root, 'tests', 'nested');
     mkdirSync(nestedDirectory);
     const nestedMarker = fixture.marker('nested.test.ts');
+    const pedidos = join(fixture.root, 'tests', 'pedidos.test.ts');
+    const reserva = fixture.marker('hook-pedidos-reservados');
+    writeFileSync(pedidos, [
+      readFileSync(pedidos, 'utf8'),
+      "import { before, describe } from 'node:test';",
+      "describe('Pedidos reservados', () => {",
+      `  before(() => writeFileSync(${JSON.stringify(reserva)}, 'reserva'));`,
+      "  test('caso reservado de la fixture', () => {});",
+      '});',
+    ].join('\n'));
     writeFileSync(
       join(nestedDirectory, 'nested.test.ts'),
       [
@@ -328,12 +389,13 @@ describe('CA-7: los comandos de uso diario preservan su selección', () => {
     const result = fixture.run('test:todo');
     expectNormalProcess(result);
     expect(result.status, result.output).toBe(0);
+    expect.soft(existsSync(nestedMarker), 'Un archivo Node en subdirectorios queda fuera').toBe(false);
+    expect.soft(existsSync(reserva), 'El hook de pedidos reservados queda fuera del descubrimiento general').toBe(false);
     expectExactMarkers(fixture, [
       ...fixture.selections.root.map(fixtureName),
       'extra.test.ts',
       'vitest.json',
     ]);
-    expect(existsSync(nestedMarker)).toBe(false);
   }, 70_000);
 
   it('test:seguridad ejecuta la batería de seguridad aprobada sin suites ajenas', () => {

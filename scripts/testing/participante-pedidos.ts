@@ -11,10 +11,11 @@ import { conTransportePostgresReservado } from './transporte-postgres-reservado'
 
 const archivo = resolve(__dirname, '../../tests/pedidos.test.ts');
 const esperados = [
-  { nombre: 'CA-19: REST acepta 100 unidades y calcula el total', nivel: 1 },
-  { nombre: 'CA-20: REST exige mesa y cliente sin guardar pedidos incompletos', nivel: 1 },
+  { nombre: 'CA-19: GraphQL acepta 20 unidades y calcula el total', nivel: 1 },
+  { nombre: 'CA-20: GraphQL admite omisiones válidas y rechaza 21 unidades', nivel: 1 },
   { nombre: 'sin mesa', nivel: 2 },
   { nombre: 'sin cliente', nivel: 2 },
+  { nombre: 'cantidad 21', nivel: 2 },
 ] as const;
 
 export async function ejecutarCasosPedidos(signal: AbortSignal): Promise<void> {
@@ -113,7 +114,9 @@ export async function ejecutarParticipantePedidos(
   autorizarEscucha: () => Promise<boolean>,
   modalidad: 'piloto' | 'local' = 'piloto',
 ): Promise<void> {
-  if (!coincideSeleccionPiloto(seleccionPedidosDocker, entrada.solicitud.seleccion, entrada.solicitud.capacidades)) {
+  if (!coincideSeleccionPiloto(
+    seleccionPedidosDocker, entrada.solicitud.seleccion, entrada.solicitud.capacidades, entrada.solicitud.seleccionCalificada,
+  )) {
     throw new Error('Selección operativa de pedidos no autorizada.');
   }
   const signal = AbortSignal.any([canal.desconexion, instalacion.puertos.sesion.perdida]);

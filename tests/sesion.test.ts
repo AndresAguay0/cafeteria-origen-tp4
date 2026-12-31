@@ -4,7 +4,7 @@ import request from 'supertest';
 
 import app from '../src/app';
 import { sesiones } from '../src/middleware/sesion';
-import { prepararBase, crearUsuarioDePrueba, borrarUsuarioDePrueba } from './helpers';
+import { prepararBase, crearUsuarioFuncionalDePrueba, borrarUsuarioDePrueba } from './helpers';
 
 /**
  * Tests funcionales de la sesión por GraphQL (change sesion): login, logout y yo.
@@ -63,7 +63,7 @@ describe('Sesión por GraphQL', () => {
 
   before(async () => {
     await prepararBase();
-    const creado = await crearUsuarioDePrueba(USUARIO_PRUEBA, CLAVE_PRUEBA, 'barista');
+    const creado = await crearUsuarioFuncionalDePrueba(USUARIO_PRUEBA, CLAVE_PRUEBA, 'barista');
     idUsuario = creado.id;
   });
 
@@ -167,12 +167,10 @@ describe('Sesión por GraphQL', () => {
 
   test('CA-21: yo con sesión de rol CLIENTE devuelve el usuario', async (t) => {
     t.after(() => borrarUsuarioDePrueba(USUARIO_CLIENTE));
-    // crearUsuarioDePrueba inicia sesión con POST /api/auth/login: así el test no depende
-    // del login de GraphQL.
-    const creado = await crearUsuarioDePrueba(USUARIO_CLIENTE, CLAVE_PRUEBA, 'cliente');
-    assert.equal(creado.res.status, 200, 'el login del REST tiene que funcionar para probar yo');
+    const creado = await crearUsuarioFuncionalDePrueba(USUARIO_CLIENTE, CLAVE_PRUEBA, 'cliente');
+    assert.equal(creado.res.status, 200, 'el login GraphQL tiene que funcionar para probar yo');
     const cookie = cookieSid(creado.res);
-    assert.match(cookie, /^sid=.+/, 'el login del REST tiene que setear la cookie sid');
+    assert.match(cookie, /^sid=.+/, 'el login GraphQL tiene que setear la cookie sid');
 
     const res = await request(app).post('/graphql').set('Cookie', cookie).send({ query: YO });
 

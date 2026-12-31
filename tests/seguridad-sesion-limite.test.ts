@@ -4,10 +4,10 @@ import request from 'supertest';
 
 import app from '../src/app';
 import { almacenIntentos } from '../src/middleware/limiteLogin';
-import { agente, prepararBase, crearUsuarioDePrueba, borrarUsuarioDePrueba, login } from './helpers';
+import { prepararBase, crearUsuarioFuncionalDePrueba, borrarUsuarioDePrueba } from './helpers';
 
 /**
- * Tests del límite de intentos de login compartido entre GraphQL y el REST (change sesion).
+ * Tests del límite de intentos de login por GraphQL (change sesion).
  *
  * Van en un archivo aparte porque agotan el límite de 5 intentos fallidos por IP. El
  * contador vive en la memoria del proceso, y `node --test` corre cada archivo en el suyo.
@@ -61,7 +61,7 @@ async function comprobarBloqueo(): Promise<void> {
 describe('Seguridad · Límite de intentos de login', () => {
   before(async () => {
     await prepararBase();
-    await crearUsuarioDePrueba(USUARIO_PRUEBA, CLAVE_PRUEBA, 'barista');
+    await crearUsuarioFuncionalDePrueba(USUARIO_PRUEBA, CLAVE_PRUEBA, 'barista');
   });
 
   // Cada test empieza con el contador en cero, sin importar cómo terminó el anterior.
@@ -73,7 +73,7 @@ describe('Seguridad · Límite de intentos de login', () => {
     await borrarUsuarioDePrueba(USUARIO_PRUEBA);
   });
 
-  test('CA-7: la entrada vacía suma un intento fallido al límite compartido (dec. 35)', async () => {
+  test('CA-7: la entrada vacía suma un intento fallido al límite (dec. 35)', async () => {
     for (let i = 1; i <= 5; i += 1) {
       const res = await loginGraphQL('', CLAVE_PRUEBA);
       assert.equal(res.body.errors?.[0]?.extensions?.code, 'BAD_USER_INPUT', `entrada vacía ${i}`);
@@ -86,18 +86,6 @@ describe('Seguridad · Límite de intentos de login', () => {
     await fallarPorGraphQL(5);
 
     await comprobarBloqueo();
-  });
-
-  test('CA-8: el sexto intento fallido responde TOO_MANY_REQUESTS (contador compartido)', async () => {
-    for (let i = 1; i <= 3; i += 1) {
-      const res = await login(agente(), USUARIO_PRUEBA, CLAVE_INCORRECTA);
-      assert.equal(res.status, 401, `login inválido ${i} por el REST`);
-    }
-    await fallarPorGraphQL(2);
-
-    await comprobarBloqueo();
-    const rest = await login(agente(), USUARIO_PRUEBA, CLAVE_PRUEBA);
-    assert.equal(rest.status, 429, 'el REST también tiene que estar bloqueado');
   });
 
   // Si los exitosos contaran, el tercer login válido ya sería el sexto intento.

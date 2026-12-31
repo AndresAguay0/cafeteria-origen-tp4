@@ -29,7 +29,7 @@ vi.mock('node:child_process', async importar => ({
 vi.mock('../../src/db', () => ({ query: dobles.query }));
 vi.mock('../helpers', () => ({
   prepararBase: vi.fn(),
-  productoPorNombre: async () => ({ id: 1, precio: 5740 }),
+  productoFuncionalPorNombre: async () => ({ id: '1', precio: 5740 }),
 }));
 
 beforeAll(async () => {
@@ -42,7 +42,7 @@ const ca1 = 'CA-1: pedidos.test.ts no deja pedidos nuevos';
 const ca2 = 'CA-2: reportes.test.ts no deja pedidos nuevos';
 const ca3 = 'CA-3: conserva un pedido previo con los mismos datos que uno de prueba';
 
-function simularHijos(cantidadHistoricos = 5) {
+function simularHijos(cantidadPedidos = 5, cantidadReportes = 8) {
   const resultados: { archivo: string; salida: string }[] = [];
   dobles.execFile.mockImplementation((_ejecutable, argumentos, opciones, callback) => {
     const archivo = argumentos.at(-1);
@@ -54,16 +54,19 @@ function simularHijos(cantidadHistoricos = 5) {
     const entrada = archivo === pedidos ? `
       const { before, describe, test } = require('node:test');
       describe('Pedidos', () => {
-        for (let i = 1; i <= ${cantidadHistoricos}; i++) test('Caso histórico ' + i, () => {});
+        for (let i = 1; i <= ${cantidadPedidos}; i++) test('Caso histórico ' + i, () => {});
       });
-      if (${cantidadHistoricos === 5}) {
+      if (${cantidadPedidos === 5}) {
         describe('Pedidos reservados', () => {
           before(() => { throw Error('No se pudo acreditar la exclusividad de pedidos.'); });
           test('CA-19', () => {});
           test('CA-20', () => {});
         });
       }
-    ` : "require('node:test').test('Reporte histórico', () => {});";
+    ` : `
+      const { test } = require('node:test');
+      for (let i = 1; i <= ${cantidadReportes}; i++) test('Caso histórico de reportes ' + i, () => {});
+    `;
     if (archivo === reportes) expect(filtros).toEqual([]);
     const entorno = { ...process.env };
     delete entorno.NODE_TEST_CONTEXT;
@@ -117,7 +120,7 @@ it.each([
   await ejecutarCaso(nombre);
   expect(resultados.map(resultado => resultado.archivo)).toEqual(archivos);
   for (const { archivo, salida } of resultados) {
-    expect(salida).toMatch(archivo === pedidos ? /^# pass 5$/m : /^# pass 1$/m);
+    expect(salida).toMatch(archivo === pedidos ? /^# pass 5$/m : /^# pass 8$/m);
     expect(salida).not.toMatch(/CA-19|CA-20/);
   }
   if (nombre === ca3) {
@@ -128,4 +131,9 @@ it.each([
 it('CA-11: rechaza una ejecución histórica de pedidos que omite un caso', async () => {
   simularHijos(4);
   await expect(ejecutarCaso(ca1)).rejects.toThrow(/ejecutó 4 de los 5 casos históricos/);
+});
+
+it('CA-11: rechaza una ejecución histórica de reportes que omite un caso', async () => {
+  simularHijos(5, 7);
+  await expect(ejecutarCaso(ca2)).rejects.toThrow(/ejecutó 7 de los 8 casos históricos/);
 });

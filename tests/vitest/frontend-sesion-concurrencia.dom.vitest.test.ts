@@ -85,24 +85,7 @@ async function abrir(pagina: 'admin' | 'index', yo: typeof cuenta | null) {
 
   const pedidos: unknown[] = [];
 
-  const fetch = vi.fn<typeof globalThis.fetch>(
-    async (url, opciones) => {
-      if (pagina === 'index') {
-        if ((opciones?.method?.toUpperCase() ?? 'GET') !== 'GET') {
-          return Response.json(
-            { error: 'Transporte inesperado' },
-            { status: 400 },
-          );
-        }
-
-        if (String(url) === '/api/comentarios') {
-          return Response.json({ comentarios: [] });
-        }
-      }
-
-      return new Promise<Response>(() => {});
-    },
-  );
+  const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error('Transporte inesperado.'));
 
   function cliente(...args: Parameters<typeof consultar>) {
     const operacion = getOperationAST(parse(args[0]));

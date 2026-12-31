@@ -16,7 +16,7 @@ function registrarHistoricos() {
   const request: typeof import('supertest') = require('supertest');
   const { default: app }: typeof import('../src/app') = require('../src/app');
   const { cerrarSesionesDe, sesiones }: typeof import('../src/middleware/sesion') = require('../src/middleware/sesion');
-  const { prepararBase, crearUsuarioDePrueba, borrarUsuarioDePrueba }: typeof import('./helpers') = require('./helpers');
+  const { prepararBase, crearUsuarioFuncionalDePrueba, borrarUsuarioDePrueba }: typeof import('./helpers') = require('./helpers');
   const { datosGraphql, enviarGraphql, tokenCsrf }: typeof import('./transporte-csrf-tp4') = require('./transporte-csrf-tp4');
 
   /**
@@ -94,26 +94,8 @@ function registrarHistoricos() {
     return request(app).post('/graphql').set('Cookie', cookie).send({ query, variables });
   }
 
-  async function obtener(ruta: string, cookie: string): Promise<import('supertest').Response> {
-    return request(app).get(ruta).set('Cookie', cookie);
-  }
-
   async function loginGraphQL(cookie: string): Promise<import('supertest').Response> {
     return graphql(cookie, LOGIN, { usuario: USUARIO_PRUEBA, contrasena: CLAVE_PRUEBA });
-  }
-
-  async function loginRest(cookie: string): Promise<import('supertest').Response> {
-    return request(app)
-      .post('/api/auth/login')
-      .set('Cookie', cookie)
-      .send({ username: USUARIO_PRUEBA, password: CLAVE_PRUEBA });
-  }
-
-  /** Envía el logout por REST. Sin `token`, no manda la cabecera anti-CSRF. */
-  async function logoutRest(cookie: string, token?: string): Promise<import('supertest').Response> {
-    const peticion = request(app).post('/api/auth/logout').set('Cookie', cookie);
-    if (token !== undefined) peticion.set('x-csrf-token', token);
-    return peticion;
   }
 
   /** Estado, errores y datos de una respuesta de GraphQL. */
@@ -143,7 +125,7 @@ function registrarHistoricos() {
   describe('Seguridad · Cookies mal codificadas', () => {
     before(async () => {
       await prepararBase();
-      const creado = await crearUsuarioDePrueba(USUARIO_PRUEBA, CLAVE_PRUEBA, 'barista');
+      const creado = await crearUsuarioFuncionalDePrueba(USUARIO_PRUEBA, CLAVE_PRUEBA, 'barista');
       assert.equal(creado.res.status, 200, 'el usuario de prueba tiene que poder iniciar sesión');
       assert.ok(creado.id !== null, 'el usuario de prueba tiene que existir');
       idUsuario = creado.id;
@@ -163,15 +145,12 @@ function registrarHistoricos() {
         const http = request(app);
         const yoGraphql = await enviarGraphql(http, { query: YO }, cabecera);
         const csrf = await tokenCsrf(http, cabecera);
-        const yoRest = await http.get('/api/auth/yo').set('Cookie', cabecera);
         obtenido[orden] = {
           graphql: { estado: yoGraphql.status, data: datosGraphql(yoGraphql) },
-          yo: { estado: yoRest.status, usuario: yoRest.body.usuario?.username ?? null },
           esElTokenDeLaSesion: csrf === token,
         };
         esperado[orden] = {
           graphql: { estado: 200, data: { yo: { usuario: USUARIO_PRUEBA } } },
-          yo: { estado: 200, usuario: USUARIO_PRUEBA },
           esElTokenDeLaSesion: true,
         };
       }
@@ -185,12 +164,10 @@ function registrarHistoricos() {
       const obtenido = {
         graphql: { estado: yoGraphql.status, data: datosGraphql(yoGraphql) },
         csrf: await tokenCsrf(http, SID_ROTA),
-        yo: (await http.get('/api/auth/yo').set('Cookie', SID_ROTA)).status,
       };
 
       assert.deepEqual(obtenido, {
         graphql: { estado: 200, data: { yo: null } },
-        yo: 401,
         csrf: null,
       });
     });
@@ -200,10 +177,10 @@ function registrarHistoricos() {
       const { cookie } = abrirSesion(`prueba ${crypto.randomUUID()}`);
       assert.match(cookie, /%20/, 'la cookie tiene que llevar el espacio codificado');
 
-      const res = await obtener('/api/auth/yo', cookie);
+      const res = await graphql(cookie, YO);
 
       assert.equal(res.status, 200);
-      assert.equal(res.body.usuario?.username, USUARIO_PRUEBA);
+      assert.deepEqual(res.body, { data: { yo: { usuario: USUARIO_PRUEBA } } });
     });
 
     test('CA-4: login por GraphQL funciona con una cookie mal codificada', async () => {
@@ -224,52 +201,27 @@ function registrarHistoricos() {
       assert.deepEqual(obtenido, esperado);
     });
 
-    // Pasa desde el principio: es de no regresión (tarea 1.7).
-    test('CA-5: login por REST funciona con una cookie mal codificada', async () => {
-      const obtenido: Resultados = {};
-      const esperado: Resultados = {};
-
-      for (const cookie of [COOKIE_ROTA, SID_ROTA]) {
-        const res = await loginRest(cookie);
-        // La cookie nueva se prueba sola, sin la mal codificada.
-        const yo = await obtener('/api/auth/yo', cookieSid(res));
-        obtenido[cookie] = {
-          estado: res.status,
-          yoConLaCookieNueva: { estado: yo.status, usuario: yo.body.usuario?.username ?? null },
-        };
-        esperado[cookie] = {
-          estado: 200,
-          yoConLaCookieNueva: { estado: 200, usuario: USUARIO_PRUEBA },
-        };
-      }
-
-      assert.deepEqual(obtenido, esperado);
-    });
-
     test('CA-6: login borra la sesión anterior aunque haya una cookie mal codificada', async () => {
       const obtenido: Resultados = {};
       const esperado: Resultados = {};
 
-      for (const api of ['GraphQL', 'REST']) {
-        for (const i of [0, 1]) {
-          // Cada caso abre su propia sesión anterior.
-          const anterior = abrirSesion();
-          const { orden, cabecera } = ordenes(anterior.cookie)[i];
-          const res = await (api === 'GraphQL' ? loginGraphQL(cabecera) : loginRest(cabecera));
-          const nueva = cookieSid(res);
-          obtenido[`${api}, ${orden}`] = {
-            estado: res.status,
-            errores: res.body.errors ?? null,
-            seteaUnaSidDistinta: nueva !== '' && nueva !== anterior.cookie,
-            laSesionAnteriorSigue: sesiones.has(anterior.sid),
-          };
-          esperado[`${api}, ${orden}`] = {
-            estado: 200,
-            errores: null,
-            seteaUnaSidDistinta: true,
-            laSesionAnteriorSigue: false,
-          };
-        }
+      for (const i of [0, 1]) {
+        const anterior = abrirSesion();
+        const { orden, cabecera } = ordenes(anterior.cookie)[i];
+        const res = await loginGraphQL(cabecera);
+        const nueva = cookieSid(res);
+        obtenido[orden] = {
+          ...resumen(res),
+          seteaUnaSidDistinta: nueva !== '' && nueva !== anterior.cookie,
+          laSesionAnteriorSigue: sesiones.has(anterior.sid),
+        };
+        esperado[orden] = {
+          estado: 200,
+          errores: null,
+          data: { login: { usuario: USUARIO_PRUEBA } },
+          seteaUnaSidDistinta: true,
+          laSesionAnteriorSigue: false,
+        };
       }
 
       assert.deepEqual(obtenido, esperado);
@@ -281,14 +233,11 @@ function registrarHistoricos() {
 
       for (const cookie of [COOKIE_ROTA, SID_ROTA]) {
         const porGraphQL = await graphql(cookie, LOGOUT);
-        const porRest = await logoutRest(cookie);
         obtenido[cookie] = {
           graphql: { ...resumen(porGraphQL), venceSid: venceSid(porGraphQL) },
-          rest: { estado: porRest.status, venceSid: venceSid(porRest) },
         };
         esperado[cookie] = {
           graphql: { estado: 200, errores: null, data: { logout: true }, venceSid: true },
-          rest: { estado: 200, venceSid: true },
         };
       }
 
@@ -316,35 +265,31 @@ function registrarHistoricos() {
           laSesionSigue: false,
           venceSid: true,
         };
-
-        const sesionRest = abrirSesion();
-        const porRest = await logoutRest(ordenes(sesionRest.cookie)[i].cabecera, sesionRest.token);
-        obtenido[`REST, ${orden}`] = {
-          estado: porRest.status,
-          laSesionSigue: sesiones.has(sesionRest.sid),
-          venceSid: venceSid(porRest),
-        };
-        esperado[`REST, ${orden}`] = { estado: 200, laSesionSigue: false, venceSid: true };
       }
 
       assert.deepEqual(obtenido, esperado);
     });
 
-    test('CA-9: una cookie mal codificada no saltea el control anti-CSRF del logout por REST', async () => {
+    test('CA-9: una petición simple de logout con una cookie mal codificada es rechazada por Apollo', async () => {
       const { sid, cookie } = abrirSesion();
       const obtenido: Resultados = {};
       const esperado: Resultados = {};
 
       for (const { orden, cabecera } of ordenes(cookie)) {
-        const res = await logoutRest(cabecera);
+        const res = await request(app).post('/graphql')
+          .set('Cookie', cabecera)
+          .type('text/plain')
+          .send(JSON.stringify({ query: LOGOUT }));
         obtenido[orden] = {
           estado: res.status,
           cuerpo: res.body,
+          venceSid: venceSid(res),
           laSesionSigue: sesiones.has(sid),
         };
         esperado[orden] = {
-          estado: 403,
-          cuerpo: { error: 'Token anti-CSRF inválido o faltante.' },
+          estado: 400,
+          cuerpo: { errors: [{ message: 'Los datos enviados no son válidos.', extensions: { code: 'BAD_USER_INPUT' } }] },
+          venceSid: false,
           laSesionSigue: true,
         };
       }

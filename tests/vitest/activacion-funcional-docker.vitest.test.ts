@@ -5,7 +5,9 @@ import { expect, it } from 'vitest';
 
 const archivos = ['tests/pedidos.test.ts', 'tests/limpieza-pedidos-test.test.ts'];
 
-function ejecutar(variante: 'completa' | 'duplicada' | 'incompleta' | 'sin modo' | 'omitida' | 'fallida') {
+type Variante = 'completa' | 'duplicada' | 'incompleta' | 'sin modo' | 'omitida' | 'fallida' | 'caso duplicado';
+
+function ejecutar(variante: Variante) {
   const raiz = process.cwd();
   const temporal = mkdtempSync(join(raiz, '.origen-funcional-docker-'));
   try {
@@ -22,7 +24,10 @@ function ejecutar(variante: 'completa' | 'duplicada' | 'incompleta' | 'sin modo'
       import { before, describe, test } from 'node:test';
       describe('Pedidos', () => {
         before(() => console.log('HOOK_HISTORICO'));
-        for (let i = 1; i <= 5; i++) test('pedido histórico ' + i, { skip: ${variante === 'omitida'} && i === 5 }, () => {});
+        for (let i = 1; i <= 5; i++) {
+          const numero = ${variante === 'caso duplicado'} && i === 5 ? 4 : i;
+          test('pedido histórico ' + numero, { skip: ${variante === 'omitida'} && i === 5 }, () => {});
+        }
       });
       describe('Pedidos reservados', () => {
         before(() => { throw new Error('HOOK_RESERVADO'); });
@@ -77,6 +82,11 @@ it.each(['omitida', 'fallida'] as const)('CA-5: una ejecución histórica %s no 
   const salida = ejecutar(variante);
   expect(salida.status).toBe(1);
   expect(salida.stdout).toContain('regresión de limpieza');
+});
+
+it('CA-31 y CA-5: un caso histórico repetido no acredita la omisión de otro aunque el conteo coincida', () => {
+  const salida = ejecutar('caso duplicado');
+  expect(salida.status, salida.stdout + salida.stderr).toBe(1);
 });
 
 it('CA-5: la imagen de Vitest incluye los archivos del piloto que leen las pruebas', () => {

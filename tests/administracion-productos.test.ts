@@ -13,12 +13,12 @@ import { prepararBase } from './helpers';
 /**
  * Tests funcionales de los productos (change administracion-productos): alta, nombre recortado,
  * edición parcial, null en los campos opcionales, reactivación, baja lógica, pedidos con un
- * producto dado de baja y edición parcial en el REST. Los rechazos están en
+ * producto dado de baja y edición parcial por GraphQL. Los rechazos están en
  * tests/seguridad-administracion-productos.test.ts.
  *
  * Usan la app real y la misma base que la app. Cada test trabaja con productos, usuarios y
  * pedidos propios, que se borran al terminar. Los productos se borran por id y por prefijo, sin
- * distinguir mayúsculas ni espacios; los pedidos, por id y por cliente. Nunca se cambia un
+ * distinguir mayúsculas ni espacios; los pedidos, por id. Nunca se cambia un
  * producto ni un pedido que ya existía.
  *
  * Las sesiones se arman en el `Map` `sesiones`, con el id real de cada usuario.
@@ -221,10 +221,7 @@ describe('Productos', () => {
         sesiones.delete(sid);
       }
     }
-    await db.query('DELETE FROM pedidos WHERE id = ANY($1::int[]) OR cliente = $2', [
-      idsPedidos,
-      CLIENTE_PRUEBA,
-    ]);
+    await db.query('DELETE FROM pedidos WHERE id = ANY($1::int[])', [idsPedidos]);
     await db.query(
       "DELETE FROM productos WHERE id = ANY($1::int[]) OR TRIM(nombre) ILIKE 'sec\\_prod\\_%'",
       [idsProductos]
@@ -388,7 +385,7 @@ describe('Productos', () => {
     assert.deepEqual(await leerProducto(producto.id), producto);
   });
 
-  test('CA-21: un pedido con un producto dado de baja se sigue consultando por GET /api/pedidos/:id', async () => {
+  test('CA-21: un pedido con un producto dado de baja se sigue consultando por pedido(id) sin sesión', async () => {
     const producto = await insertarProducto('ca21x1');
     // Sin estado: queda 'abierto', el valor por defecto y el único que escribe la app.
     const { rows } = await db.query<{ id: number }>(
@@ -402,41 +399,46 @@ describe('Productos', () => {
        VALUES ($1, $2, 2, 2500)`,
       [pedidoId, producto.id]
     );
-    const antes = await request(app).get(`/api/pedidos/${pedidoId}`);
+    const consulta = `
+      query PedidoHistorico($id: ID!) {
+        pedido(id: $id) { id total items { producto { id nombre } cantidad subtotal } }
+      }
+    `;
+    const variables = { id: String(pedidoId) };
+    const antes = await ejecutar(null, consulta, variables);
     assert.equal(antes.status, 200);
-    assert.deepEqual(
-      antes.body.items.map(
-        ({ producto_id, producto_nombre, cantidad }: Record<string, unknown>) => ({
-          producto_id,
-          producto_nombre,
-          cantidad,
-        })
-      ),
-      [{ producto_id: producto.id, producto_nombre: producto.nombre, cantidad: 2 }]
-    );
+    assert.deepEqual(antes.body, {
+      data: {
+        pedido: {
+          id: variables.id,
+          total: 5000,
+          items: [{
+            producto: { id: String(producto.id), nombre: producto.nombre },
+            cantidad: 2,
+            subtotal: 5000,
+          }],
+        },
+      },
+    });
 
     const data = await ejecutarSinErrores(cookieAdmin, ELIMINAR_PRODUCTO, {
       id: String(producto.id),
     });
     assert.equal(data.eliminarProducto, true);
-    const despues = await request(app).get(`/api/pedidos/${pedidoId}`);
+    const despues = await ejecutar(null, consulta, variables);
 
     assert.equal(despues.status, 200);
     assert.deepEqual(despues.body, antes.body);
     assert.equal((await leerProducto(producto.id)).activo, false);
   });
 
-  // ---------- REST ----------
-
-  test('CA-22: PUT /api/admin/productos/:id no pisa los campos omitidos', async () => {
+  test('CA-22: la edición parcial del precio conserva los campos omitidos y la baja lógica', async () => {
     const producto = await insertarProducto('ca22x1', false);
+    const data = await ejecutarSinErrores(cookieAdmin, ACTUALIZAR_PRODUCTO, {
+      id: String(producto.id), input: { precioBase: 3000 },
+    });
 
-    const res = await request(app)
-      .put(`/api/admin/productos/${producto.id}`)
-      .set('Cookie', cookieAdmin)
-      .send({ precio_base: 3000, _csrf: TOKEN_CSRF });
-
-    assert.equal(res.status, 200);
+    assert.ok(data.actualizarProducto);
     assert.deepEqual(await leerProducto(producto.id), { ...producto, precio_base: '3000.00' });
   });
 });

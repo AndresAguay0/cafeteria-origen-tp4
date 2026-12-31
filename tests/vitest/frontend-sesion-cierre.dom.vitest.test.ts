@@ -37,14 +37,7 @@ async function abrir(pagina: 'admin' | 'index', autenticada = true) {
   };
   const consultar = vi.fn<(documento: string, variables?: unknown) => Promise<unknown>>()
     .mockResolvedValue({ yo: autenticada ? cuenta : null });
-  const fetch = vi.fn<typeof globalThis.fetch>(async url => {
-    if (String(url).startsWith('/api/auth/')) return Response.json({}, { status: 403 });
-    if (pagina === 'index') return new Promise<Response>(() => {});
-    return Response.json({
-      usuarios: [{ id: 7, username: cuenta.usuario, nombre: privado, rol: 'admin' }],
-      productos: [], pedidos: [],
-    });
-  });
+  const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error('Transporte inesperado.'));
 
   function cliente(...args: Parameters<typeof consultar>) {
     const operacion = getOperationAST(parse(args[0]));

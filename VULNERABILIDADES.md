@@ -814,6 +814,14 @@ Cada falla cubre ítems concretos de las planillas "Prevención de …" del apun
 
 ---
 
+## Actualización tras la retirada REST (31/12/2026)
+
+El inventario anterior describe las fallas del TP4 y conserva sus ubicaciones históricas. La superficie vigente mantiene exclusivamente `GET /api/salud` y `POST /api/admin/imagenes` como registros REST; el resto de las operaciones de negocio migra a GraphQL. Los controles del checklist y las aserciones aplicables se conservan con sus destinos vigentes.
+
+- [Matriz de fallas 1–32 y equivalencias de seguridad](docs/sesiones/retirada-rest-red-seguridad.md#correcciones-de-la-consigna).
+- [Complemento histórico: equivalencias y motivos de retiro por caso](docs/sesiones/retirada-rest-complemento-seguridad.md#equivalencias-y-retiros-por-caso).
+- [Validación final por selección y revisión](docs/sesiones/retirada-rest-validacion-final-d500ac5.md): en `d500ac5` pasaron las cinco selecciones de seguridad, el complemento de 17 archivos y el CA-31 independiente; checklist 39/39 críticos. Las dos recomendaciones preexistentes siguen identificadas. No se cambian los resultados históricos de otras revisiones.
+
 ## Cómo usar este catálogo en la evaluación
 
 ### 1. Correr el checklist automático
@@ -836,25 +844,13 @@ falla **que no está en esta lista**, es un hallazgo extra y se bonifica.
 
 ### 3. Verificar que la app sigue funcionando
 
-```bash
-docker compose exec app npm test
-```
+En la revisión final se ejecuta `npm test` sin Docker en el perfil PostgreSQL 16 privado autorizado; la vía funcional Docker usa el perfil CA-5 separado en piloto, complemento Node y Vitest sin red. Consultar [perfiles y garantías de aislamiento](docs/base-testing.md). No ejecutar las baterías que escriben contra el Compose habitual.
 
-Los 28 tests son **funcionales**: tienen que estar en verde **antes y después**
-de las correcciones. Los helpers (`tests/helpers.ts`) detectan solos el token
-anti-CSRF si existe, así que agregar CSRF no rompe la suite.
+La referencia original de 28 tests funcionales del TP4 y sus helpers pertenece a la etapa histórica. Los resultados de la retirada son 302/302 Node y 2257/2257 Vitest por perfil funcional.
 
 ### 4. Correr la batería de seguridad
 
-```bash
-docker compose exec app npm run test:seguridad
-```
-
-Son **29 tests** que comprueban que las fallas estén **corregidas**, mirando el
-comportamiento de la API y no el código. Al arrancar fallan **28 de 29**
-(sólo pasa el sanity check del login correcto); con la implementación de
-referencia completa quedan **29 de 29 en verde**. El mapeo falla → test está
-en la tabla [Qué test detecta cada falla](#qué-test-detecta-cada-falla).
+Ejecutar `npm run test:seguridad` únicamente en su perfil Docker privado con selecciones vigentes acreditadas y complemento de inventario aprobado. La cifra histórica del TP4 (28 fallos de 29; 29 aprobados tras las correcciones) no es el total de la batería migrada. El mapeo histórico falla → test está en [Qué test detecta cada falla](#qué-test-detecta-cada-falla); los equivalentes actuales y resultados se enlazan en la actualización de retirada REST.
 
 Ventaja frente al checklist: el checklist puede dar un falso positivo (el
 código "parece" mal pero el comportamiento está bien) o un falso negativo (el

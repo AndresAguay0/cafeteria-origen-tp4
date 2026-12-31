@@ -6,8 +6,7 @@ import type { SeleccionCalificada } from './bootstrap-reserva';
 import { archivoFalla30, bloqueFalla30 } from './registro-falla-30';
 import { cambioTp4, registrosTp4 } from './registro-seguridad-tp4';
 
-// Títulos físicos trasladados en los dos archivos históricos. Node mantiene su registro
-// y hooks para los casos del complemento, y omite únicamente estos ocho cuerpos.
+// Node conserva el registro histórico y aplica las exclusiones aprobadas por caso.
 const trasladados: Readonly<Record<string, readonly string[]>> = require('./exclusiones-seguridad-aprobadas.json');
 
 export const inventarioHistoricoSeguridad: readonly string[] = Object.freeze(require('./inventario-seguridad-aprobado.json'));
@@ -90,14 +89,11 @@ export async function ejecutarRunnerSeguridad(puertos?: PuertosRunnerSeguridad):
       if (await realpath(ruta) !== ruta) throw new Error('Fuente de seguridad fuera del checkout.');
       return readFile(ruta, 'utf8');
     };
-    const fuentes = new Set<string>();
     for (const autorizacion of autorizaciones) {
-      if (fuentes.has(autorizacion.seleccion.archivo)) continue;
       const grafo = autorizacion.seleccion.cambio === seleccionFalla30.cambio
         ? await acreditarFuentesFalla30(leerFuente, vigencia)
         : await acreditarGrafoTp4(autorizacion.seleccion, leerFuente, vigencia);
       if (!grafo) return false;
-      fuentes.add(autorizacion.seleccion.archivo);
     }
     if (!await puertos.acreditarHistorico(archivos)) return false;
 

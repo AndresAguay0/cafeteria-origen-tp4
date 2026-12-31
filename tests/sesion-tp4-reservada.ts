@@ -22,10 +22,7 @@ type Puertos = Omit<PuertosTransporteHttpSeguridad<Peticion, Cliente>, 'crearCli
 type Operaciones = Pick<PuertosOperaciones, 'sesion' | 'retenerBarrera'>;
 type Motivo = Parameters<PuertosOperaciones['retenerBarrera']>[0];
 type EstadoSesion = 'vigente' | 'destruida' | 'con espacio' | 'ausente';
-type Paso = { readonly cookie?: string } & (
-  | { readonly ruta: '/graphql'; readonly cuerpo: Record<string, unknown> }
-  | { readonly ruta: '/api/auth/yo' }
-);
+type Paso = { readonly ruta: '/graphql'; readonly cuerpo: Record<string, unknown>; readonly cookie?: string };
 
 const bloqueSesion = 'Seguridad · Token CSRF GraphQL reservado';
 const bloqueCookies = 'Seguridad · Cookies mal codificadas';
@@ -175,15 +172,13 @@ async function ejecutarRecorrido(
           const paso = pasos[indice];
           const { req } = peticion;
           assert.ok(paso && origen && req.url === paso.ruta &&
-            req.method === (paso.ruta === '/graphql' ? 'POST' : 'GET') &&
+            req.method === 'POST' &&
             req.headers.host === origen.host && req.headers.origin === origen.origin &&
             req.headers.cookie === paso.cookie && req.headers['x-csrf-token'] === undefined,
           'Se observó una solicitud ajena al plan HTTP del caso.');
-          if (paso.ruta === '/graphql') {
-            assert.equal(req.headers['content-type']?.split(';')[0], 'application/json');
-          }
+          assert.equal(req.headers['content-type']?.split(';')[0], 'application/json');
           try {
-            await atenderConSeguimiento(() => puertos.atender(peticion, registrarTrabajo), registrarTrabajo);
+            await atenderConSeguimiento(() => puertos.atender(peticion, registrarTrabajo, paso.cuerpo), registrarTrabajo);
           } catch (error) {
             errores.push(new FalloRecorrido('el handler delegado', error));
             throw error;
@@ -250,16 +245,7 @@ function pasoToken(cookie?: string): Paso {
 }
 
 function pasosCookies(cookie?: string): Paso[] {
-  return [{ ruta: '/graphql', cuerpo: yo, cookie }, pasoToken(cookie), { ruta: '/api/auth/yo', cookie }];
-}
-
-async function yoRest({ cliente, origen }: Recorrido, cookie: string) {
-  return cliente.get('/api/auth/yo').redirects(0).set('Origin', origen).set('Cookie', cookie);
-}
-
-function comprobarIdentidadRest(respuesta: Awaited<ReturnType<typeof yoRest>>, sesion: Sesion) {
-  assert.equal(respuesta.status, 200);
-  assert.ok(isDeepStrictEqual(respuesta.body.usuario, sesion.usuario), 'REST no conservó la identidad sintética.');
+  return [{ ruta: '/graphql', cuerpo: yo, cookie }, pasoToken(cookie)];
 }
 
 export function prepararSesionTp4Reservada(alcance: AlcanceSeguridad, puertos: Puertos, operaciones: Operaciones) {
@@ -284,7 +270,7 @@ export function prepararSesionTp4Reservada(alcance: AlcanceSeguridad, puertos: P
         try {
           await conRecorrido(puertos, operaciones, bloqueoLocal, estado, cookie => [pasoToken(cookie)], async ({ cliente, origen, cookie }) => {
             let respuestaNula = false;
-            await assert.rejects(escribirTp4(cliente, 'post', '/api/pedidos', {
+            await assert.rejects(escribirTp4(cliente, 'post', '/api/admin/imagenes', {
               modo: 'autenticado', cookie: () => cookie, origen,
               observar(respuesta) {
                 respuestaNula = isDeepStrictEqual(datosGraphql(respuesta), { csrfToken: null });
@@ -317,7 +303,6 @@ export function prepararCookiesTp4Reservadas(alcance: AlcanceSeguridad, puertos:
           const datos = datosGraphql(await enviarGraphql(cliente, yo, cabecera, origen));
           assert.deepEqual(datos.yo, { usuario: sesion.usuario.username });
           assert.ok(await tokenCsrf(cliente, cabecera, origen) === sesion.csrfToken, 'Token distinto del almacenado.');
-          comprobarIdentidadRest(await yoRest(recorrido, cabecera), sesion);
         }
       });
     },
@@ -329,15 +314,15 @@ export function prepararCookiesTp4Reservadas(alcance: AlcanceSeguridad, puertos:
         const datos = datosGraphql(await enviarGraphql(cliente, yo, cookie, origen));
         assert.ok(Object.hasOwn(datos, 'yo') && datos.yo === null, 'GraphQL debe devolver yo explícitamente nulo.');
         assert.equal(await tokenCsrf(cliente, cookie, origen), null);
-        assert.equal((await yoRest(recorrido, cookie)).status, 401);
       });
     },
 
     async sidCodificadaCa3() {
-      await conRecorrido(puertos, operaciones, bloqueoLocal, 'con espacio', cookie => [{ ruta: '/api/auth/yo', cookie }], async recorrido => {
+      await conRecorrido(puertos, operaciones, bloqueoLocal, 'con espacio', cookie => [{ ruta: '/graphql', cuerpo: yo, cookie }], async recorrido => {
         const { cookie, sesion } = recorrido;
         assert.ok(cookie && cookie.includes('%20') && sesion, 'La sid debe llevar el espacio codificado.');
-        comprobarIdentidadRest(await yoRest(recorrido, cookie), sesion);
+        const datos = datosGraphql(await enviarGraphql(recorrido.cliente, yo, cookie, recorrido.origen));
+        assert.deepEqual(datos, { yo: { usuario: sesion.usuario.username } });
       });
     },
   };

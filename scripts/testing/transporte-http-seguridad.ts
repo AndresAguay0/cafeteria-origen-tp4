@@ -19,7 +19,7 @@ export interface PuertosTransporteHttpSeguridad<Peticion, Cliente> {
   ): Promise<{ readonly origen: URL; cerrar(): Promise<ConfirmacionCierre> }>;
   crearCliente(origen: URL): Cliente;
   // La promesa termina con el handler. Este registra antes de salir todo trabajo asociado que pueda continuar.
-  atender(peticion: Peticion, registrarTrabajo: (trabajo: Promise<unknown>) => void): Promise<void>;
+  atender(peticion: Peticion, registrarTrabajo: (trabajo: Promise<unknown>) => void, cuerpoGraphqlEsperado?: object): Promise<void>;
 }
 
 export interface CasoTransporteHttp<Cliente> extends HttpCasoSeguridad {

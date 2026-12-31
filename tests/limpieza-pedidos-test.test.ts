@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { resolve } from 'node:path';
 import * as db from '../src/db';
-import { prepararBase, productoPorNombre } from './helpers';
+import { prepararBase, productoFuncionalPorNombre } from './helpers';
 
 /**
  * Change limpieza-pedidos-test: tests/pedidos.test.ts y tests/reportes.test.ts
@@ -17,6 +17,7 @@ const RAIZ = resolve(__dirname, '..');
 const SUITE_PEDIDOS = 'tests/pedidos.test.ts';
 const SUITE_REPORTES = 'tests/reportes.test.ts';
 const CASOS_HISTORICOS_PEDIDOS = 5;
+const CASOS_HISTORICOS_REPORTES = 8;
 const TIEMPO_MAXIMO_MS = 120_000;
 
 interface FotoIds {
@@ -139,14 +140,13 @@ function assertSuiteEnVerde(archivo: string, corrida: Corrida): void {
     0,
     `${archivo} informó fallos (# fail: ${fallos ?? 'ausente'}):\n${detalle}`
   );
-  if (archivo === SUITE_PEDIDOS) {
-    const aprobados = contadorTap(corrida.salida, 'pass');
-    assert.equal(
-      aprobados,
-      CASOS_HISTORICOS_PEDIDOS,
-      `${archivo} ejecutó ${aprobados ?? 'un número desconocido'} de los ${CASOS_HISTORICOS_PEDIDOS} casos históricos con éxito:\n${detalle}`
-    );
-  }
+  const esperados = archivo === SUITE_PEDIDOS ? CASOS_HISTORICOS_PEDIDOS : CASOS_HISTORICOS_REPORTES;
+  const aprobados = contadorTap(corrida.salida, 'pass');
+  assert.equal(
+    aprobados,
+    esperados,
+    `${archivo} ejecutó ${aprobados ?? 'un número desconocido'} de los ${esperados} casos históricos con éxito:\n${detalle}`
+  );
 }
 
 async function filasDe(ids: number[]): Promise<{ pedidos: FilaPedido[]; items: FilaItem[] }> {
@@ -181,7 +181,7 @@ describe('Limpieza de pedidos de prueba', () => {
   });
 
   test('CA-3: conserva un pedido previo con los mismos datos que uno de prueba', async (t) => {
-    const producto = await productoPorNombre('Espresso Pocillo Colombia');
+    const producto = await productoFuncionalPorNombre('Espresso Pocillo Colombia');
     const previos: number[] = [];
     t.after(async () => {
       if (previos.length === 0) return;

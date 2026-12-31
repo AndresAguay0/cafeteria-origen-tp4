@@ -4,7 +4,6 @@
 (function () {
   'use strict';
 
-  var API = '/api';
   var CARRITO_KEY = 'origen.carrito';
   const maxUnidades = 20;
   const maxLineas = 20;
@@ -42,14 +41,6 @@
     // La forma correcta de renderizar texto del servidor es escaparHtml()
     // (o textContent en vez de innerHTML).
     return escaparHtml(valor);
-  }
-
-  function api(url, opciones) {
-    return fetch(API + url, opciones).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        return { ok: res.ok, status: res.status, data: data };
-      });
-    });
   }
 
   function lineaParaGuardar(item) {

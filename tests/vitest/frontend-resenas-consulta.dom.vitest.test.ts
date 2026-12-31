@@ -84,14 +84,8 @@ async function abrirResenas(
       location.href
     );
 
-    if (
-      url.pathname === '/api/comentarios' ||
-      url.pathname === '/graphql'
-    ) {
-      directas.push(url.pathname);
-    }
-
-    return Response.json({ comentarios: [] });
+    directas.push(url.pathname);
+    throw new Error('Transporte inesperado.');
   };
 
   const contexto = createContext({

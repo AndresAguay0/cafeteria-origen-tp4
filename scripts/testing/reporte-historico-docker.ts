@@ -13,8 +13,9 @@ async function* verificarCasos(eventos: AsyncGenerator<TestEvent, void>): AsyncG
     titulos.map(titulo => JSON.stringify([resolve(archivo), titulo]))));
   const [archivoConConteoFijo, cantidad] = seguridad
     ? [resolve('tests/seguridad-graphql.test.ts'), 25] : [resolve('tests/pedidos.test.ts'), 5];
-  let integro = !seguridad || seleccion.length === inventario.length &&
-    inventario.every((archivo, indice) => seleccion[indice] === resolve(archivo));
+  const casosConConteoFijo = new Set<string>();
+  let integro = aprobadosPorArchivo.size === seleccion.length && (!seguridad || seleccion.length === inventario.length &&
+    inventario.every((archivo, indice) => seleccion[indice] === resolve(archivo)));
   for await (const evento of eventos) {
     if (evento.type === 'test:pass') {
       const { details, file, name, skip, todo } = evento.data;
@@ -22,13 +23,18 @@ async function* verificarCasos(eventos: AsyncGenerator<TestEvent, void>): AsyncG
       if (todo || (skip ? !trasladado : trasladado)) integro = false;
       if (details.type !== 'suite' && file && !skip && !todo) {
         const archivo = resolve(file);
+        if (archivo === archivoConConteoFijo) {
+          // Un título repetido no acredita otro caso del inventario de este archivo.
+          if (casosConConteoFijo.has(name)) integro = false;
+          casosConConteoFijo.add(name);
+        }
         const aprobados = aprobadosPorArchivo.get(archivo);
         if (aprobados !== undefined) aprobadosPorArchivo.set(archivo, aprobados + 1);
       }
     }
     yield evento;
   }
-  if (!integro || aprobadosPorArchivo.get(archivoConConteoFijo) !== cantidad ||
+  if (!integro || casosConConteoFijo.size !== cantidad ||
       [...aprobadosPorArchivo.values()].includes(0)) {
     console.error('El complemento histórico quedó incompleto o incluyó casos omitidos.');
     process.exitCode = 1;

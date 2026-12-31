@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import request from 'supertest';
 
-import app from '../src/app';
-import * as db from '../src/db';
-import { sesiones } from '../src/middleware/sesion';
-import type { Comentario, Rol } from '../src/tipos';
-import { prepararBase } from './helpers';
+import app from '../../src/app';
+import * as db from '../../src/db';
+import { sesiones } from '../../src/middleware/sesion';
+import type { Comentario, Rol } from '../../src/tipos';
+import { prepararBase } from '../helpers';
 
 /**
  * Tests de seguridad del borrado de reseñas por REST (change resenas-rest-admin, dec. 41).

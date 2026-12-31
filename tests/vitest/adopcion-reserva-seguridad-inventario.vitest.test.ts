@@ -56,7 +56,7 @@ const falla30 = {
 };
 const tp4 = {
   cambio: 'adaptacion-tests-tp4-csrf-graphql', capacidades: ['sesion'],
-  archivo: 'tests/seguridad.test.ts', bloque: 'bloque-simulado-tp4', revision, perfil,
+  archivo: 'tests/seguridad.test.ts', bloque: 'Seguridad · Token CSRF GraphQL reservado', revision, perfil,
 };
 const cookies = {
   cambio: 'adaptacion-tests-tp4-csrf-graphql', capacidades: ['sesion-cookies'],
@@ -79,7 +79,7 @@ const inventarioFalla30: readonly CasoSeguridad[] = [
   }),
 ];
 // Ejemplos lógicos para los puertos simulados, sin registrar títulos ni jerarquías físicas de Node.
-const inventarioTp4 = ['CA-66', 'CA-67', 'CA-69', 'CA-70', 'CA-71']
+const inventarioTp4 = ['CA-66', 'CA-67', 'CA-70', 'CA-71']
   .map(ca => ({ ...criterio(tp4, 'sesion', ca), tipo: 'caso' as const }));
 const inventarioCookies = [
   { ...criterio(cookies, 'sesion-cookies', 'CA-1'), tipo: 'caso' },
@@ -157,11 +157,10 @@ it.each(recorridos)('$ca/CA-15/CA-25: acredita por separado el grafo de $selecci
 });
 
 it.each([
-  { capacidad: 'crear-pedido', criterios: ['CA-72'] },
-  { capacidad: 'imagenes-ruta', criterios: ['CA-73', 'CA-74'] },
-  { capacidad: 'administracion', criterios: ['CA-75', 'CA-76'] },
-])('CA-18/CA-25: $capacidad se acredita sin seleccionar las otras capacidades de TP4', async ({ capacidad, criterios }) => {
-  const seleccion = { ...tp4, capacidades: [capacidad] };
+  { capacidad: 'imagenes-ruta', bloque: 'Seguridad · Validación de entrada', criterios: ['CA-73', 'CA-74'] },
+  { capacidad: 'administracion', bloque: 'Seguridad · Inyección de comandos', criterios: ['CA-75', 'CA-76'] },
+])('CA-18/CA-25: $capacidad se acredita sin seleccionar las otras capacidades de TP4', async ({ capacidad, bloque, criterios }) => {
+  const seleccion = { ...tp4, bloque, capacidades: [capacidad] };
   const f = escenario(seleccion, criterios.map(ca => ({ ...criterio(seleccion, capacidad, ca), tipo: 'caso' })));
   expect(await f.acreditarGrafo()).toEqual(f.evidencia);
   expect(f.efectos.cargarSuite).not.toHaveBeenCalled();
@@ -173,7 +172,7 @@ it.each([
   { motivo: 'cookies sin CA-3', seleccion: cookies, inventario: inventarioCookies.slice(0, 2) },
   { motivo: 'cookie histórica', seleccion: cookies,
     inventario: [...inventarioCookies, { ...criterio(cookies, 'sesion-cookies', 'CA-4'), tipo: 'caso' as const }] },
-  { motivo: 'CA-72 sin seleccionar su capacidad', seleccion: tp4,
+  { motivo: 'CA-72 retirado del registro vigente', seleccion: tp4,
     inventario: [...inventarioTp4, { ...criterio(tp4, 'crear-pedido', 'CA-72'), tipo: 'caso' as const }] },
 ])('CA-18/CA-25: rechaza $motivo aunque el registro y la evidencia coincidan', async ({ seleccion, inventario }) => {
   const f = escenario(seleccion, inventario);

@@ -1638,3 +1638,66 @@ La usuaria aportó los resultados de la validación integral y autorizó dos cor
 **Intervención humana** — E pidió formalizar la conciliación del equipo tras la integración de CA-12 de infra-testing en el PR #299. Indicó conservar los cambios locales, la cobertura y el aislamiento, registrar la evidencia histórica disponible y dejar abiertas las cinco tareas pendientes.
 
 **Uso de Codex con OpenSpec** — Codex cotejó el historial y las sesiones exportadas. Corrigió el cierre de 2.4 al comprobar que los rojos disponibles no acreditan CA-13 a CA-15. La propuesta registra los faltantes de 1.2 y 2.4 por separado de las validaciones posteriores y ajusta CA-15 y las tareas 3.4, 4.1 y 4.3 para acreditar la regresión por caso y revisión en los perfiles autorizados. El Compose habitual conserva la comprobación de arranque y el checklist. Las baterías que escriben conservan las reservas y los cierres previstos. La revisión de este ajuste usó OpenSpec estricto y `git diff --check`. Las cinco casillas siguen abiertas. [Matriz de regresión](openspec/changes/archive/2026-12-29-playwright-e2e/tasks.md#matriz-de-regresión-de-41).
+
+### Retirada REST GREEN de servidor y frontend
+
+**Intervención humana** — Se autorizó implementar y registrar únicamente las tareas 2.2 y 2.4 de `retirada-rest` sobre el RED `d5f4dd7`. La revisión pidió conservar las pruebas RED, el SDL y las operaciones GraphQL.
+
+**Uso de Codex con OpenSpec** — Codex desmontó los routers heredados de negocio y diagnóstico, registró la subida de imágenes con sus controles en el método `POST` y retiró los auxiliares REST del sitio y el panel. Los dobles DOM afectados conservan sus aserciones y registran o rechazan intentos de transporte inesperados.
+
+**Comprobación HTTP adaptada** — El chequeo temporal esperaba inicialmente `200` y `Allow: POST` para `OPTIONS /api/admin/imagenes`. El registro directo de la subida deja que el fallback de `/api` responda primero, de modo que la comprobación pasó a verificar `404` con `{"error":"Ruta no encontrada."}`. También verificó `HEAD /api/salud` con `200` y Helmet como control del manejo implícito de una ruta `GET`. El requisito «Superficie HTTP final» limita los registros explícitos a `GET /api/salud` y `POST /api/admin/imagenes`, y prescribe el 404 JSON para el resto. El diseño pide un registro de subida limitado a su método y ruta y conservar el fallback. El ajuste se hizo en el chequeo temporal, mientras las dos suites RED conservaron su contenido. [Especificación aprobada](openspec/changes/retirada-rest/specs/servidor-graphql/spec.md#requirement-superficie-http-final) · [Diseño aprobado](openspec/changes/retirada-rest/design.md#superficie-final)
+
+**Resultado verificado** — Pasaron las 294 pruebas de la selección RED original y 702 regresiones complementarias, con la guarda de PostgreSQL de Vitest activa. Las comprobaciones HTTP incluyeron sitio, panel, barra, `/uploads`, salud y cabeceras Helmet. También pasaron `typecheck`, `codegen:check`, `openspec validate retirada-rest --strict` y `git diff --check`. La ejecución fue aislada de Docker y PostgreSQL real. [Selección RED](docs/sesiones/retirada-rest-red.md#ejecución-y-alcance) · [Tareas 2.2 y 2.4](openspec/changes/retirada-rest/tasks.md#2-servidor-y-navegador)
+
+### Retirada REST GREEN aislado de cobertura funcional y limpieza
+
+**Intervención humana** — Se autorizó registrar el GREEN aislado de 3.2 y 3.4 sobre el RED `569a88f` y adaptar el doble histórico de pedidos. Se conservaron los 11 casos RED nuevos y quedaron pendientes las acreditaciones con PostgreSQL.
+
+**Uso de Codex con OpenSpec** — Codex migró a GraphQL los recorridos funcionales y el participante reservado. Revisó los 84 fallos de la selección completa. En 81 casos el doble histórico rechazó `/graphql` directamente y tres casos agruparon varios rechazos de la misma causa. El doble pasó a modelar `crearPedido` con `data.crearPedido.id`, el máximo de 20 unidades, las dos omisiones válidas y el rechazo de 21 con `BAD_USER_INPUT`. Conservó los controles de propiedad por ID, restitución de pedidos e ítems, aislamiento, reversión y propagación de errores. [Especificación aprobada](openspec/changes/retirada-rest/specs/limpieza-pedidos-test/spec.md#requirement-limpieza-ante-los-resultados-de-las-regresiones-graphql-de-creación)
+
+**Resultado verificado** — Pasaron 273/273 pruebas de la selección completa y 34/34 regresiones directas con la guarda de PostgreSQL activa. El bloque de los 11 casos RED coincide con `569a88f`. También pasaron `typecheck`, OpenSpec estricto y `git diff --check`. CA-21, CA-12 y la restitución operativa de las selecciones histórica y reservada siguen pendientes de PostgreSQL. [Evidencia aislada y alcance pendiente](docs/sesiones/retirada-rest-green-funcional-limpieza.md#verificación-aislada) · [Tareas 3.2 y 3.4](openspec/changes/retirada-rest/tasks.md#3-cobertura-funcional-y-limpieza)
+
+### Retirada REST GREEN aislado de seguridad y checklist
+
+**Intervención humana** — Se autorizó registrar el GREEN aislado de 4.2 y 4.4 sobre el RED `6590243` y conservar abiertas ambas tareas hasta completar las acreditaciones pendientes.
+
+**Uso de Codex con OpenSpec** — Codex adaptó el transporte reservado de sesión, cookies, pedidos y recorrido E al contrato GraphQL aprobado. El observador coteja el documento y las variables antes de delegar a Apollo. Se conservaron la propiedad por ID y sesión, el drenaje antes de limpiar y el confinamiento de imágenes. CA-72 salió de la selección reservada porque correspondía al doble intento de alta REST. El checklist verifica el 404 de la superficie retirada, la ausencia de diagnóstico, los controles efectivos de imágenes y la lista exacta de hosts autorizados para conectividad. [Matriz y verificación aislada](docs/sesiones/retirada-rest-green-seguridad.md)
+
+**Resultado verificado** — Pasaron 165/165 pruebas de la selección RED con la guarda PostgreSQL activa y 39/39 controles críticos del checklist local. Los reintentos focalizados dieron 155/155 en cuatro suites y 48/48 en el observador HTTP y el recorrido E. Estas dos selecciones se solapan. Pasaron 19/19 pruebas del transporte puro y 9/9 pruebas de conectividad aislada, precarga y drenaje. También pasaron `typecheck`, OpenSpec estricto y `git diff --check`. Se conservaron las pruebas RED y el SDL. [Detalle de las corridas](docs/sesiones/retirada-rest-green-seguridad.md#verificación-aislada)
+
+**Pendientes** — CA-75 y CA-76 conservan sus aserciones originales. Su transporte reservado aún referencia REST y ambos escenarios quedan sin acreditar. Las pruebas GraphQL con hosts inocuos verificaron el mensaje fijo y cero llamadas al ejecutor simulado. Siguen pendientes la acreditación de fuentes de la revisión final, la persistencia y los perfiles reales de seguridad y checklist. La ejecución se limitó a comprobaciones aisladas sin Docker ni PostgreSQL real. [Impedimento de CA-75/76](docs/sesiones/retirada-rest-green-seguridad.md#seguimiento-de-ca-75-y-ca-76) · [Tareas abiertas](openspec/changes/retirada-rest/tasks.md#4-seguridad-y-admisión)
+
+### Retirada REST GREEN aislado de composición de runners
+
+**Intervención humana** — Se autorizó registrar el GREEN de 5.2 revisado sobre `11f949f`, incluida la cobertura adicional de Reportes CA-1.
+
+**Uso de Codex con OpenSpec** — Se alinearon los comandos, inventarios y el descubrimiento. Las tres suites REST se conservaron en `tests/historicos-rest/` con sus aserciones originales. La evidencia identifica sus equivalentes y las retiradas aprobadas. El descubrimiento raíz excluye el bloque de pedidos reservados. El reportero rechaza casos históricos duplicados aunque el conteo coincida, y cada selección reservada de seguridad coteja su propio grafo. [Cotejo y evidencia](docs/sesiones/retirada-rest-green-composicion.md)
+
+**Resultado verificado** — Pasaron **44/44 pruebas** de la selección RED con la guarda de PostgreSQL activa. Los **2 subcasos adicionales de Reportes CA-1** pasaron en su primera ejecución. Las diez solicitudes de las cinco consultas con sid desconocida o sesión ADMIN vencida devolvieron `UNAUTHENTICATED` sin datos. El almacén eliminó las cinco sesiones vencidas. También pasaron `typecheck`, OpenSpec estricto y `git diff --check`. Se conservaron las pruebas RED.
+
+**Pendientes** — CA-75/76 y las acreditaciones de fuentes, persistencia, perfiles reales y cierre siguen pendientes. Estas verificaciones se realizaron sin Docker ni PostgreSQL real. [Seguimiento de CA-75/76](docs/sesiones/retirada-rest-green-seguridad.md#seguimiento-de-ca-75-y-ca-76)
+
+
+### Retirada REST: correcciones de la batería aislada sobre 24d0bdb
+
+**Correcciones revisadas** — Cinco casos históricos de Node todavía preparaban la sesión mediante el login REST retirado. Se migró esa preparación al transporte GraphQL, conservando la cookie y las aserciones de los casos. La verificación de test:todo ahora distingue el patrón de exclusión entrecomillado de los archivos y comprueba ambos. El inventario de falla 30 dejó de exigir los seis routers retirados. Se cotejaron las dependencias añadidas de TP4 y se actualizaron 13 huellas específicas de esa selección. Las 73 huellas históricas, el grafo de CA-31, los inventarios y los rechazos ante fuentes alteradas se conservaron.
+
+**Evidencia** — Pasaron 24 pruebas focalizadas de inventario, falla 30, sesión y los dos casos que antes habían agotado el plazo. Pasaron después 27 pruebas focalizadas de admisión de seguridad. En la corrida completa y válida, npm run test:vitest terminó con salida 0, 2254/2254 pruebas y 137/137 archivos, con Node 22.23.3 y un worker en Windows. Se usó la guarda PostgreSQL, sin variables de destinos reales ni Docker. El intento inicial mediante el binario directo de Vitest no aportó evidencia válida para las suites que requieren npm_execpath. La ejecución mediante npm corrigió la entrada sin modificar esas pruebas.
+
+**Alcance** — Pasaron typecheck y git diff --check. La ejecución completa de Node contra PostgreSQL, las acreditaciones reales y CA-75/76 siguen pendientes. El fallo de ping en Windows permanece separado. No se repitieron auditorías ni se ejecutó npm test. [Detalle del grafo y las comprobaciones aisladas](docs/sesiones/retirada-rest-green-composicion.md#revisión-posterior-del-grafo-tp4)
+
+### Retirada REST: seguimiento de la corrida WSL2 sobre f069bd6
+
+**Resultado informado por E** — En Ubuntu WSL2, npm test sobre f069bd6 registró 2254/2254 pruebas Vitest y 299/302 en Node. Los tres fallos de Node fueron CA-13 de medición de DataLoader, CA-3 de contexto GraphQL y CA-22 de ping con spawn EPERM.
+
+**Correcciones** — CA-13 lee el rol BARISTA desde data.login y conserva la comparación de los 20 pedidos y el límite de una a tres consultas SQL. CA-3 obtiene la cookie del login en la app real y consulta el contexto en el esquema reducido, con las mismas aserciones de estado, ausencia de errores e identidad. Pasaron typecheck y git diff --check antes de registrar este commit. Los casos corregidos quedan pendientes de ejecución en WSL2.
+
+**Recuperación y alcance** — Se preparó la conciliación y revisión del cierre de la delegación histórica bajo custodia. CA-22 conserva su fallo y diagnóstico separados. [Procedimiento de recuperación WSL2](docs/sesiones/retirada-rest-recuperacion-historico-wsl2-f069bd6.md)
+
+### 2026-12-31 · Integrante E · Cierre de retirada REST
+
+**Intervención humana** — E ejecutó las pruebas en los perfiles autorizados, confirmó las conformidades operativas con el equipo y comunicó la aceptación de D de R1/R2, las selecciones y perfiles de frontend. Se conservaron las constancias y logs privados en custodia, sin incorporarlos al repositorio. E revisó los fallos y autorizó solo las correcciones de alcance aprobado.
+
+**Uso de IA** — ChatGPT asistió con comandos, interpretación de resultados, traslado entre equipos mediante bundles, recuperación supervisada, recopilación de hashes y preparación del cierre documental. Codex asistió en la computadora sin Docker con los ciclos RED/GREEN del complemento histórico (`933fe17`/`758c578`) y del grafo CA-31 (`71821c5`/`d500ac5`), verificaciones aisladas y matriz por caso. La evidencia operativa procede de las ejecuciones informadas por E, no de las simulaciones de Codex. Se conservaron el SDL y los dos endpoints REST requeridos.
+
+**Resultado** — Sobre `d500ac5` pasaron las baterías funcionales Node y Vitest en perfiles local y Docker, seguridad reservada e histórica, CA-31 independiente, Compose reconstruido, checklist 39/39, typecheck y codegen:check. Playwright CA-11/12 se reutiliza exclusivamente como evidencia de `0dd20cc`. OpenSpec estricto pasó en el GREEN de `d500ac5`; se vuelve a validar el diff documental antes del PR. [Registro final y correcciones por commit](docs/sesiones/retirada-rest-validacion-final-d500ac5.md). Implementación publicada en PR #308, pendiente de revisión del equipo.

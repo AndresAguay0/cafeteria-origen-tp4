@@ -27,10 +27,6 @@ const registros = {
       'CA-71': 'CA-71: el logout invalida la sesión en el servidor',
     },
   },
-  'crear-pedido': {
-    archivo: seguridad, bloque: 'Seguridad · CSRF',
-    titulos: { 'CA-72': 'CA-72: rechaza el alta sin token y confirma el pedido con token propio' },
-  },
   'imagenes-ruta': {
     archivo: seguridad, bloque: 'Seguridad · Validación de entrada',
     titulos: {
@@ -167,9 +163,6 @@ export function prepararRegistroTp4Reservado() {
             };
             break;
           }
-          case 'crear-pedido':
-            ejecutar = { 'CA-72': casos.pedidosCa72 };
-            break;
           case 'imagenes-ruta':
             ejecutar = { 'CA-73': casos.imagenesCa73, 'CA-74': casos.imagenCa74 };
             break;

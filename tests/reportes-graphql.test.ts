@@ -359,40 +359,52 @@ describe('Reportes por GraphQL', () => {
     );
   });
 
-  test('CA-12: sin filtros, los reportes coinciden con el REST, salvo el desempate de masVendido', async () => {
-    // Asegura que haya al menos una venta, también con la base recién creada.
-    const producto = await insertarProducto('ca12', 'espresso');
-    await insertarPedido('2001-06-20T10:00:00-03:00', 100, [{ producto, cantidad: 1 }]);
-
-    const data = await consultar(LOS_CUATRO);
-
-    const obtenerRest = async (ruta: string) => {
-      const res = await request(app).get(`/api/reportes/${ruta}`).set('Cookie', `sid=${sidAdmin}`);
-      assert.equal(res.status, 200, ruta);
-      return res.body;
-    };
-    const facturacion = await obtenerRest('facturacion');
-    const { promedio } = await obtenerRest('ticket-promedio');
-    const { cantidadVendida } = await obtenerRest('cantidad-vendida');
-    const { producto: masVendido } = await obtenerRest('mas-vendido');
-
-    assert.deepEqual(data.facturacion, {
-      facturado: Math.round(Number(facturacion.facturado)),
-      pedidos: Number(facturacion.pedidos),
+  test('CA-12: sin filtros, los cuatro reportes devuelven resultados de la fixture conocida', async t => {
+    const cliente = await db.pool.connect();
+    t.after(async () => {
+      try {
+        await cliente.query('ROLLBACK');
+      } finally {
+        cliente.release(true);
+      }
     });
-    assert.equal(data.ticketPromedio, Math.round(Number(promedio)));
+    await cliente.query('BEGIN');
+    await cliente.query('CREATE TEMP TABLE pedidos (LIKE public.pedidos INCLUDING DEFAULTS) ON COMMIT DROP');
+    await cliente.query('CREATE TEMP TABLE pedido_items (LIKE public.pedido_items INCLUDING DEFAULTS) ON COMMIT DROP');
+    await cliente.query('CREATE TEMP TABLE productos (LIKE public.productos INCLUDING DEFAULTS) ON COMMIT DROP');
 
-    // Se compara sin el orden: lo comprueba CA-4.
-    const filas: FilaTipo[] = data.cantidadVendidaPorTipo;
-    const porTipo = Object.fromEntries(filas.map(({ tipo, unidades }) => [tipo, unidades]));
-    const porTipoRest = Object.fromEntries(
-      (Object.keys(TIPO_GRAPHQL) as TipoProducto[])
-        .filter((tipo) => tipo in cantidadVendida)
-        .map((tipo) => [TIPO_GRAPHQL[tipo], cantidadVendida[tipo]])
-    );
-    assert.deepEqual(porTipo, porTipoRest);
+    // IDs explícitos: la fixture no consume las secuencias de las tablas públicas.
+    await cliente.query(`
+      INSERT INTO productos (id, nombre, tipo) VALUES
+        (10, 'Espresso de la fixture', 'espresso'),
+        (20, 'Filtrado de la fixture', 'filtrado'),
+        (30, 'Torta de la fixture', 'pasteleria')
+    `);
+    await cliente.query(`
+      INSERT INTO pedidos (id, total, estado) VALUES
+        (1, 101.25, 'entregado'), (2, 200.50, 'cancelado')
+    `);
+    await cliente.query(`
+      INSERT INTO pedido_items (id, pedido_id, producto_id, cantidad) VALUES
+        (1, 1, 20, 4), (2, 1, 30, 2), (3, 2, 10, 3), (4, 2, 10, 1)
+    `);
 
-    // Con las mismas unidades, otro producto solo puede ser un empate (CA-6).
-    assert.equal(data.masVendido.unidades, Number(masVendido.unidades));
+    // Como en gestion-pedidos-limites, las consultas reales usan la conexión de las tablas temporales.
+    const consultaAislada = t.mock.method(db.pool, 'query',
+      (...args: unknown[]) => Reflect.apply(cliente.query, cliente, args));
+    try {
+      assert.deepEqual(await consultar(LOS_CUATRO), {
+        facturacion: { facturado: 302, pedidos: 2 },
+        cantidadVendidaPorTipo: [
+          { tipo: 'EXPRESO', unidades: 4 },
+          { tipo: 'FILTRADO', unidades: 4 },
+          { tipo: 'PASTELERIA', unidades: 2 },
+        ],
+        masVendido: { id: '10', nombre: 'Espresso de la fixture', tipo: 'EXPRESO', unidades: 4 },
+        ticketPromedio: 151,
+      });
+    } finally {
+      consultaAislada.mock.restore();
+    }
   });
 });

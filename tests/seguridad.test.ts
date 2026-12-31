@@ -28,9 +28,7 @@
 
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import { tomarRegistroTp4Reservado } from './registro-tp4-reservado';
-import type { Pedido, PedidoItem, ProductoConPrecio } from '../src/tipos';
 
 const reservado = tomarRegistroTp4Reservado('tests/seguridad.test.ts');
 if (reservado) {
@@ -45,23 +43,45 @@ function registrarHistoricos() {
   const request: typeof import('supertest') = require('supertest');
   const fs: typeof import('fs') = require('fs');
   const path: typeof import('path') = require('path');
-  const db: typeof import('../src/db') = require('../src/db');
+  const { randomUUID }: typeof import('node:crypto') = require('node:crypto');
   const { sesiones }: typeof import('../src/middleware/sesion') = require('../src/middleware/sesion');
+  const db: typeof import('../src/db') = require('../src/db');
   const {
     app,
-    agente,
     prepararBase,
-    login,
-    productoPorNombre,
-    crearUsuarioDePrueba,
+    consultarFuncional,
+    conSesionFuncional,
+    productoFuncionalPorNombre,
+    crearUsuarioFuncionalDePrueba,
     cookieCruda,
     MARCA_PRUEBA,
     limpiarDatosDePrueba,
   }: typeof import('./helpers') = require('./helpers');
-  const { tokenCsrf }: typeof import('./transporte-csrf-tp4') = require('./transporte-csrf-tp4');
+  const { datosGraphql, enviarGraphql, tokenCsrf }: typeof import('./transporte-csrf-tp4') =
+    require('./transporte-csrf-tp4');
+  const { credencialesGraphqlTp4 }: typeof import('../scripts/testing/http-seguridad-tp4') =
+    require('../scripts/testing/http-seguridad-tp4');
+  const { leerEstadoPedidos }: typeof import('./limpieza-transaccional-pedidos') =
+    require('./limpieza-transaccional-pedidos');
 
-  /** Cuerpo JSON de una petición. */
-  type Cuerpo = Record<string, unknown>;
+  const BAD_USER_INPUT = { message: 'Los datos enviados no son válidos.', extensions: { code: 'BAD_USER_INPUT' } };
+  const UNAUTHENTICATED = { message: 'Necesitás iniciar sesión.', extensions: { code: 'UNAUTHENTICATED' } };
+  const FORBIDDEN = { message: 'No tenés permisos para esta operación.', extensions: { code: 'FORBIDDEN' } };
+  const CREAR_PEDIDO = `mutation PedidoSeguridad($input: NuevoPedidoInput!) {
+    crearPedido(input: $input) { id }
+  }`;
+
+  async function graphql(query: string, variables: Record<string, unknown> = {}, cookie?: string) {
+    return enviarGraphql(request(app), { query, variables }, cookie);
+  }
+
+  function comprobarRechazo(
+    res: import('supertest').Response, error: typeof BAD_USER_INPUT, ejecutado = true,
+  ) {
+    assert.equal(res.status, 200);
+    assert.equal(res.type, 'application/json');
+    assert.deepEqual(res.body, ejecutado ? { errors: [error], data: null } : { errors: [error] });
+  }
 
   /**
    * Limpia los datos que dejaron corridas anteriores de la batería.
@@ -77,14 +97,6 @@ function registrarHistoricos() {
 
   /* ------------------------------- utilidades ------------------------------ */
 
-  /**
-   * Construye una cabecera Cookie con las cookies de una respuesta.
-   */
-  function cookiesDe(res: import('supertest').Response): string {
-    const setCookie = (res.headers['set-cookie'] as unknown as string[] | undefined) || [];
-    return setCookie.map((c) => c.split(';')[0]).join('; ');
-  }
-
   async function tokenDeSesion(http: ReturnType<typeof request>, cookie: string): Promise<string> {
     const token = await tokenCsrf(http, cookie);
     if (token === null) throw new Error('La sesión de prueba no tiene token anti-CSRF.');
@@ -97,35 +109,6 @@ function registrarHistoricos() {
     return m ? m[1] : null;
   }
 
-  /**
-   * Inicia sesión y devuelve las cookies de la respuesta.
-   *
-   * Se mandan las cookies a mano en vez de usar un agente porque las cookies
-   * con la bandera `Secure` no se guardan sobre HTTP: con el agente, la sesión
-   * se perdería y los tests medirían la cosa equivocada.
-   */
-  async function autenticar(username: string, password: string) {
-    const res = await request(app).post('/api/auth/login').send({ username, password });
-    return { res, cookies: cookiesDe(res), sid: valorSid(cookieCruda(res)) };
-  }
-
-  /** Cliente HTTP que manda las cookies de sesión en cada petición. */
-  function conSesion(cookies: string) {
-    const cabeceras = { Cookie: cookies || '' };
-    return {
-      get: (url: string) => request(app).get(url).set(cabeceras),
-      post: (url: string, cuerpo?: Cuerpo) => request(app).post(url).set(cabeceras).send(cuerpo || {}),
-      put: (url: string, cuerpo?: Cuerpo) => request(app).put(url).set(cabeceras).send(cuerpo || {}),
-      patch: (url: string, cuerpo?: Cuerpo) => request(app).patch(url).set(cabeceras).send(cuerpo || {}),
-      delete: (url: string) => request(app).delete(url).set(cabeceras),
-    };
-  }
-
-  /** Texto completo de una respuesta JSON (para buscar filtraciones). */
-  function cuerpo(res: import('supertest').Response): string {
-    return JSON.stringify(res.body || {});
-  }
-
   /* ============================ 1. SQL INJECTION ============================ */
 
   describe('Seguridad · Inyección SQL', () => {
@@ -133,84 +116,70 @@ function registrarHistoricos() {
       await prepararBase();
     });
 
-    test('la búsqueda del catálogo NO se puede ampliar con SQL', async () => {
-      const payload = "' or '1'='1";
-      const res = await agente().get(`/api/productos?q=${encodeURIComponent(payload)}`);
-      const productos: ProductoConPrecio[] = res.body.productos || [];
-
-      const escaparon = productos.filter(
-        (p) => !`${p.nombre} ${p.descripcion}`.toLowerCase().includes(payload)
+    test('CA-4/20: la búsqueda del catálogo conserva el filtro literal', async () => {
+      const texto = "' or '1'='1";
+      const datos = await consultarFuncional<{ productos: { nombre: string; descripcion: string | null }[] }>(
+        `query BuscarCatalogo($texto: String!) {
+          productos(filtro: { texto: $texto }) { nombre descripcion }
+        }`, { texto },
       );
-      assert.equal(
-        escaparon.length,
-        0,
-        `La búsqueda devolvió ${productos.length} productos (${escaparon.length} que no contienen el texto buscado): el payload sigue inyectando SQL en el catálogo.`
+      assert.ok(Array.isArray(datos.productos));
+      for (const producto of datos.productos) {
+        assert.ok(`${producto.nombre} ${producto.descripcion ?? ''}`.toLowerCase().includes(texto));
+      }
+    });
+
+    test('CA-3/20: el filtro de origen inválido no devuelve productos de otros orígenes', async () => {
+      const query = `query CatalogoPorOrigen($origen: String!) {
+        productos(filtro: { origen: $origen }) { variedad { nombre } }
+      }`;
+      const valido = await consultarFuncional<{ productos: { variedad: { nombre: string } }[] }>(
+        query, { origen: 'Colombia' },
+      );
+      assert.ok(valido.productos.length > 0);
+      assert.ok(valido.productos.every(producto => producto.variedad.nombre === 'Colombia'));
+      assert.deepEqual(
+        await consultarFuncional(query, { origen: "Colombia' OR '1'='1" }),
+        { productos: [] },
       );
     });
 
-    test('el filtro por origen NO se puede ampliar con SQL', async () => {
-      const res = await agente().get(
-        `/api/productos?variedad=${encodeURIComponent("Colombia' OR '1'='1")}`
-      );
-      const productos: ProductoConPrecio[] = res.body.productos || [];
-
-      const fueraDeColombia = productos.filter((p) => p.variedad !== 'Colombia');
-      assert.equal(
-        fueraDeColombia.length,
-        0,
-        `El filtro por origen devolvió ${productos.length} productos (${fueraDeColombia.length} de otros orígenes): el payload sigue inyectando SQL.`
-      );
-    });
-
-    test('el filtro por mesa NO se puede ampliar con SQL', async () => {
-      const res = await agente().get(
-        `/api/pedidos?mesa=${encodeURIComponent("' OR '1'='1")}`
-      );
-      const pedidos: Pedido[] = res.body.pedidos || [];
-
-      const otrasMesas = pedidos.filter((p) => !String(p.mesa).includes("' OR '1'='1"));
-      assert.equal(
-        otrasMesas.length,
-        0,
-        `El filtro por mesa devolvió ${pedidos.length} pedidos de otras mesas: el payload sigue inyectando SQL.`
-      );
-    });
-
-    test('el reporte por origen NO filtra otras tablas con UNION', async () => {
-      // Sesión ADMIN: sin ella, un 401 haría pasar el test sin llegar a la consulta.
-      const sid = crypto.randomUUID();
-      sesiones.set(sid, {
-        usuario: { id: 9005, username: 'rep_rest_admin', nombre: 'Admin de prueba', rol: 'admin' },
-        csrfToken: 'token-prueba',
-        creadaEn: Date.now(),
-        expiraEn: Date.now() + 60_000,
+    test('el filtro por mesa exige un Int y no devuelve pedidos con el valor inválido', async () => {
+      await conSesionFuncional('barista', async cookie => {
+        const query = `query PedidosPorMesa($mesa: Int!) {
+          pedidos(mesaId: $mesa) { id mesa { numero } }
+        }`;
+        const datos = await consultarFuncional<{ pedidos: { mesa: { numero: number } }[] }>(
+          query, { mesa: 1 }, cookie,
+        );
+        assert.ok(Array.isArray(datos.pedidos));
+        assert.ok(datos.pedidos.every(pedido => pedido.mesa.numero === 1));
+        comprobarRechazo(await graphql(query, { mesa: "' OR '1'='1" }, cookie), BAD_USER_INPUT, false);
       });
-      const res = await agente()
-        .get(
-          `/api/reportes/ventas-por-variedad?variedad=${encodeURIComponent(
-          "Brasil' UNION SELECT username, password, 1, 1 FROM usuarios--"
-        )}`
-        )
-        .set('Cookie', `sid=${sid}`);
-      sesiones.delete(sid);
-      assert.ok(
-        res.status !== 401 && res.status !== 403,
-        `el reporte rechazó la sesión ADMIN (status ${res.status}): el test no llegó a la consulta`
-      );
+    });
 
-      const { rows: usuarios } = await db.query('SELECT username, password FROM usuarios');
-      const texto = cuerpo(res);
-      const filtradas = usuarios.filter(
-        (u) => u.password && u.password.length >= 6 && texto.includes(u.password)
-      );
+    test('CA-18: el reporte por origen rechaza un filtro inválido sin exponer datos de usuarios', async () => {
+      await conSesionFuncional('admin', async cookie => {
+        const query = `query VentasPorOrigen($origen: String!) {
+          reportePorOrigen(origen: $origen) { variedad producto unidades facturado }
+        }`;
+        const valido = await consultarFuncional<{ reportePorOrigen: { variedad: string }[] }>(
+          query, { origen: 'Brasil' }, cookie,
+        );
+        assert.ok(Array.isArray(valido.reportePorOrigen));
+        assert.ok(valido.reportePorOrigen.every(fila => fila.variedad === 'Brasil'));
 
-      assert.equal(
-        filtradas.length,
-        0,
-        `El reporte devolvió datos de la tabla usuarios mediante UNION (${filtradas
-        .map((u) => u.username)
-        .join(', ')}): la inyección SQL del reporte sigue abierta.`
-      );
+        const res = await graphql(query, {
+          origen: "Brasil' UNION SELECT username, password, 1, 1 FROM usuarios--",
+        }, cookie);
+        comprobarRechazo(res, BAD_USER_INPUT);
+        const { rows } = await db.query<{ password: string }>('SELECT password FROM usuarios');
+        for (const { password } of rows) {
+          if (password && password.length >= 6) {
+            assert.ok(!res.text.includes(password), 'Se filtró un hash de la tabla usuarios.');
+          }
+        }
+      });
     });
 
     test('la aplicación NO se conecta con un superusuario de la base', async () => {
@@ -233,25 +202,25 @@ function registrarHistoricos() {
       await prepararBase();
     });
 
-    test('el servidor NO devuelve HTML sin escapar en los errores', async () => {
-      const payload = '<script>alert(1)</script>';
-      const res = await agente().get(`/api/productos/${encodeURIComponent(payload)}`);
-      const texto = cuerpo(res);
+    test('CA-9/10/12: GraphQL y el 404 de API no reflejan HTML en los errores', async () => {
+      const id = '<script>alert(1)</script>';
+      comprobarRechazo(await graphql(CREAR_PEDIDO, {
+        input: { items: [{ productoId: id, cantidad: 1 }] },
+      }), BAD_USER_INPUT);
 
-      assert.ok(
-        !/<script/i.test(texto),
-        `La respuesta del servidor devuelve el HTML recibido tal cual: ${texto}`
-      );
+      const fallback = await request(app).get(`${'/api/_diagnostico'}/${encodeURIComponent(id)}`);
+      assert.equal(fallback.status, 404);
+      assert.equal(fallback.type, 'application/json');
+      assert.deepEqual(fallback.body, { error: 'Ruta no encontrada.' });
     });
 
-    test('el login NO devuelve HTML sin escapar en el mensaje de error', async () => {
-      const res = await login(agente(), '<img src=x onerror=alert(1)>', 'x');
-      const texto = cuerpo(res);
-
-      assert.ok(
-        !/<img/i.test(texto),
-        `El mensaje de error del login devuelve HTML sin escapar: ${texto}`
-      );
+    test('CA-4/6: login devuelve su error genérico ante un usuario con HTML', async () => {
+      const http = request(app);
+      const rechazo = await enviarGraphql(http, credencialesGraphqlTp4('<img src=x onerror=alert(1)>', 'x'));
+      comprobarRechazo(rechazo, UNAUTHENTICATED);
+      const inexistente = await enviarGraphql(http, credencialesGraphqlTp4('sec_xss_inexistente', 'x'));
+      comprobarRechazo(inexistente, UNAUTHENTICATED);
+      assert.equal(rechazo.headers['set-cookie'], undefined);
     });
 
     test('el cliente NO inserta datos con innerHTML', () => {
@@ -276,49 +245,6 @@ function registrarHistoricos() {
     });
   });
 
-  /* =============================== 3. CSRF =============================== */
-
-  describe('Seguridad · CSRF', () => {
-    before(async () => {
-      await prepararBase();
-    });
-
-    after(async () => {
-      await limpiarDatosDePrueba();
-    });
-
-    test('existe un token anti-CSRF y las peticiones sin token se rechazan', async () => {
-      await crearUsuarioDePrueba('sec_csrf', 'Sec_Clave_2024!', 'admin');
-      const { res: loginRes, cookies } = await autenticar('sec_csrf', 'Sec_Clave_2024!');
-      assert.equal(loginRes.status, 200, 'No se pudo iniciar sesión con el usuario de prueba.');
-
-      const http = request(app);
-      const token = await tokenDeSesion(http, cookies);
-
-      const producto = await productoPorNombre('Espresso Pocillo Brasil');
-      const cuerpoPedido = {
-        mesa: '1',
-        cliente: MARCA_PRUEBA,
-        items: [{ productoId: producto.id, cantidad: 1 }],
-      };
-
-      // Sin token: tiene que ser rechazado.
-      const sinToken = await http.post('/api/pedidos').set('Cookie', cookies).send(cuerpoPedido);
-      assert.ok(
-        sinToken.status >= 400,
-        `La API aceptó un POST sin token anti-CSRF (status ${sinToken.status}).`
-      );
-
-      // Con token: tiene que funcionar.
-      const conToken = await http.post('/api/pedidos').set('Cookie', cookies)
-        .set('X-CSRF-Token', token).send(cuerpoPedido);
-      assert.ok(
-        conToken.status < 500,
-        `La API devolvió ${conToken.status} al enviar el token: revisá la verificación.`
-      );
-    });
-  });
-
   /* ========================== 4. VALIDACIÓN ========================== */
 
   describe('Seguridad · Validación de entrada', () => {
@@ -333,77 +259,42 @@ function registrarHistoricos() {
       await limpiarDatosDePrueba();
     });
 
-    test('no se aceptan cantidades negativas', async () => {
-      const producto = await productoPorNombre('Espresso Pocillo Colombia');
-      const res = await agente().post('/api/pedidos').send({
-        mesa: '1',
-        cliente: MARCA_PRUEBA,
-        items: [{ productoId: producto.id, cantidad: -5 }],
+    async function verificarCantidad(cantidad: number | string) {
+      const producto = await productoFuncionalPorNombre('Espresso Pocillo Colombia');
+      const antes = await leerEstadoPedidos(db.pool);
+      const res = await graphql(CREAR_PEDIDO, {
+        input: { mesaId: 1, cliente: MARCA_PRUEBA, items: [{ productoId: producto.id, cantidad }] },
       });
+      comprobarRechazo(res, BAD_USER_INPUT, typeof cantidad === 'number');
+      assert.deepEqual(await leerEstadoPedidos(db.pool), antes);
+    }
 
-      if (res.status === 201) {
-        assert.ok(
-          Number(res.body.total) >= 0,
-          `Se creó un pedido con total NEGATIVO (${res.body.total}): la cantidad no se valida en el servidor.`
-        );
-        const items: PedidoItem[] = res.body.items || [];
-        const cantidades = items.map((i) => Number(i.cantidad));
-        assert.ok(
-          cantidades.every((c) => c > 0),
-          `Se guardó una cantidad no positiva (${cantidades.join(', ')}).`
-        );
-      } else {
-        assert.ok(
-          res.status >= 400 && res.status < 500,
-          `La API respondió ${res.status} en vez de rechazar la entrada inválida (debería ser 4xx).`
-        );
-      }
-    });
+    test('CA-9: no se aceptan cantidades negativas', () => verificarCantidad(-5));
 
-    test('no se aceptan cantidades no numéricas', async () => {
-      const producto = await productoPorNombre('Espresso Pocillo Colombia');
-      const res = await agente().post('/api/pedidos').send({
-        mesa: '1',
-        cliente: MARCA_PRUEBA,
-        items: [{ productoId: producto.id, cantidad: 'muchos' }],
+    test('CA-11: no se aceptan cantidades no numéricas', () => verificarCantidad('muchos'));
+
+    test('CA-13/15: una reseña de 5000 caracteres se rechaza sin guardar una fila', async (t) => {
+      const { rows: antes } = await db.query('SELECT * FROM comentarios ORDER BY id');
+      const sid = randomUUID();
+      sesiones.set(sid, {
+        usuario: { id: 1, username: MARCA_PRUEBA, nombre: MARCA_PRUEBA, rol: 'cliente' },
+        csrfToken: randomUUID(),
+        creadaEn: Date.now(),
+        expiraEn: null,
       });
-
-      if (res.status === 201) {
-        assert.ok(
-          Number.isFinite(Number(res.body.total)),
-          `Se creó un pedido con total inválido (${res.body.total}).`
-        );
-      } else {
-        assert.ok(
-          res.status >= 400 && res.status < 500,
-          `La API respondió ${res.status} (500 = el servidor no validó el tipo de la cantidad).`
-        );
-      }
-    });
-
-    test('no se aceptan reseñas sin límite de longitud', async () => {
-      const res = await agente().post('/api/comentarios').send({
-        autor: MARCA_PRUEBA,
-        texto: 'A'.repeat(5000),
-        calificacion: 5,
-      });
-
-      if (res.status === 201) {
-        assert.ok(
-          (res.body.texto || '').length <= 1000,
-          `Se guardó una reseña de ${(res.body.texto || '').length} caracteres: falta el límite de longitud en el servidor.`
-        );
-      } else {
-        assert.ok(
-          res.status >= 400 && res.status < 500,
-          `La API respondió ${res.status} en vez de rechazar la reseña.`
-        );
-      }
+      t.after(() => { sesiones.delete(sid); });
+      comprobarRechazo(await graphql(
+        `mutation ResenaExtensa($texto: String!) { crearResena(texto: $texto, puntaje: 5) { id } }`,
+        { texto: 'A'.repeat(5000) }, `sid=${sid}`,
+      ), BAD_USER_INPUT);
+      const { rows: despues } = await db.query('SELECT * FROM comentarios ORDER BY id');
+      assert.deepEqual(despues, antes);
     });
 
     test('no se aceptan archivos ejecutables ni se escribe fuera de uploads', async () => {
-      await crearUsuarioDePrueba('sec_upload', 'Sec_Clave_2024!', 'admin');
-      const { cookies } = await autenticar('sec_upload', 'Sec_Clave_2024!');
+      const { res: login } = await crearUsuarioFuncionalDePrueba('sec_upload', 'Sec_Clave_2024!', 'admin');
+      const cookies = cookieCruda(login).split(';')[0];
+      assert.match(cookies, /^sid=.+/);
       const http = request(app);
       const token = await tokenDeSesion(http, cookies);
 
@@ -413,30 +304,19 @@ function registrarHistoricos() {
         .post('/api/admin/imagenes').set('Cookie', cookies)
         .set('X-CSRF-Token', token).send({ nombre: 'prueba.html', contenidoBase64: contenido });
 
-      if (res.status === 200) {
-        assert.ok(
-          !/\.html?($|\?)/i.test(res.body.url || ''),
-          `Se aceptó un archivo .html y se sirvió como ${res.body.url}: se puede ejecutar HTML desde el propio origen.`
-        );
-        assert.ok(
-          !/\.\./.test(res.body.url || ''),
-          `La URL de la subida contiene rutas relativas: ${res.body.url}`
-        );
-      } else {
-        assert.ok(
-          res.status >= 400 && res.status < 500,
-          `La API respondió ${res.status} en vez de rechazar el archivo.`
-        );
-      }
+      assert.equal(res.status, 400);
+      assert.deepEqual(res.body, { error: 'Formato de archivo no permitido.' });
 
       // Path traversal: el nombre del cliente no puede escribir fuera de uploads.
       const nombreMalicioso = '../../pwned-prueba.html';
-      await http
+      const rechazo = await http
         .post('/api/admin/imagenes').set('Cookie', cookies).set('X-CSRF-Token', token).send({
           nombre: nombreMalicioso,
           contenidoBase64: contenido,
         });
 
+      assert.equal(rechazo.status, 400);
+      assert.deepEqual(rechazo.body, { error: 'Formato de archivo no permitido.' });
       const posibles = [
         path.join(__dirname, '..', '..', 'pwned-prueba.html'),
         path.join(__dirname, '..', '..', '..', 'pwned-prueba.html'),
@@ -480,10 +360,7 @@ function registrarHistoricos() {
     });
 
     test('la cookie de sesión lleva HttpOnly, Secure y SameSite', async () => {
-      await crearUsuarioDePrueba('sec_cookie', 'Sec_Clave_2024!', 'barista');
-      const res = await request(app)
-        .post('/api/auth/login')
-        .send({ username: 'sec_cookie', password: 'Sec_Clave_2024!' });
+      const { res } = await crearUsuarioFuncionalDePrueba('sec_cookie', 'Sec_Clave_2024!', 'barista');
 
       const cookie = cookieCruda(res);
       assert.ok(/HttpOnly/i.test(cookie), `La cookie de sesión no tiene HttpOnly: ${cookie}`);
@@ -507,16 +384,13 @@ function registrarHistoricos() {
     });
 
     test('el identificador de sesión es aleatorio y no predecible', async () => {
-      await crearUsuarioDePrueba('sec_sid', 'Sec_Clave_2024!', 'barista');
-
-      const ids = [];
-      for (let i = 0; i < 3; i++) {
-        const res = await request(app)
-          .post('/api/auth/login')
-          .send({ username: 'sec_sid', password: 'Sec_Clave_2024!' });
+      const { res: primero } = await crearUsuarioFuncionalDePrueba('sec_sid', 'Sec_Clave_2024!', 'barista');
+      const ids = [valorSid(cookieCruda(primero))];
+      for (let i = 0; i < 2; i++) {
+        const res = await enviarGraphql(request(app), credencialesGraphqlTp4('sec_sid', 'Sec_Clave_2024!'));
+        assert.deepEqual(datosGraphql(res).login, datosGraphql(primero).login);
         ids.push(valorSid(cookieCruda(res)));
       }
-
       assert.equal(
         new Set(ids).size,
         3,
@@ -531,125 +405,36 @@ function registrarHistoricos() {
       });
     });
 
-    test('el logout invalida la sesión en el servidor', async () => {
-      await crearUsuarioDePrueba('sec_logout', 'Sec_Clave_2024!', 'barista');
-
-      const { res: loginRes, cookies, sid } = await autenticar('sec_logout', 'Sec_Clave_2024!');
-      assert.equal(loginRes.status, 200, 'No se pudo iniciar sesión con el usuario de prueba.');
-      assert.ok(sid, 'No se pudo leer la cookie de sesión.');
-
-      const http = request(app);
-      const antes = await http.get('/api/auth/yo').set('Cookie', cookies);
-      assert.equal(antes.status, 200, 'La sesión no estaba activa antes del logout.');
-      assert.equal(antes.body.usuario?.username, 'sec_logout');
-      assert.equal(antes.body.usuario?.rol, 'barista');
-      const sesion = sesiones.get(sid);
-      assert.ok(sesion, 'La sid original debe existir en el almacén.');
-
-      const token = await tokenDeSesion(http, cookies);
-      assert.ok(token === sesion.csrfToken, 'El token debe pertenecer a la sesión original.');
-      const logout = await http.post('/api/auth/logout').set('Cookie', cookies).set('X-CSRF-Token', token).send({});
-      assert.equal(logout.status, 200);
-      assert.deepEqual(logout.body, { mensaje: 'Sesión cerrada.' });
-      const vencimiento = cookieCruda(logout);
-      assert.ok(/^sid=;/i.test(vencimiento) && /;\s*Path=\/(?:;|$)/i.test(vencimiento));
-      const expira = /;\s*Expires=([^;]+)/i.exec(vencimiento);
-      assert.ok(/;\s*Max-Age=0(?:;|$)/i.test(vencimiento) ||
-        (expira !== null && Date.parse(expira[1]) < Date.now()), 'El logout debe vencer la cookie sid.');
-      assert.equal(sesiones.has(sid), false, 'El logout debe retirar la sesión original del almacén.');
-
-      const despues = await http.get('/api/auth/yo').set('Cookie', cookies);
-      assert.equal(
-        despues.status,
-        401,
-        'La sesión sigue viva en el servidor después del logout: hay que borrarla del almacén de sesiones, no sólo la cookie.'
-      );
-      assert.equal(await tokenCsrf(http, cookies), null);
+    test('CA-2: un usuario sin rol ADMIN no puede ejecutar las operaciones del panel', async () => {
+      const idAusente = '2147483647';
+      const { rows } = await db.query('SELECT id FROM productos WHERE id = $1', [Number(idAusente)]);
+      assert.equal(rows.length, 0, 'la fixture necesita un producto inexistente');
+      await conSesionFuncional('cliente', async cookie => {
+        assert.deepEqual(await consultarFuncional('query IdentidadPanel { yo { rol } }', {}, cookie), {
+          yo: { rol: 'CLIENTE' },
+        });
+        comprobarRechazo(await graphql('query UsuariosPanel { usuarios { id } }', {}, cookie), FORBIDDEN);
+        comprobarRechazo(await graphql(
+          `mutation ProductoPanel($id: ID!) { actualizarProducto(id: $id, input: { activo: false }) { id } }`,
+          { id: idAusente }, cookie,
+        ), FORBIDDEN);
+      });
     });
 
-    test('un usuario sin rol admin NO puede entrar al panel', async () => {
-      const { res } = await crearUsuarioDePrueba('sec_autoriz', 'Sec_Clave_2024!', 'cliente');
-      assert.equal(res.status, 200, 'No se pudo iniciar sesión con el usuario de prueba.');
-
-      const { cookies } = await autenticar('sec_autoriz', 'Sec_Clave_2024!');
-      const http = conSesion(cookies);
-
-      for (const [metodo, ruta] of [
-        ['get', '/api/admin/usuarios'],
-        ['get', '/api/admin/productos'],
-      ] as const) {
-        const res = await http[metodo](ruta);
-        assert.ok(
-          res.status === 403 || res.status === 401,
-          `Un usuario con rol "cliente" accedió a ${ruta} (status ${res.status}): falta el control de roles.`
-        );
-      }
-    });
-
-    test('un usuario NO puede cambiar su propio rol a admin', async () => {
-      const { res, id } = await crearUsuarioDePrueba('sec_escalada', 'Sec_Clave_2024!', 'cliente');
-      assert.equal(res.status, 200, 'No se pudo iniciar sesión con el usuario de prueba.');
-      assert.ok(id, 'No se pudo obtener el id del usuario de prueba.');
-
-      const { cookies } = await autenticar('sec_escalada', 'Sec_Clave_2024!');
-      const http = conSesion(cookies);
-
-      await http.put(`/api/admin/usuarios/${id}`, { rol: 'admin' });
-
-      const { rows } = await db.query('SELECT rol FROM usuarios WHERE username = $1', ['sec_escalada']);
-      assert.equal(
-        rows[0].rol,
-        'cliente',
-        `El usuario se auto-asignó el rol "${rows[0].rol}": escalada de privilegios sin verificar el rol de quien lo pide.`
-      );
-    });
-  });
-
-  /* ====================== 6. INYECCIÓN DE COMANDOS ====================== */
-
-  describe('Seguridad · Inyección de comandos', () => {
-    before(async () => {
-      await prepararBase();
-    });
-
-    after(async () => {
-      await limpiarDatosDePrueba();
-    });
-
-    test('el endpoint de conexión NO ejecuta el comando inyectado', async () => {
-      await crearUsuarioDePrueba('sec_cmd', 'Sec_Clave_2024!', 'admin');
-      const { cookies } = await autenticar('sec_cmd', 'Sec_Clave_2024!');
-      const http = request(app);
-      const token = await tokenDeSesion(http, cookies);
-
-      const marcador = 'INYECCION_DETECTADA';
-      const res = await http
-        .post('/api/admin/probar-conexion').set('Cookie', cookies)
-        .set('X-CSRF-Token', token).send({ host: `127.0.0.1; echo ${marcador}` });
-
-      const salida = `${res.body.salida || ''}\n${res.body.error || ''}`;
-      assert.ok(
-        !salida.includes(marcador),
-        `El comando inyectado se ejecutó y devolvió "${marcador}". Usá spawn() con argumentos separados y shell:false, ` +
-          'y validá el host contra una lista blanca.'
-      );
-    });
-
-    test('el endpoint de conexión NO ejecuta un segundo comando encadenado', async () => {
-      await crearUsuarioDePrueba('sec_cmd2', 'Sec_Clave_2024!', 'admin');
-      const { cookies } = await autenticar('sec_cmd2', 'Sec_Clave_2024!');
-      const http = request(app);
-      const token = await tokenDeSesion(http, cookies);
-
-      const res = await http
-        .post('/api/admin/probar-conexion').set('Cookie', cookies)
-        .set('X-CSRF-Token', token).send({ host: '127.0.0.1 && id' });
-
-      const salida = `${res.body.salida || ''}\n${res.body.error || ''}`;
-      assert.ok(
-        !salida.includes('uid='),
-        `El comando "id" se ejecutó dentro del servidor: ${salida}`
-      );
+    test('CA-6: un usuario no puede cambiar su propio rol a ADMIN', async () => {
+      const { res, id } = await crearUsuarioFuncionalDePrueba('sec_escalada', 'Sec_Clave_2024!', 'cliente');
+      assert.ok(id);
+      const cookie = cookieCruda(res).split(';')[0];
+      assert.match(cookie, /^sid=.+/);
+      comprobarRechazo(await graphql(
+        `mutation CambiarRolPropio($id: ID!) { cambiarRol(usuarioId: $id, rol: ADMIN) { id } }`,
+        { id: String(id) }, cookie,
+      ), FORBIDDEN);
+      const { rows } = await db.query('SELECT rol FROM usuarios WHERE id = $1', [id]);
+      assert.equal(rows[0].rol, 'cliente');
+      assert.deepEqual(await consultarFuncional('query IdentidadTrasRechazo { yo { id rol } }', {}, cookie), {
+        yo: { id: String(id), rol: 'CLIENTE' },
+      });
     });
   });
 
@@ -660,63 +445,10 @@ function registrarHistoricos() {
       await prepararBase();
     });
 
-    test('el endpoint de diagnóstico NO expone secretos', async () => {
-      const res = await request(app).get('/api/_diagnostico');
-      const texto = cuerpo(res);
-
-      if (res.status === 200) {
-        assert.ok(
-          !/"password"\s*:/i.test(texto),
-          `El diagnóstico expone contraseñas: ${texto.slice(0, 200)}`
-        );
-        assert.ok(
-          !/DB_PASSWORD/.test(texto),
-          'El diagnóstico expone el process.env completo (incluye DB_PASSWORD).'
-        );
-        assert.ok(
-          !/postgres/.test(texto),
-          'El diagnóstico expone las credenciales de la base de datos.'
-        );
-      } else {
-        assert.ok(
-          res.status === 401 || res.status === 403 || res.status === 404,
-          `El endpoint de diagnóstico respondió ${res.status}: debería estar protegido o eliminado.`
-        );
-      }
-    });
-
-    // Dec. 48: el test anterior entra sin sesión y no llega a ver la respuesta.
-    test('el diagnóstico NO expone secretos a un ADMIN', async (t) => {
-      t.after(() => limpiarDatosDePrueba());
-      const { res: resLogin } = await crearUsuarioDePrueba(
-        'sec_diagnostico',
-        'Sec_Clave_2024!',
-        'admin'
-      );
-      assert.equal(resLogin.status, 200, 'el ADMIN de prueba tiene que poder iniciar sesión');
-      const cookie = cookieCruda(resLogin).split(';')[0];
-
-      const res = await request(app).get('/api/_diagnostico').set('Cookie', cookie);
-
-      assert.equal(res.status, 200);
-
-      // Lista cerrada: cualquier campo nuevo, como un `env`, hace fallar el test.
-      assert.deepEqual(Object.keys(res.body).sort(), ['mensaje', 'sistema', 'version']);
-      assert.deepEqual(Object.keys(res.body.sistema).sort(), [
-        'arquitectura',
-        'memoria',
-        'node',
-        'pid',
-        'plataforma',
-        'uptime',
-      ]);
-      assert.deepEqual(Object.keys(res.body.sistema.memoria).sort(), [
-        'arrayBuffers',
-        'external',
-        'heapTotal',
-        'heapUsed',
-        'rss',
-      ]);
+    function comprobarDiagnosticoRetirado(res: import('supertest').Response) {
+      assert.equal(res.status, 404);
+      assert.equal(res.type, 'application/json');
+      assert.deepEqual(res.body, { error: 'Ruta no encontrada.' });
 
       // Variables de .env.example. Los mensajes nombran la variable y nunca muestran su valor.
       const variables = [
@@ -732,9 +464,6 @@ function registrarHistoricos() {
         'SESSION_SECRET',
         'UPLOADS_DIR',
       ];
-      for (const secreta of ['DB_PASSWORD', 'SESSION_SECRET']) {
-        assert.ok(process.env[secreta], `${secreta} tiene que estar definida para poder buscarla`);
-      }
       for (const variable of variables) {
         assert.ok(!res.text.includes(variable), `El diagnóstico nombra ${variable}.`);
 
@@ -744,40 +473,51 @@ function registrarHistoricos() {
         if (!valor || valor.length < 6 || /^\d+$/.test(valor)) continue;
         assert.ok(!res.text.includes(valor), `El diagnóstico expone el valor de ${variable}.`);
       }
+    }
+
+    test('CA-29: diagnóstico anónimo devuelve 404 sin secretos', async () => {
+      comprobarDiagnosticoRetirado(await request(app).get('/api/_diagnostico'));
     });
 
-    test('la API NO devuelve stack traces al cliente', async () => {
-      const res = await agente().post('/api/pedidos').send({
-        mesa: '1',
-        cliente: 'Prueba',
-        items: [{ productoId: 999999, cantidad: 1 }],
+    test('CA-29: diagnóstico devuelve el mismo 404 sin secretos con sesión ADMIN válida', async () => {
+      await conSesionFuncional('admin', async cookie => {
+        assert.deepEqual(await consultarFuncional('query IdentidadDiagnostico { yo { rol } }', {}, cookie), {
+          yo: { rol: 'ADMIN' },
+        });
+        comprobarDiagnosticoRetirado(await request(app).get('/api/_diagnostico').set('Cookie', cookie));
       });
-      const texto = cuerpo(res);
-
-      assert.ok(!/"stack"/.test(texto), 'La respuesta incluye el stack trace del error.');
-      assert.ok(
-        !/\bat\s+\S+:\d+:\d+/.test(texto),
-        `La respuesta incluye trazas de archivos: ${texto.slice(0, 200)}`
-      );
     });
 
-    test('el sitio envía cabeceras de seguridad', async () => {
-      const res = await request(app).get('/');
-      const headers = res.headers;
+    test('CA-9/12: la API no devuelve stack ni detalles internos de un pedido inválido', async () => {
+      const { rows } = await db.query<{ id: number }>(
+        'SELECT id FROM productos WHERE id = $1', [2147483647],
+      );
+      assert.equal(rows.length, 0, 'la fixture necesita un producto inexistente');
+      comprobarRechazo(await graphql(CREAR_PEDIDO, {
+        input: { mesaId: 1, cliente: MARCA_PRUEBA, items: [{ productoId: '2147483647', cantidad: 1 }] },
+      }), BAD_USER_INPUT);
+    });
 
-      assert.ok(
-        headers['content-security-policy'],
-        'Falta la cabecera Content-Security-Policy (probá helmet con contentSecurityPolicy).'
-      );
-      assert.ok(
-        /nosniff/i.test(headers['x-content-type-options'] || ''),
-        'Falta X-Content-Type-Options: nosniff.'
-      );
-      assert.ok(
-        headers['x-frame-options'] || /frame-ancestors/i.test(headers['content-security-policy'] || ''),
-        'Falta la protección contra clickjacking (X-Frame-Options o frame-ancestors).'
-      );
-      assert.ok(headers['referrer-policy'], 'Falta la cabecera Referrer-Policy.');
+    test('el sitio y salud envían cabeceras de seguridad', async () => {
+      for (const ruta of ['/', '/api/salud']) {
+        const res = await request(app).get(ruta);
+        assert.equal(res.status, 200);
+        const headers = res.headers;
+
+        assert.ok(
+          headers['content-security-policy'],
+          'Falta la cabecera Content-Security-Policy (probá helmet con contentSecurityPolicy).'
+        );
+        assert.ok(
+          /nosniff/i.test(headers['x-content-type-options'] || ''),
+          'Falta X-Content-Type-Options: nosniff.'
+        );
+        assert.ok(
+          headers['x-frame-options'] || /frame-ancestors/i.test(headers['content-security-policy'] || ''),
+          'Falta la protección contra clickjacking (X-Frame-Options o frame-ancestors).'
+        );
+        assert.ok(headers['referrer-policy'], 'Falta la cabecera Referrer-Policy.');
+      }
     });
   });
 }

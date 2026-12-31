@@ -692,3 +692,7 @@ evidencia que registraron.
 [CA-13 de reserva exclusiva](../openspec/changes/archive/2026-12-29-reserva-exclusiva-testing/specs/reserva-exclusiva-testing/spec.md#scenario-ca-13-descendiente-o-conexión-sin-cierre-acreditado)
 · [Recuperación local TP4](recuperacion-marca-migracion-funcional-tp4.md)
 · [Recuperación Docker de CA-31](recuperacion-marca-ca31.md).
+
+### Validación final de retirada REST (31/12/2026)
+
+La revisión `d500ac5` acreditó el perfil funcional local PostgreSQL privado de Ubuntu WSL2 (302/302 Node, 2257/2257 Vitest), los tres tramos CA-5 en Docker (piloto liberado, 302/302 Node y 2257/2257 Vitest aislado), la batería de seguridad con cinco selecciones y 17 archivos históricos, y CA-31 independiente. Las reservas se liberaron y los cierres se confirmaron según cada perfil. Compose reconstruido y checklist 39/39 críticos. Se reutiliza la evidencia Playwright de `0dd20cc` sin atribuirle otra revisión. [Registro por selección, fallos previos, autorizaciones y huellas](sesiones/retirada-rest-validacion-final-d500ac5.md).

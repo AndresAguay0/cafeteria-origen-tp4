@@ -7,10 +7,8 @@ import app from '../src/app';
 import * as db from '../src/db';
 import { almacenIntentos } from '../src/middleware/limiteLogin';
 import {
-  agente,
-  crearUsuarioDePrueba,
+  crearUsuarioFuncionalDePrueba,
   limpiarDatosDePrueba,
-  login,
   prepararBase,
 } from './helpers';
 
@@ -21,14 +19,14 @@ import {
  * No miden tiempos (design, punto 3): espían `bcrypt.compare` con `t.mock.method`. Sin una
  * implementación propia, el espía llama al `compare` real, así que el login funciona igual, y
  * `t.mock` lo restaura al terminar cada test. El espía se instala justo antes del login que se
- * prueba, nunca en el `before`: `crearUsuarioDePrueba` hace un login exitoso que también
+ * prueba, nunca en el `before`: `crearUsuarioFuncionalDePrueba` hace un login exitoso que también
  * llama a `compare`.
  *
  * En cada test, la respuesta se compara antes que el conteo de llamadas. Así, antes de
  * implementar, el rojo viene del conteo y no de un cambio en la respuesta.
  *
  * Va en un archivo aparte porque provoca logins fallidos. `almacenIntentos.resetAll()` corre
- * antes de cada test: los seis criterios suman 7 logins fallidos y el límite es 5 por IP.
+ * antes de cada test: los cinco criterios suman 6 logins fallidos y el límite es 5 por IP.
  */
 
 /** Usuario que existe, con contraseña conocida (CA-2). */
@@ -38,7 +36,7 @@ const CLAVE_EXISTENTE = 'Sec_Clave_2024!';
 /** Usuario con la contraseña guardada vacía (CA-4). */
 const USUARIO_SIN_CLAVE = 'sec_tiempo_sin_clave';
 
-/** Usuarios que no existen (CA-1, CA-3, CA-5 y CA-6). */
+/** Usuarios que no existen (CA-1, CA-5 y CA-6). */
 const USUARIO_INEXISTENTE = 'sec_tiempo_inexistente';
 const USUARIO_INEXISTENTE_2 = 'sec_tiempo_inexistente_2';
 
@@ -60,9 +58,6 @@ const RECHAZO_GRAPHQL = {
   data: null,
 };
 
-/** Respuesta del REST a un login inválido. */
-const RECHAZO_REST = { status: 401, body: { error: 'Usuario o contraseña incorrectos.' } };
-
 /** Ejecuta la mutación `login`, sin cookie previa. */
 function loginGraphQL(usuario: string, contrasena: string): request.Test {
   return request(app).post('/graphql').send({ query: LOGIN, variables: { usuario, contrasena } });
@@ -83,7 +78,7 @@ describe('Seguridad · Login con tiempo uniforme', () => {
     await db.query('DELETE FROM usuarios WHERE username = ANY($1::text[])', [
       [USUARIO_INEXISTENTE, USUARIO_INEXISTENTE_2],
     ]);
-    const { res } = await crearUsuarioDePrueba(USUARIO_EXISTENTE, CLAVE_EXISTENTE, 'cliente');
+    const { res } = await crearUsuarioFuncionalDePrueba(USUARIO_EXISTENTE, CLAVE_EXISTENTE, 'cliente');
     assert.equal(res.status, 200, 'no se pudo iniciar sesión con el usuario de prueba');
     await db.query(
       `INSERT INTO usuarios (username, password, rol, nombre)
@@ -125,20 +120,6 @@ describe('Seguridad · Login con tiempo uniforme', () => {
     const [enviada, hash] = espia.mock.calls[0].arguments;
     assert.equal(enviada, CLAVE_ENVIADA);
     assert.equal(hash, guardado);
-  });
-
-  test('CA-3: login del REST con usuario inexistente compara contra el hash ficticio', async (t) => {
-    const http = agente();
-    const espia = t.mock.method(bcrypt, 'compare');
-
-    // El helper `login` agrega el token CSRF si la app lo expone.
-    const res = await login(http, USUARIO_INEXISTENTE, CLAVE_ENVIADA);
-
-    assert.deepEqual({ status: res.status, body: res.body }, RECHAZO_REST);
-    assert.equal(espia.mock.callCount(), 1, 'bcrypt.compare tiene que llamarse exactamente una vez');
-    const [enviada, hash] = espia.mock.calls[0].arguments;
-    assert.equal(enviada, CLAVE_ENVIADA);
-    assert.match(hash, HASH_COSTO_10);
   });
 
   test('CA-4: login de un usuario con contraseña guardada vacía compara contra el hash ficticio', async (t) => {

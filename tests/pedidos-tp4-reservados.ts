@@ -47,7 +47,9 @@ export class PedidoTp4Reservado {
   intentar() {
     const indice = this.intentos.push(undefined) - 1;
     return (body: unknown) => {
-      if (typeof body === 'object' && body !== null && 'id' in body && idValido(body.id)) this.intentos[indice] = body.id;
+      if (typeof body !== 'object' || body === null || !('id' in body)) return;
+      const id = typeof body.id === 'string' && /^[1-9]\d*$/.test(body.id) ? Number(body.id) : body.id;
+      if (idValido(id)) this.intentos[indice] = id;
     };
   }
 

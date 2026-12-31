@@ -24,7 +24,6 @@ import { prepararBase } from './helpers';
 /** Nombre del usuario de las sesiones de prueba y autor de las filas insertadas por SQL. */
 const AUTOR_PRUEBA = 'func_resenas';
 const USERNAME_PRUEBA = 'func_resenas_username';
-const AUTOR_REST = 'func_resenas_rest';
 
 /** Fecha fija de las filas insertadas por SQL. */
 const CREADO_EN = '2026-03-15T12:34:56.789Z';
@@ -146,7 +145,7 @@ describe('Reseñas por GraphQL', () => {
   after(async () => {
     for (const sid of sids) sesiones.delete(sid);
     await db.query('DELETE FROM comentarios WHERE autor = ANY($1) OR id = ANY($2::int[])', [
-      [AUTOR_PRUEBA, USERNAME_PRUEBA, AUTOR_REST],
+      [AUTOR_PRUEBA, USERNAME_PRUEBA],
       idsCreados,
     ]);
   });
@@ -333,24 +332,5 @@ describe('Reseñas por GraphQL', () => {
     const segunda = await eliminarResena(cookie, id);
 
     assert.deepEqual(segunda.body.errors, NO_ENCONTRADO);
-  });
-
-  // ---------- REST ----------
-
-  test('CA-25: el REST mantiene sus reglas para publicar', async () => {
-    const texto = 'a'.repeat(501);
-
-    // Sin cookie: el REST no exige sesión, y el autor lo envía el cliente.
-    const aceptada = await request(app)
-      .post('/api/comentarios')
-      .send({ autor: AUTOR_REST, texto: `  ${texto}\n `, calificacion: 5 });
-    assert.equal(aceptada.status, 201);
-    assert.equal(aceptada.body.autor, AUTOR_REST);
-    assert.equal(aceptada.body.texto, texto);
-
-    const rechazada = await request(app)
-      .post('/api/comentarios')
-      .send({ autor: AUTOR_REST, texto: 'ab', calificacion: 5 });
-    assert.equal(rechazada.status, 400);
   });
 });

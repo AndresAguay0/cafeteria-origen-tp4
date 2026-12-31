@@ -52,13 +52,13 @@ const FECHAS_INVALIDAS: Periodo = { desde: 'abc' };
 const sids: string[] = [];
 
 /** Abre una sesión con el rol indicado y devuelve su cookie `sid=valor`. */
-function abrirSesion(rol: Rol): string {
+function abrirSesion(rol: Rol, expiraEn = Date.now() + 60_000): string {
   const sid = crypto.randomUUID();
   sesiones.set(sid, {
     usuario: { id: 9004, username: 'sec_rep_usuario', nombre: 'Usuario de prueba', rol },
     csrfToken: 'token-prueba',
     creadaEn: Date.now(),
-    expiraEn: Date.now() + 60_000,
+    expiraEn,
   });
   sids.push(sid);
   return `sid=${sid}`;
@@ -86,17 +86,18 @@ function resumir(res: request.Response): string {
   return `${codigos.join(' + ') || 'sin error'}, ${hayDatos ? 'con datos' : 'sin datos'}`;
 }
 
-/** Ejecuta los cuatro reportes con cada período y comprueba que todos se rechacen igual. */
+/** Ejecuta los reportes de la selección y comprueba que todos se rechacen igual. */
 async function comprobarRechazos(
-  casos: { nombre: string; cookie: string | null; periodo: Periodo }[],
-  codigo: string
+  casos: { nombre: string; cookie: string | null | (() => string); periodo: Periodo }[],
+  codigo: string,
+  reportes: Readonly<Record<string, string>> = REPORTES,
 ): Promise<void> {
   const obtenido: Record<string, string> = {};
   const esperado: Record<string, string> = {};
-  for (const [reporte, query] of Object.entries(REPORTES)) {
+  for (const [reporte, query] of Object.entries(reportes)) {
     for (const { nombre, cookie, periodo } of casos) {
       const caso = `${reporte}, ${nombre}`;
-      obtenido[caso] = resumir(await ejecutar(cookie, query, periodo));
+      obtenido[caso] = resumir(await ejecutar(typeof cookie === 'function' ? cookie() : cookie, query, periodo));
       esperado[caso] = `${codigo}, sin datos`;
     }
   }
@@ -156,5 +157,46 @@ describe('Seguridad · Reportes por GraphQL', () => {
       periodos.map((periodo) => ({ nombre: JSON.stringify(periodo), cookie, periodo })),
       'BAD_USER_INPUT'
     );
+  });
+});
+
+const REPORTES_SIN_SESION = {
+  ...REPORTES,
+  reportePorOrigen: `
+    query ($desde: String, $hasta: String) {
+      reportePorOrigen(desde: $desde, hasta: $hasta) { variedad producto unidades facturado }
+    }
+  `,
+};
+
+describe('Reportes GraphQL · CA-1 sin persistencia', () => {
+  test('CA-1: una sid desconocida se rechaza en los cinco reportes con UNAUTHENTICATED', async () => {
+    const sid = crypto.randomUUID();
+    assert.equal(sesiones.has(sid), false);
+    await comprobarRechazos([
+      { nombre: 'sid desconocida', cookie: 'sid=' + sid, periodo: FECHAS_VALIDAS },
+    ], 'UNAUTHENTICATED', REPORTES_SIN_SESION);
+    assert.equal(sesiones.has(sid), false);
+  });
+
+  test('CA-1: una sesión vencida se rechaza en los cinco reportes con UNAUTHENTICATED', async t => {
+    const vencidas: string[] = [];
+    t.after(() => {
+      for (const sid of vencidas) sesiones.delete(sid);
+    });
+    await comprobarRechazos([
+      {
+        nombre: 'sesión ADMIN vencida',
+        cookie() {
+          // Cada consulta recibe una sesión recién registrada para probar la expiración y su eliminación.
+          const cookie = abrirSesion('admin', Date.now() - 60_000);
+          vencidas.push(cookie.slice('sid='.length));
+          return cookie;
+        },
+        periodo: FECHAS_VALIDAS,
+      },
+    ], 'UNAUTHENTICATED', REPORTES_SIN_SESION);
+    assert.equal(vencidas.length, 5);
+    for (const sid of vencidas) assert.equal(sesiones.has(sid), false, 'La sesión vencida fue eliminada');
   });
 });

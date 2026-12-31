@@ -218,8 +218,8 @@ En REST, el [middleware de CSRF](src/middleware/csrf.ts) se aplica a los método
 |---|---|
 | Mutaciones GraphQL | [servidor-graphql, CA-5 a CA-7](tests/seguridad-graphql.test.ts): `text/plain`, formularios y GET |
 | `logout` por GraphQL | [sesion, CA-15 y CA-16](tests/seguridad-sesion-graphql.test.ts): petición simple y GET |
-| Productos del panel | [csrf-admin-productos, CA-1 a CA-15](tests/seguridad-csrf-admin-productos.test.ts): sin token, token incorrecto, token de otra sesión, `Origin` y `Referer` ajenos |
-| Borrado de reseñas | [resenas-rest, CA-5](tests/seguridad-resenas-rest.test.ts): ADMIN sin token |
+| Productos del panel | [csrf-admin-productos, CA-1 a CA-15](tests/historicos-rest/seguridad-csrf-admin-productos.test.ts): sin token, token incorrecto, token de otra sesión, `Origin` y `Referer` ajenos |
+| Borrado de reseñas | [resenas-rest, CA-5](tests/historicos-rest/seguridad-resenas-rest.test.ts): ADMIN sin token |
 | Pedidos | [Batería del TP4](tests/seguridad.test.ts), «existe un token anti-CSRF y las peticiones sin token se rechazan» |
 
 La [especificación de csrf-admin-productos](openspec/changes/csrf-admin-productos/) sigue en `openspec/changes/`. Sus tests arman la sesión y el token en el servidor, así que no dependen del front. El test del TP4 solo prueba `POST /api/pedidos` y acepta cualquier estado mayor o igual a 400.
@@ -252,8 +252,8 @@ En GraphQL, cada resolver de administración, reportes y borrado de reseñas lla
 | Mutaciones de productos | [administracion-productos, CA-1 y CA-2](tests/seguridad-administracion-productos.test.ts) |
 | Reportes GraphQL | [reportes, CA-1 y CA-2](tests/seguridad-reportes-graphql.test.ts) |
 | `eliminarResena` | [resenas, CA-21 y CA-22](tests/seguridad-resenas-graphql.test.ts) |
-| Cinco rutas GET de `/api/reportes` | [autorizacion-reportes-rest, CA-1 a CA-3](tests/seguridad-reportes-rest.test.ts) |
-| `DELETE /api/comentarios/:id` | [resenas-rest, CA-1 a CA-3](tests/seguridad-resenas-rest.test.ts) |
+| Cinco rutas GET de `/api/reportes` | [autorizacion-reportes-rest, CA-1 a CA-3](tests/historicos-rest/seguridad-reportes-rest.test.ts) |
+| `DELETE /api/comentarios/:id` | [resenas-rest, CA-1 a CA-3](tests/historicos-rest/seguridad-resenas-rest.test.ts) |
 
 La última brecha cerrada fue la de los reportes REST, que respondían sin sesión. La [especificación](openspec/specs/autorizacion-reportes-rest/spec.md) pide 401 sin sesión, o con sesión vencida o desconocida, y 403 para CLIENTE, MOZO y BARISTA, sin datos de los reportes en el rechazo. Al commit rojo `9b0d35c`, con CA-1 y CA-2 fallando por estado 200, siguió el verde `c4fd561`. PR #136 lo integró. CA-3, la lectura de un ADMIN, pasó desde el principio. El [registro de tareas](openspec/changes/archive/2026-12-19-autorizacion-reportes-rest/tasks.md) anota la comprobación sobre el servidor real (401 sin cookie) y el panel de un ADMIN con datos.
 
@@ -509,3 +509,7 @@ La migración también mantiene responsabilidades del TP4. Una selección acotad
 SDD permitió precisar qué debía observar el cliente. En la falla 32, TDD distinguió un rechazo de tamaño ya operativo de un formato de error incorrecto. En la 25, una regresión inicialmente verde documentó una protección existente. En la 30, una prueba que crea pedidos podría alterar los reportes de desarrollo, incluso si todas sus aserciones pasan. El aislamiento es parte de la calidad de la evidencia.
 
 La revisión humana del trabajo generado por agentes debe contrastar cada afirmación con el SDL, el código, las aserciones y el entorno efectivo. Una lista vacía puede satisfacer el tipo y ocultar que falta el historial. Detectar esa diferencia evita dar por cerrada una integración a partir de un resultado parcial.
+
+## 8. Validación de retirada REST (31/12/2026)
+
+En `d500ac5` se acreditaron las cinco selecciones de seguridad, CA-75/76 incluidos, el complemento histórico de 17 archivos, el CA-31 independiente y el checklist de 39/39 críticos. Se conservan las correcciones GraphQL, las protecciones de imágenes y el 404 de diagnóstico y negocio retirado. Las constancias anteriores conservan su revisión y alcance. Véanse las [equivalencias por caso](docs/sesiones/retirada-rest-complemento-seguridad.md) y el [registro final de perfiles, resultados, huellas y cierres](docs/sesiones/retirada-rest-validacion-final-d500ac5.md).

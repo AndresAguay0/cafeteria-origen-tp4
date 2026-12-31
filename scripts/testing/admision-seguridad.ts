@@ -4,7 +4,7 @@ import type { ArbolImagenesTp4Acreditado } from './confinamiento-imagenes-tp4';
 import type { Sesion } from '../../src/tipos';
 import { identificadorExplicito } from '../../src/testing/reserva-exclusiva';
 import { archivoFalla30, bloqueFalla30, inventarioFalla30 } from './registro-falla-30';
-import { archivoCa31, cambioTp4, inventarioSeguridadCa31, inventarioSeguridadTp4 } from './registro-seguridad-tp4';
+import { archivoCa31, inventarioSeguridadCa31, inventarioSeguridadTp4 } from './registro-seguridad-tp4';
 
 type IdentidadCriterio = Pick<SeleccionCalificada, 'cambio' | 'archivo' | 'bloque'> & {
   readonly capacidad: string;
@@ -36,7 +36,6 @@ export type AcreditacionEscuchaSeguridad =
 export interface ResultadoCasoSeguridad {
   readonly caso: CasoSeguridad;
   readonly resultado: 'aprobado' | 'fallido' | 'skip' | 'todo';
-  readonly evidencias?: readonly ['CA-69'];
 }
 
 export type ObservarResultadosSeguridad = (
@@ -163,7 +162,7 @@ const contratos = new Map<string, ContratoSeguridad>([
   }],
   ['tests/seguridad.test.ts', {
     cambio: 'adaptacion-tests-tp4-csrf-graphql', criterios: {
-      sesion: ['CA-66', 'CA-67', 'CA-70', 'CA-71'], 'crear-pedido': ['CA-72'],
+      sesion: ['CA-66', 'CA-67', 'CA-70', 'CA-71'],
       'imagenes-ruta': ['CA-73', 'CA-74'], administracion: ['CA-75', 'CA-76'],
     },
   }],
@@ -204,7 +203,6 @@ export function copiarInventarioAutorizado(
     }
   }
   const vistos = new Set<string>();
-  const ca69Opcional = !tp4 && seleccion.cambio === cambioTp4 && seleccion.capacidades.includes('sesion');
   const copia: CasoSeguridad[] = [];
   for (const caso of inventario as readonly CasoSeguridad[]) {
     if (!caso) return;
@@ -215,7 +213,7 @@ export function copiarInventarioAutorizado(
     if (tipo === 'subcaso' ? rol !== 'MOZO' && rol !== 'BARISTA' && rol !== 'ADMIN' :
       (tipo !== 'caso' && tipo !== 'padre') || rol !== undefined) return;
     const clave = claveCaso(capacidad, criterio, tipo, rol);
-    if (vistos.has(clave) || (!requeridos.delete(clave) && !(ca69Opcional && clave === claveCaso('sesion', 'CA-69', 'caso')))) return;
+    if (vistos.has(clave) || !requeridos.delete(clave)) return;
     vistos.add(clave);
     const identidad = { cambio, archivo, bloque, capacidad, criterio };
     copia.push(Object.freeze(tipo === 'subcaso' ? { ...identidad, tipo, rol: caso.rol } : { ...identidad, tipo }));
@@ -261,11 +259,7 @@ export function copiarResultadosSeguridad(
     if (resultado !== 'aprobado' && resultado !== 'fallido' && resultado !== 'skip' && resultado !== 'todo') return;
     const caso = retirarCaso(pendientes, observado.caso);
     if (!caso) return;
-    // El consumidor de CA-71 exige la traza HTTP protegida antes de aprobar.
-    const evidencias = caso.cambio === cambioTp4 && caso.bloque === 'Seguridad · Token CSRF GraphQL reservado' &&
-      caso.capacidad === 'sesion' && caso.criterio === 'CA-71' &&
-      resultado === 'aprobado' ? Object.freeze(['CA-69'] as const) : undefined;
-    resultados.push(Object.freeze({ caso, resultado, ...(evidencias && { evidencias }) }));
+    resultados.push(Object.freeze({ caso, resultado }));
   }
   return pendientes.length === 0 ? Object.freeze(resultados) : undefined;
 }

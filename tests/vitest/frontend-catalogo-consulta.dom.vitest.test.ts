@@ -46,11 +46,8 @@ async function abrirMenu() {
   };
   const fetch: typeof globalThis.fetch = async recurso => {
     const url = new URL(recurso instanceof Request ? recurso.url : String(recurso), location.href);
-    if (url.pathname === '/api/comentarios') return Response.json({ comentarios: [] });
-    if (/^\/api\/(productos|variedades)(\/|$)|^\/graphql\/?$/.test(url.pathname)) {
-      directas.push(url.pathname + url.search);
-    }
-    return Response.json({ productos: [], filtros: {}, total: 0 });
+    directas.push(url.pathname + url.search);
+    throw new Error('Transporte inesperado.');
   };
   const contexto = createContext({
     document: dom, location, localStorage, URLSearchParams, consultar, fetch, setTimeout, clearTimeout,

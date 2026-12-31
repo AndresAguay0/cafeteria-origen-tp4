@@ -64,3 +64,8 @@ it('CA-27: la imagen de control incluye la dependencia de arranque del piloto de
   expect(receta).toMatch(/^COPY[ \t]+tests[ \t]+\.\/tests\r?$/m);
   expect(exclusiones).toContain('!tests/adopcion-reserva-migracion-funcional-tp4.ts');
 });
+
+it('CA-31 retirada REST: la imagen del piloto incluye la limpieza transaccional de pedidos', () => {
+  const exclusiones = readFileSync('docker/testing/piloto-control.Dockerfile.dockerignore', 'utf8').split(/\r?\n/);
+  expect(exclusiones).toContain('!tests/limpieza-transaccional-pedidos.ts');
+});
