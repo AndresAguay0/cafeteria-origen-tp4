@@ -5,7 +5,7 @@ import request from 'supertest';
 import app, { crearApp } from '../src/app';
 import { sesiones } from '../src/middleware/sesion';
 import type { Contexto } from '../src/graphql/contexto';
-import { prepararBase, crearUsuarioFuncionalDePrueba, borrarUsuarioDePrueba, loginFuncional } from './helpers';
+import { prepararBase, crearUsuarioFuncionalDePrueba, borrarUsuarioDePrueba, cookieCruda } from './helpers';
 
 /**
  * Tests funcionales del endpoint /graphql (change servidor-graphql).
@@ -87,14 +87,17 @@ describe('Servidor GraphQL', () => {
     assert.equal(inexistente.status, 404);
   });
 
-  test('CA-3: con cookie sid válida el resolver recibe el usuario de la sesión', async () => {
-    await crearUsuarioFuncionalDePrueba(USUARIO_PRUEBA, CLAVE_PRUEBA, 'barista');
-
-    const http = request.agent(appDePrueba());
-    const resLogin = await loginFuncional(http, USUARIO_PRUEBA, CLAVE_PRUEBA);
+  test('CA-3: con cookie sid válida el resolver recibe el usuario de la sesión', async t => {
+    const { res: resLogin } = await crearUsuarioFuncionalDePrueba(USUARIO_PRUEBA, CLAVE_PRUEBA, 'barista');
     assert.equal(resLogin.status, 200, 'el login tiene que funcionar para probar el contexto');
+    const cookie = cookieCruda(resLogin).split(';')[0];
+    assert.match(cookie, /^sid=.+/);
 
-    const res = await http.post('/graphql').send({ query: '{ usuarioDelContexto }' });
+    const appContexto = appDePrueba();
+    t.after(() => appContexto.detenerApollo());
+    const res = await request(appContexto).post('/graphql')
+      .set('Cookie', cookie)
+      .send({ query: '{ usuarioDelContexto }' });
 
     assert.equal(res.status, 200);
     assert.equal(res.body.errors, undefined);

@@ -23,7 +23,7 @@ async function autenticar(t: TestContext) {
   assert.ok(id);
   t.after(() => cerrarSesionesDe(id));
   assert.equal(res.status, 200);
-  assert.equal(res.body.usuario.rol, 'barista');
+  assert.equal(res.body.data?.login?.rol, 'BARISTA');
   const cookie = cookieCruda(res).split(';')[0];
   assert.match(cookie, /^sid=.+/);
   return cookie;

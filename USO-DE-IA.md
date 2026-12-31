@@ -1685,3 +1685,11 @@ La usuaria aportó los resultados de la validación integral y autorizó dos cor
 **Evidencia** — Pasaron 24 pruebas focalizadas de inventario, falla 30, sesión y los dos casos que antes habían agotado el plazo. Pasaron después 27 pruebas focalizadas de admisión de seguridad. En la corrida completa y válida, npm run test:vitest terminó con salida 0, 2254/2254 pruebas y 137/137 archivos, con Node 22.23.3 y un worker en Windows. Se usó la guarda PostgreSQL, sin variables de destinos reales ni Docker. El intento inicial mediante el binario directo de Vitest no aportó evidencia válida para las suites que requieren npm_execpath. La ejecución mediante npm corrigió la entrada sin modificar esas pruebas.
 
 **Alcance** — Pasaron typecheck y git diff --check. La ejecución completa de Node contra PostgreSQL, las acreditaciones reales y CA-75/76 siguen pendientes. El fallo de ping en Windows permanece separado. No se repitieron auditorías ni se ejecutó npm test. [Detalle del grafo y las comprobaciones aisladas](docs/sesiones/retirada-rest-green-composicion.md#revisión-posterior-del-grafo-tp4)
+
+### Retirada REST: seguimiento de la corrida WSL2 sobre f069bd6
+
+**Resultado informado por E** — En Ubuntu WSL2, npm test sobre f069bd6 registró 2254/2254 pruebas Vitest y 299/302 en Node. Los tres fallos de Node fueron CA-13 de medición de DataLoader, CA-3 de contexto GraphQL y CA-22 de ping con spawn EPERM.
+
+**Correcciones** — CA-13 lee el rol BARISTA desde data.login y conserva la comparación de los 20 pedidos y el límite de una a tres consultas SQL. CA-3 obtiene la cookie del login en la app real y consulta el contexto en el esquema reducido, con las mismas aserciones de estado, ausencia de errores e identidad. Pasaron typecheck y git diff --check antes de registrar este commit. Los casos corregidos quedan pendientes de ejecución en WSL2.
+
+**Recuperación y alcance** — Se preparó la conciliación y revisión del cierre de la delegación histórica bajo custodia. CA-22 conserva su fallo y diagnóstico separados. [Procedimiento de recuperación WSL2](docs/sesiones/retirada-rest-recuperacion-historico-wsl2-f069bd6.md)
