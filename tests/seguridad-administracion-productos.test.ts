@@ -12,12 +12,12 @@ import { prepararBase } from './helpers';
 
 /**
  * Tests de seguridad de los productos (change administracion-productos): permisos, reglas de
- * datos (dec. 55), nombre repetido, entrada inválida y las mismas reglas en el REST. Los casos
+ * datos (dec. 55), nombre repetido, entrada inválida. Los casos
  * aceptados están en tests/administracion-productos.test.ts, salvo el último paso de CA-7.
  *
  * Usan la app real y la misma base que la app. Cada test trabaja con productos y usuarios
  * propios, que se borran al terminar. Los productos se borran por id y por prefijo, sin
- * distinguir mayúsculas ni espacios. Antes de implementar, el REST puede crear un producto sin
+ * distinguir mayúsculas ni espacios. Una creación inesperada puede dejar un producto sin
  * el prefijo, así que se registra el id que devuelve la respuesta. Nunca se cambia un producto
  * que ya existía.
  *
@@ -81,24 +81,14 @@ const IDS_MAL_FORMADOS = ['abc', '0', '-1', '1.5', '1e1', '', '2147483648'];
 
 /** Valores de precio, gramos y variedad que no cumplen la dec. 55 (CA-5 y CA-10). */
 const VALORES_INVALIDOS: Record<string, Record<string, unknown>> = {
+  'precioBase decimal': { precioBase: 2500.5 },
+  'tipo fuera del enum': { tipo: 'bebida' },
   'precioBase 0': { precioBase: 0 },
   'precioBase -1': { precioBase: -1 },
   'precioBase 100000000': { precioBase: 100_000_000 },
   'precioPorGramo -1': { precioPorGramo: -1 },
   'precioPorGramo 100000000': { precioPorGramo: 100_000_000 },
   'gramosCafe -1': { gramosCafe: -1 },
-  'variedad Kenia': { variedad: 'Kenia' },
-};
-
-/** Valores que no cumplen las reglas en el REST (CA-23), con los nombres de columna. */
-const VALORES_INVALIDOS_REST: Record<string, Record<string, unknown>> = {
-  'nombre vacío': { nombre: '' },
-  'precio_base 0': { precio_base: 0 },
-  'precio_base 2500.5': { precio_base: 2500.5 },
-  'precio_por_gramo -1': { precio_por_gramo: -1 },
-  'gramos -1': { gramos: -1 },
-  'tipo bebida': { tipo: 'bebida' },
-  'tipo EXPRESO': { tipo: 'EXPRESO' },
   'variedad Kenia': { variedad: 'Kenia' },
 };
 
@@ -152,20 +142,6 @@ function nuevoProducto(nombre: string): Record<string, unknown> {
     variedad: 'Colombia',
     precioBase: 2500,
     precioPorGramo: 100,
-    descripcion: 'Producto de prueba.',
-  };
-}
-
-/** Datos válidos para `POST /api/admin/productos`, con el nombre indicado. */
-function nuevoProductoRest(nombre: string): Record<string, unknown> {
-  return {
-    nombre,
-    tipo: 'espresso',
-    variedad: 'Colombia',
-    tamano: 'Pocillo',
-    gramos: 18,
-    precio_base: 2500,
-    precio_por_gramo: 100,
     descripcion: 'Producto de prueba.',
   };
 }
@@ -291,24 +267,6 @@ function casosDePermisos(
       variables: { id: 'abc' },
     },
   };
-}
-
-/**
- * Envía una petición REST de administración con la sesión y el token anti-CSRF de prueba. Si la
- * respuesta trae el id de un producto, lo registra para borrarlo al terminar: antes de
- * implementar, un `POST` inválido puede crear un producto.
- */
-async function enviarRest(
-  metodo: 'post' | 'put',
-  cookie: string,
-  url: string,
-  cuerpo: Record<string, unknown>
-): Promise<request.Response> {
-  const peticion = metodo === 'post' ? request(app).post(url) : request(app).put(url);
-  const res = await peticion.set('Cookie', cookie).send({ ...cuerpo, _csrf: TOKEN_CSRF });
-  const id: unknown = res.body?.id;
-  if (typeof id === 'number') idsProductos.push(id);
-  return res;
 }
 
 describe('Seguridad · Productos', () => {
@@ -568,61 +526,5 @@ describe('Seguridad · Productos', () => {
     }
 
     await comprobarRechazos(casos, ENTRADA_INVALIDA);
-  });
-
-  // ---------- REST ----------
-
-  test('CA-23: POST y PUT de /api/admin/productos rechazan datos fuera de regla con 400', async () => {
-    const existente = await insertarProducto('ca23x1');
-    const urlPut = `/api/admin/productos/${existente.id}`;
-    const antes = await instantanea();
-
-    const estados: Record<string, number> = {};
-    const esperado: Record<string, number> = {};
-    let i = 0;
-    for (const [caso, valor] of Object.entries(VALORES_INVALIDOS_REST)) {
-      // Un nombre distinto por caso: si hoy un caso crea el producto, el siguiente no recibe 409.
-      i += 1;
-      const cuerpoPost = { ...nuevoProductoRest(`${PREFIJO_PRODUCTO}ca23_${i}`), ...valor };
-      estados[`POST, ${caso}`] = (
-        await enviarRest('post', cookieAdmin, '/api/admin/productos', cuerpoPost)
-      ).status;
-      estados[`PUT, ${caso}`] = (await enviarRest('put', cookieAdmin, urlPut, valor)).status;
-      esperado[`POST, ${caso}`] = 400;
-      esperado[`PUT, ${caso}`] = 400;
-    }
-    estados['PUT, cuerpo sin campos'] = (await enviarRest('put', cookieAdmin, urlPut, {})).status;
-    esperado['PUT, cuerpo sin campos'] = 400;
-
-    assert.deepEqual(estados, esperado);
-    assert.deepEqual(await instantanea(), antes, 'un rechazo no tiene que cambiar ningún producto');
-  });
-
-  test('CA-24: POST y PUT de /api/admin/productos rechazan un nombre repetido con 409', async () => {
-    const primero = await insertarProducto('ca24x1');
-    const segundo = await insertarProducto('ca24x2');
-    const enMayusculas = primero.nombre.toUpperCase();
-    const antes = await instantanea();
-
-    const estados = {
-      'POST, nombre exacto': (
-        await enviarRest('post', cookieAdmin, '/api/admin/productos', nuevoProductoRest(primero.nombre))
-      ).status,
-      'POST, otras mayúsculas': (
-        await enviarRest('post', cookieAdmin, '/api/admin/productos', nuevoProductoRest(enMayusculas))
-      ).status,
-      'PUT, otras mayúsculas': (
-        await enviarRest('put', cookieAdmin, `/api/admin/productos/${segundo.id}`, {
-          nombre: enMayusculas,
-        })
-      ).status,
-    };
-
-    assert.deepEqual(estados, {
-      'POST, nombre exacto': 409,
-      'POST, otras mayúsculas': 409,
-      'PUT, otras mayúsculas': 409,
-    });
-    assert.deepEqual(await instantanea(), antes, 'un rechazo no tiene que cambiar ningún producto');
   });
 });

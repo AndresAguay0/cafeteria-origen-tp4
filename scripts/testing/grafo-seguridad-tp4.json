@@ -85,10 +85,11 @@
     "tests/autenticacion-tp4-reservada.ts": "eb08f74272cc3f22e35550716ee958d0a35c196ef43732571240e1960afe6e8c",
     "tests/pedidos-tp4-reservados.ts": "7b198053f6fc174a3f2e0978b9b8c2c6dc35e0c4bdc28834c9d3389b0e5759ba",
     "tests/registro-tp4-reservado.ts": "1db669b33c487b7ea5e7af8c402ada40d6685df43de2d7838573359f56c97ca5",
-    "tests/seguridad-sesion-cookies.test.ts": "6a4aa0b87335fcd013a5044c71d43b3e5509c7e67daee1c73021f251edc688c4",
+    "tests/seguridad-sesion-cookies.test.ts": "c08d48dc930c9e7f8029de56b2f882137342a70c80b47bc1a27701bfbaaf3932",
     "tests/sesion-tp4-reservada.ts": "c039b0e0c67920dc662795ce399d31f999943a90344c2ef51b794493e747ff17",
     "tests/transporte-csrf-tp4.ts": "21be7da5d936e74c9d535cda6f135140470f3985dae1cb2bcc8d1615beb7a6b7",
-    "tests/conexion-tp4-reservada.ts": "198fdefd4b7666c1de462d588e01e786deebb3c3b35a4d42b886a247823c925c"
+    "tests/conexion-tp4-reservada.ts": "198fdefd4b7666c1de462d588e01e786deebb3c3b35a4d42b886a247823c925c",
+    "tests/seguridad.test.ts": "82075f518113fee7229a5548298bae251d0f9d36220689f393a1e7cb0d963bfc"
   },
   "compartidos": [
     "@apollo/server",

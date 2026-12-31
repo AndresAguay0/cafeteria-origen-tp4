@@ -5,8 +5,9 @@ import request from 'supertest';
 import app from '../src/app';
 import { MAXIMO_ALIAS } from '../src/graphql/maximoAlias';
 import { almacenIntentos } from '../src/middleware/limiteLogin';
-import { sesiones } from '../src/middleware/sesion';
-import { agente, prepararBase, crearUsuarioDePrueba, borrarUsuarioDePrueba, login } from './helpers';
+import { cerrarSesionesDe, sesiones } from '../src/middleware/sesion';
+import { prepararBase, crearUsuarioFuncionalDePrueba, borrarUsuarioDePrueba, consultarFuncional } from './helpers';
+import { tokenCsrf } from './transporte-csrf-tp4';
 
 /**
  * Tests de seguridad de la sesión por GraphQL (change sesion).
@@ -49,22 +50,35 @@ function cookieSid(res: request.Response): string {
   return setCookieSid(res).split(';')[0];
 }
 
-/** Inicia sesión con POST /api/auth/login y devuelve su cookie `sid=valor`. */
-async function iniciarSesionRest(): Promise<string> {
-  const res = await login(agente(), USUARIO_PRUEBA, CLAVE_PRUEBA);
-  assert.equal(res.status, 200, 'el login del REST tiene que funcionar');
+async function iniciarSesionGraphQL() {
+  const res = await loginGraphQL(USUARIO_PRUEBA, CLAVE_PRUEBA);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.errors, undefined);
+  const usuario = res.body.data?.login;
+  assert.equal(usuario?.usuario, USUARIO_PRUEBA);
+  assert.equal(usuario?.rol, 'ADMIN');
   const cookie = cookieSid(res);
-  assert.match(cookie, /^sid=.+/, 'el login del REST tiene que setear la cookie sid');
-  return cookie;
+  assert.match(cookie, /^sid=.+/);
+  return { cookie, usuario };
+}
+
+function enviarImagenVacia(cookie: string, token: string) {
+  return request(app).post('/api/admin/imagenes')
+    .set('Cookie', cookie).set('X-CSRF-Token', token).send({});
 }
 
 describe('Seguridad · Sesión por GraphQL', () => {
+  let idUsuario: number;
+
   before(async () => {
     await prepararBase();
-    await crearUsuarioDePrueba(USUARIO_PRUEBA, CLAVE_PRUEBA, 'barista');
+    const creado = await crearUsuarioFuncionalDePrueba(USUARIO_PRUEBA, CLAVE_PRUEBA, 'admin');
+    assert.ok(creado.id);
+    idUsuario = creado.id;
   });
 
   after(async () => {
+    cerrarSesionesDe(idUsuario);
     await borrarUsuarioDePrueba(USUARIO_PRUEBA);
   });
 
@@ -94,32 +108,6 @@ describe('Seguridad · Sesión por GraphQL', () => {
     assert.equal(conNueva.body.data?.yo?.usuario, USUARIO_PRUEBA);
   });
 
-  test('CA-3: login regenera la sesión e invalida la cookie anterior (REST)', async () => {
-    // El agente conserva la cookie: el segundo login la manda, como haría el navegador.
-    const http = agente();
-    const primero = await login(http, USUARIO_PRUEBA, CLAVE_PRUEBA);
-    assert.equal(primero.status, 200, 'el primer login tiene que funcionar');
-    const anterior = cookieSid(primero);
-    assert.match(anterior, /^sid=.+/, 'el primer login tiene que setear la cookie sid');
-    const antes = await request(app).get('/api/auth/yo').set('Cookie', anterior);
-    assert.equal(antes.status, 200, 'la sesión tiene que estar activa');
-
-    const segundo = await login(http, USUARIO_PRUEBA, CLAVE_PRUEBA);
-
-    assert.equal(segundo.status, 200);
-    const nueva = cookieSid(segundo);
-    assert.match(nueva, /^sid=.+/, 'el segundo login tiene que setear la cookie sid');
-    assert.notEqual(nueva, anterior);
-
-    const conAnterior = await request(app).get('/api/auth/yo').set('Cookie', anterior);
-    assert.equal(conAnterior.status, 401, 'la cookie anterior tiene que quedar invalidada');
-
-    const conNueva = await request(app).get('/api/auth/yo').set('Cookie', nueva);
-    assert.equal(conNueva.status, 200);
-  });
-
-  // CA-4, CA-5 y CA-6 suman un intento fallido cada uno: son 3 en este archivo, y el
-  // límite es 5 por IP. El contador vive en la memoria del proceso (uno por archivo).
   test('CA-4: rechaza un usuario inexistente con UNAUTHENTICATED', async () => {
     const res = await loginGraphQL('sec_sesion_inexistente', CLAVE_PRUEBA);
 
@@ -135,18 +123,19 @@ describe('Seguridad · Sesión por GraphQL', () => {
     assert.equal(setCookieSid(res), '', 'no tiene que setear la cookie sid');
   });
 
-  test('CA-6: rechaza un payload de inyección SQL', async () => {
+  test('CA-6: las dos entradas SQL históricas se rechazan sin crear sesiones', async () => {
     const sesionesAntes = sesiones.size;
 
-    const res = await loginGraphQL("' OR 1=1 --", 'cualquiera');
-
-    assert.deepEqual(res.body, CREDENCIALES_RECHAZADAS);
-    assert.equal(setCookieSid(res), '', 'no tiene que setear la cookie sid');
-    assert.equal(sesiones.size, sesionesAntes, 'no tiene que crear ninguna sesión');
+    for (const usuario of ["' OR 1=1 --", "admin'--"]) {
+      const res = await loginGraphQL(usuario, 'cualquiera');
+      assert.equal(res.status, 200);
+      assert.deepEqual(res.body, CREDENCIALES_RECHAZADAS);
+      assert.equal(setCookieSid(res), '');
+      assert.equal(sesiones.size, sesionesAntes);
+      assert.deepEqual(await consultarFuncional(YO), { yo: null });
+    }
   });
 
-  // Empieza y termina con el contador en cero: CA-4 a CA-6 ya sumaron intentos, y los
-  // tests que siguen necesitan poder iniciar sesión.
   test('CA-11: rechaza una operación con más alias que el máximo', async (t) => {
     await almacenIntentos.resetAll();
     t.after(() => almacenIntentos.resetAll());
@@ -185,7 +174,7 @@ describe('Seguridad · Sesión por GraphQL', () => {
   // CA-15 y CA-16 pasan también sin resolver de logout: el rechazo lo hace csrfPrevention
   // (tarea 2.8). Son de no regresión: importan cuando logout ya cierra la sesión.
   test('CA-15: rechaza un logout enviado como petición simple', async () => {
-    const cookie = await iniciarSesionRest();
+    const { cookie, usuario } = await iniciarSesionGraphQL();
 
     const res = await request(app)
       .post('/graphql')
@@ -193,62 +182,68 @@ describe('Seguridad · Sesión por GraphQL', () => {
       .set('Content-Type', 'text/plain')
       .send(JSON.stringify({ query: LOGOUT }));
 
-    assert.equal(res.body.errors?.[0]?.extensions?.code, 'BAD_USER_INPUT');
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, {
+      errors: [{ message: 'Los datos enviados no son válidos.', extensions: { code: 'BAD_USER_INPUT' } }],
+    });
     assert.equal(setCookieSid(res), '', 'no tiene que borrar la cookie sid');
-    const yo = await request(app).get('/api/auth/yo').set('Cookie', cookie);
-    assert.equal(yo.status, 200, 'la sesión tiene que seguir activa');
+    assert.deepEqual(await consultarFuncional(YO, {}, cookie), { yo: usuario });
   });
 
   test('CA-16: rechaza un logout enviado por GET', async () => {
-    const cookie = await iniciarSesionRest();
+    const { cookie, usuario } = await iniciarSesionGraphQL();
 
     const res = await request(app).get('/graphql').set('Cookie', cookie).query({ query: LOGOUT });
 
     assert.equal(res.status, 400);
-    assert.equal(res.body.errors?.[0]?.extensions?.code, 'BAD_USER_INPUT');
-    assert.equal(setCookieSid(res), '', 'no tiene que borrar la cookie sid');
-    const yo = await request(app).get('/api/auth/yo').set('Cookie', cookie);
-    assert.equal(yo.status, 200, 'la sesión tiene que seguir activa');
-  });
-
-  test('CA-17: el REST reconoce un login hecho por GraphQL', async () => {
-    const resLogin = await loginGraphQL(USUARIO_PRUEBA, CLAVE_PRUEBA);
-    assert.equal(resLogin.body.errors, undefined, 'el login de GraphQL tiene que funcionar');
-
-    const res = await request(app).get('/api/auth/yo').set('Cookie', cookieSid(resLogin));
-
-    assert.equal(res.status, 200);
-    assert.equal(res.body.usuario?.username, USUARIO_PRUEBA);
-    // El REST devuelve el id como número y GraphQL como texto (ID).
-    assert.equal(String(res.body.usuario?.id), resLogin.body.data?.login?.id);
-  });
-
-  test('CA-18: GraphQL reconoce un login hecho por el REST', async () => {
-    const cookie = await iniciarSesionRest();
-    const rest = await request(app).get('/api/auth/yo').set('Cookie', cookie);
-    assert.equal(rest.body.usuario?.username, USUARIO_PRUEBA, 'el REST tiene que reconocerlo');
-
-    const res = await request(app).post('/graphql').set('Cookie', cookie).send({ query: YO });
-
-    assert.equal(res.body.errors, undefined);
-    assert.deepEqual(res.body.data?.yo, {
-      id: String(rest.body.usuario.id),
-      usuario: rest.body.usuario.username,
-      nombre: rest.body.usuario.nombre,
-      rol: 'BARISTA',
+    assert.deepEqual(res.body, {
+      errors: [{ message: 'Los datos enviados no son válidos.', extensions: { code: 'BAD_USER_INPUT' } }],
     });
+    assert.equal(setCookieSid(res), '', 'no tiene que borrar la cookie sid');
+    assert.deepEqual(await consultarFuncional(YO, {}, cookie), { yo: usuario });
   });
 
-  test('CA-19: un logout por GraphQL cierra la sesión para el REST', async () => {
-    const cookie = await iniciarSesionRest();
-    const antes = await request(app).get('/api/auth/yo').set('Cookie', cookie);
-    assert.equal(antes.status, 200, 'la sesión tiene que estar activa');
+  test('CA-17: imágenes acepta la sesión ADMIN y el token obtenidos por GraphQL', async () => {
+    const { cookie, usuario } = await iniciarSesionGraphQL();
+    assert.deepEqual(await consultarFuncional(YO, {}, cookie), { yo: usuario });
+    const token = await tokenCsrf(request(app), cookie);
+    assert.ok(token);
 
-    const res = await request(app).post('/graphql').set('Cookie', cookie).send({ query: LOGOUT });
-    assert.equal(res.body.errors, undefined);
-    assert.equal(res.body.data?.logout, true);
+    // Un cuerpo vacío alcanza la validación de archivos sin escribir en uploads.
+    const res = await enviarImagenVacia(cookie, token);
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { error: 'Falta el archivo.' });
+  });
 
-    const despues = await request(app).get('/api/auth/yo').set('Cookie', cookie);
-    assert.equal(despues.status, 401, 'la sesión tiene que quedar cerrada para el REST');
+  test('CA-18: el login REST retirado no emite sid y GraphQL sigue reconociendo su propia sesión', async () => {
+    const antes = sesiones.size;
+    const res = await request(app).post('/api/auth/login')
+      .send({ username: USUARIO_PRUEBA, password: CLAVE_PRUEBA });
+    assert.equal(res.status, 404);
+    assert.equal(res.type, 'application/json');
+    assert.deepEqual(res.body, { error: 'Ruta no encontrada.' });
+    assert.equal(setCookieSid(res), '');
+    assert.equal(sesiones.size, antes);
+
+    const { cookie, usuario } = await iniciarSesionGraphQL();
+    assert.deepEqual(await consultarFuncional(YO, {}, cookie), { yo: usuario });
+  });
+
+  test('CA-19/71: logout invalida la sid en GraphQL e imágenes', async () => {
+    const { cookie, usuario } = await iniciarSesionGraphQL();
+    assert.deepEqual(await consultarFuncional(YO, {}, cookie), { yo: usuario });
+    const token = await tokenCsrf(request(app), cookie);
+    assert.ok(token);
+    const activa = await enviarImagenVacia(cookie, token);
+    assert.equal(activa.status, 400);
+    assert.deepEqual(activa.body, { error: 'Falta el archivo.' });
+
+    assert.deepEqual(await consultarFuncional(LOGOUT, {}, cookie), { logout: true });
+
+    assert.deepEqual(await consultarFuncional(YO, {}, cookie), { yo: null });
+    assert.equal(await tokenCsrf(request(app), cookie), null);
+    const invalidada = await enviarImagenVacia(cookie, token);
+    assert.equal(invalidada.status, 401);
+    assert.deepEqual(invalidada.body, { error: 'Necesitás iniciar sesión.' });
   });
 });

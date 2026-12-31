@@ -12,11 +12,11 @@ import { prepararBase } from './helpers';
 
 /**
  * Tests de seguridad de los usuarios (change administracion-usuarios): permisos, regla de
- * contraseña, entrada inválida, rechazos que no cierran sesiones y la misma regla en el REST.
+ * contraseña, entrada inválida, rechazos que no cierran sesiones.
  * Los casos aceptados están en tests/administracion-usuarios.test.ts.
  *
  * Usan la app real y la misma base que la app. Cada test trabaja con usuarios propios, que se
- * borran al terminar, por prefijo y por id: antes de implementar, el REST puede renombrar un
+ * borran al terminar, por prefijo y por id: una actualización puede renombrar un
  * usuario de prueba. Nunca se cambia un usuario que ya existía.
  *
  * Las sesiones se arman en el `Map` `sesiones`, con el id real de cada usuario. Ningún test
@@ -204,25 +204,6 @@ async function comprobarRechazos(
     todasActivas(sesionesQueSiguen),
     'un rechazo no tiene que cerrar sesiones'
   );
-}
-
-/** Ejecuta una ruta REST de administración con la sesión y el token anti-CSRF de prueba. */
-function rest(cookie: string): {
-  post: (url: string, cuerpo: Record<string, unknown>) => Promise<request.Response>;
-  put: (url: string, cuerpo: Record<string, unknown>) => Promise<request.Response>;
-} {
-  return {
-    post: (url, cuerpo) =>
-      request(app)
-        .post(url)
-        .set('Cookie', cookie)
-        .send({ ...cuerpo, _csrf: TOKEN_CSRF }),
-    put: (url, cuerpo) =>
-      request(app)
-        .put(url)
-        .set('Cookie', cookie)
-        .send({ ...cuerpo, _csrf: TOKEN_CSRF }),
-  };
 }
 
 describe('Seguridad · Usuarios', () => {
@@ -516,73 +497,5 @@ describe('Seguridad · Usuarios', () => {
       (caso) => (caso.endsWith('id inexistente') ? NO_EXISTE : ENTRADA_INVALIDA),
       { usuario: cookie, admin: cookieAdmin }
     );
-  });
-
-  // ---------- REST ----------
-
-  test('CA-22: POST /api/admin/cambiar-contrasena aplica la regla y cierra las sesiones', async () => {
-    const usuario = await insertarUsuario('ca22x1', 'admin');
-    const cookies = { primera: abrirSesion(usuario), segunda: abrirSesion(usuario) };
-    const { post } = rest(cookies.primera);
-    const leerHash = async (): Promise<string> => {
-      const { rows } = await db.query<{ password: string }>(
-        'SELECT password FROM usuarios WHERE id = $1',
-        [usuario.id]
-      );
-      return rows[0].password;
-    };
-    const hashAnterior = await leerHash();
-
-    const estados: Record<string, number> = {};
-    for (const [caso, nueva] of Object.entries({
-      '7 bytes': 'abcde12',
-      'solo letras': 'soloLetras',
-      'igual a la actual': CLAVE_INICIAL,
-    })) {
-      estados[caso] = (await post('/api/admin/cambiar-contrasena', { nueva })).status;
-    }
-    assert.deepEqual(estados, { '7 bytes': 400, 'solo letras': 400, 'igual a la actual': 400 });
-    assert.equal(await leerHash(), hashAnterior, 'un rechazo no tiene que cambiar la contraseña');
-    assert.deepEqual(await estadoSesiones(cookies), todasActivas(cookies));
-
-    const aceptada = await post('/api/admin/cambiar-contrasena', { nueva: CLAVE_VALIDA });
-
-    assert.equal(aceptada.status, 200);
-    assert.deepEqual(await estadoSesiones(cookies), { primera: false, segunda: false });
-  });
-
-  test('CA-23: PUT /api/admin/usuarios/:id aplica las reglas y cierra las sesiones', async () => {
-    const otro = await insertarUsuario('ca23x1', 'cliente');
-    const tercero = await insertarUsuario('ca23x2', 'cliente');
-    const cookieOtro = abrirSesion(otro);
-    const { put } = rest(cookieAdmin);
-    const url = `/api/admin/usuarios/${otro.id}`;
-    const antes = await instantanea();
-
-    const estados: Record<string, number> = {};
-    for (const [caso, cuerpo] of Object.entries({
-      'password inválido': { password: 'abcde12' },
-      'username repetido': { username: tercero.username },
-      'username vacío': { username: '' },
-      'cuerpo sin cambios': {},
-    })) {
-      estados[caso] = (await put(url, cuerpo)).status;
-    }
-    assert.deepEqual(estados, {
-      'password inválido': 400,
-      'username repetido': 400,
-      'username vacío': 400,
-      'cuerpo sin cambios': 400,
-    });
-    assert.deepEqual(await instantanea(), antes, 'un rechazo no tiene que cambiar ningún usuario');
-    assert.equal(await sesionActiva(cookieOtro), true, 'un rechazo no tiene que cerrar sesiones');
-
-    const aceptado = await put(url, { nombre: 'Nombre nuevo' });
-
-    assert.equal(aceptado.status, 200);
-    assert.deepEqual(await estadoSesiones({ otro: cookieOtro, admin: cookieAdmin }), {
-      otro: false,
-      admin: true,
-    });
   });
 });

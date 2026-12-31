@@ -1,10 +1,6 @@
 {
   "tests/seguridad.test.ts": [
-    "existe un token anti-CSRF y las peticiones sin token se rechazan",
-    "no se aceptan archivos ejecutables ni se escribe fuera de uploads",
-    "el logout invalida la sesión en el servidor",
-    "el endpoint de conexión NO ejecuta el comando inyectado",
-    "el endpoint de conexión NO ejecuta un segundo comando encadenado"
+    "no se aceptan archivos ejecutables ni se escribe fuera de uploads"
   ],
   "tests/seguridad-sesion-cookies.test.ts": [
     "CA-1: reconoce la sesión aunque haya otra cookie mal codificada",
