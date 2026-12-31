@@ -52,13 +52,13 @@ Crear al menos una prueba por criterio con su identificador CA-N en el nombre. U
 
 ## 4. Regresiones funcionales y de seguridad
 
-- [ ] 4.1 Ejecutar `npm run test:vitest` y comprobar las regresiones del panel. En el entorno aislado habilitado ejecutar `npm test`. Verificar catálogo GraphQL y autorización. La integración explícita de CA-1 ya está acreditada sobre `5f7aedd` y, conforme al acuerdo con E, no requiere una repetición individual.
-- [ ] 4.2 Ejecutar `npm run test:seguridad` con las mismas garantías de aislamiento y `npm run check:security`. Registrar los resultados y comprobar que el checklist termina en ✔.
+- [x] 4.1 Ejecutar `npm run test:vitest` y comprobar las regresiones del panel. En el entorno aislado habilitado ejecutar `npm test`. Verificar catálogo GraphQL y autorización. La integración explícita de CA-1 ya está acreditada sobre `5f7aedd` y, conforme al acuerdo con E, no requiere una repetición individual.
+- [x] 4.2 Ejecutar `npm run test:seguridad` con las mismas garantías de aislamiento y `npm run check:security`. Registrar los resultados y comprobar que el checklist termina en ✔.
 
 ## 5. Verificaciones finales
 
 - [x] 5.1 Comprobar que `npm run typecheck` y `npm run codegen:check` terminan sin errores y que se conservan SDL, tipos generados, servicio, PostgreSQL, dependencias y frontend.
-- [ ] 5.2 Ejecutar `openspec validate catalogo-variedades --strict` y `git diff --check`. Revisar el alcance del cambio y presentar al equipo la evidencia por criterio, el acceso público, el saneamiento de errores y cualquier verificación pendiente.
+- [x] 5.2 Ejecutar `openspec validate catalogo-variedades --strict` y `git diff --check`. Revisar el alcance del cambio y presentar al equipo la evidencia por criterio, el acceso público, el saneamiento de errores y cualquier verificación pendiente.
 
 ### Primera etapa de verificaciones aisladas en `5f7aedd`
 
@@ -89,3 +89,34 @@ Crear al menos una prueba por criterio con su identificador CA-N en el nombre. U
 - **Regresión funcional.** E confirmó que se puede reutilizar el antecedente registrado en el [PR #236](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/236) (`91398fc`). `npm test` se ejecutó el 24/12 sobre `b774ed22867c847ae71c0d3fc7e54301b3f4c6e3` en Ubuntu WSL2 con PostgreSQL privado. Terminó con salida `0`, 304/304 pruebas de Node y 2025/2025 de Vitest en 115 archivos, con cierre confirmado. [Acreditación funcional](../../../docs/base-testing.md#acreditación-operativa-de-ca-6-a-ca-8-del-24122026).
 - **Regresión de seguridad.** E acreditó el 26/12 la batería integral `npm run test:seguridad` sobre `a9d6c5bc6e5a76de603d1753f39608a459ec4859` ([PR #260](https://github.com/AndresAguay0/cafeteria-origen-tp4/pull/260)). La salida general fue `0`. Se aprobaron 12/12 casos TP4, 10/10 escenarios de falla 30 (12 registros al contar los dos padres) y los 20 archivos del complemento histórico. Se liberaron seis reservas y se confirmó el cierre. La acreditación se incorporó en el PR #261 (`f118016`). [Acreditación de seguridad](../../../docs/base-testing.md#acreditación-operativa-de-seguridad-del-26122026).
 - Se realizará una última regresión general sobre una revisión común de `dev`, con el entorno, las selecciones y las garantías de aislamiento acordados con E. Se registrarán la revisión efectiva y los resultados de esa corrida. La revalidación operativa de CA-1 del 23/12 en `5f7aedd` ya está acreditada y E confirmó que no hace falta repetirla individualmente. Las tareas 4.1, 4.2 y 5.2 quedan abiertas para completar la regresión general y la revisión final de la evidencia.
+
+### Cierre documental con la evidencia del 31/12/2026
+
+E acreditó las ejecuciones sobre `d500ac537ead57c739fa01fb0d597d08ccfea45e`. Git confirmó que esa revisión es ancestro de `dev` en `f7806764fea967f2fe7d75e013de1d39878b2c78`, merge del PR #308. `git diff --name-status d500ac5 f780676` mostró siete rutas, todas documentales. Las fuentes de aplicación y frontend, el SDL, los resolvers y servicios de catálogo y autorización, las suites, los runners y el checklist, las dependencias y la configuración de ejecución coinciden entre ambos árboles. Los resultados conservan la revisión ejecutada y las salidas originales siguen bajo custodia de E. [Registro final y huellas reportadas](../../../docs/sesiones/retirada-rest-validacion-final-d500ac5.md) · [Resumen de infraestructura](../../../docs/base-testing.md#validación-final-de-retirada-rest-31122026) · [Retirada REST, tareas 5.3 y 5.4](../retirada-rest/tasks.md#5-composición-y-evidencias)
+
+#### Regresiones funcionales y de seguridad
+
+| Tarea | Evidencia compartida y alcance |
+| --- | --- |
+| 4.1 | `npm test` en Ubuntu WSL2 con PostgreSQL privado y dedicado aprobó **302/302 Node y 2257/2257 Vitest en 138 archivos**, con salida `0`, registro local vacío y cierre sin conexiones TCP establecidas. El perfil Docker privado acreditó por separado el piloto CA-19/20 de pedidos, su complemento Node **302/302** y `npm run test:vitest` **2257/2257**, salida `0`, sin red ni montajes de base para Vitest. Se conserva la salvedad del volumen de pruebas retenido en el complemento Docker. |
+| 4.2 | `npm run test:seguridad` en Docker Desktop WSL2 privado terminó con salida `0`, cinco selecciones liberadas, complemento histórico de 17 archivos con cierre confirmado y registro de reservas vacío. CA-31 de imágenes se acreditó por separado con salida `0` y reserva liberada. `docker compose exec -T app npm run check:security` sobre el Compose reconstruido acreditó **✔ 39/39 controles críticos**. AUTH-13 y CFG-05 conservan su carácter de recomendaciones preexistentes. |
+
+El cotejo desde `5f7aedd` confirmó la conservación del caso reservado `tests/integration/catalogo-variedades.integration.test.ts`, la suite de seis casos `tests/vitest/catalogo-variedades.vitest.test.ts` y las suites DOM `frontend-admin-productos` y `frontend-admin-acceso`. En `src/public/js/admin.js` se eliminaron auxiliares REST y se conservó `ConsultarProductosAdmin`. La corrida final incluye esas regresiones Vitest, las pruebas Node de catálogo GraphQL y las de administración de productos del complemento de seguridad. CA-3 acredita el acceso público y la batería de seguridad conserva los rechazos de mutaciones de productos sin sesión y con roles distintos de ADMIN. [Matriz funcional final](../../../docs/sesiones/retirada-rest-green-funcional-limpieza.md#cobertura-funcional) · [Inventario de seguridad](../../../scripts/testing/inventario-seguridad-aprobado.json)
+
+#### Evidencia por criterio
+
+| Criterio | Resultado y revisión acreditada |
+| --- | --- |
+| CA-1 | El RED histórico y el GREEN aislado cubren el orden mediante un doble tipado y las notas exactas. La revalidación operativa del 23/12 en `5f7aedd` cubre los cuatro productos, Brasil sin duplicados, la exclusión del nulo, Colombia inactiva, orden y notas, con salida `0` y limpieza confirmada. La suite aislada se conserva en la regresión final de `d500ac5`. El piloto funcional de esa revisión corresponde a pedidos CA-19/20. |
+| CA-2 | La suite aislada aprobada en `5f7aedd` y conservada en Vitest de `d500ac5` comprueba `data.variedades: []` y ausencia de errores. |
+| CA-3 | La misma suite comprueba respuesta idéntica, orden y descripciones sin sesión y con CLIENTE, MOZO, BARISTA y ADMIN. |
+| CA-4 | La misma suite ejecuta `ConsultarProductosAdmin` una sola vez con ADMIN y `limit: 50`. Verifica tres productos activos y dos variedades en la misma respuesta, con el límite aplicado a productos. |
+| CA-5 | La misma suite comprueba la llamada al servicio en las dos selecciones, `{ nombre descripcion }` y `{ nombre }`. Ambas devuelven `data: null`, `INTERNAL_SERVER_ERROR` y «Error interno.», sin parciales, datos internos, SQL ni trazas. |
+
+Se conservan el RED original, las incidencias de Windows y del primer contenedor aislado, y los resultados de las revisiones intermedias con sus alcances. La aprobación original de CA-1 a CA-5 corresponde al PR #180. El acuerdo del 26/12 retiró la comprobación del formato de `GET /api/productos/variedades` por su carácter transitorio. El PR #307 aprobó la retirada de las rutas REST de negocio y el PR #308 la integró. `Query.variedades` es la equivalencia vigente y se conserva el 404 JSON común para las rutas retiradas. [Diseño aprobado de retirada REST](../retirada-rest/design.md#superficie-final)
+
+#### Verificación final y revisión del equipo
+
+- `openspec validate catalogo-variedades --strict` y `git diff --check` completaron con salida `0` sobre el cierre documental. El único archivo editado es este registro de tareas. Los resultados de `typecheck` y `codegen:check` del 31/12 pertenecen a `d500ac5`.
+- `frontend-catalogo` 6.1, `frontend-carrito-pedidos` 7.1 y `frontend-barra` 8.1 figuran completas en `f780676`. Las observaciones de navegador y los recorridos Playwright conservan sus revisiones originales, incluido `0dd20cc` en la acreditación final de retirada REST. [Conciliación del integrante D](../../../docs/cierre-frontend-integrante-d.md#conciliación-de-acreditaciones-con-e)
+- Las 14 tareas quedan acreditadas para revisión manual. Antes del archivo queda pendiente la revisión del equipo del diff documental y de la atribución de evidencias. La revisión de integración real del panel de `frontend-admin` 11.1 y las demás salvedades de frontend conservan su estado en sus propios cambios.
