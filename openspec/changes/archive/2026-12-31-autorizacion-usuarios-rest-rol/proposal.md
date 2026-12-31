@@ -1,5 +1,8 @@
 # Proposal
 
+> **Archivado sin implementar.** No se implementó nada: la consigna no pide este cambio en REST, porque elimina esas rutas, y `PUT /api/admin/usuarios/:id` se retiró en `cf480e1`.
+> La regla de no cambiarse el propio rol la cumple GraphQL (`src/graphql/resolvers/mutation.ts:308`).
+
 ## Why
 
 `PUT /api/admin/usuarios/:id` acepta el campo `rol` y solo controla que quien llama sea ADMIN. No compara el id con el de la sesión, así que un ADMIN puede cambiarse su propio rol. Además, el cambio pasa por `usuarios.actualizar`, que no cierra sesiones cuando cambia solo el rol: el usuario afectado conserva su rol anterior en la sesión hasta que vence, a los 30 minutos. Por GraphQL, `cambiarRol` ya impide el autocambio (dec. 26) y cierra las sesiones (dec. 44). El REST permite saltear esas dos reglas (falla 19). La consigna dice que nadie puede cambiarse el rol.
