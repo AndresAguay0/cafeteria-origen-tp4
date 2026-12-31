@@ -702,3 +702,31 @@ aprobaciones documentales adicionales a las ya acreditadas.
 Se cierran las cinco casillas correspondientes.
 Permanece abierta frontend-admin 11.1 hasta completar
 la verificacion solicitada al equipo.
+
+### Verificacion real del panel ADMIN - 31/12/2026
+
+Evidencia comunicada por el equipo sobre afe1b3e,
+con testing_admin y base aislada origen_test.
+
+- CA-3: resumen inicial consultado una sola vez.
+- CA-4: consultas diferidas al activar cada pestana.
+- Navegador real: comportamiento verificado.
+- Logout HTTP: cookie anterior invalidada, yo null
+  y resumen rechazado con UNAUTHENTICATED.
+- Pruebas de interfaz: 133/133 aprobadas.
+
+Validacion compartida de E sobre 8f745b0:
+- Node: 302/302.
+- Vitest: 2257/2257 con VITEST_MAX_WORKERS=1.
+- Timeout previo en CA-6 de imagenes-ruta.
+- E2E de cliente y barra: codigo 0.
+
+Limitaciones de cierre:
+- Sin prueba especifica de lectura pendiente tras logout simple.
+- Sin E2E especifico del panel administrativo.
+- Sin nueva ejecucion del checklist de seguridad.
+- Se conserva el resultado anterior de 39/39 sobre 8aec419.
+
+Por decision comunicada por el equipo y plazo de entrega,
+no se amplian las pruebas en esta instancia.
+Frontend-admin 11.1 conserva su estado pendiente.
