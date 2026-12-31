@@ -273,7 +273,7 @@ En REST, `PUT /api/admin/usuarios/:id` se retiró en `cf480e1` y responde 404. A
 - No compara el id de la ruta con el de la sesión, así que un ADMIN puede cambiarse su propio rol.
 - Un cambio de solo `rol` no cierra sesiones: el afectado conserva el rol anterior hasta que su sesión vence, a los 30 minutos.
 
-Las dos están especificadas en [autorizacion-usuarios-rest-rol](openspec/changes/autorizacion-usuarios-rest-rol/), con 0/18 tareas. Su implementación se decide junto con la migración del panel.
+Las dos están especificadas en [autorizacion-usuarios-rest-rol](openspec/changes/archive/2026-12-31-autorizacion-usuarios-rest-rol/), con 0/18 tareas. El cambio se archivó sin implementar, porque la consigna elimina esa ruta junto con el REST.
 
 La evidencia del TP4 es más débil de lo que parece. En la [batería del TP4](tests/seguridad.test.ts), «un usuario NO puede cambiar su propio rol a admin» envía el PUT sin token anti-CSRF. El middleware de CSRF lo rechaza antes de llegar al control de rol, y el test solo comprueba que el rol guardado no cambie. El control AUTH-15 del [checklist](scripts/check-security.ts), uno de los tres pendientes, busca el patrón `req.usuario.rol ===`. El código usa `req.usuario?.rol !==` y la protección efectiva está en `requiereRol`, así que el checklist no la reconoce.
 
