@@ -1,0 +1,225 @@
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   ~/…/Programacion_4/TPFinal/cafeteria-origen-tp4
+
+
+❯ Estamos en el repo cafeteria-origen-tp4 (API Node/Express/TS, rama dev        
+  actualizada).                                                                 
+  Quiero que analices si las rutas REST de productos son vulnerables a CSRF.    
+                                                                                
+  Alcance:                                                                      
+  - Rutas de productos en src/ (crear, editar, borrar).                         
+  - Cómo se autentica la sesión (cookies, flags de la cookie, SameSite, CORS).  
+  - Si hay token CSRF o alguna otra defensa, y si se valida en todas las rutas  
+  que cambian estado.                                                           
+                                                                                
+  Qué quiero como salida:                                                       
+  - Lista de rutas con estado: protegida / no protegida / no aplica, con        
+  archivo y línea.                                                              
+  - Para cada hallazgo, el riesgo y la corrección propuesta, sin implementarla  
+  todavía.                                                                      
+  - Comandos o pruebas que demuestren el hallazgo, sin correrlos contra la base 
+  sin mi OK.                                                                    
+                                                                                
+  Reglas:                                                                       
+  - No modificar archivos ni hacer commits.                                     
+  - No mostrar valores de .env ni de docker-compose.yml.                        
+  - Antes de correr cualquier script, mostrarlo completo y esperar mi OK.       
+
+  Searched for 1 pattern, ran 4 shell commands (ctrl+o to expand)
+
+● Sigo revisando: confirmo si el panel admin manda el token CSRF en las llamadas
+  REST de productos.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Resumen
+
+  Las tres rutas REST que crean, editan y borran productos están protegidas 
+  contra CSRF. Están en src/routes/admin.routes.ts, no en productos.routes.ts,
+  que solo tiene lecturas. No encontré ninguna forma de hacer una petición desde
+  otro sitio que cambie un producto.
+
+  Sí encontré un problema de funcionamiento: por lo que se ve en el código, el
+  panel de administración no manda el token CSRF. Si es así, el servidor rechaza
+  con 403 crear, editar y borrar productos desde el front. También hay detalles
+  menores que conviene revisar.
+
+  No modifiqué archivos ni corrí nada contra la app ni la base. Solo leí código.
+
+  Estado de cada ruta
+
+  ┌───────────────────────────┬──────────────────────────────────┬───────────┐
+  │           Ruta            │          Archivo:línea           │  Estado   │
+  ├───────────────────────────┼──────────────────────────────────┼───────────┤
+  │                           │ src/routes/productos.routes.ts:1 │ No aplica │
+  │ GET /api/productos        │ 8                                │  (solo    │
+  │                           │                                  │ lee)      │
+  ├───────────────────────────┼──────────────────────────────────┼───────────┤
+  │ GET                       │ src/routes/productos.routes.ts:3 │ No aplica │
+  │ /api/productos/variedades │ 7                                │           │
+  ├───────────────────────────┼──────────────────────────────────┼───────────┤
+  │ GET /api/productos/:id    │ src/routes/productos.routes.ts:5 │ No aplica │
+  │                           │ 2                                │           │
+  ├───────────────────────────┼──────────────────────────────────┼───────────┤
+  │ POST /api/admin/productos │ src/routes/admin.routes.ts:114   │ Protegida │
+  │  (crear)                  │                                  │           │
+  ├───────────────────────────┼──────────────────────────────────┼───────────┤
+  │ PUT                       │                                  │           │
+  │ /api/admin/productos/:id  │ src/routes/admin.routes.ts:128   │ Protegida │
+  │ (editar)                  │                                  │           │
+  ├───────────────────────────┼──────────────────────────────────┼───────────┤
+  │ DELETE                    │                                  │           │
+  │ /api/admin/productos/:id  │ src/routes/admin.routes.ts:154   │ Protegida │
+  │ (borrar)                  │                                  │           │
+  └───────────────────────────┴──────────────────────────────────┴───────────┘
+
+  Las tres rutas de escritura quedan cubiertas por router.use(proteccionCsrf) en
+  admin.routes.ts:16. Ese chequeo corre antes de requiereSesion y
+  requiereRol("admin") (:23). No hay ningún GET que cambie datos.
+
+  Defensas que hay
+
+  1. Cookie de sesión (src/middleware/sesion.ts:82-87): sid es aleatorio (32
+     bytes) y se emite con httpOnly, sameSite: 'lax' y path: '/'. Por lax, el
+     navegador no manda la cookie en un POST, PUT o DELETE que viene de otro
+     sitio.
+  2. Chequeo de origen (src/middleware/csrf.ts:17-40): en las peticiones que
+     cambian datos (POST, PUT, PATCH, DELETE), si llega Origin (o Referer) y su
+     host no coincide con Host, responde 403. Un Origin: null también se
+     rechaza.
+  3. Token por sesión (csrf.ts:51-61): si hay sesión, exige que el token llegue
+     en la cabecera X-CSRF-Token o en el campo _csrf del cuerpo. Se compara con
+     timingSafeEqual. El token se crea en el login (sesion.ts:72) y se entrega
+     en GET /api/auth/csrf-token (auth.routes.ts:80).
+  4. CORS: no hay middleware de CORS ni cabeceras Access-Control-*. Otro sitio
+     no puede leer /api/auth/csrf-token ni mandar PUT o DELETE con JSON, porque
+     el navegador los bloquea en la consulta previa (preflight).
+
+  Para que un ataque funcione, tendría que pasar las tres barreras a la vez, y
+  no encontré cómo.
+
+  Hallazgos
+
+  H1 — El panel admin no manda X-CSRF-Token · Funcional, alta
+
+  - Dónde: src/public/js/admin.js:42-64 (postJSON, putJSON, patchJSON), :392
+    (crear y editar) y :412 (borrar). En admin.js y sesion.js no aparece ninguna
+    referencia al token CSRF.
+  - Riesgo: no es una vulnerabilidad. Pero cuando hay sesión, proteccionCsrf
+    exige el token, así que crear, editar y borrar desde el panel
+    responderían 403. Eso choca con "el front tiene que seguir funcionando
+    igual". Lo saqué leyendo el código; se confirma con la prueba P3.
+  - Corrección propuesta: después del login, pedir GET /api/auth/csrf-token y
+    agregar X-CSRF-Token en los helpers que cambian datos y en el DELETE de
+    :412. Si el panel ya usa GraphQL para esto, sacar las llamadas REST.
+
+  H2 — Si falta Origin y Referer, el chequeo de origen deja pasar · Baja
+
+  - Dónde: csrf.ts:19 (sin Host → acepta) y csrf.ts:39 (sin Origin ni Referer →
+    acepta).
+  - Riesgo: bajo, porque el token sigue siendo obligatorio cuando hay sesión. Si
+    mañana se afloja el token, esta barrera queda vacía.
+  - Corrección propuesta: cuando hay sesión y el método cambia datos, exigir
+    Origin o Referer. Si no, dejarlo documentado como decisión.
+
+  H3 — Detalles de la cookie · Baja / informativo
+
+  - secure solo se activa si NODE_ENV === 'production' (sesion.ts:86). En
+    desarrollo la cookie viaja por HTTP. Eso afecta el robo de sesión más que el
+    CSRF.
+  - sameSite: 'lax' en vez de 'strict': un subdominio del mismo sitio sí manda
+    la cookie. El chequeo de origen y el token lo cubren.
+  - Corrección propuesta (opcional): usar el prefijo __Host-sid y considerar
+    strict. Antes hay que revisar decisiones.md: cambiar la cookie toca
+    decisiones ya tomadas.
+
+  H4 — Comentarios que dicen lo contrario del código · Documentación
+
+  - admin.routes.ts:151-152 dice que el DELETE "no lleva ningún token", y :177
+    dice "sin token anti-CSRF". Los dos son falsos hoy.
+  - sesion.ts:5-21 describe una cookie sin httpOnly ni sameSite y un id que es
+    un contador. Tampoco es cierto ya.
+  - Riesgo: confunde a quien revise o corrija el TP. Corrección propuesta:
+    actualizar los comentarios.
+
+  H5 — Faltan tests de CSRF en las rutas de productos · Cobertura
+
+  - El test de CSRF (tests/seguridad.test.ts:306) solo prueba POST /api/pedidos.
+    Ningún test cubre POST, PUT o DELETE en /api/admin/productos sin token o
+    con un Origin de otro sitio.
+  - Corrección propuesta: agregar criterios CA-N en una spec y sus tests
+    (rechazo sin token, con token incorrecto y con Origin ajeno), siguiendo el
+    orden spec → test → feat.
+
+  Fuera de alcance: las mutaciones GraphQL crearProducto, actualizarProducto y
+  eliminarProducto (schema.graphql:211-213) no usan token. Dependen del
+  csrfPrevention de Apollo (servidor.ts:45) y de que la cookie sea lax. Si
+  querés, las analizo aparte.
+
+  Pruebas propuestas (no las corrí)
+
+  Usan ids que no existen o cuerpos inválidos. Si la protección fallara, la
+  respuesta sería 400 o 404 y no se cambiaría nada en la base. Tomo el puerto
+  3000, que es el valor por defecto de config.ts. El usuario y la contraseña de
+  un admin de prueba se pasan como variables de entorno; no saqué nada de .env.
+
+  #!/usr/bin/env bash
+  # Prueba CSRF en /api/admin/productos. Requiere ADMIN_USER y ADMIN_PASS 
+  exportadas.
+  set -u
+  BASE=http://localhost:3000
+  JAR=/tmp/claude-1000/s/482393697437/scratchpad/csrf-cookies.txt
+
+  # P0: login (guarda la cookie sid)
+  curl -s -c "$JAR" -H 'Content-Type: application/json' \
+    -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}" \
+    "$BASE/api/auth/login" -o /dev/null -w 'login: %{http_code}\n'
+
+  TOKEN=$(curl -s -b "$JAR" "$BASE/api/auth/csrf-token" | sed -E
+  's/.*"csrfToken":"([^"]+)".*/\1/')
+
+  # P1: DELETE sin token -> esperado 403 (si diera 404, falta la protección)
+  curl -s -b "$JAR" -X DELETE "$BASE/api/admin/productos/999999" -w ' | P1 sin 
+  token: %{http_code}\n'
+
+  # P2: DELETE con Origin de otro sitio y token válido -> esperado 403 (origen)
+  curl -s -b "$JAR" -X DELETE -H "X-CSRF-Token: $TOKEN" -H 'Origin: 
+  https://evil.example' \
+    "$BASE/api/admin/productos/999999" -w ' | P2 origen ajeno: %{http_code}\n'
+
+  # P3: POST con cuerpo vacío y sin token (lo que manda hoy admin.js) -> 
+  esperado 403 (confirma H1)
+  curl -s -b "$JAR" -H 'Content-Type: application/json' -d '{}' \
+    "$BASE/api/admin/productos" -w ' | P3 como el front: %{http_code}\n'
+
+  # P4: PUT con token incorrecto -> esperado 403
+  curl -s -b "$JAR" -X PUT -H 'Content-Type: application/json' -H 'X-CSRF-Token:
+  x' -d '{}' \
+    "$BASE/api/admin/productos/999999" -w ' | P4 token incorrecto: 
+  %{http_code}\n'
+
+  # P5: control con token válido y mismo origen -> esperado 404 (pasa CSRF y no 
+  encuentra el id)
+  curl -s -b "$JAR" -X DELETE -H "X-CSRF-Token: $TOKEN" \
+    "$BASE/api/admin/productos/999999" -w ' | P5 control: %{http_code}\n'
+
+  # P6: formulario de otro sitio (lo que mandaría un navegador si enviara la 
+  cookie) -> esperado 403
+  curl -s -b "$JAR" -H 'Origin: https://evil.example' -d 'nombre=x' \
+    "$BASE/api/admin/productos" -w ' | P6 form cross-site: %{http_code}\n'
+
+  Un aviso: el script hace un login real (P0), y eso crea una sesión en memoria.
+  El cuerpo de P0 supone que el login recibe username y password; no lo
+  verifiqué en auth.routes.ts. Para H1 en el navegador: entrar al panel admin,
+  intentar editar un producto y ver en DevTools → Network si la respuesta es 403
+  con "Token anti-CSRF inválido o faltante.".
+
+  Para revisar (toca validación, permisos o errores): H1 y H2 afectan la
+  protección CSRF, y H5 la cobertura de seguridad. ¿Querés que corra este script
+  contra el entorno de Docker? ¿O preferís que arme primero una spec en
+  openspec/changes/ para H1 y H5?
+
+✻ Worked for 1m 25s · done 10:33 AM
+
+※ recap: The goal was to check whether the product routes are vulnerable to CSRF: they aren't, but the admin panel looks like it never sends the CSRF token, so its product actions would get a 403. Next: you decide whether I run the test script against Docker or write a spec first. (turn off recaps in /config)

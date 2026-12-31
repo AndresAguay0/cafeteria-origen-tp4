@@ -1,70 +1,78 @@
-import { test, before, describe } from 'node:test';
+import { test, before, describe, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { cerrarSesionesDe } from '../src/middleware/sesion';
+import type { Rol } from '../src/tipos';
 import {
-  agente,
-  prepararBase,
-  login,
-  crearUsuarioDePrueba,
-  postConToken,
+  agente, borrarUsuarioDePrueba, consultarFuncional, cookieCruda, crearUsuarioDePrueba, prepararBase,
 } from './helpers';
 
-/**
- * Tests de autenticación.
- *
- * NO dependen de las contraseñas de la carga inicial: cada usuario de prueba
- * se crea con una contraseña conocida. Así el grupo puede cambiar (o
- * strengthen) las credenciales de ejemplo sin romper la suite.
- */
+const clave = 'Clave_Funcional_2024!';
+const yo = 'query SesionFuncional { yo { usuario rol } }';
+
+async function usuarioDePrueba(t: TestContext, rol: Rol) {
+  const usuario = 'func_auth_' + randomUUID();
+  const { id } = await crearUsuarioDePrueba(usuario, clave, rol);
+  t.after(async () => {
+    if (id !== null) cerrarSesionesDe(id);
+    await borrarUsuarioDePrueba(usuario);
+  });
+  return usuario;
+}
+
+function iniciar(usuario: string, contrasena = clave) {
+  return agente().sinCookies().post('/graphql').send({
+    query: `mutation LoginFuncional($usuario: String!, $contrasena: String!) {
+      login(usuario: $usuario, contrasena: $contrasena) { usuario rol }
+    }`,
+    variables: { usuario, contrasena },
+  });
+}
 
 describe('Autenticación', () => {
-  before(async () => {
-    await prepararBase();
-  });
+  before(prepararBase);
 
-  test('el login con credenciales válidas devuelve la sesión', async () => {
-    await crearUsuarioDePrueba('func_admin', 'Clave_Funcional_2024!', 'admin');
-    const res = await login(agente(), 'func_admin', 'Clave_Funcional_2024!');
-
+  test('el login con credenciales válidas devuelve la sesión', async t => {
+    const usuario = await usuarioDePrueba(t, 'admin');
+    const res = await iniciar(usuario);
     assert.equal(res.status, 200);
-    assert.equal(res.body.usuario.username, 'func_admin');
-    assert.equal(res.body.usuario.rol, 'admin');
+    assert.deepEqual(res.body, { data: { login: { usuario, rol: 'ADMIN' } } });
+    assert.match(cookieCruda(res), /^sid=[^;]+;/);
   });
 
-  test('GET /api/auth/yo devuelve el usuario de la sesión', async () => {
-    await crearUsuarioDePrueba('func_barista', 'Clave_Funcional_2024!', 'barista');
+  test('yo devuelve el usuario de la sesión', async t => {
+    const usuario = await usuarioDePrueba(t, 'barista');
+    const res = await iniciar(usuario);
+    const cookie = cookieCruda(res).split(';')[0];
+    assert.match(cookie, /^sid=.+$/);
+    assert.deepEqual(await consultarFuncional(yo, {}, cookie), { yo: { usuario, rol: 'BARISTA' } });
+  });
 
-    const http = agente();
-    await login(http, 'func_barista', 'Clave_Funcional_2024!');
-
-    const res = await http.get('/api/auth/yo');
+  test('una contraseña incorrecta es rechazada', async t => {
+    const usuario = await usuarioDePrueba(t, 'barista');
+    const res = await iniciar(usuario, 'contraseña-equivocada');
     assert.equal(res.status, 200);
-    assert.equal(res.body.usuario.username, 'func_barista');
-    assert.equal(res.body.usuario.rol, 'barista');
-  });
-
-  test('un password incorrecto es rechazado', async () => {
-    await crearUsuarioDePrueba('func_mal', 'Clave_Funcional_2024!', 'barista');
-    const res = await login(agente(), 'func_mal', 'contraseña-equivocada');
-    assert.equal(res.status, 401);
+    assert.equal(res.body.data, null);
+    assert.equal(res.body.errors?.[0]?.extensions?.code, 'UNAUTHENTICATED');
   });
 
   test('un usuario inexistente es rechazado', async () => {
-    const res = await login(agente(), 'usuario-fantasma', 'loquesea');
-    assert.equal(res.status, 401);
-  });
-
-  test('sin sesión, /api/auth/yo responde 401', async () => {
-    const res = await agente().get('/api/auth/yo');
-    assert.equal(res.status, 401);
-  });
-
-  test('el logout responde 200', async () => {
-    await crearUsuarioDePrueba('func_logout', 'Clave_Funcional_2024!', 'mozo');
-
-    const http = agente();
-    await login(http, 'func_logout', 'Clave_Funcional_2024!');
-
-    const res = await postConToken(http, '/api/auth/logout', {});
+    const res = await iniciar('ausente_' + randomUUID());
     assert.equal(res.status, 200);
+    assert.equal(res.body.data, null);
+    assert.equal(res.body.errors?.[0]?.extensions?.code, 'UNAUTHENTICATED');
+  });
+
+  test('sin sesión, yo devuelve null', async () => {
+    assert.deepEqual(await consultarFuncional(yo), { yo: null });
+  });
+
+  test('logout invalida la sesión original', async t => {
+    const usuario = await usuarioDePrueba(t, 'mozo');
+    const res = await iniciar(usuario);
+    const cookie = cookieCruda(res).split(';')[0];
+    assert.match(cookie, /^sid=.+$/);
+    assert.deepEqual(await consultarFuncional('mutation CierreFuncional { logout }', {}, cookie), { logout: true });
+    assert.deepEqual(await consultarFuncional(yo, {}, cookie), { yo: null });
   });
 });

@@ -1,0 +1,62 @@
+name: origen-testing
+
+services:
+  db-test:
+    image: postgres:16-alpine
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if [ "$${POSTGRES_PASSWORD}" = "$${DB_PASSWORD}" ]; then
+          echo "El administrador y la aplicación requieren claves distintas." >&2
+          exit 1
+        fi
+        exec docker-entrypoint.sh postgres
+    environment:
+      POSTGRES_DB: origen_test
+      POSTGRES_USER: origen_test_admin
+      POSTGRES_PASSWORD: "${TEST_DB_ADMIN_PASSWORD:?Falta la clave administrativa de testing}"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+      DB_PASSWORD: "${TEST_DB_PASSWORD:?Falta la clave del rol de testing}"
+    volumes:
+      - datos_test:/var/lib/postgresql/data
+      - ./docker/testing/preparar.sql:/docker-entrypoint-initdb.d/01-preparar.sql:ro
+      - ./docker/initdb/01-esquema.sql:/initdb/01-esquema.sql:ro
+    networks: [red_test]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$${DB_PASSWORD}" psql -X -w -h 127.0.0.1 -U origen_test_app
+          -d origen_test -c 'SELECT 1 FROM public.usuarios LIMIT 0' >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app-test:
+    build: .
+    depends_on:
+      db-test:
+        condition: service_healthy
+    environment:
+      NODE_ENV: test
+      PORT: "3000"
+      DB_HOST: db-test
+      DB_PORT: "5432"
+      DB_NAME: origen_test
+      DB_USER: origen_test_app
+      DB_PASSWORD: "${TEST_DB_PASSWORD:?Falta la clave del rol de testing}"
+      TEST_RESET_TOKEN: "${TEST_RESET_TOKEN:?Falta el token de testing}"
+      SESSION_SECRET: "${TEST_SESSION_SECRET:?Falta el secreto de sesión de testing}"
+      TEST_CLIENT_PASSWORD: "${TEST_CLIENT_PASSWORD:?Falta la clave del cliente}"
+      TEST_BARISTA_PASSWORD: "${TEST_BARISTA_PASSWORD:?Falta la clave de la barista}"
+    ports:
+      - "127.0.0.1:${TEST_HTTP_PORT:-3107}:3000"
+    networks: [red_test]
+
+volumes:
+  datos_test:
+
+networks:
+  red_test:
+    driver: bridge

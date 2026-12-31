@@ -1,7 +1,8 @@
 import { Pool, type QueryResult, type QueryResultRow } from 'pg';
 import config from './config';
+import { fijarProveedorReservado } from './testing/proveedor-conexiones-reservadas';
 
-export const pool = new Pool({
+export const pool = fijarProveedorReservado() ?? new Pool({
   host: config.db.host,
   port: config.db.port,
   database: config.db.database,
@@ -12,7 +13,8 @@ export const pool = new Pool({
 });
 
 pool.on('error', (err) => {
-  console.error('[db] error inesperado en el pool:', err.message);
+  if (config.nodeEnv === 'test') console.error('[db] Error en el pool de pruebas.');
+  else console.error('[db] error inesperado en el pool:', err.message);
 });
 
 /**

@@ -1,15 +1,21 @@
 import { after } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { sesiones } from '../src/middleware/sesion';
+import { altaPropia, leerEstadoPedidos, limpiarPedidoHistorico, mismoEstado } from './limpieza-transaccional-pedidos';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import app from '../src/app';
 import * as db from '../src/db';
 import { inicializarBase } from '../src/inicializar';
 import type { ProductoConPrecio, Rol } from '../src/tipos';
+import { crearSesionTp4, datosGraphql, enviarGraphql, enviarLoginRest, escribirTp4 } from './transporte-csrf-tp4';
+import { credencialesGraphqlTp4 } from '../scripts/testing/http-seguridad-tp4';
 
 export { app };
 
 /** Agente de supertest (conserva las cookies entre peticiones). */
-export type Agente = ReturnType<typeof request.agent>;
+export type Agente = ReturnType<typeof agente>;
 
 /** Cuerpo JSON de una petición. */
 type Cuerpo = Record<string, unknown>;
@@ -27,10 +33,7 @@ after(async () => {
  * catálogo, los pedidos y el login. Deben quedar en verde ANTES de las
  * correcciones de seguridad y seguir en verde DESPUÉS de ellas.
  *
- * Para que no se rompan al agregar un token anti-CSRF, el helper busca el
- * token si la aplicación ya lo expone y lo manda; si no existe, sigue
- * adelante. Lo mismo con el rate limiting: se hacen pocos intentos fallidos
- * para no chocar con el límite.
+ * Los consumidores eligen el modo de escritura antes de enviar la petición.
  */
 
 /** Prepara la base de datos (crea las tablas y carga los datos iniciales). */
@@ -39,70 +42,37 @@ export async function prepararBase(): Promise<void> {
 }
 
 /** Agente que conserva la cookie de sesión entre peticiones. */
-export function agente(): Agente {
-  return request.agent(app);
+export function agente() {
+  return Object.assign(request.agent(app), { sinCookies: () => request(app) });
 }
 
-/**
- * Devuelve el token anti-CSRF si la aplicación lo expone.
- * Antes de las correcciones devuelve null (no hay token).
- *
- * Se prueban varias rutas posibles porque cada grupo puede llamarle distinto
- * al endpoint (por ejemplo /api/csrf-token o /api/auth/csrf-token).
- */
-export async function tokenCsrf(agenteHttp: Agente): Promise<string | null> {
-  const rutas = ['/api/csrf-token', '/api/auth/csrf-token', '/api/auth/csrf', '/api/csrf'];
-  for (const ruta of rutas) {
-    try {
-      const res = await agenteHttp.get(ruta);
-      if (res.status === 200 && res.body) {
-        if (res.body.token) return res.body.token;
-        if (res.body.csrfToken) return res.body.csrfToken;
-      }
-    } catch (err) {
-      /* esa ruta no existe: la app todavía no expone el token */
-    }
-  }
-  return null;
+export function agenteConSesionExplicita() {
+  return crearSesionTp4(request(app));
 }
 
-/** POST con token anti-CSRF si existe. */
-export async function postConToken(agenteHttp: Agente, url: string, cuerpo?: Cuerpo) {
-  const token = await tokenCsrf(agenteHttp);
-  const payload: Cuerpo = Object.assign({}, cuerpo || {});
-  if (token) payload._csrf = token;
-  return agenteHttp.post(url).send(payload);
+type SesionExplicita = ReturnType<typeof agenteConSesionExplicita>;
+type PostConToken = [Agente, string, Cuerpo | undefined, 'anónimo'] |
+  [SesionExplicita, string, Cuerpo | undefined, 'autenticado'];
+
+export function postConToken(...[http, url, cuerpo, modo]: PostConToken) {
+  if (modo === 'autenticado') return http.escribir('post', url, cuerpo);
+  return escribirTp4(http.sinCookies(), 'post', url, { modo }, cuerpo);
 }
 
-/** PUT con token anti-CSRF si existe. */
-export async function putConToken(agenteHttp: Agente, url: string, cuerpo?: Cuerpo) {
-  const token = await tokenCsrf(agenteHttp);
-  const payload: Cuerpo = Object.assign({}, cuerpo || {});
-  if (token) payload._csrf = token;
-  return agenteHttp.put(url).send(payload);
-}
-
-/** PATCH con token anti-CSRF si existe. */
-export async function patchConToken(agenteHttp: Agente, url: string, cuerpo?: Cuerpo) {
-  const token = await tokenCsrf(agenteHttp);
-  const payload: Cuerpo = Object.assign({}, cuerpo || {});
-  if (token) payload._csrf = token;
-  return agenteHttp.patch(url).send(payload);
-}
-
-/** DELETE con token anti-CSRF si existe. */
-export async function deleteConToken(agenteHttp: Agente, url: string) {
-  const token = await tokenCsrf(agenteHttp);
-  const urlConToken = token ? `${url}?_csrf=${encodeURIComponent(token)}` : url;
-  return agenteHttp.delete(urlConToken);
+export function patchConToken(agenteHttp: Agente, url: string, cuerpo: Cuerpo | undefined, modo: 'anónimo') {
+  return escribirTp4(agenteHttp.sinCookies(), 'patch', url, { modo }, cuerpo);
 }
 
 /** Inicia sesión con un usuario de prueba. */
-export async function login(agenteHttp: Agente, username: string, password: string) {
-  const token = await tokenCsrf(agenteHttp);
-  const cuerpo: Cuerpo = { username, password };
-  if (token) cuerpo._csrf = token;
-  return agenteHttp.post('/api/auth/login').send(cuerpo);
+export async function login(agenteHttp: ReturnType<typeof request.agent>, username: string, password: string) {
+  return enviarLoginRest(agenteHttp, username, password);
+}
+
+export async function loginFuncional(agenteHttp: ReturnType<typeof request.agent>, usuario: string, contrasena: string) {
+  const res = await enviarGraphql(agenteHttp, credencialesGraphqlTp4(usuario, contrasena));
+  const datos = datosGraphql(res);
+  assert.ok(datos.login && typeof datos.login === 'object', 'El login GraphQL debe devolver el usuario.');
+  return res;
 }
 
 /**
@@ -131,7 +101,17 @@ export async function productoPorNombre(nombre: string): Promise<ProductoConPrec
  *
  * En el resultado, `hash` indica si la aplicación guarda las contraseñas hasheadas.
  */
-export async function crearUsuarioDePrueba(username: string, password: string, rol: Rol = 'barista') {
+export function crearUsuarioDePrueba(username: string, password: string, rol: Rol = 'barista') {
+  return crearUsuarioConLogin(username, password, rol, login);
+}
+
+export function crearUsuarioFuncionalDePrueba(username: string, password: string, rol: Rol = 'barista') {
+  return crearUsuarioConLogin(username, password, rol, loginFuncional);
+}
+
+async function crearUsuarioConLogin(
+  username: string, password: string, rol: Rol, autenticar: typeof login,
+) {
   const { rows: muestra } = await db.query(
     "SELECT password FROM usuarios WHERE password LIKE '$2%' LIMIT 1"
   );
@@ -149,7 +129,7 @@ export async function crearUsuarioDePrueba(username: string, password: string, r
     [username, valor, rol, 'Usuario de prueba']
   );
 
-  const res = await login(agente(), username, password);
+  const res = await autenticar(agente(), username, password);
   const { rows } = await db.query('SELECT id FROM usuarios WHERE username = $1', [username]);
 
   const id: number | null = rows[0] ? rows[0].id : null;
@@ -191,4 +171,95 @@ export async function limpiarDatosDePrueba(): Promise<void> {
   await db.query('DELETE FROM pedidos WHERE cliente = $1', [MARCA_PRUEBA]);
   await db.query('DELETE FROM comentarios WHERE autor = $1', [MARCA_PRUEBA]);
   await db.query("DELETE FROM usuarios WHERE username LIKE 'sec\\_%'");
+}
+
+
+type EntradaPedidoFuncional = {
+  mesaId: number;
+  cliente: string;
+  items: { productoId: string; cantidad: number }[];
+};
+
+export async function consultarFuncional<T>(
+  query: string, variables: Record<string, unknown> = {}, cookie?: string,
+): Promise<T> {
+  const peticion = request(app).post('/graphql');
+  if (cookie) peticion.set('Cookie', cookie);
+  const res = await peticion.send({ query, variables });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.errors, undefined);
+  assert.ok(res.body.data);
+  return res.body.data as T;
+}
+
+export async function productoFuncionalPorNombre(nombre: string) {
+  const { productos } = await consultarFuncional<{ productos: { id: string; nombre: string; precio: number }[] }>(
+    `query ProductoDePrueba($texto: String!) {
+      productos(filtro: { texto: $texto }) { id nombre precio }
+    }`, { texto: nombre },
+  );
+  const coincidencias = productos.filter(producto => producto.nombre === nombre);
+  assert.equal(coincidencias.length, 1, nombre);
+  return coincidencias[0];
+}
+
+export async function conSesionFuncional<T>(rol: Rol, ejecutar: (cookie: string) => Promise<T>): Promise<T> {
+  const sid = randomUUID();
+  sesiones.set(sid, {
+    usuario: { id: 1, username: 'sesion-funcional', nombre: null, rol },
+    csrfToken: randomUUID(),
+    creadaEn: Date.now(), expiraEn: null,
+  });
+  try {
+    return await ejecutar('sid=' + sid);
+  } finally {
+    sesiones.delete(sid);
+  }
+}
+
+/** Vía histórica serial. Un ID desconocido o un cambio en filas ajenas impiden el borrado. */
+export async function conPedidoFuncional(
+  input: EntradaPedidoFuncional,
+  comprobar: (pedido: { id: string; total: number; estado: string; mesa: { numero: number }; items: { cantidad: number; subtotal: number }[] }) => Promise<void> | void,
+): Promise<void> {
+  const antes = await leerEstadoPedidos(db.pool);
+  let id: number | undefined;
+  const errores: unknown[] = [];
+  try {
+    const res = await request(app).post('/graphql').send({
+      query: `mutation CrearPedidoFuncional($input: NuevoPedidoInput!) {
+        crearPedido(input: $input) { id total estado mesa { numero } items { cantidad subtotal } }
+      }`,
+      variables: { input },
+    });
+    const pedido = res.body.data?.crearPedido;
+    const candidato: unknown = pedido?.id;
+    if (typeof candidato === 'string' && /^[1-9][0-9]{0,9}$/.test(candidato) && Number(candidato) <= 2147483647) {
+      id = Number(candidato);
+    }
+    assert.equal(res.status, 200);
+    assert.equal(res.body.errors, undefined);
+    assert.ok(id !== undefined, 'Falta el ID del pedido creado.');
+    await comprobar(pedido);
+  } catch (error) {
+    errores.push(error);
+  }
+
+  try {
+    const despues = await leerEstadoPedidos(db.pool);
+    if (!mismoEstado(antes, despues)) {
+      const alta = id === undefined ? undefined : altaPropia(antes, despues, id);
+      if (id === undefined || !alta || !('mesa' in alta) || !('cliente' in alta) ||
+          alta.mesa !== String(input.mesaId) || alta.cliente !== input.cliente) {
+        throw new Error('No se acreditó un pedido propio por ID. Puede quedar un residuo.');
+      }
+      await limpiarPedidoHistorico(db.pool, id, antes, despues);
+    } else if (id !== undefined) {
+      throw new Error('El ID devuelto no acredita un alta en la base.');
+    }
+  } catch (error) {
+    errores.push(error);
+  }
+  if (errores.length === 1) throw errores[0];
+  if (errores.length > 1) throw new AggregateError(errores, 'Falló la prueba funcional o la limpieza de pedidos.');
 }

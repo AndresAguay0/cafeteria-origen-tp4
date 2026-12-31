@@ -12,8 +12,18 @@ WORKDIR /app
 # Dependencias primero (capa cacheable). Se instalan también las de desarrollo
 # porque `npm test` se ejecuta DENTRO del contenedor (npm test debe quedar en
 # verde tal como se pide en la consigna del parcial).
-COPY package.json tsconfig.json ./
-RUN npm install --no-audit --no-fund
+# npm ci instala exactamente las versiones del package-lock.json.
+COPY package.json package-lock.json tsconfig.json ./
+RUN npm ci --no-audit --no-fund
+
+
+# Configuración de Vitest y TypeScript para ejecutar
+# los tests y el typecheck dentro del contenedor.
+COPY vitest.config.ts tsconfig.vitest.json ./
+
+# Configuración de GraphQL Code Generator para generar
+# y verificar tipos desde el SDL dentro del contenedor.
+COPY codegen.ts ./
 
 # Código de la aplicación (TypeScript: lo ejecuta tsx, sin paso de compilación)
 COPY src ./src
@@ -22,10 +32,17 @@ COPY tests ./tests
 
 # Archivos de infraestructura: el checklist de seguridad los revisa también
 # (configuración de Docker, mínimos privilegios en la base de datos).
-COPY docker-compose.yml Dockerfile ./
+COPY docker-compose.yml docker-compose.test.yml Dockerfile ./
+COPY docker/testing/preparar.sql ./docker/testing/preparar.sql
 
-# Carpeta de archivos subidos
-RUN mkdir -p /app/uploads
+# Insumos versionados de las regresiones aisladas del piloto reservado.
+COPY docker-compose.reserva-piloto.yml ./
+COPY docker/testing/piloto-control.Dockerfile docker/testing/piloto-control.Dockerfile.dockerignore ./docker/testing/
+COPY docker/testing/piloto-postgres.Dockerfile docker/testing/piloto-postgres.Dockerfile.dockerignore ./docker/testing/
+
+# Carpeta de archivos subidos y directorio temporal
+# utilizado por los fixtures de infraestructura de Vitest.
+RUN mkdir -p /app/uploads /app/node_modules/.cache
 
 EXPOSE 3000
 

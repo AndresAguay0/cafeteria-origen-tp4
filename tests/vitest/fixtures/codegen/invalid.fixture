@@ -1,0 +1,13 @@
+import type { Contexto } from '../../../../src/graphql/contexto';
+import type {
+  QueryProductosArgs,
+  QueryResolvers,
+  TipoProducto,
+} from '../../../../src/graphql/generated/types';
+
+const args: QueryProductosArgs = { limit: 'muchos' };
+const tipo: TipoProducto = 'LATTE';
+const resolver: QueryResolvers<Contexto>['productos'] = async () => 'no es una lista';
+void args;
+void tipo;
+void resolver;

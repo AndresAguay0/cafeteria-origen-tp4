@@ -1,0 +1,10 @@
+{
+  "tests/seguridad.test.ts": [
+    "no se aceptan archivos ejecutables ni se escribe fuera de uploads"
+  ],
+  "tests/seguridad-sesion-cookies.test.ts": [
+    "CA-1: reconoce la sesión aunque haya otra cookie mal codificada",
+    "CA-2: trata una cookie sid mal codificada como una petición sin sesión",
+    "CA-3: sigue decodificando una cookie bien codificada"
+  ]
+}

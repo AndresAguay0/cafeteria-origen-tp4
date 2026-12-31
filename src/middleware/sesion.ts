@@ -31,7 +31,12 @@ import crypto from "crypto";
 export const sesiones = new Map<string, Sesion>();
 const DURACION_SESION_MS = 30 * 60 * 1000;
 
-/** Lee las cookies de la petición (parser mínimo, sin dependencias). */
+/**
+ * Lee las cookies de la petición (parser mínimo, sin dependencias).
+ *
+ * Una cookie mal codificada (por ejemplo `x=%`) se ignora y las demás se leen igual: puede
+ * ser ajena a la app y no tiene que afectar la sesión (dec. 47).
+ */
 export function leerCookies(req: Request): Record<string, string> {
   const cookies: Record<string, string> = {};
   const header = req.headers.cookie;
@@ -41,7 +46,13 @@ export function leerCookies(req: Request): Record<string, string> {
     if (separador < 0) continue;
     const nombre = parte.slice(0, separador).trim();
     const valor = parte.slice(separador + 1).trim();
-    if (nombre) cookies[nombre] = decodeURIComponent(valor);
+    if (!nombre) continue;
+    try {
+      cookies[nombre] = decodeURIComponent(valor);
+    } catch (err) {
+      // Solo se ignora el error de decodificación. Cualquier otro sigue su curso.
+      if (!(err instanceof URIError)) throw err;
+    }
   }
   return cookies;
 }
@@ -53,6 +64,8 @@ export function crearSesion(
   res: Response,
   usuario: UsuarioSesion
 ): string {
+  // Si la petición trae una sesión anterior, se borra: su cookie deja de servir (dec. 32).
+  destruirSesion(req);
 
   // Genera un identificador aleatorio criptográficamente seguro.
   const id = crypto.randomBytes(32).toString('hex');
@@ -100,4 +113,11 @@ export function destruirSesion(req: Request): void {
   const cookies = leerCookies(req);
   const id = cookies.sid;
   if (id) sesiones.delete(id);
+}
+
+/** Cierra todas las sesiones de un usuario, por ejemplo al cambiarle el rol (dec. 44). */
+export function cerrarSesionesDe(usuarioId: number): void {
+  for (const [sid, sesion] of sesiones) {
+    if (sesion.usuario.id === usuarioId) sesiones.delete(sid);
+  }
 }
